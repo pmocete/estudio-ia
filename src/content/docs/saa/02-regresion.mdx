@@ -378,7 +378,7 @@ Los apuntes entrenan «por minilotes» llamando a `partial_fit` con 10 filas al 
 ### Errores típicos
 
 - **Confundir el `alpha` de `SGDRegressor` con la tasa de aprendizaje.** Es la regularización; la tasa es `eta0`.
-- **No escalar los datos.** Con descenso del gradiente, en cualquiera de sus variantes, hay que escalar salvo que las columnas ya estén en escalas pequeñas y parecidas (como la $x$ entre 0 y 2 del ejercicio o la de la celda anterior). Con columnas en decenas o cientos, como los metros de un piso, el descenso es lentísimo o diverge.
+- **No escalar los datos.** Con descenso del gradiente, en cualquiera de sus variantes, hay que escalar salvo que las columnas ya estén en escalas pequeñas y parecidas (como la $x$ entre 0 y 2 del ejercicio de la sección anterior, o la $x$ de media 0 y desviación 1 de la celda de las tres variantes). Con columnas en decenas o cientos, como los metros de un piso, el descenso es lentísimo o diverge.
 - **Esperar exactamente los mismos coeficientes que `LinearRegression`.** El estocástico da una aproximación (y `SGDRegressor` además regulariza un poco por defecto). Se parecen, pero no son idénticos.
 - **Confundir pasos con épocas.** 10 épocas de estocástico con 1000 datos son 10 000 pasos.
 - **No barajar.** Si los datos están ordenados (por ejemplo, de menor a mayor precio), los primeros pasos solo ven pisos baratos y el modelo se tuerce. `SGDRegressor` baraja en cada época por defecto (`shuffle=True`).

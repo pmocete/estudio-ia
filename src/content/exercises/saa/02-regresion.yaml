@@ -275,9 +275,16 @@ ejercicios:
       assert X_train is not ... and X_test is not ..., "Separa los datos con `train_test_split(X, y, test_size=0.25, random_state=0)`, que devuelve cuatro cosas en este orden: `X_train, X_test, y_train, y_test`."
       from sklearn.model_selection import train_test_split as _tts
       assert len(X_test) == 111, f"`X_test` tiene {len(X_test)} filas y debería tener 111 (el 25 % de 442, redondeado hacia arriba). Usa `test_size=0.25`."
-      _Xte = _tts(X, y, test_size=0.25, random_state=0)[1]
+      from sklearn.datasets import load_diabetes as _ld
+      _d = _ld(as_frame=True)
+      _Xte = _tts(_d.data[["bmi", "bp", "s5"]], _d.target, test_size=0.25, random_state=0)[1]
       assert np.shape(X_test) == np.shape(_Xte), f"`X_test` tiene forma {np.shape(X_test)} y debería tener {np.shape(_Xte)}: pasa a `train_test_split` la `X` de las tres columnas, y después `y`."
-      assert np.allclose(np.asarray(X_test, dtype=float), np.asarray(_Xte, dtype=float)), "El reparto no es el esperado: usa `random_state=0` en `train_test_split`, y pásale `X` e `y` en ese orden."
+      _A, _B = np.asarray(X_test, dtype=float), np.asarray(_Xte, dtype=float)
+      if not np.allclose(_A, _B):
+          # ¿Mismas filas en el mismo orden, pero con las columnas reescaladas? (escalar antes de separar)
+          _escalado = _A.ndim == 2 and all(abs(np.corrcoef(_A[:, j], _B[:, j])[0, 1]) > 0.999999 for j in range(_B.shape[1]))
+          assert not _escalado, "El reparto es el correcto, pero has transformado (escalado) `X` **antes** de separar. El ejercicio pide las columnas tal cual. Y si alguna vez escalas, hazlo **después** de separar, ajustando el escalador solo con `X_train` (mejor dentro de un *pipeline*): si lo ajustas con todos los datos, la información del test se cuela en el entrenamiento."
+          assert False, "El reparto no es el esperado: usa `random_state=0` en `train_test_split`, y pásale `X` e `y` en ese orden."
       assert isinstance(modelo, LinearRegression) and hasattr(modelo, "coef_"), "`modelo` debe ser una `LinearRegression` **entrenada**: `LinearRegression().fit(X_train, y_train)`."
       assert r2_test is not ..., "Falta calcular `r2_test` con `modelo.score(X_test, y_test)`."
       _ok = 0.3219716169604413
