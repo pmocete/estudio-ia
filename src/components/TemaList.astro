@@ -1,0 +1,32 @@
+---
+import { temasDe } from '../lib/temas';
+interface Props { asignatura: string }
+const temas = await temasDe(Astro.props.asignatura);
+---
+<ol class="ei-temas not-content">
+  {temas.map((t) => (
+    <li class="ei-card">
+      <a href={t.href}>
+        <span class="ei-temas__num">{t.numero}</span>
+        <span class="ei-temas__txt">
+          <span class="ei-temas__titulo">{t.titulo}</span>
+          {t.descripcion && <span class="ei-temas__desc">{t.descripcion}</span>}
+          <span class="ei-temas__conceptos">{t.conceptos.map((c) => c.nombre).join(' · ')}</span>
+        </span>
+        <span class="ei-temas__flecha" aria-hidden="true">→</span>
+      </a>
+    </li>
+  ))}
+</ol>
+<style>
+  .ei-temas { list-style: none; padding: 0; margin: 1.5rem 0; display: grid; gap: 0.75rem; }
+  .ei-temas li { margin: 0; transition: transform 0.2s var(--ei-ease), border-color 0.2s; }
+  .ei-temas li:hover { transform: translateX(3px); border-color: var(--sl-color-accent); }
+  .ei-temas a { display: flex; gap: 1.1rem; align-items: center; padding: 1.05rem 1.25rem; text-decoration: none; color: inherit; }
+  .ei-temas__num { font-family: var(--ei-font-display); font-size: 2rem; font-weight: 700; color: var(--sl-color-accent); min-width: 2rem; text-align: center; }
+  .ei-temas__txt { display: grid; gap: 0.2rem; flex: 1; }
+  .ei-temas__titulo { font-family: var(--ei-font-display); font-size: 1.2rem; font-weight: 600; color: var(--sl-color-white); }
+  .ei-temas__desc { color: var(--sl-color-gray-2); font-size: 0.92rem; }
+  .ei-temas__conceptos { font-size: 0.8rem; color: var(--sl-color-gray-3); }
+  .ei-temas__flecha { color: var(--sl-color-gray-3); font-size: 1.2rem; }
+</style>

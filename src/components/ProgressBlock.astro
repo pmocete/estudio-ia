@@ -1,0 +1,8 @@
+---
+import ProgressMap from './ProgressMap';
+import { temasDe } from '../lib/temas';
+interface Props { asignatura: string }
+const { asignatura } = Astro.props;
+const temas = await temasDe(asignatura);
+---
+<ProgressMap client:load asignatura={asignatura} temas={temas} />

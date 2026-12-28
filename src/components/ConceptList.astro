@@ -1,0 +1,27 @@
+---
+const conceptos: { id: string; nombre: string }[] = Astro.locals.starlightRoute?.entry?.data?.conceptos ?? [];
+---
+
+{conceptos.length > 0 && (
+  <aside class="ei-learn not-content" aria-label="Qué vas a aprender">
+    <p class="ei-eyebrow">Qué vas a aprender</p>
+    <ol>
+      {conceptos.map((c) => (
+        <li><a href={`#${c.id}`}>{c.nombre}</a></li>
+      ))}
+    </ol>
+  </aside>
+)}
+
+<style>
+  .ei-learn {
+    margin: 1.5rem 0 2rem; padding: 1.1rem 1.3rem; border-radius: var(--ei-radius);
+    background: linear-gradient(135deg, color-mix(in srgb, var(--sl-color-accent) 9%, var(--ei-surface)), var(--ei-surface));
+    border: 1px solid var(--ei-border);
+  }
+  .ei-learn ol { margin: 0.6rem 0 0; padding: 0; list-style: none; counter-reset: c; display: grid; gap: 0.35rem 1.5rem; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); }
+  .ei-learn li { counter-increment: c; display: flex; gap: 0.6rem; align-items: baseline; }
+  .ei-learn li::before { content: counter(c); font-family: var(--sl-font-mono); font-size: 0.75rem; color: var(--sl-color-accent); min-width: 1.1rem; }
+  .ei-learn a { color: var(--sl-color-gray-1); text-decoration: none; border-bottom: 1px solid transparent; }
+  .ei-learn a:hover { border-bottom-color: var(--sl-color-accent); }
+</style>
