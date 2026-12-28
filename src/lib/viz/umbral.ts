@@ -38,10 +38,10 @@ export function matrizConfusion(datos: Puntuado[], umbral: number): Confusion {
 const razon = (a: number, den: number): number | null => (den === 0 ? null : a / den);
 
 /** `null` cuando el denominador es 0 (la métrica no está definida). F1 = 2·vp / (2·vp + fp + fn). */
-export function metricas(m: Confusion): { exactitud: number; precision: number | null; sensibilidad: number | null; especificidad: number | null; f1: number | null } {
+export function metricas(m: Confusion): { exactitud: number | null; precision: number | null; sensibilidad: number | null; especificidad: number | null; f1: number | null } {
   const n = m.vp + m.fp + m.vn + m.fn;
   return {
-    exactitud: n === 0 ? 0 : (m.vp + m.vn) / n,
+    exactitud: razon(m.vp + m.vn, n),
     precision: razon(m.vp, m.vp + m.fp),
     sensibilidad: razon(m.vp, m.vp + m.fn),
     especificidad: razon(m.vn, m.vn + m.fp),
@@ -57,11 +57,10 @@ export function ambasClases(datos: Puntuado[]): boolean {
 /**
  * Curva ROC de (0,0) a (1,1): un punto por cada puntuación distinta, de mayor a menor umbral (los empates
  * se agrupan, así que dan un tramo recto). El primer punto usa un umbral por encima de todas las
- * puntuaciones. Si falta una de las dos clases devuelve la diagonal.
+ * puntuaciones. Si falta una de las dos clases la ROC no está definida y devuelve una curva vacía.
  */
 export function curvaRoc(datos: Puntuado[]): PuntoRoc[] {
-  const diagonal: PuntoRoc[] = [{ fpr: 0, tpr: 0, umbral: 1 }, { fpr: 1, tpr: 1, umbral: 0 }];
-  if (!ambasClases(datos)) return diagonal;
+  if (!ambasClases(datos)) return [];
   const pos = datos.filter((d) => d.real === 1).length;
   const neg = datos.length - pos;
   const valores = [...new Set(datos.map((d) => d.puntuacion))].sort((a, b) => b - a);
@@ -74,8 +73,9 @@ export function curvaRoc(datos: Puntuado[]): PuntoRoc[] {
   return curva;
 }
 
-/** Área bajo la curva por la regla del trapecio. */
-export function auc(curva: PuntoRoc[]): number {
+/** Área bajo la curva por la regla del trapecio; `null` si la curva tiene menos de dos puntos (ROC no definida). */
+export function auc(curva: PuntoRoc[]): number | null {
+  if (curva.length < 2) return null;
   let a = 0;
   for (let i = 1; i < curva.length; i++) a += ((curva[i].fpr - curva[i - 1].fpr) * (curva[i].tpr + curva[i - 1].tpr)) / 2;
   return a;

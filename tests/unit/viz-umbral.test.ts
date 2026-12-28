@@ -70,8 +70,7 @@ describe('matrizConfusion y metricas', () => {
     expect(soloPos.especificidad).toBeNull();
     expect(soloPos.sensibilidad).toBe(0.5);
     const vacio = metricas(matrizConfusion([], 0.5));
-    for (const v of Object.values(vacio)) expect(v === null || Number.isFinite(v)).toBe(true);
-    expect(vacio.precision).toBeNull();
+    for (const v of Object.values(vacio)) expect(v).toBeNull();
   });
   it('en datos generados, todas las métricas son null o finitas en todos los umbrales', () => {
     for (const s of [0, 1]) {
@@ -114,19 +113,19 @@ describe('curvaRoc y auc', () => {
     expect(auc(curvaRoc(invertido))).toBe(0);
   });
   it('distribuciones idénticas → ≈ 0,5; todas las puntuaciones empatadas → exactamente 0,5', () => {
-    expect(Math.abs(auc(curvaRoc(generarPuntuaciones(9, 4000, 0))) - 0.5)).toBeLessThan(0.03);
+    expect(Math.abs(auc(curvaRoc(generarPuntuaciones(9, 4000, 0)))! - 0.5)).toBeLessThan(0.03);
     const empate = [p(0.5, 1), p(0.5, 0), p(0.5, 1), p(0.5, 0)];
     expect(auc(curvaRoc(empate))).toBe(0.5);
   });
-  it('un solo tipo de clase o sin datos: curva diagonal, sin NaN', () => {
+  it('un solo tipo de clase o sin datos: la ROC no está definida (curva vacía, AUC null)', () => {
     for (const d of [[], [p(0.3, 0), p(0.7, 0)], [p(0.3, 1)]]) {
       const c = curvaRoc(d);
-      expect(c[0]).toMatchObject({ fpr: 0, tpr: 0 });
-      expect(c[c.length - 1]).toMatchObject({ fpr: 1, tpr: 1 });
-      expect(Number.isFinite(auc(c))).toBe(true);
+      expect(c).toEqual([]);
+      expect(auc(c)).toBeNull();
     }
   });
-  it('auc de una curva con menos de dos puntos es 0, no NaN', () => {
-    expect(auc([])).toBe(0);
+  it('auc de una curva con menos de dos puntos es null, no 0 ni NaN', () => {
+    expect(auc([])).toBeNull();
+    expect(auc([{ fpr: 0, tpr: 0, umbral: 1 }])).toBeNull();
   });
 });

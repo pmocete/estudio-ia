@@ -247,6 +247,8 @@ test.describe('visualizador del umbral y la ROC', () => {
     const viz = page.locator(sel);
     const u = viz.getByLabel('Umbral', { exact: true });
     await expect(u).toHaveAttribute('aria-valuetext', 'umbral 0,5');
+    await u.fill('0.3');
+    await expect(u).toHaveAttribute('aria-valuetext', 'umbral 0,3');
     await u.fill('0');
     await expect(viz.locator('[data-metrica="sensibilidad"]')).toHaveText('100 %');
     await expect(viz.locator('[data-metrica="especificidad"]')).toHaveText('0 %');
@@ -257,6 +259,7 @@ test.describe('visualizador del umbral y la ROC', () => {
     await expect(viz.locator('[data-nota]')).toContainText('no está definida');
     await expect(viz.locator('[data-celda="vp"] b')).toHaveText('0');
     await expect(viz.locator('[data-celda="fp"] b')).toHaveText('0');
+    await expect(viz.locator('[data-nota-f1]')).toContainText('VP = 0');
   });
 
   test('la matriz suma 200 y coincide con las métricas; el punto ROC existe', async ({ page }) => {
@@ -322,5 +325,6 @@ test.describe('visualizador del umbral y la ROC', () => {
     expect(caja!.width).toBeLessThanOrEqual(375);
     const desborda = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
     expect(desborda).toBe(false);
+    expect(await page.locator(sel).evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   });
 });

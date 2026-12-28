@@ -25,7 +25,7 @@ export default function UmbralViz() {
 
   const datos = useMemo(() => generarPuntuaciones(SEMILLA, N, sep), [sep]);
   const curva = useMemo(() => curvaRoc(datos), [datos]);
-  const area = useMemo(() => auc(curva), [curva]);
+  const area = useMemo(() => auc(curva), [curva]); // null si la ROC no está definida
   const bins = useMemo(() => {
     const c = [Array(BINS).fill(0), Array(BINS).fill(0)] as number[][];
     for (const d of datos) c[d.real][Math.min(BINS - 1, Math.floor(d.puntuacion * BINS))]++;
@@ -44,7 +44,7 @@ export default function UmbralViz() {
   const anchoBin = 94 / BINS;
   const alto = (c: number) => (c / maxBin) * HALTO;
 
-  const cualidad = area >= 0.99 ? 'casi perfecta' : area >= 0.9 ? 'muy buena' : area >= 0.7 ? 'aceptable' : Math.abs(area - 0.5) < 0.05 ? 'cercana a la de lanzar una moneda' : area > 0.5 ? 'débil' : 'peor que el azar';
+  const cualidad = area === null ? '' : area >= 0.99 ? 'casi perfecta' : area >= 0.9 ? 'muy buena' : area >= 0.7 ? 'aceptable' : Math.abs(area - 0.5) < 0.05 ? 'cercana a la de lanzar una moneda' : area > 0.5 ? 'débil' : 'peor que el azar';
 
   return (
     <figure class="ei-viz ei-card not-content" data-viz="umbral" aria-label="Visualizador interactivo del umbral de decisión, la matriz de confusión y la curva ROC">
@@ -76,12 +76,12 @@ export default function UmbralViz() {
             {[0, 0.5, 1].map((v) => <text key={v} class="ei-viz__eje" x={hx(v)} y={L - 3}>{num(v, 1)}</text>)}
           </svg>
           <figcaption class="ei-viz__leyenda">
-            Histograma de las {num(N, 0)} puntuaciones del modelo (eje horizontal, de 0 a 1; el vertical es el número de ejemplos en cada tramo de {num(1 / BINS, 2)}). Cada tramo tiene dos barras: la lisa verde azulada es la clase 0 (negativos reales) y la rayada naranja, la clase 1 (positivos reales). La línea vertical de trazo grueso (negra en el tema claro, blanca en el oscuro) es el umbral: se predice positivo si la puntuación es ≥ umbral, es decir, a su derecha (la línea incluida).
+            Histograma de las {num(N, 0)} puntuaciones del modelo (eje horizontal, de 0 a 1; el vertical es el número de ejemplos en cada tramo de {num(1 / BINS, 2)}, sin marcas: la escala se ajusta al tramo más alto, así que al cambiar la separación la altura de las barras no es comparable entre un ajuste y otro). Cada tramo tiene dos barras: la lisa verde azulada es la clase 0 (negativos reales) y la rayada naranja, la clase 1 (positivos reales). La línea vertical de trazo grueso (negra en el tema claro, blanca en el oscuro) es el umbral: se predice positivo si la puntuación es ≥ umbral, es decir, a su derecha (la línea incluida).
           </figcaption>
         </figure>
 
         <figure class="ei-viz__panel">
-          <svg class="ei-viz__svg" viewBox={`0 0 ${L} ${L}`} role="img" aria-label={`Curva ROC con AUC ${num(area, 3)}; el umbral actual está en tasa de falsos positivos ${pct(fpr)} y sensibilidad ${pct(met.sensibilidad)}`}>
+          <svg class="ei-viz__svg" viewBox={`0 0 ${L} ${L}`} role="img" aria-label={`Curva ROC con AUC ${area === null ? 'no definida' : num(area, 3)}; el umbral actual está en tasa de falsos positivos ${pct(fpr)} y sensibilidad ${pct(met.sensibilidad)}`}>
             <rect x="0" y="0" width={L} height={L} rx="2" class="ei-viz__fondo" />
             {[0, 0.5, 1].map((v) => <line key={v} class="ei-viz__rejilla" x1={rx(0)} x2={rx(1)} y1={ry(v)} y2={ry(v)} />)}
             <polygon class="ei-viz__roc-area" points={relleno} />
@@ -91,6 +91,8 @@ export default function UmbralViz() {
               <rect data-punto-roc class="ei-viz__roc-punto" x={rx(fpr) - 2} y={ry(met.sensibilidad) - 2} width="4" height="4" transform={`rotate(45 ${rx(fpr)} ${ry(met.sensibilidad)})`} />
             )}
             {[0, 0.5, 1].map((v) => <text key={`x${v}`} class="ei-viz__eje" x={rx(v)} y={L - 3}>{num(v, 1)}</text>)}
+            <text class="ei-viz__eje" x={rx(0.75)} y={L - 3}>FPR</text>
+            <text class="ei-viz__eje ei-viz__eje--izq" x="1" y={ry(0.75)}>TPR</text>
             {[0, 0.5, 1].map((v) => <text key={`y${v}`} class="ei-viz__eje ei-viz__eje--izq" x="1" y={ry(v) - 1}>{num(v, 1)}</text>)}
           </svg>
           <figcaption class="ei-viz__leyenda">
@@ -110,13 +112,13 @@ export default function UmbralViz() {
       </ul>
 
       <table class="ei-viz__matriz" data-matriz>
-        <caption>Matriz de confusión con umbral {num(umbral, 2)} (filas: clase real; columnas: clase predicha, como en scikit-learn)</caption>
+        <caption>Matriz de confusión con umbral {num(umbral, 2)} (filas: clase real; columnas: clase predicha, como en scikit-learn). Celdas con ✓ y borde continuo grueso: aciertos (VN y VP, la diagonal). Celdas con ✗ y borde discontinuo: errores (FP y FN). Estos bordes no tienen relación con los colores de las clases.</caption>
         <thead>
           <tr><td></td><th scope="col">Predicho 0 (negativo)</th><th scope="col">Predicho 1 (positivo)</th></tr>
         </thead>
         <tbody>
-          <tr><th scope="row">Real 0 (negativo)</th><td data-celda="vn" class="ei-viz__celda--ok"><span>VN, verdadero negativo</span><b>{num(m.vn, 0)}</b></td><td data-celda="fp" class="ei-viz__celda--mal"><span>FP, falso positivo</span><b>{num(m.fp, 0)}</b></td></tr>
-          <tr><th scope="row">Real 1 (positivo)</th><td data-celda="fn" class="ei-viz__celda--mal"><span>FN, falso negativo</span><b>{num(m.fn, 0)}</b></td><td data-celda="vp" class="ei-viz__celda--ok"><span>VP, verdadero positivo</span><b>{num(m.vp, 0)}</b></td></tr>
+          <tr><th scope="row">Real 0 (negativo)</th><td data-celda="vn" class="ei-viz__celda--ok"><span>✓ VN, verdadero negativo</span><b>{num(m.vn, 0)}</b></td><td data-celda="fp" class="ei-viz__celda--mal"><span>✗ FP, falso positivo</span><b>{num(m.fp, 0)}</b></td></tr>
+          <tr><th scope="row">Real 1 (positivo)</th><td data-celda="fn" class="ei-viz__celda--mal"><span>✗ FN, falso negativo</span><b>{num(m.fn, 0)}</b></td><td data-celda="vp" class="ei-viz__celda--ok"><span>✓ VP, verdadero positivo</span><b>{num(m.vp, 0)}</b></td></tr>
         </tbody>
       </table>
 
@@ -127,7 +129,7 @@ export default function UmbralViz() {
         <div><span class="ei-eyebrow">Especificidad</span><b data-metrica="especificidad">{pct(met.especificidad)}</b></div>
         <div><span class="ei-eyebrow">F1</span><b data-metrica="f1">{pct(met.f1)}</b></div>
         <div><span class="ei-eyebrow">FPR (1 − especificidad)</span><b data-metrica="fpr">{pct(fpr)}</b></div>
-        <div><span class="ei-eyebrow">AUC</span><b data-auc>{num(area, 3)}</b></div>
+        <div><span class="ei-eyebrow">AUC</span><b data-auc>{area === null ? '—' : num(area, 3)}</b></div>
       </div>
       {met.precision === null && (
         <p class="ei-viz__aviso" data-nota role="status">
@@ -135,8 +137,15 @@ export default function UmbralViz() {
         </p>
       )}
       <p class="ei-viz__aviso ei-viz__aviso--neutro" role="status">
-        AUC = <b>{num(area, 3)}</b>: curva {cualidad}. Es la probabilidad de que un positivo elegido al azar reciba más puntuación que un negativo elegido al azar (los empates cuentan la mitad).
+        {area === null
+          ? 'AUC no definida: hace falta al menos un positivo y un negativo reales.'
+          : <>En esta muestra, AUC = <b>{num(area, 3)}</b>: curva {cualidad}. Es la probabilidad de que un positivo elegido al azar reciba más puntuación que un negativo elegido al azar (los empates cuentan la mitad). Con otra muestra de las mismas distribuciones saldría un valor algo distinto.</>}
       </p>
+      {m.vp === 0 && met.f1 !== null && (
+        <p class="ei-viz__aviso ei-viz__aviso--neutro" data-nota-f1 role="status">
+          F1 = 2·VP / (2·VP + FP + FN) = 0 porque VP = 0: el modelo no acierta ningún positivo real, así que F1 vale 0 aunque la precisión no esté definida o sea 0.
+        </p>
+      )}
 
       <div class="ei-viz__controles">
         <label class="ei-viz__slider">
@@ -149,7 +158,7 @@ export default function UmbralViz() {
         </label>
       </div>
       <p class="ei-viz__pie">
-        Un clasificador da una puntuación entre 0 y 1 y se predice positivo (clase 1) si puntuación ≥ umbral. Bajar el umbral captura más positivos reales (sube la sensibilidad) a costa de más falsos positivos; subirlo hace lo contrario. Precisión es VP / (VP + FP): de lo que predice positivo, cuánto lo es de verdad. Exactitud es (VP + VN) / total: la proporción de aciertos de cualquier clase. La curva ROC resume todos los umbrales a la vez; con separación 0 las dos clases tienen la misma distribución y la curva sigue la diagonal, y con separación 1 casi no se solapan.
+        Un clasificador da una puntuación entre 0 y 1 y se predice positivo (clase 1) si puntuación ≥ umbral. Bajar el umbral captura más positivos reales (sube la sensibilidad) a costa de más falsos positivos; subirlo hace lo contrario. Precisión es VP / (VP + FP): de lo que predice positivo, cuánto lo es de verdad. Exactitud es (VP + VN) / total: la proporción de aciertos de cualquier clase. Sensibilidad (recall, TPR) es VP / (VP + FN). Especificidad es VN / (VN + FP) y FPR = 1 − especificidad. F1 = 2·VP / (2·VP + FP + FN) es la media armónica de precisión y sensibilidad. Cada métrica muestra «—» cuando su denominador es 0. La curva ROC resume todos los umbrales a la vez; con separación 0 las dos clases tienen la misma distribución y la curva sigue la diagonal, y con separación 1 casi no se solapan.
       </p>
     </figure>
   );

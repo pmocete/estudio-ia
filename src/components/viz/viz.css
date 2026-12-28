@@ -142,6 +142,6 @@
 .ei-viz__matriz th { color: var(--sl-color-gray-2); font-weight: 600; }
 .ei-viz__matriz td span { display: block; font-size: 0.74rem; color: var(--sl-color-gray-2); }
 .ei-viz__matriz td b { font-size: 1.1rem; color: var(--sl-color-white); }
-.ei-viz__celda--ok { background: color-mix(in srgb, var(--ei-c0) 18%, transparent); }
-.ei-viz__celda--mal { background: color-mix(in srgb, var(--ei-c1) 18%, transparent); }
+.ei-viz__celda--ok { border: 3px solid var(--sl-color-gray-2) !important; }
+.ei-viz__celda--mal { border: 2px dashed var(--sl-color-gray-3) !important; }
 .ei-viz__datos--umbral { flex-wrap: wrap; }
