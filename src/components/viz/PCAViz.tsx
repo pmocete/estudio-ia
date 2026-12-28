@@ -76,7 +76,7 @@ export default function PCAViz() {
             </g>
           </svg>
           <figcaption class="ei-viz__leyenda">
-            Puntos grises: los datos. Flecha azul: PC1. Flecha naranja: PC2. Cada flecha mide dos desviaciones típicas en su dirección y sale de la media (círculo con borde).
+            Puntos grises: los datos. Flecha azul: PC1. Flecha naranja: PC2. Cada flecha mide dos desviaciones típicas en su dirección y sale de la media (círculo con borde). Los puntos que se salen del recuadro no se dibujan, pero cuentan en la varianza.
             {proy && ' Segmentos finos: cada punto se proyecta perpendicularmente sobre PC1 y cae en un punto azul de la recta de PC1.'}
           </figcaption>
         </figure>

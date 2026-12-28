@@ -1,0 +1,398 @@
+tema: saa/04-reduccion-de-dimensionalidad
+ejercicios:
+  - id: correlacion-diabetes
+    concepto: filtrado-por-correlación
+    titulo: La variable más correlacionada con la diabetes
+    enunciado: |
+      `df` tiene las 10 medidas de los 442 pacientes y la columna `target` (cuánto ha avanzado la diabetes al cabo de un año).
+
+      Busca cuál de las **10 variables** tiene la correlación de **Pearson** más fuerte con `target`
+      (la más fuerte en **valor absoluto**: una correlación de −0,7 es más fuerte que una de 0,5) y guarda:
+
+      - en `variable`, su nombre (un texto, como `"age"`);
+      - en `r`, su correlación con `target`, con su signo.
+    inicial: |
+      import pandas as pd
+      from sklearn.datasets import load_diabetes
+
+      df = load_diabetes(as_frame=True).frame   # 10 variables + la columna "target"
+
+      variable = ...   # nombre de la variable más correlacionada con "target"
+      r = ...          # su correlación de Pearson con "target"
+    solucion: |
+      import pandas as pd
+      from sklearn.datasets import load_diabetes
+
+      df = load_diabetes(as_frame=True).frame   # 10 variables + la columna "target"
+
+      con_y = df.corr()["target"].drop("target")   # la de target consigo misma no cuenta
+      variable = con_y.abs().idxmax()
+      r = con_y[variable]
+      print(variable, round(r, 3))
+    comprobaciones: |
+      import numpy as np
+      import pandas as pd
+      from sklearn.datasets import load_diabetes
+      _df = load_diabetes(as_frame=True).frame
+      _p = _df.corr()["target"].drop("target")
+      _s = _df.corr(method="spearman")["target"].drop("target")
+      _ok = _p.abs().idxmax()
+      assert variable is not ..., "Rellena `variable` con el nombre de la variable más correlacionada con `target`."
+      if isinstance(variable, (pd.Series, pd.Index, list, tuple, np.ndarray)):
+          assert False, "`variable` tiene que ser **un solo nombre**, un texto como `\"age\"`, no una lista ni una Serie. Si tienes la Serie de correlaciones, `idxmax()` te da el nombre de la fila con el valor más alto."
+      assert isinstance(variable, str), f"`variable` tiene que ser un texto con el nombre de la columna (por ejemplo `\"age\"`), y es de tipo `{type(variable).__name__}`."
+      assert variable != "target", "Has elegido `target`: claro, `target` tiene correlación 1 consigo misma. Quítala antes de buscar el máximo (`.drop(\"target\")`) y busca entre las 10 variables."
+      assert variable in _p.index, f"`{variable}` no es ninguna de las 10 variables. Son: {', '.join(_p.index)}."
+      _sp = _s.abs().idxmax()
+      try:
+          _r0 = float(np.ravel(r)[0]) if r is not ... and np.size(r) == 1 else None
+      except (TypeError, ValueError):
+          _r0 = None
+      assert not (variable == _sp and variable != _ok and (_r0 is None or abs(_r0 - _p[variable]) > 5e-3)), f"`{variable}` es la más correlacionada según **Spearman** ({_s[_sp]:.3f}). Aquí se pide **Pearson**, que es el método por defecto de `df.corr()`: no le pases `method=\"spearman\"`."
+      assert not (variable == _p.idxmin() and variable != _ok), f"`{variable}` es la variable con la correlación **más negativa** ({_p[variable]:.3f}), pero no la más fuerte. Compara los valores absolutos (`.abs()`) antes de buscar el máximo."
+      assert variable == _ok, f"`{variable}` tiene una correlación de {_p[variable]:.3f} con `target`, pero hay otra con una correlación más fuerte en valor absoluto. Ordena por `.abs()` o usa `.abs().idxmax()`."
+      assert r is not ..., f"`variable` está bien. Ahora guarda en `r` la correlación de `{_ok}` con `target`."
+      if isinstance(r, (pd.Series, pd.DataFrame, list, tuple)) or (isinstance(r, np.ndarray) and r.size != 1):
+          assert False, "`r` tiene que ser **un número**, no una Serie ni una tabla. Por ejemplo: `df[\"bmi\"].corr(df[\"target\"])`, o `con_y[variable]` si tienes la Serie de correlaciones."
+      try:
+          _r = float(np.ravel(r)[0])
+      except (TypeError, ValueError):
+          _r = None
+      assert _r is not None and np.isfinite(_r), f"`r` tiene que ser un número, y es `{r!r}`."
+      _v = _p[_ok]
+      assert not np.isclose(_r, 1), "`r` vale 1: esa es la correlación de `target` consigo misma. Guarda la de la variable que has elegido."
+      assert not np.isclose(_r, _s[_ok], atol=5e-4), f"`r` ({_r:.3f}) es la correlación de **Spearman**. Se pide la de Pearson, que es la que calcula `corr()` por defecto."
+      assert not np.isclose(_r, _v**2, atol=5e-4), f"`r` ({_r:.3f}) es la correlación **al cuadrado** (lo que en una regresión simple sería R²). Se pide la correlación misma."
+      assert not np.isclose(_r, -_v, atol=5e-3), "Tienes la correlación con el signo cambiado."
+      assert abs(_r - _v) < 5e-3, f"`r` vale {_r:.4f}, pero la correlación de Pearson de `{_ok}` con `target` es otra. Calcúlala con `df[\"{_ok}\"].corr(df[\"target\"])`."
+
+  - id: rfe-diabetes
+    concepto: métodos-wrapper
+    titulo: Las cuatro variables que elige RFE
+    enunciado: |
+      Ahora los datos de los pacientes llegan **en sus unidades originales** (`scaled=False`): la edad en años,
+      el IMC en kg/m², el colesterol en mg/dL…
+
+      1. Estandariza `X` con `StandardScaler`.
+      2. Usa `RFE` con una `LinearRegression` para quedarte con **4 variables**.
+      3. Guarda en `elegidas` una lista con los **nombres** de esas 4 variables (el orden no importa).
+
+      Pista: `rfe.support_` vale `True` en las columnas elegidas, y `X.columns[rfe.support_]` te da sus nombres.
+    inicial: |
+      import pandas as pd
+      from sklearn.datasets import load_diabetes
+      from sklearn.preprocessing import StandardScaler
+      from sklearn.feature_selection import RFE
+      from sklearn.linear_model import LinearRegression
+
+      datos = load_diabetes(as_frame=True, scaled=False)   # unidades originales
+      X, y = datos.data, datos.target
+
+      # 1. estandariza X
+      # 2. RFE con LinearRegression para quedarte con 4 variables
+      elegidas = ...   # 3. lista con los nombres de las 4 variables elegidas
+    solucion: |
+      import pandas as pd
+      from sklearn.datasets import load_diabetes
+      from sklearn.preprocessing import StandardScaler
+      from sklearn.feature_selection import RFE
+      from sklearn.linear_model import LinearRegression
+
+      datos = load_diabetes(as_frame=True, scaled=False)   # unidades originales
+      X, y = datos.data, datos.target
+
+      X_std = StandardScaler().fit_transform(X)
+      rfe = RFE(LinearRegression(), n_features_to_select=4).fit(X_std, y)
+      elegidas = list(X.columns[rfe.support_])
+      print(elegidas)
+      print("ranking:", dict(zip(X.columns, rfe.ranking_)))
+    comprobaciones: |
+      import numpy as np
+      import pandas as pd
+      from sklearn.datasets import load_diabetes
+      from sklearn.preprocessing import StandardScaler
+      from sklearn.feature_selection import RFE
+      from sklearn.linear_model import LinearRegression
+      _d = load_diabetes(as_frame=True, scaled=False)
+      _X, _y = _d.data, _d.target
+      _cols = list(_X.columns)
+      _rfe = RFE(LinearRegression(), n_features_to_select=4).fit(StandardScaler().fit_transform(_X), _y)
+      _ok = set(_X.columns[_rfe.support_])
+      _bruto = set(_X.columns[RFE(LinearRegression(), n_features_to_select=4).fit(_X, _y).support_])
+      _mitad = set(_X.columns[RFE(LinearRegression()).fit(StandardScaler().fit_transform(_X), _y).support_])
+      _corr = _X.corrwith(_y).abs().sort_values(ascending=False)
+      _filtro = set(_corr.index[:4])
+      _rank = pd.Series(_rfe.ranking_, index=_cols)
+      _peores = set(_rank.sort_values(ascending=False).index[:4])
+      assert elegidas is not ..., "Rellena `elegidas` con la lista de los nombres de las 4 variables que elige RFE."
+      assert not isinstance(elegidas, str), "`elegidas` tiene que ser una **lista** de nombres, como `[\"age\", \"bmi\", ...]`, no un solo texto."
+      try:
+          _lista = list(elegidas) if isinstance(elegidas, (set, frozenset)) else list(np.ravel(np.asarray(elegidas, dtype=object)))
+      except Exception:
+          _lista = None
+      assert _lista is not None, f"No consigo leer `elegidas` como una lista. Debería ser algo como `[\"age\", \"bmi\", ...]`, y es de tipo `{type(elegidas).__name__}`."
+      if len(_lista) == len(_cols) and all(isinstance(v, (bool, np.bool_)) for v in _lista):
+          assert False, "`elegidas` es una lista de `True`/`False`: eso es `rfe.support_`, una máscara. Úsala para sacar los nombres: `list(X.columns[rfe.support_])`."
+      if all(isinstance(v, (int, np.integer)) and not isinstance(v, (bool, np.bool_)) for v in _lista):
+          if len(_lista) == len(_cols):
+              assert False, "`elegidas` tiene 10 números: parece `rfe.ranking_`. Las elegidas son las que tienen ranking 1 (o `True` en `rfe.support_`). Guarda sus **nombres**: `list(X.columns[rfe.support_])`."
+          assert False, "`elegidas` tiene números (¿las posiciones de las columnas?). Guarda los **nombres**: `list(X.columns[rfe.support_])`."
+      _nombres = [str(v) for v in _lista]
+      _raros = [v for v in _nombres if v not in _cols]
+      assert not _raros, f"Estos nombres no son columnas de `X`: {_raros}. Las columnas son: {', '.join(_cols)}."
+      _s = set(_nombres)
+      assert len(_s) == len(_nombres), "Hay nombres repetidos en `elegidas`."
+      assert not (_s == _mitad and _s != _ok), "Tienes 5 variables: es lo que hace RFE si no le dices cuántas quieres (se queda con la mitad). Usa `RFE(LinearRegression(), n_features_to_select=4)`."
+      assert not (len(_s) == len(_cols) - 4 and not (_s & _ok)), "Tienes justo las 6 variables que RFE **descarta**. ¿Has invertido la máscara? Las elegidas son las que tienen `True` en `rfe.support_`."
+      assert len(_s) == 4, f"`elegidas` tiene {len(_s)} variables y se piden 4."
+      assert not (_s == _bruto and _s != _ok), f"Has elegido {sorted(_s)}: es lo que sale **sin estandarizar**. Con los datos en sus unidades, el tamaño de cada coeficiente depende de las unidades (`sex` vale 1 o 2 y `s5` va de 3 a 6, así que sus coeficientes son enormes), y RFE se queda con esas variables por sus unidades, no por su utilidad. Estandariza antes: `StandardScaler().fit_transform(X)`."
+      assert not (_s == _filtro and _s != _ok), f"Has elegido {sorted(_s)}: son las 4 variables **más correlacionadas** con `y`, es decir, un filtrado por correlación. RFE elige otra cosa: entrena el modelo y va quitando la variable con el coeficiente más pequeño (en valor absoluto), una a una."
+      assert not (_s == _peores and _s != _ok), "Has elegido las variables con el `ranking_` más **alto**: son las primeras que RFE quitó. En `ranking_`, el 1 es lo mejor (las elegidas); 2 es la última eliminada, y así sucesivamente."
+      _bien = sorted(_s & _ok)
+      assert _s == _ok, f"Tu selección es {sorted(_s)}. Aciertas {len(_bien)} de 4 ({', '.join(_bien) or 'ninguna'}). Revisa: X estandarizada, `RFE(LinearRegression(), n_features_to_select=4)` y los nombres con `X.columns[rfe.support_]`."
+
+  - id: lasso-ceros
+    concepto: métodos-embebidos
+    titulo: ¿Cuántas variables anula Lasso?
+    enunciado: |
+      Con los mismos datos en unidades originales:
+
+      1. Entrena en `modelo` un `Lasso(alpha=2)` con `X` **estandarizada** (con `StandardScaler`) e `y`.
+      2. Guarda en `ceros` cuántos de sus coeficientes (`modelo.coef_`) valen **exactamente 0**: el número de variables que Lasso ha eliminado.
+    inicial: |
+      import numpy as np
+      import pandas as pd
+      from sklearn.datasets import load_diabetes
+      from sklearn.preprocessing import StandardScaler
+      from sklearn.linear_model import Lasso
+
+      datos = load_diabetes(as_frame=True, scaled=False)
+      X, y = datos.data, datos.target
+
+      modelo = ...   # 1. Lasso con alpha=2, entrenado con X estandarizada
+      ceros = ...    # 2. cuántos coeficientes de modelo valen exactamente 0
+    solucion: |
+      import numpy as np
+      import pandas as pd
+      from sklearn.datasets import load_diabetes
+      from sklearn.preprocessing import StandardScaler
+      from sklearn.linear_model import Lasso
+
+      datos = load_diabetes(as_frame=True, scaled=False)
+      X, y = datos.data, datos.target
+
+      X_std = StandardScaler().fit_transform(X)
+      modelo = Lasso(alpha=2).fit(X_std, y)
+      ceros = int((modelo.coef_ == 0).sum())
+      print("Coeficientes:", dict(zip(X.columns, modelo.coef_.round(2))))
+      print("Variables eliminadas:", ceros, list(X.columns[modelo.coef_ == 0]))
+    comprobaciones: |
+      import numpy as np
+      import pandas as pd
+      from sklearn.datasets import load_diabetes
+      from sklearn.preprocessing import StandardScaler
+      from sklearn.linear_model import Lasso, LassoCV, Ridge, RidgeCV, LinearRegression
+      _d = load_diabetes(as_frame=True, scaled=False)
+      _X, _y = _d.data, _d.target
+      _ref = Lasso(alpha=2).fit(StandardScaler().fit_transform(_X), _y)
+      _bruto = Lasso(alpha=2).fit(_X, _y)
+      _serie = Lasso(alpha=2).fit(load_diabetes(as_frame=True).data, _y)
+      _ok = int((_ref.coef_ == 0).sum())
+      assert modelo is not ..., "Rellena `modelo`: un `Lasso(alpha=2)` entrenado con `X` estandarizada e `y`."
+      assert not isinstance(modelo, (Ridge, RidgeCV)), "Has usado **Ridge**. Ridge encoge los coeficientes pero nunca los deja exactamente a 0, así que no elimina variables. Se pide `Lasso(alpha=2)`."
+      assert not isinstance(modelo, LassoCV), "`LassoCV` elige él mismo el valor de α con validación cruzada. Aquí se pide un α fijo: `Lasso(alpha=2)`."
+      assert isinstance(modelo, Lasso), f"`modelo` tiene que ser un `Lasso(alpha=2)`, y es un `{type(modelo).__name__}`."
+      assert hasattr(modelo, "coef_"), "`modelo` todavía no está entrenado: llama a `modelo.fit(X_std, y)` (o encadena `Lasso(alpha=2).fit(...)`)."
+      assert modelo.alpha == 2, f"Tu Lasso tiene `alpha={modelo.alpha}`. Se pide `alpha=2`."
+      _c = np.ravel(modelo.coef_)
+      assert _c.size == 10, f"Tu modelo tiene {_c.size} coeficientes y debería tener 10, uno por variable. Entrénalo con las 10 columnas de `X` (estandarizadas)."
+      assert not np.allclose(_c, _bruto.coef_, atol=1e-3), "Has entrenado Lasso con `X` **sin estandarizar**. La penalización trata igual a todos los coeficientes, y su tamaño depende de las unidades: así, Lasso elimina variables por sus unidades, no por su utilidad. Estandariza antes: `X_std = StandardScaler().fit_transform(X)`."
+      assert not np.allclose(_c, _serie.coef_, atol=1e-3), "Has entrenado con `load_diabetes()` tal como viene por defecto (`scaled=True`). Esas columnas vienen centradas y escaladas de otra forma (su desviación típica es 0,048, no 1), así que α no significa lo mismo. Carga los datos con `scaled=False`, como en el código inicial, y estandarízalos con `StandardScaler`."
+      assert np.allclose(_c, _ref.coef_, atol=1e-3), "Los coeficientes de tu modelo no son los de `Lasso(alpha=2)` entrenado con `X` estandarizada con `StandardScaler` (¿has usado otro escalador, o solo una parte de los datos?). Usa `X_std = StandardScaler().fit_transform(X)` y `Lasso(alpha=2).fit(X_std, y)`."
+      assert ceros is not ..., "El modelo está bien. Ahora cuenta en `ceros` cuántos coeficientes valen exactamente 0: `(modelo.coef_ == 0).sum()`."
+      if isinstance(ceros, (list, tuple, pd.Index, np.ndarray)) and len(ceros) > 0 and all(isinstance(v, str) for v in ceros):
+          assert False, f"`ceros` tiene los **nombres** de las variables eliminadas ({', '.join(ceros)}). Se pide **cuántas** son: `len(...)` o `(modelo.coef_ == 0).sum()`."
+      try:
+          _n = float(np.ravel(ceros)[0]) if np.size(ceros) == 1 else None
+      except (TypeError, ValueError):
+          _n = None
+      assert _n is not None, f"`ceros` tiene que ser **un número** (cuántos coeficientes valen 0), y es `{ceros!r}`."
+      assert _n == int(_n), f"`ceros` tiene que ser un número entero, y vale {_n}."
+      _mio = int((_c == 0).sum())
+      assert not (_n == _c.size - _mio and _n != _mio), f"`ceros` vale {int(_n)}: has contado los coeficientes **distintos** de 0 (las variables que se quedan). Se pide cuántos valen 0 (las que Lasso elimina)."
+      assert _n == _ok, f"`ceros` vale {int(_n)}, pero tu modelo tiene {_mio} coeficientes iguales a 0. Cuéntalos con `(modelo.coef_ == 0).sum()`."
+
+  - id: pca-varianza
+    concepto: pca
+    titulo: ¿Cuántas componentes para el 90 %?
+    enunciado: |
+      Estandariza los 178 vinos con `StandardScaler`, aplica `PCA` y averigua el **mínimo número de componentes**
+      con el que la varianza explicada **acumulada** llega **al menos al 90 %**. Guárdalo en `n` (un número entero).
+
+      Puedes hacerlo de dos formas: con `np.cumsum` sobre `explained_variance_ratio_`, o pidiéndole a PCA
+      `n_components=0.9` y mirando cuántas componentes se ha quedado (`n_components_`).
+    inicial: |
+      import numpy as np
+      from sklearn.datasets import load_wine
+      from sklearn.preprocessing import StandardScaler
+      from sklearn.decomposition import PCA
+
+      X, y = load_wine(return_X_y=True)   # 178 vinos, 13 columnas
+
+      n = ...   # mínimo número de componentes que llega al 90 % de la varianza
+    solucion: |
+      import numpy as np
+      from sklearn.datasets import load_wine
+      from sklearn.preprocessing import StandardScaler
+      from sklearn.decomposition import PCA
+
+      X, y = load_wine(return_X_y=True)   # 178 vinos, 13 columnas
+
+      X_std = StandardScaler().fit_transform(X)
+      acumulada = np.cumsum(PCA().fit(X_std).explained_variance_ratio_)
+      n = int(np.argmax(acumulada >= 0.9)) + 1     # argmax da la posición (empieza en 0)
+      print(acumulada.round(3))
+      print("Componentes necesarias:", n)
+    comprobaciones: |
+      import numpy as np
+      from sklearn.datasets import load_wine
+      from sklearn.preprocessing import StandardScaler
+      from sklearn.decomposition import PCA
+      _X, _ = load_wine(return_X_y=True)
+      _acum = np.cumsum(PCA().fit(StandardScaler().fit_transform(_X)).explained_variance_ratio_)
+      _ok = int(np.argmax(_acum >= 0.9)) + 1
+      _n95 = int(np.argmax(_acum >= 0.95)) + 1
+      _n80 = int(np.argmax(_acum >= 0.8)) + 1
+      assert n is not ..., "Rellena `n` con el número mínimo de componentes que explican al menos el 90 % de la varianza."
+      assert not isinstance(n, PCA), "`n` es el objeto PCA. Guarda el **número** de componentes: con `PCA(n_components=0.9)`, está en `pca.n_components_`."
+      try:
+          _n = float(np.ravel(n)[0]) if np.size(n) == 1 else None
+      except (TypeError, ValueError):
+          _n = None
+      assert _n is not None, f"`n` tiene que ser **un número entero**, y es un `{type(n).__name__}` con {np.size(n)} valores. Si tienes el array de la varianza acumulada, busca en qué posición llega a 0,9."
+      assert 0 < _n <= 1 or _n == int(_n), f"`n` tiene que ser un número entero de componentes, y vale {_n}."
+      assert not (0 < _n < 1), f"`n` vale {_n}: eso parece una proporción de varianza. Se pide el **número de componentes**."
+      _n = int(_n)
+      assert _n != 1, "Con 1 componente no se llega al 90 % si los datos están estandarizados. Sin estandarizar, la prolina (con números del orden de 1000) acapara el 99,8 % de la varianza en la primera componente. ¿Has estandarizado `X` antes del PCA? ¿Has usado `explained_variance_ratio_` (proporciones) y no `explained_variance_`?"
+      assert _n != _ok - 1, f"`n` vale {_n}, una menos de la cuenta: con {_n} componentes, la varianza acumulada se queda en el {str(round(_acum[_n - 1] * 100, 1)).replace(".", ",")} %. Si usas `np.argmax(acumulada >= 0.9)`, recuerda que da la **posición** de la primera componente que llega al 90 %, y las posiciones empiezan en 0: súmale 1."
+      assert _n != 2, "Con 2 componentes no se llega al 90 % (se conserva un 55 %). Dos componentes son lo habitual para **dibujar** los datos, pero aquí se pide cuántas hacen falta para el 90 %."
+      assert _n != _n95, f"Con {_n} componentes se llega al **95 %**. Se pide el 90 %."
+      assert _n != _n80, f"Con {_n} componentes se llega al **80 %**. Se pide el 90 %."
+      assert _n != 13, "13 componentes son todas: explican el 100 %. Se pide el **mínimo** número que llega al 90 %."
+      assert _n == _ok, f"`n` vale {_n}, pero ese no es el mínimo número de componentes cuya varianza acumulada llega al 90 %. Calcula `np.cumsum(pca.explained_variance_ratio_)` con los datos estandarizados y mira en qué componente se pasa de 0,9."
+
+  - id: lda-vinos
+    concepto: lda
+    titulo: LDA y una regresión logística con los vinos
+    enunciado: |
+      Los vinos ya están separados en entrenamiento y test, y estandarizados.
+
+      1. Crea en `lda` un `LinearDiscriminantAnalysis` con **2 componentes** y ajústalo con el **entrenamiento** (`X_train_std`, `y_train`).
+      2. Guarda en `X_train_lda` y `X_test_lda` el entrenamiento y el test proyectados con ese `lda` (dos columnas cada uno).
+      3. Entrena una `LogisticRegression()` con `X_train_lda` y guarda en `exactitud` su exactitud **en el test**
+         (un número entre 0 y 1).
+
+      Usa `LogisticRegression()` sin cambiar sus opciones. (En los apuntes aparece `solver="liblinear"`:
+      en scikit-learn 1.8 ya no admite problemas de 3 clases y da un error.)
+    inicial: |
+      import numpy as np
+      from sklearn.datasets import load_wine
+      from sklearn.model_selection import train_test_split
+      from sklearn.preprocessing import StandardScaler
+      from sklearn.discriminant_analysis import LinearDiscriminantAnalysis
+      from sklearn.linear_model import LogisticRegression
+
+      X, y = load_wine(return_X_y=True)
+      X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, random_state=1, stratify=y)
+      escalador = StandardScaler().fit(X_train)
+      X_train_std = escalador.transform(X_train)
+      X_test_std = escalador.transform(X_test)
+
+      lda = ...           # 1. LDA con 2 componentes, ajustado con el entrenamiento
+      X_train_lda = ...   # 2. el entrenamiento proyectado
+      X_test_lda = ...    #    y el test, proyectado con el mismo lda
+      exactitud = ...     # 3. exactitud en test de una LogisticRegression() entrenada con X_train_lda
+    solucion: |
+      import numpy as np
+      from sklearn.datasets import load_wine
+      from sklearn.model_selection import train_test_split
+      from sklearn.preprocessing import StandardScaler
+      from sklearn.discriminant_analysis import LinearDiscriminantAnalysis
+      from sklearn.linear_model import LogisticRegression
+
+      X, y = load_wine(return_X_y=True)
+      X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, random_state=1, stratify=y)
+      escalador = StandardScaler().fit(X_train)
+      X_train_std = escalador.transform(X_train)
+      X_test_std = escalador.transform(X_test)
+
+      lda = LinearDiscriminantAnalysis(n_components=2).fit(X_train_std, y_train)
+      X_train_lda = lda.transform(X_train_std)
+      X_test_lda = lda.transform(X_test_std)     # solo transform: nada de volver a ajustar con el test
+      lr = LogisticRegression().fit(X_train_lda, y_train)
+      exactitud = lr.score(X_test_lda, y_test)
+      print(f"Exactitud en test: {exactitud:.3f}")
+    comprobaciones: |
+      import numpy as np
+      from sklearn.datasets import load_wine
+      from sklearn.model_selection import train_test_split
+      from sklearn.preprocessing import StandardScaler
+      from sklearn.decomposition import PCA
+      from sklearn.discriminant_analysis import LinearDiscriminantAnalysis as _LDA
+      from sklearn.linear_model import LogisticRegression
+      _X, _y = load_wine(return_X_y=True)
+      _Xtr, _Xte, _ytr, _yte = train_test_split(_X, _y, test_size=0.3, random_state=1, stratify=_y)
+      _esc = StandardScaler().fit(_Xtr)
+      _A, _B = _esc.transform(_Xtr), _esc.transform(_Xte)
+      # Se aceptan los datos estandarizados o sin estandarizar: a LDA no le afecta la escala
+      _ref = {"std": (_LDA(n_components=2).fit(_A, _ytr), _A, _B), "bruto": (_LDA(n_components=2).fit(_Xtr, _ytr), _Xtr, _Xte)}
+      _todo = _LDA(n_components=2).fit(np.vstack([_A, _B]), np.r_[_ytr, _yte])
+      _test = [_LDA(n_components=2).fit(_B, _yte), _LDA(n_components=2).fit(_Xte, _yte)]
+      _lr = LogisticRegression().fit(_ref["std"][0].transform(_A), _ytr)
+      _ok = _lr.score(_ref["std"][0].transform(_B), _yte)
+      _ok_train = _lr.score(_ref["std"][0].transform(_A), _ytr)
+      _directo = _ref["std"][0].score(_B, _yte)
+      _todas = LogisticRegression().fit(_A, _ytr).score(_B, _yte)
+      _pca = PCA(n_components=2).fit(_A)
+      _con_pca = LogisticRegression().fit(_pca.transform(_A), _ytr).score(_pca.transform(_B), _yte)
+      def _mismo(a, b):
+          return a.shape == b.shape and np.allclose(a, b, atol=1e-6)
+      assert lda is not ..., "Rellena `lda`: un `LinearDiscriminantAnalysis(n_components=2)` ajustado con `X_train_std` e `y_train`."
+      assert not isinstance(lda, PCA), "Has usado **PCA**, que no mira las clases. Se pide LDA: `LinearDiscriminantAnalysis(n_components=2)`, que se ajusta con `X` **y con `y`**."
+      assert isinstance(lda, _LDA), f"`lda` tiene que ser un `LinearDiscriminantAnalysis`, y es un `{type(lda).__name__}`."
+      assert hasattr(lda, "scalings_"), "`lda` todavía no está ajustado: `lda.fit(X_train_std, y_train)`."
+      assert lda.n_features_in_ == 13, f"Tu `lda` se ha ajustado con {lda.n_features_in_} columnas, y los vinos tienen 13. Ajústalo con `X_train_std`."
+      assert lda.n_components != 1, "Has pedido **1** componente. Se piden 2: con 3 clases, LDA puede dar como mucho 3 − 1 = 2."
+      assert lda.n_components in (2, None), f"Tu `lda` tiene `n_components={lda.n_components}`. Se piden 2 (`LinearDiscriminantAnalysis(n_components=2)`)."
+      if any(_mismo(lda.means_, t.means_) for t in _test):
+          assert False, "Tu `lda` está ajustado con el **test**. ¿Has escrito `lda.fit_transform(X_test_std, ...)`? Eso vuelve a ajustar LDA con los datos de test: además de ser fuga de datos, sus ejes ya no son los que ha visto la regresión logística. Ajusta con el entrenamiento y al test aplícale solo `lda.transform(X_test_std)`."
+      if _mismo(lda.means_, _todo.means_):
+          assert False, "Tu `lda` está ajustado con **todos** los datos (entrenamiento y test juntos). Eso es fuga de datos: ajústalo solo con `X_train_std` e `y_train`."
+      _clave = next((k for k, (m, _a, _b) in _ref.items() if _mismo(lda.means_, m.means_)), None)
+      assert _clave is not None, "Tu `lda` no está ajustado con `X_train_std` e `y_train`. Usa `LinearDiscriminantAnalysis(n_components=2).fit(X_train_std, y_train)`."
+      _m, _a, _b = _ref[_clave]
+      assert X_train_lda is not ... and X_test_lda is not ..., "Rellena `X_train_lda` y `X_test_lda` con `lda.transform(...)` del entrenamiento y del test."
+      try:
+          _Ztr, _Zte = np.asarray(X_train_lda, dtype=float), np.asarray(X_test_lda, dtype=float)
+      except (TypeError, ValueError):
+          _Ztr = _Zte = None
+      assert _Ztr is not None, "`X_train_lda` y `X_test_lda` tienen que ser tablas de números (lo que devuelve `lda.transform`)."
+      assert _Ztr.ndim == 2 and _Ztr.shape[1] == 2, f"`X_train_lda` tiene forma {_Ztr.shape} y debería tener 2 columnas, una por componente. ¿Has guardado `X_train_std` sin transformar?"
+      assert _Ztr.shape[0] == len(_ytr), f"`X_train_lda` tiene {_Ztr.shape[0]} filas y el entrenamiento tiene {len(_ytr)}. ¿Has proyectado el test en lugar del entrenamiento?"
+      assert _mismo(_Ztr, lda.transform(_a)), "`X_train_lda` no es el entrenamiento proyectado con tu `lda`. Usa `lda.transform(X_train_std)` (o `fit_transform` al ajustarlo)."
+      assert _Zte.ndim == 2 and _Zte.shape == (len(_yte), 2), f"`X_test_lda` tiene forma {_Zte.shape} y debería ser ({len(_yte)}, 2): el test proyectado, con 2 columnas."
+      if _mismo(np.abs(_Zte), np.abs(_test[0].transform(_B))) or _mismo(np.abs(_Zte), np.abs(_test[1].transform(_Xte))):
+          assert False, "`X_test_lda` sale de un LDA **ajustado otra vez con el test** (`fit_transform` con el test). Al test se le aplica solo `lda.transform(X_test_std)`, con lo aprendido del entrenamiento."
+      assert _mismo(_Zte, lda.transform(_b)), "`X_test_lda` no es el test proyectado con tu `lda`. Usa `lda.transform(X_test_std)`."
+      assert exactitud is not ..., "El LDA está bien. Ahora entrena `LogisticRegression()` con `X_train_lda` e `y_train` y guarda en `exactitud` su exactitud en el test."
+      try:
+          _e = float(np.ravel(exactitud)[0]) if np.size(exactitud) == 1 else None
+      except (TypeError, ValueError):
+          _e = None
+      assert _e is not None, f"`exactitud` tiene que ser **un número**, y es `{exactitud!r}`. Por ejemplo, `lr.score(X_test_lda, y_test)`."
+      assert not (1 < _e <= 100 and abs(_e / 100 - _ok) < 5e-3), f"`exactitud` vale {_e:.1f}: es un porcentaje. Guárdala como proporción, entre 0 y 1 (`lr.score(...)` ya la da así)."
+      assert 0 <= _e <= 1, f"`exactitud` vale {_e}, y una exactitud está entre 0 y 1."
+      if abs(_e - _ok) >= 5e-3:
+          assert not (abs(_e - _ok_train) < 5e-3), f"`exactitud` vale {_e:.3f}: esa es la exactitud con el **entrenamiento**. Se mide con el test: `lr.score(X_test_lda, y_test)`."
+          assert not any(abs(_e - v) < 5e-3 for v in (_directo, _todas, _con_pca)), f"`exactitud` vale {_e:.3f}. Es lo que sale usando LDA directamente como clasificador (`lda.score(...)`), o la regresión logística con las 13 columnas, o con 2 componentes de PCA. Se pide la regresión logística entrenada con las 2 componentes de LDA: `LogisticRegression().fit(X_train_lda, y_train).score(X_test_lda, y_test)`."
+          assert False, f"`exactitud` vale {_e:.3f}, y la de una `LogisticRegression()` entrenada con `X_train_lda` y evaluada con `X_test_lda` es otra. ¿Has cambiado las opciones de la regresión logística o la has entrenado con otros datos?"

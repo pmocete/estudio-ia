@@ -155,7 +155,7 @@ plt.show()`} />
 
 **5. Los valores atípicos arrastran a los centroides.** Un centroide es una media, y la media se deja arrastrar por los valores extremos. Un solo punto muy lejano puede desplazar un centroide o incluso quedarse con un grupo para él solo.
 
-**6. Con muchas dimensiones, las distancias pierden significado.** Con cientos de columnas, todos los puntos acaban estando más o menos igual de lejos entre sí, y "el centroide más cercano" deja de significar mucho. A menudo funciona mejor **reducir primero la dimensionalidad** y agrupar después. PCA es la opción segura. t-SNE da proyecciones 2D espectaculares, pero úsalo con cuidado: deforma las distancias y las densidades (puede dibujar grupos que en realidad no existen) y no tiene `transform`, así que no sirve para proyectar datos nuevos.
+**6. Con muchas dimensiones, las distancias pierden significado.** Con cientos de columnas, todos los puntos acaban estando más o menos igual de lejos entre sí, y "el centroide más cercano" deja de significar mucho. A menudo funciona mejor **reducir primero la dimensionalidad** y agrupar después ([tema 4](/estudio-ia/saa/04-reduccion-de-dimensionalidad/#por-qué-reducir-dimensiones)). [PCA](/estudio-ia/saa/04-reduccion-de-dimensionalidad/#pca) es la opción segura. [t-SNE](/estudio-ia/saa/04-reduccion-de-dimensionalidad/#y-t-sne) da proyecciones 2D espectaculares, pero úsalo con cuidado: deforma las distancias y las densidades (puede dibujar grupos que en realidad no existen) y no tiene `transform`, así que no sirve para proyectar datos nuevos.
 
 <ExerciseBlock tema="saa/05-clustering" id="escalar-cancer" />
 

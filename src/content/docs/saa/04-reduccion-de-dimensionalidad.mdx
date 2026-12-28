@@ -1,0 +1,593 @@
+---
+title: 4. Reducción de dimensionalidad
+description: Quedarse con menos columnas sin perder lo importante. Elegir variables (por correlación, con wrapper y con Lasso) o crear otras nuevas (PCA y LDA), y cuándo usar cada técnica.
+tema: saa/04-reduccion-de-dimensionalidad
+sidebar:
+  order: 4
+conceptos:
+  - { id: por-qué-reducir-dimensiones, nombre: Por qué reducir dimensiones }
+  - { id: filtrado-por-correlación, nombre: Filtrado por correlación }
+  - { id: métodos-wrapper, nombre: Métodos wrapper }
+  - { id: métodos-embebidos, nombre: Métodos embebidos }
+  - { id: pca, nombre: PCA }
+  - { id: lda, nombre: LDA }
+  - { id: pca-frente-a-lda, nombre: PCA frente a LDA }
+fuentes:
+  - '4. Reducción de dimensionalidad.ipynb'
+  - 'Ejercicio1_Reducción_dimensionaliad.ipynb'
+  - 'Ejercicio Clustering - Cancer dataset.ipynb'
+---
+
+import ConceptList from '../../../components/ConceptList.astro';
+import QuizBlock from '../../../components/QuizBlock.astro';
+import ExerciseBlock from '../../../components/ExerciseBlock.astro';
+import PythonCell from '../../../components/PythonCell';
+import PCAViz from '../../../components/viz/PCAViz';
+import Fuentes from '../../../components/Fuentes.astro';
+import { Aside } from '@astrojs/starlight/components';
+
+Un vino se puede describir con 13 análisis químicos; un paciente, con 10 medidas; una imagen pequeña, con 64 píxeles. Cada una de esas medidas es una **dimensión**: una columna de la tabla y un eje del espacio en el que vive cada fila. En este tema veremos que tener muchas columnas no siempre es una ventaja, y las dos grandes formas de quedarse con menos: **elegir** algunas de las que ya hay o **crear** unas pocas columnas nuevas que resuman a todas.
+
+Usaremos dos datasets que vienen con scikit-learn: el de **diabetes** (442 pacientes, 10 medidas y un número que dice cuánto ha avanzado la enfermedad al cabo de un año; lo conociste en el [tema 2](/estudio-ia/saa/02-regresion/#regresión-lineal-múltiple)) para elegir variables, y el de **vinos** (178 vinos de tres variedades, 13 análisis químicos cada uno) para crear variables nuevas.
+
+<ConceptList />
+
+## Por qué reducir dimensiones
+
+Parece que cuanta más información le demos a un modelo, mejor. Pero cada columna nueva tiene un precio, y si no aporta nada, el modelo paga el precio sin recibir nada a cambio.
+
+**1. Sobreajuste.** Con muchas columnas, el modelo tiene muchas formas de ajustarse a los datos de entrenamiento, también a sus casualidades. Haz la prueba: a las 10 medidas reales de los pacientes les añadimos columnas de **ruido puro**, números al azar que no tienen nada que ver con la diabetes.
+
+<PythonCell client:visible codigo={`import numpy as np
+from sklearn.datasets import load_diabetes
+from sklearn.linear_model import LinearRegression
+from sklearn.model_selection import train_test_split
+
+X, y = load_diabetes(return_X_y=True)          # 442 pacientes, 10 columnas
+rng = np.random.default_rng(0)
+ruido = rng.normal(size=(len(X), 300))         # 300 columnas de números al azar
+
+print("columnas   R² entrenamiento   R² test")
+for k in [0, 50, 100, 200, 300]:
+    Xk = np.hstack([X, ruido[:, :k]])          # las 10 reales + k de ruido
+    X_tr, X_te, y_tr, y_te = train_test_split(Xk, y, test_size=0.25, random_state=1)
+    modelo = LinearRegression().fit(X_tr, y_tr)
+    print(f"{Xk.shape[1]:7d} {modelo.score(X_tr, y_tr):15.3f} {modelo.score(X_te, y_te):11.3f}")`} />
+
+Con las 10 columnas reales, el $R^2$ de test es 0,444. Con 300 columnas de ruido añadidas, el de entrenamiento sube a 0,971 (¡el modelo parece casi perfecto!) y el de test se hunde hasta −5,3: predice mucho peor que decir siempre la media. Con 310 columnas y solo 331 pacientes de entrenamiento, el modelo tiene libertad para "explicar" cada paciente con el ruido.
+
+**2. La maldición de la dimensionalidad.** Con cada dimensión que se añade, el espacio crece muchísimo y los datos se quedan desperdigados. Si divides cada eje en 10 tramos, en 1 dimensión hay 10 casillas; en 2, 100; en 10, diez mil millones. Para tener aunque sea un dato por casilla harían falta cantidades imposibles de datos. Además, **las distancias dejan de distinguir**: en muchas dimensiones, el punto más cercano y el más lejano están casi a la misma distancia.
+
+<PythonCell client:visible codigo={`import numpy as np
+
+rng = np.random.default_rng(0)
+for d in [2, 10, 100, 1000]:
+    puntos = rng.random((500, d))     # 500 puntos al azar en un cubo de d dimensiones
+    q = rng.random(d)                 # un punto de referencia
+    dist = np.sqrt(((puntos - q) ** 2).sum(axis=1))
+    print(f"d = {d:4d}   más cercano {dist.min():6.2f}   más lejano {dist.max():6.2f}   cociente {dist.max() / dist.min():6.2f}")`} />
+
+En 2 dimensiones, el punto más lejano está 42 veces más lejos que el más cercano; en 1000 dimensiones, solo 1,11 veces. Para los algoritmos basados en distancias (KNN, K-means…) es un problema serio: si todos los puntos están más o menos igual de lejos, "el vecino más cercano" deja de significar algo (lo viste en los [límites de K-means](/estudio-ia/saa/05-clustering/#los-límites-de-k-means)).
+
+**3. Coste.** Más columnas son más memoria y entrenamientos más lentos. Y en la vida real, cada columna es algo que hay que medir, guardar y mantener: si un análisis de sangre no aporta nada, mejor no pedirlo.
+
+**4. Interpretación y visualización.** Un modelo con 5 variables se entiende y se explica; uno con 300, no. Y solo podemos dibujar 2 o 3 dimensiones: para ver unos datos de 13 columnas hay que resumirlos antes en 2.
+
+### Dos caminos: seleccionar o extraer
+
+| | Selección de variables | Extracción de variables |
+|---|---|---|
+| Qué hace | Se queda con **algunas columnas originales** y tira las demás | Crea **columnas nuevas** que combinan las originales |
+| ¿Se conserva el significado? | Sí: `bmi` sigue siendo el índice de masa corporal | No del todo: "componente 1" es una mezcla de todas |
+| ¿Hay que seguir midiendo todo? | No: solo las columnas elegidas | Sí: cada columna nueva se calcula a partir de todas |
+| Técnicas de este tema | Filtrado por correlación, métodos wrapper, métodos embebidos (Lasso) | PCA, LDA (y t-SNE, solo para dibujar) |
+
+### Errores típicos
+
+- **Creer que más columnas siempre ayudan.** Las columnas que no aportan nada pueden empeorar el modelo con datos nuevos, aunque mejoren su resultado en el entrenamiento.
+- **Creer que reducir siempre mejora el modelo.** Si tiras información útil, el modelo empeora. Reducir es un compromiso: se gana simplicidad y robustez a cambio de perder algo de información.
+- **Elegir las variables mirando todos los datos y separar después.** La selección también "aprende" de los datos: se hace solo con el entrenamiento, como el escalado ([tema 3](/estudio-ia/saa/03-preparacion-de-datos/#separar-entrenamiento-y-test)).
+
+## Filtrado por correlación
+
+Los **métodos de filtrado** son la forma más rápida de seleccionar variables: miran cada columna **por separado**, le ponen una nota con un cálculo estadístico sencillo y se quedan con las de mejor nota. No entrenan ningún modelo.
+
+El cálculo más usado es la **correlación de Pearson**, que mide si dos variables se mueven juntas **en línea recta**:
+
+$$
+r = \frac{\sum_i (x_i - \bar x)(y_i - \bar y)}{\sqrt{\sum_i (x_i - \bar x)^2}\,\sqrt{\sum_i (y_i - \bar y)^2}}
+$$
+
+Siempre está entre $-1$ y $1$. Cerca de $1$: cuando una sube, la otra también, casi en línea recta. Cerca de $-1$: cuando una sube, la otra baja. Cerca de $0$: no hay relación **lineal**. El signo dice la dirección; la fuerza está en el valor absoluto: $r = -0{,}6$ indica una relación más fuerte que $r = 0{,}4$.
+
+Hay otros filtros: la **correlación de Spearman** (la de Pearson calculada sobre las posiciones de los datos ordenados, que detecta cualquier relación que siempre sube o siempre baja, aunque no sea una recta), la prueba **χ²** y el **ANOVA** (para variables categóricas o para un objetivo categórico), o el **VIF** (que mide cuánto se puede predecir una variable a partir de las demás). Aquí nos quedamos con la correlación.
+
+### Cómo se usa
+
+1. **Correlación con el objetivo.** Se calcula la correlación de cada variable con `y` y se descartan las que tienen $|r|$ pequeño, por debajo de un umbral (en los apuntes, 0,5; el umbral es una decisión tuya, no una regla).
+2. **Correlación entre variables.** Si dos variables elegidas están muy correlacionadas entre sí (**multicolinealidad**), dicen casi lo mismo. Ya viste en el [tema 2](/estudio-ia/saa/02-regresion/#regresión-lineal-múltiple) que confunden los coeficientes de una regresión. Se suele quitar una de las dos: **la que menos se correlaciona con el objetivo**.
+
+Con los pacientes de diabetes:
+
+<PythonCell client:visible codigo={`import numpy as np
+import pandas as pd                          # as_frame=True devuelve DataFrames de pandas
+import matplotlib.pyplot as plt
+from sklearn.datasets import load_diabetes
+
+df = load_diabetes(as_frame=True).frame      # 10 variables + la columna "target"
+corr = df.corr()                             # Pearson; para Spearman: df.corr(method="spearman")
+
+print("Correlación con el objetivo, de mayor a menor |r|:")
+con_y = corr["target"].drop("target")
+print(con_y.reindex(con_y.abs().sort_values(ascending=False).index).round(3))
+
+fig, eje = plt.subplots(figsize=(7, 6))
+im = eje.imshow(corr, cmap="RdBu_r", vmin=-1, vmax=1)
+eje.set_xticks(range(len(corr)), corr.columns, rotation=90)
+eje.set_yticks(range(len(corr)), corr.columns)
+for i in range(len(corr)):
+    for j in range(len(corr)):
+        r = corr.iloc[i, j]
+        eje.text(j, i, f"{r:.2f}", ha="center", va="center", fontsize=7, color="white" if abs(r) > 0.6 else "black")
+fig.colorbar(im)
+eje.set_title("Mapa de correlaciones (Pearson)")
+plt.show()`} />
+
+Qué hay que ver:
+
+- **Con el objetivo**, las más correlacionadas son `bmi` (0,586), `s5` (0,566), `bp` (0,441) y `s4` (0,430). `s3` tiene $r = -0{,}395$: es negativa, pero es la quinta más fuerte. `sex` (0,043) casi no tiene relación lineal con la progresión.
+- **Entre variables**, la casilla más roja fuera de la diagonal es `s1`–`s2` (0,90): dos medidas del colesterol. Si hubiera que quedarse con una, sería `s1`, que se correlaciona algo más con el objetivo (0,212 frente a 0,174). La más azul es `s3`–`s4` (−0,74): una correlación negativa fuerte también es redundancia.
+- La diagonal vale siempre 1: cada variable con ella misma.
+
+### Límites
+
+- **Solo ve relaciones lineales.** Si $y = x^2$ con $x$ entre $-3$ y $3$, $y$ depende **por completo** de $x$, y sin embargo $r = 0$: la parte de la izquierda baja y la de la derecha sube, y se compensan. Una correlación cercana a 0 no significa "sin relación".
+- **Mira las variables de una en una.** No ve variables que solo sirven **juntas**. Y al revés: dos variables redundantes pueden sacar las dos buena nota, y el filtro se quedaría con ambas.
+- **El umbral es arbitrario.** ¿0,5? ¿0,3? Ninguna fórmula lo decide. Lo honesto es comprobar con un modelo si el resultado mejora.
+- **Correlación no es causalidad.** Que `bmi` se correlacione con la progresión no demuestra que el IMC la cause.
+
+### Errores típicos
+
+- **Olvidar el valor absoluto** y descartar una variable con $r = -0{,}6$ por ser "negativa". Es tan informativa como una con $+0{,}6$.
+- **Dejar la columna objetivo dentro de la tabla** al buscar la variable más correlacionada: la más correlacionada con `target` siempre es… `target` ($r = 1$).
+- **Calcular las correlaciones con todos los datos**, incluido el test, para elegir variables. Es fuga de datos.
+
+<ExerciseBlock tema="saa/04-reduccion-de-dimensionalidad" id="correlacion-diabetes" />
+
+## Métodos wrapper
+
+El filtro decide sin preguntarle nada al modelo. Un **método wrapper** (*envoltorio*) hace lo contrario: **envuelve un modelo** y prueba con él distintos grupos de variables, y se queda con el grupo con el que el modelo funciona mejor.
+
+Probar **todos** los grupos posibles es imposible en cuanto hay unas cuantas columnas: con $p$ variables hay $2^p - 1$ grupos no vacíos. Con 10 son 1023; con 30, más de mil millones. Por eso se usan estrategias que van paso a paso:
+
+- **Hacia delante** (*forward selection*): se empieza sin variables y en cada paso se añade la que más mejora el modelo.
+- **Hacia atrás** (*backward elimination*): se empieza con todas y en cada paso se quita la que menos aporta.
+
+En scikit-learn, las dos están en `SequentialFeatureSelector` (con `direction="forward"` o `"backward"`), que mide la mejora de cada paso con validación cruzada.
+
+### Eliminación hacia atrás con p-valores
+
+Una forma clásica de decidir "la que menos aporta" en una regresión lineal es el **p-valor** de cada coeficiente.
+
+La idea del p-valor: supón que una variable **no influyera nada** en el objetivo (que su coeficiente verdadero fuera 0). Aun así, por puro azar, la regresión le daría un coeficiente algo distinto de 0. El p-valor responde a esta pregunta: **si la variable no influyera nada, ¿con qué frecuencia saldría por azar un coeficiente tan alejado de 0 como el que hemos obtenido, o más?**
+
+- **p-valor pequeño** (por ejemplo 0,001): sería muy raro obtener por casualidad ese coeficiente. Hay indicios de que la variable aporta algo.
+- **p-valor grande** (por ejemplo 0,6): un coeficiente así sale a menudo por puro azar. Los datos no permiten distinguir esa variable de una inútil.
+
+El corte habitual es **0,05**. El algoritmo:
+
+1. Ajustar la regresión con todas las variables.
+2. Mirar el p-valor más alto. Si es mayor que 0,05, quitar esa variable y volver al paso 1.
+3. Parar cuando todos los p-valores sean menores que 0,05.
+
+`LinearRegression` de scikit-learn no calcula p-valores. Para eso se usa la librería **statsmodels**, con su regresión `OLS` (*mínimos cuadrados ordinarios*, el mismo ajuste). Hay que añadirle a mano la columna del término independiente con `sm.add_constant`.
+
+<PythonCell client:visible codigo={`import statsmodels.api as sm
+from sklearn.datasets import load_diabetes
+
+datos = load_diabetes(as_frame=True)
+X, y = datos.data, datos.target
+
+columnas = list(X.columns)
+while columnas:
+    modelo = sm.OLS(y, sm.add_constant(X[columnas])).fit()
+    p = modelo.pvalues.drop("const")           # un p-valor por variable
+    peor = p.idxmax()
+    if p[peor] > 0.05:
+        print(f"Quito {peor:4s} (p = {p[peor]:.3f})")
+        columnas.remove(peor)
+    else:
+        print(f"Paro: el p-valor más alto es el de {peor} ({p[peor]:.4f})")
+        break
+
+print("Variables que se quedan:", columnas)
+print(modelo.pvalues.drop("const").round(4))`} />
+
+Se van `age` (p = 0,867), `s3`, `s6` y `s4`, y quedan seis: `sex`, `bmi`, `bp`, `s1`, `s2` y `s5`. Fíjate en un detalle: en el modelo completo, `s2` tenía un p-valor de 0,160 y `s1` de 0,058, y habrían parecido prescindibles. Al final los dos se quedan con p-valores por debajo de 0,001. **Los p-valores cambian cuando quitas otras variables**, sobre todo si están correlacionadas entre sí. Por eso se quita **una sola variable** en cada paso y se vuelve a ajustar.
+
+<Aside type="caution" title="Lo que el p-valor no es">
+En los apuntes, el p-valor se describe como la probabilidad de que los datos se deban al azar, y se dice que cuanto mayor es, menos influye la variable. Las dos ideas son imprecisas. El p-valor se calcula **suponiendo** que el coeficiente verdadero es 0, así que no puede ser la probabilidad de que lo sea. Y un p-valor alto no demuestra que la variable no influya: solo que estos datos no bastan para asegurarlo (por ejemplo, porque otra variable muy correlacionada ya dice lo mismo, como `s1` y `s2`). Además, el corte de 0,05 es una convención, no una frontera natural.
+</Aside>
+
+### RFE: eliminación recursiva de variables
+
+**RFE** (*Recursive Feature Elimination*) también va hacia atrás, pero en vez de p-valores usa **la importancia que el propio modelo da a cada variable**: el valor absoluto de los coeficientes en un modelo lineal (`coef_`) o la importancia de cada variable en un árbol (`feature_importances_`). En cada vuelta entrena el modelo, quita la variable menos importante y vuelve a entrenar, hasta quedarse con las que le pidas.
+
+```python
+from sklearn.feature_selection import RFE
+from sklearn.linear_model import LinearRegression
+
+rfe = RFE(LinearRegression(), n_features_to_select=4).fit(X, y)
+rfe.support_    # True en las columnas elegidas
+rfe.ranking_    # 1 = elegida; 2 = la última que se quitó; 3 = la penúltima…
+X_reducido = rfe.transform(X)
+```
+
+Dos detalles importantes:
+
+- **Con un modelo lineal, hay que escalar antes.** El tamaño de un coeficiente depende de las unidades de su variable ([tema 2](/estudio-ia/saa/02-regresion/#regresión-lineal-múltiple)): sin escalar, RFE quitaría las variables medidas en números grandes, no las menos útiles. (El dataset de diabetes, cargado como `load_diabetes()`, ya viene escalado: todas sus columnas tienen la misma dispersión. Con `scaled=False` llega en sus unidades originales.)
+- **Si no dices cuántas quieres** (`n_features_to_select`), se queda con la mitad.
+
+### RFECV: que la validación cruzada elija cuántas
+
+¿Cuatro variables? ¿Seis? **RFECV** prueba todos los tamaños y elige el que da mejor resultado en **validación cruzada**: divide el entrenamiento en varios trozos (5, por defecto), entrena con todos menos uno y evalúa con el que queda fuera, y lo repite hasta que cada trozo ha sido el de evaluación una vez. El resultado es la media de esas evaluaciones. La verás a fondo en el tema 6, *Aprendizaje supervisado*.
+
+<PythonCell client:visible codigo={`import pandas as pd
+import matplotlib.pyplot as plt
+from sklearn.datasets import load_diabetes
+from sklearn.feature_selection import RFE, RFECV
+from sklearn.linear_model import LinearRegression
+
+datos = load_diabetes(as_frame=True)          # ya escalado: todas las columnas en la misma escala
+X, y = datos.data, datos.target
+
+rfe = RFE(LinearRegression(), n_features_to_select=4).fit(X, y)
+print("RFE con 4 variables:", list(X.columns[rfe.support_]))
+
+cv = RFECV(LinearRegression(), cv=5).fit(X, y)  # R² medio en 5 particiones para cada número de variables
+r2 = cv.cv_results_["mean_test_score"]
+print("RFECV elige", cv.n_features_, "variables:", list(X.columns[cv.support_]))
+print(f"R² medio con {cv.n_features_}: {r2[cv.n_features_ - 1]:.3f}   con las 10: {r2[-1]:.3f}")
+
+plt.plot(range(1, len(r2) + 1), r2, "o-")
+plt.xlabel("número de variables"); plt.ylabel("R² medio (validación cruzada)")
+plt.title("RFECV: ¿cuántas variables?")
+plt.show()`} />
+
+RFE con 4 variables elige `bmi`, `s1`, `s2` y `s5`. El filtro por correlación habría elegido `bmi`, `s5`, `bp` y `s4`, y nunca habría cogido `s1` ni `s2`, que por separado apenas se correlacionan con el objetivo (0,21 y 0,17). Pero **juntas** sí aportan: son dos medidas del colesterol muy parecidas, y su diferencia (que es lo que el modelo aprovecha, con un coeficiente negativo para una y positivo para la otra) dice algo que ninguna dice sola. Es justo lo que un filtro, que mira de una en una, no puede ver.
+
+RFECV se queda con 6 variables, las mismas que la eliminación por p-valores. Mira la curva: a partir de 5 o 6 variables está casi plana (0,491 con 6 frente a 0,482 con las 10). Quitar variables no mejora mucho las predicciones, pero da un modelo más sencillo que predice igual de bien.
+
+### El precio de los wrapper
+
+- **Son caros.** Entrenan el modelo muchísimas veces. RFECV con 10 variables y 5 particiones ya hace más de 50 entrenamientos; con miles de columnas o un modelo lento, se vuelve impracticable.
+- **Pueden sobreajustar la selección.** Al probar tantas combinaciones, alguna puede ganar por casualidad, sobre todo con pocos datos. La selección tiene que hacerse solo con el entrenamiento, y para evaluarla bien hay que meterla en un *pipeline* y repetirla en cada partición de la validación cruzada.
+- **El resultado depende del modelo** que envuelven: las variables buenas para una regresión lineal no tienen por qué ser las buenas para un árbol.
+
+### Errores típicos
+
+- **RFE con un modelo lineal sin escalar.** Elimina por unidades, no por utilidad.
+- **Quitar de golpe todas las variables con p > 0,05.** Los p-valores cambian al quitar una; hay que ir de una en una.
+- **Leer `ranking_` al revés.** El 1 es lo mejor (elegida); los números altos son las que se quitaron primero.
+- **Olvidar `sm.add_constant`** en statsmodels: sin esa columna, la regresión se ajusta sin término independiente, obligada a pasar por el origen.
+
+<ExerciseBlock tema="saa/04-reduccion-de-dimensionalidad" id="rfe-diabetes" />
+
+## Métodos embebidos
+
+En los **métodos embebidos**, la selección ocurre **mientras el modelo se entrena**, sin tener que entrenarlo una y otra vez. Los más conocidos son dos regresiones lineales con **regularización**: a la función de coste de siempre (el error del modelo) se le suma una **penalización** por tener coeficientes grandes.
+
+$$
+\textbf{Lasso:}\quad \text{error} + \alpha \sum_{j} |w_j|
+\qquad\qquad
+\textbf{Ridge:}\quad \text{error} + \alpha \sum_{j} w_j^2
+$$
+
+El modelo ya no busca solo equivocarse poco: busca equivocarse poco **con coeficientes pequeños**. Para que una variable tenga un coeficiente grande, tiene que "ganárselo" reduciendo bastante el error. $\alpha$ decide cuánto pesa la penalización: con $\alpha = 0$ es la regresión lineal de siempre, y cuanto mayor es $\alpha$, más se encogen los coeficientes. El término independiente no se penaliza.
+
+### Lasso anula, Ridge solo encoge
+
+La diferencia entre las dos es crucial:
+
+- **Lasso** (penalización L1, el valor absoluto) pone muchos coeficientes **exactamente a 0**. Una variable con coeficiente 0 es una variable que el modelo no usa: **Lasso selecciona variables**.
+- **Ridge** (penalización L2, el cuadrado) encoge todos los coeficientes, pero **no los lleva nunca a 0 exacto**. No selecciona nada.
+
+¿Por qué? Piensa en cuánto "empuja" cada penalización hacia el 0. En Lasso, el empujón es **siempre igual de fuerte** ($\alpha$), por pequeño que sea ya el coeficiente: si la variable no reduce el error al menos eso, el coeficiente llega hasta 0 y se queda ahí. En Ridge, el empujón es **proporcional al coeficiente** ($2\alpha w_j$): cuando el coeficiente se hace pequeño, el empujón también, y nunca termina de llegar a 0.
+
+<PythonCell client:visible codigo={`import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+from sklearn.datasets import load_diabetes
+from sklearn.preprocessing import StandardScaler
+from sklearn.linear_model import Lasso, Ridge, LinearRegression
+
+datos = load_diabetes(as_frame=True, scaled=False)    # unidades originales
+X, y = datos.data, datos.target
+X_std = StandardScaler().fit_transform(X)             # escalar SIEMPRE antes de Lasso o Ridge
+
+coefs = pd.DataFrame({
+    "lineal": LinearRegression().fit(X_std, y).coef_,
+    "Lasso α=5": Lasso(alpha=5).fit(X_std, y).coef_,
+    "Ridge α=5": Ridge(alpha=5).fit(X_std, y).coef_,
+}, index=X.columns)
+print(coefs.round(2))
+
+alfas_l = np.logspace(-1, 2, 40)                      # Lasso: α de 0,1 a 100
+alfas_r = np.logspace(-1, 4, 40)                      # Ridge: α de 0,1 a 10 000
+lasso = np.array([Lasso(alpha=a).fit(X_std, y).coef_ for a in alfas_l])
+ridge = np.array([Ridge(alpha=a).fit(X_std, y).coef_ for a in alfas_r])
+for a in [0.1, 1, 5, 20]:
+    print(f"α = {a:5}: Lasso anula {(Lasso(alpha=a).fit(X_std, y).coef_ == 0).sum()} coeficientes;",
+          f"Ridge, {(Ridge(alpha=a).fit(X_std, y).coef_ == 0).sum()}")
+
+fig, (a, b) = plt.subplots(1, 2, figsize=(11, 4), sharey=True)
+a.plot(alfas_l, lasso); a.set_xscale("log"); a.set_title("Lasso: los coeficientes llegan a 0")
+b.plot(alfas_r, ridge); b.set_xscale("log"); b.set_title("Ridge: se encogen, pero no llegan a 0")
+a.set_xlabel("α"); b.set_xlabel("α"); a.set_ylabel("coeficiente")
+b.legend(X.columns, fontsize=7, ncol=2)
+plt.show()`} />
+
+En la tabla, con $\alpha = 5$, Lasso deja a 0 cinco coeficientes (`age`, `s1`, `s2`, `s4` y `s6`) y se queda con cinco variables. Ridge no anula ninguno: el de `s1`, por ejemplo, baja de −37,68 a −17,00, pero sigue ahí. En las gráficas se ve el recorrido completo: al subir $\alpha$, las líneas de Lasso van tocando el 0 una tras otra y se quedan en él; a partir de $\alpha \approx 50$ no queda ninguna. Las de Ridge se van acercando al 0 a medida que $\alpha$ crece (fíjate en que su eje llega hasta 10 000), pero ninguna se queda en él. Alguna lo cruza de camino, como `s2`, que pasa de positivo a negativo, pero eso no la elimina del modelo.
+
+### Escalar antes, siempre
+
+La penalización trata igual a todos los coeficientes, y el tamaño de un coeficiente depende de las unidades. `s5` va de 3,3 a 6,1, así que necesita un coeficiente grande para influir; el IMC va de 18 a 42 y le basta uno pequeño. Sin escalar, la penalización castiga a `s5` por sus unidades. Con los datos sin escalar, `Lasso(alpha=5)` anula `sex`, `s4` y **`s5`**, que es una de las dos variables más importantes. Con `StandardScaler` antes, todas compiten en igualdad.
+
+### Elegir α y quedarse con las variables
+
+- **`LassoCV` y `RidgeCV`** prueban una lista de valores de $\alpha$ y eligen el mejor con validación cruzada. Ojo: "mejor" significa **el que mejor predice**, no el que más variables quita. En la diabetes, `LassoCV` elige $\alpha \approx 0{,}08$ y solo anula un coeficiente (`s3`).
+- **`SelectFromModel`** convierte un modelo en un selector: se queda con las columnas cuyo coeficiente (o importancia) supera un umbral. Con Lasso, el umbral por defecto es prácticamente 0, así que se queda con las variables que Lasso no ha anulado. Como cualquier transformador, se puede meter en un *pipeline*:
+
+```python
+from sklearn.pipeline import make_pipeline
+from sklearn.feature_selection import SelectFromModel
+
+modelo = make_pipeline(StandardScaler(), SelectFromModel(Lasso(alpha=5)), LinearRegression())
+modelo.fit(X_train, y_train)    # escala, elige variables con Lasso y ajusta la regresión: todo con el entrenamiento
+```
+
+La regularización da para mucho más que elegir variables (es una de las herramientas principales contra el sobreajuste) y la estudiarás a fondo en el tema 6, *Aprendizaje supervisado*.
+
+### Errores típicos
+
+- **Usar Ridge para seleccionar variables.** Ridge nunca deja un coeficiente exactamente a 0. Contar sus coeficientes iguales a 0 da siempre 0.
+- **No escalar antes.** Lasso anula variables por sus unidades, no por su utilidad.
+- **Creer que un coeficiente 0 significa "esta variable no tiene nada que ver".** Si dos variables dicen casi lo mismo (como `s1` y `s2`), Lasso suele quedarse con una y anular la otra, y cuál de las dos es casi cuestión de detalle.
+- **Un $\alpha$ demasiado grande.** Con $\alpha = 50$, Lasso anula los diez coeficientes y el modelo predice siempre la media.
+- **Comparar los $\alpha$ de Lasso y de Ridge.** scikit-learn escribe el error de forma distinta en cada una (Lasso lo divide entre el doble del número de filas), así que $\alpha = 5$ no "aprieta" lo mismo en las dos.
+
+<ExerciseBlock tema="saa/04-reduccion-de-dimensionalidad" id="lasso-ceros" />
+
+## PCA
+
+Hasta aquí hemos **elegido** columnas. Ahora vamos a **crear** columnas nuevas.
+
+Piensa en la sombra de un objeto. Un lápiz visto de lado proyecta una sombra larga, que deja ver su forma; visto desde la punta, su sombra es un punto, y no dice nada. Si tuvieras que describir el lápiz con una sola sombra, elegirías el ángulo en el que **la sombra es más larga**. Eso es lo que hace el **Análisis de Componentes Principales** (PCA, *Principal Component Analysis*): busca las direcciones en las que los datos **más se extienden** (en las que tienen más **varianza**) y los proyecta sobre ellas.
+
+Pruébalo con una nube de puntos en 2D:
+
+<PCAViz client:visible />
+
+Qué probar:
+
+- **Gira la nube** con el ángulo. La flecha azul (PC1) la sigue: PCA no mira los ejes $x$ e $y$, sino hacia dónde se estira la nube. Los porcentajes no cambian al girar, porque la nube es la misma, solo que inclinada.
+- **Cambia el alargamiento.** Con alargamiento 1, la nube es casi redonda y la PC1 solo recoge el 56 % de la varianza: ninguna dirección destaca mucho. Con 3 recoge el 88,2 %, y con 5, el 95,4 %.
+- **Activa la proyección sobre PC1.** Los puntos azules son lo que queda si te quedas con **una sola dimensión**: cada punto pasa a ser un número, su posición a lo largo de la flecha azul. Lo que se pierde son los segmentos finos, el desplazamiento de cada punto en la dirección de la PC2. Cuanto más alargada la nube, más cortos son, y menos se pierde.
+
+### La definición
+
+- La **primera componente principal (PC1)** es la dirección en la que los datos tienen más varianza.
+- La **PC2** es la dirección de más varianza de entre las **perpendiculares** a la PC1. La PC3, perpendicular a las dos anteriores, y así sucesivamente.
+- Hay tantas componentes como variables (si hay al menos tantas filas como columnas). Lo que reduce la dimensión es **quedarse solo con las primeras**.
+
+Cada componente es una **combinación lineal** de las variables originales, una vez centradas (restando su media):
+
+$$
+\text{PC1} = w_1 x_1 + w_2 x_2 + \dots + w_p x_p, \qquad w_1^2 + w_2^2 + \dots + w_p^2 = 1
+$$
+
+Los pesos $w$ de cada componente están en `components_`, y la varianza de los datos en cada dirección, en `explained_variance_`. (Matemáticamente, las componentes son los **vectores propios** de la matriz de covarianzas, y sus varianzas, los **valores propios**.) La **proporción de varianza explicada** de una componente es su varianza dividida entre la varianza total: está en `explained_variance_ratio_`, y entre todas suman 1.
+
+### Primero, estandarizar
+
+`PCA` de scikit-learn **centra** los datos (les resta la media), pero **no los escala**. Y PCA busca la máxima varianza, así que una variable medida en números grandes acapara la primera componente sin merecerlo. En los vinos, la varianza de la prolina es de unas 99 000 unidades², y la del tono, de 0,05. Sin estandarizar, la PC1 "explica" el 99,8 % de la varianza… y es casi exactamente la prolina sola (peso 0,9998). No ha encontrado ninguna estructura: solo ha visto que la prolina se mide en números grandes. Por eso, salvo que todas las variables estén en las mismas unidades, se estandariza antes con `StandardScaler`.
+
+### ¿Cuántas componentes?
+
+Se mira la **varianza explicada acumulada**: cuánta varianza conservan las $k$ primeras componentes juntas. Una regla habitual es quedarse con las necesarias para llegar al **90 %** (o al 95 %), pero es una convención: si solo quieres dibujar los datos, te quedarás con 2 aunque conserven bastante menos.
+
+Si a `n_components` le das un **número decimal entre 0 y 1**, scikit-learn elige él solo el mínimo número de componentes que supera esa proporción: `PCA(n_components=0.9)`. Con un entero, se queda exactamente con ese número.
+
+<PythonCell client:visible codigo={`import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+from sklearn.datasets import load_wine
+from sklearn.preprocessing import StandardScaler
+from sklearn.decomposition import PCA
+
+vinos = load_wine(as_frame=True)
+X, y = vinos.data, vinos.target                     # 178 vinos, 13 análisis, 3 variedades
+
+sin_escalar = PCA().fit(X)
+print(f"Sin estandarizar, la PC1 explica el {sin_escalar.explained_variance_ratio_[0]:.1%}")
+
+X_std = StandardScaler().fit_transform(X)
+pca = PCA().fit(X_std)                              # todas las componentes (13)
+acumulada = np.cumsum(pca.explained_variance_ratio_)
+print("Varianza acumulada:", acumulada.round(3))
+print("Con n_components=0.9 se queda con", PCA(n_components=0.9).fit(X_std).n_components_, "componentes")
+
+pca2 = PCA(n_components=2)
+Z = pca2.fit_transform(X_std)                       # cada vino pasa a ser 2 números
+print(f"Las 2 primeras conservan el {pca2.explained_variance_ratio_.sum():.1%}")
+print(pd.DataFrame(pca2.components_.T, index=X.columns, columns=["PC1", "PC2"]).round(2))
+
+fig, (a, b) = plt.subplots(1, 2, figsize=(11, 4))
+a.bar(range(1, 14), pca.explained_variance_ratio_, label="cada componente")
+a.step(range(1, 14), acumulada, where="mid", color="C1", label="acumulada")
+a.axhline(0.9, color="gray", linestyle="--"); a.set_xlabel("componente"); a.legend()
+a.set_title("Varianza explicada")
+dibujo = b.scatter(Z[:, 0], Z[:, 1], c=y, cmap="viridis", s=15)
+b.legend(*dibujo.legend_elements(), title="variedad")
+b.set_xlabel("PC1"); b.set_ylabel("PC2"); b.set_title("Los 178 vinos en 2 dimensiones")
+plt.show()`} />
+
+Con los vinos estandarizados, la PC1 explica el 36,2 % y la PC2 el 19,2 %: las dos juntas, el 55,4 %. Para llegar al 90 % hacen falta 8 de las 13. Y aun así, en el dibujo de solo 2 componentes las tres variedades aparecen bastante separadas. Ojo: PCA **no ha usado la variedad** para nada (el color se ha puesto después). Ha encontrado esa estructura solo mirando la varianza.
+
+### Qué significa cada componente
+
+La tabla de `components_` dice cuánto **pesa** cada variable en cada componente. En la PC1 de los vinos, los pesos más grandes son los de `flavanoids` (0,42), `total_phenols` (0,39) y `od280/od315…` (0,38), y los más negativos, los de `nonflavanoid_phenols` (−0,30), `malic_acid` (−0,25) y `alcalinity_of_ash` (−0,24): la PC1 mide, sobre todo, **los fenoles del vino**. En la PC2 mandan `color_intensity` (0,53), `alcohol` (0,48) y `proline` (0,36). Un peso cercano a 0 significa que esa variable apenas influye en esa componente.
+
+El **signo** de una componente entera es arbitrario: si cambias todos los signos de la PC1 (y, por tanto, el de la coordenada de cada vino), describe la misma dirección. Por eso, en otra versión de la librería, la PC1 podría salir con todos los signos al revés.
+
+### PCA no es selección de variables
+
+Que la PC1 "pese" mucho los fenoles no quiere decir que PCA se haya quedado con los fenoles. **Cada componente mezcla las 13 variables**: para calcular las 2 componentes de un vino nuevo necesitas sus 13 análisis. PCA reduce las columnas con las que trabaja el modelo, no lo que hay que medir. Y las componentes pierden el significado directo: "PC1 = 1,3" no se lee como "alcohol = 13 %".
+
+### Volver atrás: `inverse_transform`
+
+Con `inverse_transform` se puede volver de las componentes al espacio original. Si te quedaste con todas, recuperas los datos exactos. Si te quedaste con menos, obtienes una **aproximación**: los datos proyectados, como los puntos azules del visualizador. Lo que se pierde es justo la varianza descartada: con 2 componentes de los vinos, la reconstrucción pierde el 44,6 % de la varianza (el 100 % menos el 55,4 % conservado).
+
+### Errores típicos
+
+- **No estandarizar.** La variable con números más grandes se queda con la PC1.
+- **Ajustar PCA con todos los datos**, incluido el test. PCA aprende (medias y direcciones), así que es como el escalador: `fit` con el entrenamiento y `transform` con el test, mejor dentro de un *pipeline*.
+- **Creer que PCA elige variables.** Crea variables nuevas que dependen de todas.
+- **Creer que la dirección de más varianza es la que mejor separa las clases.** PCA no mira `y`. A menudo coinciden más o menos (como en los vinos), pero no tiene por qué: la diferencia entre dos clases puede estar en una dirección de poca varianza. Para eso está LDA.
+- **Usarlo con variables categóricas** codificadas como números. PCA trabaja con varianzas y distancias, que solo tienen sentido con variables numéricas.
+
+<ExerciseBlock tema="saa/04-reduccion-de-dimensionalidad" id="pca-varianza" />
+
+## LDA
+
+Imagina dos clases de puntos con forma de nubes alargadas y paralelas, una al lado de la otra. La dirección de **más varianza** es la de lo largo de las nubes. Si proyectas sobre ella, las dos clases quedan **una encima de otra**. PCA haría exactamente eso, porque no sabe que hay clases. La dirección útil es la perpendicular: ahí las nubes son estrechas y quedan separadas.
+
+El **Análisis Discriminante Lineal** (LDA, *Linear Discriminant Analysis*) busca esa dirección. Es **supervisado**: necesita conocer la clase de cada fila (`fit(X, y)`). Busca las direcciones en las que, al proyectar:
+
+- **las medias de las clases quedan lo más lejos posible** entre sí,
+- y **cada clase queda lo más apretada posible**.
+
+Con dos clases, LDA busca la dirección que hace máximo este cociente (el **criterio de Fisher**):
+
+$$
+J = \frac{(\bar z_1 - \bar z_2)^2}{s_1^2 + s_2^2}
+$$
+
+donde $\bar z_1, \bar z_2$ son las medias de cada clase una vez proyectadas y $s_1^2, s_2^2$, sus varianzas. Arriba, la separación entre las clases; abajo, lo que se dispersa cada una. Con más clases la idea es la misma: alejar cada media de clase del centro común sin que las clases se ensanchen.
+
+### Como mucho, clases − 1 componentes
+
+LDA da **como mucho $C - 1$ componentes**, donde $C$ es el número de clases (y nunca más que columnas). La razón: lo único que LDA aprovecha son las posiciones de las medias de las clases, y $C$ puntos siempre caben en un espacio de $C - 1$ dimensiones. Dos puntos determinan una recta (1 dimensión); tres, un plano (2 dimensiones).
+
+- Con los vinos (3 variedades), como mucho **2 componentes**, aunque haya 13 columnas. Pedir `n_components=3` da un error.
+- Con un problema de **dos clases** (spam o no spam), LDA solo da **1 componente**: una sola recta.
+
+### También clasifica
+
+`LinearDiscriminantAnalysis` es, además, un **clasificador**: tiene `predict` y `score`. Supone que los datos de cada clase forman una nube con forma de campana y que todas las clases tienen la misma forma (la misma covarianza). Con eso, las fronteras entre clases son rectas (hiperplanos). Puedes usarlo de dos formas: para reducir dimensiones y pasarle el resultado a otro modelo, o directamente como modelo.
+
+<PythonCell client:visible codigo={`import matplotlib.pyplot as plt
+from sklearn.datasets import load_wine
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler
+from sklearn.decomposition import PCA
+from sklearn.discriminant_analysis import LinearDiscriminantAnalysis
+from sklearn.linear_model import LogisticRegression
+
+X, y = load_wine(return_X_y=True)
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, random_state=1, stratify=y)
+esc = StandardScaler().fit(X_train)
+X_train_std, X_test_std = esc.transform(X_train), esc.transform(X_test)
+
+pca = PCA(n_components=2).fit(X_train_std)                          # no mira y_train
+lda = LinearDiscriminantAnalysis(n_components=2).fit(X_train_std, y_train)   # sí la mira
+print("Parte de la separación entre clases de cada componente LDA:", lda.explained_variance_ratio_.round(3))
+
+for nombre, red in [("PCA", pca), ("LDA", lda)]:
+    lr = LogisticRegression().fit(red.transform(X_train_std), y_train)
+    print(f"Regresión logística sobre 2 componentes {nombre}: exactitud en test = {lr.score(red.transform(X_test_std), y_test):.3f}")
+print(f"LDA usado directamente como clasificador: exactitud en test = {lda.score(X_test_std, y_test):.3f}")
+
+fig, ejes = plt.subplots(1, 2, figsize=(11, 4))
+for eje, nombre, red in [(ejes[0], "PCA", pca), (ejes[1], "LDA", lda)]:
+    Z = red.transform(X_train_std)
+    eje.scatter(Z[:, 0], Z[:, 1], c=y_train, cmap="viridis", s=15)
+    eje.set_xlabel(nombre + "1"); eje.set_ylabel(nombre + "2"); eje.set_title(nombre + " (entrenamiento)")
+plt.show()`} />
+
+En el dibujo de LDA, las tres variedades forman tres grupos compactos y bien separados; en el de PCA también se distinguen, pero con más mezcla en las fronteras. Esta vez, las cifras de test van al revés que el dibujo: la regresión logística acierta el 96,3 % con las 2 componentes de LDA y el 98,1 % con las de PCA. Con solo 54 vinos de test, eso es un vino de diferencia, y depende de qué vinos caigan en el test: no saques conclusiones de una sola división. Usado directamente como clasificador, LDA acierta el 98,1 %.
+
+`explained_variance_ratio_` existe también en LDA, pero no mide lo mismo que en PCA: dice qué parte de la **separación entre clases** recoge cada componente (aquí, un 68 % y un 32 %), no qué parte de la varianza total.
+
+### Límites
+
+- **Necesita etiquetas.** Sin `y` no se puede usar: para datos sin etiquetar, PCA.
+- **Es lineal.** Si las clases solo se separan con fronteras curvas, LDA no lo conseguirá. En los apuntes se dice que los datos tienen que ser linealmente separables para clasificar con LDA; es más exacto decir que, si no lo son, LDA clasificará con fronteras rectas y cometerá errores.
+- **Con muchas columnas y pocas filas, sobreajusta**: tiene que estimar la forma de las nubes (una covarianza de $p \times p$) con pocos datos.
+- **La escala no le afecta.** A diferencia de PCA, LDA da los mismos resultados con los datos estandarizados o sin estandarizar (estandarizar no le hace daño).
+
+### Errores típicos
+
+- **Pedir más de $C - 1$ componentes.** Con 3 clases, `n_components=3` da error.
+- **Ajustar LDA con el test** (`fit_transform` en vez de `transform`): además de ser fuga de datos, las direcciones del test serían otras y el clasificador entrenado no las entendería.
+- **Confundir este LDA con otro LDA.** En el procesamiento de lenguaje, LDA también es el nombre de un método para encontrar temas en textos (*Latent Dirichlet Allocation*), que no tiene nada que ver.
+
+<ExerciseBlock tema="saa/04-reduccion-de-dimensionalidad" id="lda-vinos" />
+
+## PCA frente a LDA
+
+| | PCA | LDA |
+|---|---|---|
+| ¿Usa la clase `y`? | No: **no supervisado** | Sí: **supervisado** (y categórica) |
+| Qué busca | Las direcciones de **máxima varianza** | Las direcciones que **mejor separan las clases** |
+| Nº máximo de componentes | Tantas como columnas (si hay filas suficientes) | **Clases − 1** |
+| ¿Hay que estandarizar? | Sí, casi siempre | No le afecta (no hace daño) |
+| ¿Clasifica? | No | Sí (`predict`) |
+| Datos nuevos | `transform` | `transform` |
+| Úsalo para… | Comprimir, quitar redundancia, dibujar, preparar datos sin etiquetas | Reducir dimensiones antes de clasificar, o como clasificador sencillo |
+
+La regla rápida: **si no hay etiquetas, PCA**. Si las hay y el objetivo es clasificar, prueba LDA (y compara con PCA o con no reducir: con pocos datos, el ganador cambia de una división a otra, como acabas de ver).
+
+<Aside type="note" title="¿Variables continuas?">
+En los apuntes se lee que PCA y LDA se usan cuando las variables dependientes son continuas. Lo que tiene que ser numérico y continuo son las **variables de entrada** (las columnas de `X`), porque las dos técnicas trabajan con medias, varianzas y covarianzas. La variable objetivo, en LDA, es **categórica** (la clase); PCA ni la usa. Para variables de entrada categóricas existen técnicas parecidas a PCA, como el análisis de correspondencias múltiples (MCA).
+</Aside>
+
+### ¿Y t-SNE?
+
+En el ejercicio de clustering de los apuntes aparece una tercera técnica, **t-SNE** (*t-distributed Stochastic Neighbor Embedding*). No busca direcciones: coloca cada punto en un plano intentando que **los puntos que eran vecinos en el espacio original sigan siendo vecinos**. Como no es lineal, puede "desenrollar" estructuras que PCA aplasta, y suele dar dibujos espectaculares.
+
+<PythonCell client:visible codigo={`import matplotlib.pyplot as plt
+from sklearn.datasets import load_digits
+from sklearn.decomposition import PCA
+from sklearn.manifold import TSNE
+
+X, y = load_digits(return_X_y=True)
+X, y = X[:500], y[:500]                       # 500 dígitos de 8x8 píxeles (64 columnas)
+
+Z_pca = PCA(n_components=2).fit_transform(X)
+Z_tsne = TSNE(n_components=2, perplexity=30, random_state=0).fit_transform(X)   # prueba perplexity=5 o 50
+
+fig, (a, b) = plt.subplots(1, 2, figsize=(11, 4.5))
+for eje, Z, titulo in [(a, Z_pca, "PCA"), (b, Z_tsne, "t-SNE")]:
+    dibujo = eje.scatter(Z[:, 0], Z[:, 1], c=y, cmap="tab10", s=10)
+    eje.set_title(titulo)
+b.legend(*dibujo.legend_elements(), title="dígito", fontsize=7, loc="center left", bbox_to_anchor=(1, 0.5))
+plt.show()`} />
+
+Con PCA, los diez dígitos se solapan bastante; con t-SNE, casi cada uno forma su propia isla. Pero t-SNE tiene trampas que hay que conocer:
+
+- **Es solo para mirar.** Las distancias **entre** grupos y el tamaño de cada grupo en el dibujo no significan nada: dos islas lejanas no tienen por qué ser más distintas que dos cercanas. Los ejes tampoco significan nada.
+- **No tiene `transform`.** Solo `fit_transform`: no se puede ajustar con el entrenamiento y aplicar a datos nuevos, así que no sirve como paso de un *pipeline* para un modelo.
+- **Depende de sus parámetros y del azar.** `perplexity` es, más o menos, cuántos vecinos tiene en cuenta cada punto (por defecto 30; suele moverse entre 5 y 50), y cambiándola cambia el dibujo. Con otra semilla (`random_state`), también.
+- **Es lento** con muchos datos. Es habitual reducir antes con PCA (a unas 50 componentes) y aplicar t-SNE después.
+
+| | PCA | LDA | t-SNE |
+|---|---|---|---|
+| Supervisado | No | Sí | No |
+| Lineal | Sí | Sí | No |
+| `transform` para datos nuevos | Sí | Sí | **No** |
+| Para qué | Reducir y dibujar | Reducir para clasificar | **Solo dibujar** |
+
+<QuizBlock tema="saa/04-reduccion-de-dimensionalidad" />
+
+<Fuentes />
