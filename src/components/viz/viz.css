@@ -1,0 +1,48 @@
+:root {
+  --ei-c0: hsl(168, 70%, 50%); --ei-c1: hsl(32, 95%, 60%); --ei-c2: hsl(265, 75%, 72%); --ei-c3: hsl(350, 80%, 66%);
+  --ei-c4: hsl(200, 85%, 62%); --ei-c5: hsl(55, 85%, 60%); --ei-c6: hsl(120, 50%, 58%); --ei-c7: hsl(310, 60%, 70%);
+}
+:root[data-theme='light'] {
+  --ei-c0: hsl(170, 80%, 30%); --ei-c1: hsl(28, 95%, 45%); --ei-c2: hsl(262, 60%, 52%); --ei-c3: hsl(350, 70%, 48%);
+  --ei-c4: hsl(205, 80%, 42%); --ei-c5: hsl(45, 95%, 38%); --ei-c6: hsl(125, 50%, 35%); --ei-c7: hsl(310, 55%, 45%);
+}
+.ei-viz { margin: 2rem 0; padding: 1.1rem 1.2rem 1.2rem; }
+.ei-viz__cab { display: grid; gap: 0.3rem; }
+.ei-viz__fase { margin: 0; min-height: 2.9em; color: var(--sl-color-gray-2); font-size: 0.95rem; }
+.ei-viz__fase b { color: var(--sl-color-white); }
+.ei-viz__fase[data-fase='fin'] b { color: var(--ei-verde); }
+.ei-viz__svg { display: block; width: 100%; height: auto; margin: 0.6rem 0; touch-action: manipulation; }
+.ei-viz__fondo { fill: var(--ei-surface-2); stroke: var(--ei-border); stroke-width: 0.2; }
+.ei-viz__punto { fill: var(--sl-color-gray-4); opacity: 0.85; transition: fill 0.35s var(--ei-ease); }
+.ei-viz__centroide { transition: transform 0.55s var(--ei-ease); }
+.ei-viz__halo { fill: var(--ei-surface); stroke-width: 0.6; opacity: 0.9; }
+.ei-viz__cruz { stroke-width: 0.85; stroke-linecap: round; }
+.ei-viz__rastro { stroke-width: 0.35; stroke-dasharray: 0.8 0.8; opacity: 0.7; }
+.ei-viz__punto[data-cluster='0'] { fill: var(--ei-c0); }
+.ei-viz__centroide[data-cluster='0'] .ei-viz__halo, .ei-viz__centroide[data-cluster='0'] .ei-viz__cruz, .ei-viz__rastro[data-cluster='0'] { stroke: var(--ei-c0); }
+.ei-viz__punto[data-cluster='1'] { fill: var(--ei-c1); }
+.ei-viz__centroide[data-cluster='1'] .ei-viz__halo, .ei-viz__centroide[data-cluster='1'] .ei-viz__cruz, .ei-viz__rastro[data-cluster='1'] { stroke: var(--ei-c1); }
+.ei-viz__punto[data-cluster='2'] { fill: var(--ei-c2); }
+.ei-viz__centroide[data-cluster='2'] .ei-viz__halo, .ei-viz__centroide[data-cluster='2'] .ei-viz__cruz, .ei-viz__rastro[data-cluster='2'] { stroke: var(--ei-c2); }
+.ei-viz__punto[data-cluster='3'] { fill: var(--ei-c3); }
+.ei-viz__centroide[data-cluster='3'] .ei-viz__halo, .ei-viz__centroide[data-cluster='3'] .ei-viz__cruz, .ei-viz__rastro[data-cluster='3'] { stroke: var(--ei-c3); }
+.ei-viz__punto[data-cluster='4'] { fill: var(--ei-c4); }
+.ei-viz__centroide[data-cluster='4'] .ei-viz__halo, .ei-viz__centroide[data-cluster='4'] .ei-viz__cruz, .ei-viz__rastro[data-cluster='4'] { stroke: var(--ei-c4); }
+.ei-viz__punto[data-cluster='5'] { fill: var(--ei-c5); }
+.ei-viz__centroide[data-cluster='5'] .ei-viz__halo, .ei-viz__centroide[data-cluster='5'] .ei-viz__cruz, .ei-viz__rastro[data-cluster='5'] { stroke: var(--ei-c5); }
+.ei-viz__punto[data-cluster='6'] { fill: var(--ei-c6); }
+.ei-viz__centroide[data-cluster='6'] .ei-viz__halo, .ei-viz__centroide[data-cluster='6'] .ei-viz__cruz, .ei-viz__rastro[data-cluster='6'] { stroke: var(--ei-c6); }
+.ei-viz__punto[data-cluster='7'] { fill: var(--ei-c7); }
+.ei-viz__centroide[data-cluster='7'] .ei-viz__halo, .ei-viz__centroide[data-cluster='7'] .ei-viz__cruz, .ei-viz__rastro[data-cluster='7'] { stroke: var(--ei-c7); }
+
+.ei-viz__datos { display: flex; align-items: center; gap: 1.5rem; padding: 0.5rem 0.2rem; border-top: 1px solid var(--ei-border); }
+.ei-viz__datos > div { display: grid; gap: 0.1rem; }
+.ei-viz__datos b { font-family: var(--sl-font-mono); font-size: 1rem; color: var(--sl-color-white); }
+.ei-viz__spark { width: 7rem; height: 1.9rem; margin-left: auto; }
+.ei-viz__spark polyline { fill: none; stroke: var(--sl-color-accent); stroke-width: 1.2; stroke-linejoin: round; }
+.ei-viz__controles { display: grid; gap: 0.8rem; grid-template-columns: 1fr 1fr; margin-top: 0.6rem; }
+.ei-viz__slider { display: grid; gap: 0.3rem; font-size: 0.85rem; color: var(--sl-color-gray-2); }
+.ei-viz__slider input { accent-color: var(--sl-color-accent); width: 100%; }
+.ei-viz__botones { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 0.45rem; }
+.ei-viz__pie { margin-top: 0.9rem; font-size: 0.85rem; color: var(--sl-color-gray-3); line-height: 1.5; }
+@media (max-width: 40rem) { .ei-viz__controles { grid-template-columns: 1fr; } .ei-viz { padding: 0.9rem; } }
