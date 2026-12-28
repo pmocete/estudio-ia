@@ -1,0 +1,616 @@
+---
+title: '1. Introducción: ML y Python para datos'
+description: Qué es el aprendizaje automático, qué tipos hay y las tres herramientas de Python que usaremos en toda la asignatura (NumPy, Pandas y Matplotlib).
+tema: saa/01-introduccion
+sidebar:
+  order: 1
+conceptos:
+  - { id: qué-es-el-aprendizaje-automático, nombre: Qué es el aprendizaje automático }
+  - { id: tipos-de-aprendizaje, nombre: Tipos de aprendizaje }
+  - { id: arrays-de-numpy, nombre: Arrays de NumPy }
+  - { id: operaciones-con-arrays, nombre: Operaciones con arrays }
+  - { id: dataframes-de-pandas, nombre: DataFrames de Pandas }
+  - { id: gráficas-con-matplotlib, nombre: Gráficas con Matplotlib }
+fuentes:
+  - '1. Introducció.pdf'
+  - '1.1. Introducció a NumPy.pdf'
+  - '1.2. Introducció a Pandas.pdf'
+  - '1.3. Introducció a MatPlotLib.pdf'
+---
+
+import ConceptList from '../../../components/ConceptList.astro';
+import QuizBlock from '../../../components/QuizBlock.astro';
+import ExerciseBlock from '../../../components/ExerciseBlock.astro';
+import PythonCell from '../../../components/PythonCell';
+import Fuentes from '../../../components/Fuentes.astro';
+import { Aside } from '@astrojs/starlight/components';
+
+Este tema tiene dos mitades. La primera responde a *qué es eso de que una máquina aprenda* y qué tipos de problemas se resuelven así. La segunda te da las herramientas: casi todo lo que hagamos en la asignatura consistirá en meter datos en **NumPy** o **Pandas**, pasárselos a un modelo y mirar el resultado con **Matplotlib**. Si dominas esas tres librerías, en los temas siguientes podrás fijarte en las ideas y no en la sintaxis.
+
+<ConceptList />
+
+## ¿Qué es el aprendizaje automático?
+
+Imagina que te piden un programa que juegue al **tres en raya**. Hay dos formas de hacerlo.
+
+**Escribiendo las reglas tú.** Piensas cómo juega una persona y lo conviertes en una lista de prioridades:
+
+1. Si puedo hacer tres en raya en esta jugada, la hago.
+2. Si no, y el rival va a hacer tres en raya en su próxima jugada, le tapo el hueco.
+3. Si no, y la casilla central está libre, la ocupo.
+4. Si nada de lo anterior se cumple, juego en cualquier casilla libre.
+
+El programa jugará exactamente tan bien como las reglas que tú hayas sabido escribir. Si se te olvida un caso, nunca lo aprenderá.
+
+**Dejando que aprenda de ejemplos.** Le das miles de partidas ya jugadas, cada una con su resultado (ganó X, ganó O, empate), y un algoritmo busca por sí mismo qué jugadas suelen acabar en victoria. Nadie le ha dicho "ocupa el centro": si ocupar el centro funciona, lo descubrirá en los datos.
+
+Esa segunda forma es el **aprendizaje automático** (*machine learning*, ML): en vez de programar las reglas de un problema concreto, programamos un **algoritmo genérico que extrae las reglas de los datos**. Y como el algoritmo es genérico, el mismo sirve para problemas muy distintos: el código que aprende a distinguir correo basura es el mismo que aprende a distinguir especies de flores; lo que cambia son los datos con los que lo entrenas.
+
+<Aside type="note" title="¿Aprender «sin programar»?">
+A veces se dice que el ML consiste en que el ordenador aprenda "sin programación" o "sin intervención humana". No es exactamente así: alguien programa el algoritmo, elige los datos, decide qué columnas usar y comprueba si el resultado es bueno. Lo que **no** se programa a mano son las reglas específicas del problema: esas salen de los datos.
+</Aside>
+
+### IA, ML y deep learning
+
+Los tres términos se usan mezclados, pero están contenidos uno dentro de otro:
+
+- **Inteligencia artificial (IA):** el campo de la informática que crea sistemas capaces de hacer tareas que normalmente requieren inteligencia humana. Incluye también programas con reglas escritas a mano, como el primer jugador de tres en raya.
+- **Aprendizaje automático (ML):** la parte de la IA en la que el sistema **aprende a partir de datos** en lugar de seguir reglas escritas por una persona.
+- **Aprendizaje profundo (*deep learning*, DL):** la parte del ML que usa **redes neuronales artificiales con muchas capas**. Necesita muchos datos y mucha capacidad de cálculo, pero con ellos suele superar a los demás métodos en imágenes, sonido y texto. Con pocos datos, en cambio, la ventaja desaparece y los métodos "clásicos" de esta asignatura suelen funcionar igual o mejor.
+
+$$
+\text{DL} \subset \text{ML} \subset \text{IA}
+$$
+
+Todo DL es ML y todo ML es IA, pero no al revés.
+
+### IA débil e IA fuerte
+
+- La **IA débil** (o estrecha) resuelve **una tarea concreta**: reconocer caras, traducir, recomendar series, jugar al ajedrez. Puede hacerlo mejor que cualquier persona, pero no sabe hacer nada fuera de su tarea.
+- La **IA fuerte** (o general) sería un sistema capaz de hacer **cualquier tarea intelectual** que pueda hacer una persona, y de pasar de una a otra.
+
+Hoy por hoy, toda la IA que existe es IA débil. Incluso los asistentes que conversan y escriben texto con mucha soltura son sistemas entrenados para una tarea (predecir texto), aunque esa tarea dé mucho de sí. La IA fuerte sigue siendo un objetivo de investigación.
+
+### El vocabulario básico
+
+Estas palabras aparecen en todos los temas. Piensa en una tabla con datos de flores:
+
+| largo del pétalo | ancho del pétalo | … | especie |
+|---|---|---|---|
+| 1.4 | 0.2 | … | setosa |
+| 4.7 | 1.4 | … | versicolor |
+| 6.0 | 2.5 | … | virginica |
+
+- **Dataset** (conjunto de datos): la tabla entera.
+- **Instancia** (también *ejemplo*, *observación* o *muestra*): cada **fila**. Aquí, una flor.
+- **Característica** (*feature*): cada **columna** que describe a la instancia. Aquí, las medidas. Al conjunto de características se le llama $X$.
+- **Etiqueta** u **objetivo** (*label*, *target*): la columna que queremos **predecir**. Aquí, la especie. Se le llama $y$.
+- **Modelo:** lo que produce el algoritmo al aprender; en el fondo, una función que recibe las características y devuelve una predicción: $\hat{y} = f(X)$.
+- **Entrenamiento:** el proceso en el que el algoritmo ajusta el modelo mirando los datos.
+- **Predicción:** usar el modelo ya entrenado con instancias **nuevas**, de las que no conocemos la etiqueta.
+
+Un dataset que incluye la columna $y$ se llama **etiquetado**; uno que solo tiene $X$, **no etiquetado**. Esta diferencia es la que separa los tipos de aprendizaje de la sección siguiente.
+
+### Errores típicos
+
+Aplicar ML "a ciegas" puede dar resultados desastrosos que parecen correctos. Los fallos más habituales no son de código:
+
+- **Hacer la pregunta equivocada:** predecir algo que no sirve para la decisión que hay que tomar.
+- **Usar datos malos:** incompletos, con errores o que no representan los casos reales. Un modelo nunca es mejor que los datos con los que aprendió, y **más datos no siempre es mejor** si son de mala calidad o de otro problema.
+- **Elegir un algoritmo que no encaja** con los datos, o no conocer sus límites.
+- **Interpretar mal el resultado:** por ejemplo, fiarse de un acierto alto medido sobre los mismos datos con los que se entrenó. Cómo evitarlo lo veremos en los próximos temas.
+
+## Tipos de aprendizaje
+
+Lo que distingue a cada tipo es **qué información recibe el algoritmo mientras aprende**.
+
+### Aprendizaje supervisado
+
+El algoritmo aprende de un dataset **etiquetado**: para cada instancia le damos las características $X$ *y la respuesta correcta* $y$. Es como aprender con un profesor que corrige cada ejercicio. Después, el modelo predice la etiqueta de instancias nuevas.
+
+Según cómo sea la etiqueta hay dos tipos de problema:
+
+- **Regresión:** la etiqueta es un **número** que puede tomar cualquier valor dentro de un rango. Ejemplos: el precio de un coche a partir de sus kilómetros y su antigüedad, el salario a partir de la experiencia. (Tema 2, *Regresión*.)
+- **Clasificación:** la etiqueta es una **categoría** de una lista cerrada. Ejemplos: la especie de una flor, si un correo es spam o no, si se concede un préstamo. (Tema 6, *Aprendizaje supervisado*.)
+
+Truco para no confundirlos: pregúntate si tiene sentido decir que una predicción está "cerca" de la respuesta. Predecir 19 800 € para un coche que vale 20 000 € es casi acertar (regresión). Predecir "versicolor" para una "virginica" es simplemente un fallo (clasificación).
+
+### Aprendizaje no supervisado
+
+El dataset **no tiene etiquetas**: solo $X$. Nadie le dice al algoritmo cuál es la respuesta correcta, porque no la hay. Su trabajo es **descubrir estructura** en los datos, y nosotros interpretamos después lo que ha encontrado. Las tareas típicas son:
+
+- **Clustering:** agrupar instancias parecidas, como clientes con hábitos de compra similares. Lo vemos en el [tema 5](/estudio-ia/saa/05-clustering/#qué-es-el-clustering).
+- **Detección de anomalías:** encontrar lo que no encaja con el resto, como una operación con tarjeta sospechosa.
+- **Reducción de dimensionalidad:** resumir muchas columnas, a menudo redundantes, en unas pocas. (Tema 4, *Reducción de dimensionalidad*.)
+
+Entre ambos está el **aprendizaje semisupervisado**: cuando solo una pequeña parte de los datos tiene etiqueta (etiquetar es caro), se combinan las dos ideas. Por ejemplo, se agrupan miles de fotos por parecido sin saber qué hay en ellas y luego basta con que una persona ponga nombre a unas pocas de cada grupo.
+
+### Aprendizaje por refuerzo
+
+Aquí no hay un dataset fijo. Un **agente** actúa en un entorno, y después de cada acción (o de una serie de acciones) recibe una **recompensa**: positiva si lo ha hecho bien, negativa si lo ha hecho mal. Aprende por ensayo y error qué acciones le dan más recompensa a largo plazo. Nadie le dice cuál era la acción correcta; solo cómo de bien le ha ido.
+
+Ejemplo: un programa que aprende a jugar a un videojuego. La recompensa es la puntuación. Al principio pulsa botones al azar; poco a poco repite lo que le hizo sumar puntos. Un algoritmo clásico de este tipo es **Q-learning**. En los apuntes aparecen también el **muestreo de Thompson**, que resuelve una versión simplificada del problema (elegir una y otra vez entre varias opciones cuya recompensa no se conoce), y los **algoritmos genéticos**, que son una técnica de optimización: a veces se usan para problemas parecidos, pero no son aprendizaje por refuerzo en sentido estricto.
+
+### Resumen
+
+| Tipo | ¿Qué recibe al aprender? | ¿Qué aprende? | Ejemplo |
+|---|---|---|---|
+| Supervisado: regresión | $X$ e $y$ numérica | A predecir un número | Precio de un piso |
+| Supervisado: clasificación | $X$ e $y$ categórica | A predecir una categoría | ¿Spam o no spam? |
+| No supervisado | Solo $X$ | Estructura: grupos, anomalías, menos columnas | Segmentar clientes |
+| Por refuerzo | Recompensas por sus acciones | Qué acción tomar en cada situación | Jugar a un videojuego |
+
+### Errores típicos
+
+- **Pensar que es regresión porque la etiqueta es un número.** Si la etiqueta es un código de categoría (0 = setosa, 1 = versicolor, 2 = virginica), el problema es de **clasificación**: el número es solo un nombre. Predecir 1.5 no tiene sentido.
+- **Pensar que el no supervisado "clasifica".** Un algoritmo de clustering forma grupos, pero no sabe qué son: no te dirá "estos son los clientes jóvenes". Ponerles nombre es trabajo nuestro.
+- **Confundir refuerzo con supervisado.** En el supervisado se le da la respuesta correcta de cada ejemplo; en el refuerzo solo una puntuación, a menudo muchos pasos después de la acción que la provocó.
+
+### Las librerías que usaremos
+
+| Librería | Para qué |
+|---|---|
+| **NumPy** | Vectores y matrices de números, y operaciones rápidas con ellos |
+| **Pandas** | Tablas de datos con nombres de columna: cargar, explorar, filtrar, agrupar |
+| **Matplotlib** (y Seaborn, que se apoya en ella) | Gráficas |
+| **scikit-learn** | Los algoritmos de ML clásicos: regresión, árboles, KNN, clustering… |
+| **TensorFlow / Keras** y **PyTorch** | Redes neuronales y deep learning |
+
+En esta asignatura usaremos sobre todo las cuatro primeras. Las tres primeras son las del resto de este tema.
+
+## Arrays de NumPy
+
+Una lista de Python puede guardar cualquier cosa: un número, un texto, otra lista… Esa flexibilidad sale cara: para sumar 1 a un millón de números, Python tiene que ir uno por uno comprobando de qué tipo es cada elemento. **NumPy** ofrece una estructura más rígida, el **array** (`ndarray`), que a cambio es mucho más rápida y cómoda para hacer cálculos:
+
+- **Todos sus elementos son del mismo tipo** (por ejemplo, todos números reales).
+- **Su tamaño es fijo** una vez creado (puedes cambiar los valores, no añadir casillas).
+- **Es rectangular:** en una matriz, todas las filas tienen el mismo número de columnas.
+
+Pandas y scikit-learn usan arrays de NumPy por dentro, y casi todas las librerías de datos los aceptan directamente. Se importa siempre igual:
+
+```python
+import numpy as np
+```
+
+### Crear arrays
+
+| Función | Qué crea | Ejemplo | Resultado |
+|---|---|---|---|
+| `np.array(lista)` | Un array con esos valores | `np.array([[1, 2], [3, 4]])` | matriz 2×2 |
+| `np.zeros(forma)` | Lleno de ceros (reales) | `np.zeros((2, 3))` | 2 filas × 3 columnas de `0.` |
+| `np.ones(forma)` | Lleno de unos (reales) | `np.ones(4)` | `[1. 1. 1. 1.]` |
+| `np.full(forma, valor)` | Lleno de un valor | `np.full((2, 2), 7)` | `[[7 7] [7 7]]` |
+| `np.arange(inicio, fin, paso)` | Del inicio al fin **sin incluirlo** | `np.arange(0, 10, 3)` | `[0 3 6 9]` |
+| `np.linspace(inicio, fin, n)` | `n` valores equiespaciados, **ambos extremos incluidos** | `np.linspace(0, 1, 5)` | `[0. 0.25 0.5 0.75 1.]` |
+
+La diferencia entre `arange` y `linspace`: con `arange` decides **el paso**; con `linspace`, **cuántos valores** quieres.
+
+### Tipo y forma
+
+Cada array tiene unos atributos que conviene mirar siempre que algo no cuadre:
+
+- `dtype`: el tipo de sus elementos (`int64`, `float64`, `bool`…). Lo deduce NumPy de los datos o lo indicas con `dtype=`. Para convertir un array a otro tipo se usa **`astype`**: `a.astype(np.float32)` o `a.astype(int)`. Ojo: pasar de real a entero **trunca** los decimales, no redondea (`7.9` se convierte en `7`).
+- `shape`: la forma, una tupla con el tamaño de cada dimensión. Un vector de 5 elementos tiene forma `(5,)`; una matriz de 2 filas y 3 columnas, `(2, 3)`.
+- `ndim` (número de dimensiones) y `size` (número total de elementos).
+- **`reshape`** reorganiza los mismos elementos en otra forma, siempre que el total coincida: 12 elementos pueden ser `(3, 4)`, `(2, 6)` o `(12, 1)`, pero no `(5, 2)`. Puedes poner `-1` en una dimensión para que NumPy la calcule: `a.reshape(3, -1)` con 12 elementos da `(3, 4)`.
+
+<PythonCell client:visible codigo={`import numpy as np
+
+v = np.array([3, 1, 4, 1, 5])            # desde una lista
+M = np.array([[1, 2, 3], [4, 5, 6]])     # desde una lista de listas
+
+print("v:", v, "| dtype:", v.dtype, "| shape:", v.shape)
+print("M: shape", M.shape, "| ndim", M.ndim, "| size", M.size)
+
+print(np.zeros((2, 3)))                  # la forma va en UNA tupla
+print(np.full((2, 2), 7))
+print(np.arange(0, 10, 3))               # de 0 a 10 sin incluirlo, de 3 en 3
+print(np.linspace(0, 1, 5))              # 5 valores de 0 a 1, ambos incluidos
+
+notas = np.array([4.5, 7.9, 9.0])
+print(notas.astype(int))                 # trunca, no redondea
+
+print(np.arange(12).reshape(3, 4))       # 12 elementos → 3 filas × 4 columnas
+print(np.arange(12).reshape(2, -1).shape)  # -1: "calcúlalo tú"`} />
+
+Fíjate en el `dtype` de los enteros: en la mayoría de ordenadores es `int64`, pero en este navegador sale `int32`. Depende de la plataforma, y no suele importar.
+
+### Acceder a los elementos
+
+Los índices empiezan en 0 y los negativos cuentan desde el final (`v[-1]` es el último). En una matriz se pone **un índice por dimensión, separados por comas**: `M[fila, columna]`.
+
+- **Slicing** (rebanadas): `inicio:fin` coge desde `inicio` hasta `fin` **sin incluirlo**. Si omites el inicio, empieza por el principio; si omites el fin, llega hasta el final. `:` solo significa "todo".
+  - `M[1, :]` es la fila 1 entera; `M[:, 2]` es la columna 2 entera.
+  - `M[0:2, 1:3]` es el bloque de las filas 0 y 1 y las columnas 1 y 2.
+- **Índices con una lista** (*fancy indexing*): `v[[0, 3, 4]]` coge los elementos de esas posiciones, en ese orden.
+- **Máscaras booleanas:** una comparación como `v > 2` no devuelve un único `True` o `False`, sino **un array de booleanos, uno por elemento**. Si usas ese array como índice, te quedas solo con los elementos donde vale `True`. Es la forma de **filtrar** en NumPy, y la misma idea se usa en Pandas.
+
+<PythonCell client:visible codigo={`import numpy as np
+
+temps = np.array([12, 18, 25, 31, 22, 9, 28])   # máximas de una semana (°C)
+
+print(temps[0], temps[-1])        # primera y última
+print(temps[2:5])                 # posiciones 2, 3 y 4 (la 5 no)
+print(temps[[0, 3, 6]])           # índices con una lista
+
+calor = temps > 24                # máscara: un booleano por elemento
+print(calor)
+print(temps[calor])               # solo los días de calor
+print("días de calor:", calor.sum())   # True cuenta como 1
+
+templado = (temps > 10) & (temps < 25)  # & (y), | (o), ~ (no), con paréntesis
+print(temps[templado])
+
+temps[temps < 10] = 10            # asignar a través de una máscara
+print(temps)`} />
+
+### Errores típicos
+
+- **Pasar la forma sin tupla:** `np.zeros(2, 3)` da error (el segundo argumento se interpreta como el tipo). Lo correcto es `np.zeros((2, 3))`.
+- **Olvidar que el final de un rango no se incluye:** `v[1:3]` tiene **dos** elementos, no tres. Y `np.arange(1, 10)` acaba en 9.
+- **Usar `and` y `or` con arrays:** `(v > 2) and (v < 5)` da error. Con arrays se usan `&`, `|` y `~`, y **cada condición entre paréntesis**: `(v > 2) & (v < 5)`. Sin paréntesis, `v > 2 & v < 5` también da error, porque Python calcula `2 & v` antes que las comparaciones.
+- **Indexar una matriz como una lista de listas:** `M[1][2]` funciona, pero `M[1, 2]` es lo habitual y es lo único que funciona con slicing en varias dimensiones (`M[:, 2]`; `M[:][2]` *no* es la columna 2, es la fila 2).
+- **Pensar que un slice es una copia.** Un slice de NumPy es una *vista* del array original: si modificas `b = a[0:3]`, también cambia `a`. Si necesitas una copia independiente, usa `a[0:3].copy()`.
+
+<ExerciseBlock tema="saa/01-introduccion" id="submatriz" />
+
+## Operaciones con arrays
+
+La gran ventaja de NumPy es que **no hacen falta bucles** para operar con todos los elementos. Escribes la operación una vez y NumPy la aplica a cada elemento, en código compilado y mucho más rápido que un `for` de Python. A esto se le llama **vectorizar**.
+
+### Elemento a elemento
+
+Con dos arrays de la misma forma, `+`, `-`, `*`, `/` y `**` operan **casilla a casilla**: la casilla `[i, j]` del resultado sale de combinar las casillas `[i, j]` de los dos arrays. Con un número, el número se combina con cada elemento.
+
+```python
+a = np.array([1, 2, 3])
+b = np.array([10, 20, 30])
+a + b        # [11 22 33]
+a * b        # [10 40 90]   ← casilla a casilla, NO producto de matrices
+a ** 2       # [1 4 9]
+a + 100      # [101 102 103]
+```
+
+Compara con las listas de Python: `[1, 2, 3] + [10, 20, 30]` **concatena** (`[1, 2, 3, 10, 20, 30]`) y `[1, 2, 3] * 2` **repite** la lista. Es un error muy frecuente al empezar.
+
+El **producto de matrices** del álgebra (filas por columnas) es otra operación, con otro símbolo: `A @ B` (o `np.matmul(A, B)`, o `np.dot(A, B)`). Exige que el número de columnas de `A` coincida con el de filas de `B`.
+
+### Broadcasting
+
+¿Y si las formas no son iguales? NumPy intenta **estirar** el array pequeño, repitiéndolo, hasta que encaje con el grande. Es lo que hace cuando sumas un número a una matriz (el número se "repite" en todas las casillas), y funciona igual con vectores. Para sumar a una matriz de forma `(2, 3)` el vector `[100, 200, 300]`, de forma `(3,)`, NumPy actúa como si copiara el vector en cada fila (sin gastar memoria en copiarlo de verdad):
+
+$$
+\underbrace{\begin{pmatrix} 100 & 200 & 300 \end{pmatrix}}_{(3,)}
+\;\xrightarrow{\text{se estira}}\;
+\underbrace{\begin{pmatrix} 100 & 200 & 300 \\ 100 & 200 & 300 \end{pmatrix}}_{(2,\,3)}
+$$
+
+y después suma casilla a casilla:
+
+$$
+\begin{pmatrix} 1 & 2 & 3 \\ 4 & 5 & 6 \end{pmatrix}
++
+\begin{pmatrix} 100 & 200 & 300 \\ 100 & 200 & 300 \end{pmatrix}
+=
+\begin{pmatrix} 101 & 202 & 303 \\ 104 & 205 & 306 \end{pmatrix}
+$$
+
+La **regla**: se comparan las formas **empezando por la derecha**. Cada pareja de tamaños tiene que ser **igual**, o uno de los dos tiene que ser **1** (ese es el que se estira). Si a un array le faltan dimensiones, se le añaden por la izquierda con tamaño 1.
+
+| Forma de A | Forma de B | Resultado | Por qué |
+|---|---|---|---|
+| `(2, 3)` | número | `(2, 3)` | El número se repite en todas las casillas |
+| `(2, 3)` | `(3,)` | `(2, 3)` | B es como `(1, 3)`: una fila que se repite 2 veces |
+| `(2, 3)` | `(2, 1)` | `(2, 3)` | Una columna que se repite 3 veces |
+| `(3, 1)` | `(4,)` | `(3, 4)` | Se estiran los dos: A a lo ancho, B a lo alto |
+| `(2, 3)` | `(2,)` | **error** | Por la derecha se comparan 3 y 2: ni iguales ni 1 |
+
+<PythonCell client:visible codigo={`import numpy as np
+
+M = np.array([[1, 2, 3],
+              [4, 5, 6]])            # forma (2, 3)
+
+print(M * 10)                        # un número: se aplica a cada casilla
+
+fila = np.array([100, 200, 300])     # forma (3,): se repite en cada fila
+print(M + fila)
+
+columna = np.array([[1], [-1]])      # forma (2, 1): se repite en cada columna
+print(M * columna)
+
+a = np.arange(3).reshape(3, 1)       # (3, 1)
+b = np.arange(4)                     # (4,)
+print("(3, 1) con (4,) →", (a + b).shape)
+print(a + b)
+
+try:
+    M + np.array([1, 2])             # (2, 3) con (2,): no encaja
+except ValueError as e:
+    print("Error:", e)`} />
+
+Esto se usa constantemente en ML. Por ejemplo, para **estandarizar** las columnas de un dataset (restar a cada columna su media y dividir por su desviación típica, para que todas queden en la misma escala): `(X - X.mean(axis=0)) / X.std(axis=0)`. `X` tiene forma `(filas, columnas)` y `X.mean(axis=0)` tiene forma `(columnas,)`, así que la media de cada columna se resta en todas las filas. Es justo lo que hace `StandardScaler` de scikit-learn, que usaremos en el tema 3, *Preparación de datos*.
+
+### Agregaciones y el parámetro axis
+
+Las funciones que **resumen** muchos valores en uno se llaman agregaciones: `sum`, `mean`, `std` (desviación típica), `min`, `max`, `median`, `argmin` y `argmax` (la *posición* del mínimo o del máximo). Se pueden usar como método (`M.sum()`) o como función (`np.sum(M)`).
+
+Sin más argumentos resumen **todo** el array en un número. Con `axis` resumen **a lo largo de un eje**:
+
+- `axis=0` recorre las **filas** (baja por cada columna) y deja **un resultado por columna**.
+- `axis=1` recorre las **columnas** (cruza cada fila) y deja **un resultado por fila**.
+
+Una forma de recordarlo: el eje que indicas es el que **desaparece**. Una matriz `(4, 3)` con `axis=0` da forma `(3,)`; con `axis=1`, `(4,)`.
+
+### Números aleatorios reproducibles
+
+Para crear datos de prueba, repartir datos al azar o inicializar modelos se necesitan números aleatorios. La forma recomendada en NumPy es crear un **generador** con una **semilla**:
+
+```python
+rng = np.random.default_rng(42)
+rng.integers(0, 10, size=5)        # 5 enteros de 0 a 9 (el 10 no se incluye)
+rng.random((2, 3))                 # reales en [0, 1), forma (2, 3)
+rng.normal(0, 1, size=100)         # 100 valores de una normal de media 0 y desviación 1
+rng.uniform(5, 8, size=3)          # 3 reales entre 5 y 8
+```
+
+Con la misma semilla salen siempre los mismos números, así que tus resultados se pueden **reproducir**: tú, tus compañeros y el profesor veréis lo mismo. En apuntes y código antiguo verás `np.random.seed(42)` seguido de `np.random.randint(...)` o `np.random.rand(...)`. Funciona, pero es la interfaz antigua; para código nuevo, mejor `default_rng`. (En scikit-learn la semilla se pasa con el parámetro `random_state`.)
+
+<PythonCell client:visible codigo={`import numpy as np
+
+rng = np.random.default_rng(0)             # misma semilla → mismos números
+notas = rng.integers(0, 11, size=(4, 3))   # 4 alumnos × 3 exámenes, notas de 0 a 10
+print(notas)
+
+print("media global:", notas.mean().round(2))
+print("media de cada examen (axis=0):", notas.mean(axis=0).round(2))
+print("media de cada alumno (axis=1):", notas.mean(axis=1).round(2))
+print("mejor nota de cada alumno:", notas.max(axis=1))
+print("alumno con la mejor nota del examen 0:", notas[:, 0].argmax())`} />
+
+Cambia la semilla y vuelve a ejecutar: salen otras notas, pero si repites con la misma semilla, salen siempre las mismas.
+
+### Errores típicos
+
+- **Usar `*` para multiplicar matrices.** `A * B` multiplica casilla a casilla; el producto de matrices es `A @ B`.
+- **Confundir `axis=0` y `axis=1`.** Si quieres la media *de cada columna*, es `axis=0` (recorre las filas). Comprueba la forma del resultado: debe tener tantos valores como columnas.
+- **Fiarse de un broadcasting que "funciona".** Si las formas encajan por casualidad, NumPy no avisa aunque no fuera lo que querías. Con `X` de forma `(3, 3)` y `v` de forma `(3,)`, `X - v` resta `v[j]` a toda la **columna** `j`. Si lo que querías era restar `v[i]` a toda la **fila** `i`, necesitas `X - v.reshape(-1, 1)`. Mira las formas antes de operar.
+- **Esperar la misma desviación típica en NumPy y en Pandas.** `np.std` (y `StandardScaler`) divide entre $n$; el `.std()` de Pandas divide entre $n-1$. Con muchos datos casi no se nota, pero los números no coinciden exactamente.
+- **Escribir bucles `for` para lo que se puede vectorizar.** Funciona, pero es más largo, más lento y más fácil equivocarse.
+
+<ExerciseBlock tema="saa/01-introduccion" id="estandarizar-a-mano" />
+
+## DataFrames de Pandas
+
+Un array de NumPy es una cuadrícula de números sin nombres: la columna 2 es "la columna 2". Los datos reales no son así: tienen columnas con nombre (`edad`, `ciudad`, `precio`) y de **tipos distintos** (números, textos, fechas). Para eso está **Pandas**, que se apoya en NumPy y añade dos estructuras:
+
+- **`Series`:** una columna de datos con un **índice** (una etiqueta para cada fila).
+- **`DataFrame`:** una tabla, es decir, varias `Series` que comparten el mismo índice. Cada columna tiene su nombre y su tipo.
+
+```python
+import pandas as pd
+```
+
+### Crear un DataFrame
+
+```python
+# Desde un diccionario: cada clave es una columna
+df = pd.DataFrame({"ciudad": ["Lugo", "Cádiz"], "habitantes": [98_000, 112_000]})
+
+# Desde una lista de filas, indicando los nombres de las columnas
+df = pd.DataFrame([["Lugo", 98_000], ["Cádiz", 112_000]], columns=["ciudad", "habitantes"])
+
+# Desde un array de NumPy
+df = pd.DataFrame(np.zeros((3, 2)), columns=["a", "b"])
+```
+
+Si no das nombres, Pandas numera las filas y las columnas desde 0.
+
+### Leer un CSV
+
+En la práctica, casi siempre los datos llegan en un fichero **CSV** (valores separados por comas, una fila por línea, y la primera línea con los nombres de las columnas). Se cargan con:
+
+```python
+df = pd.read_csv("datos.csv")                         # separador por defecto: la coma
+df = pd.read_csv("datos.csv", sep=";", decimal=",")   # CSV "a la española": ; y coma decimal
+df.to_csv("resultado.csv", index=False)               # guardar, sin la columna del índice
+```
+
+La ruta es relativa a la carpeta donde se ejecuta tu programa (en Google Colab, a la carpeta del cuaderno). Si al cargar ves **una sola columna** con todo junto, el separador no era el que creías: prueba con `sep=";"`.
+
+En esta web no usaremos ficheros: los datasets que vienen con scikit-learn se pueden cargar directamente como DataFrame con `as_frame=True`. Por ejemplo, el famoso **Iris**: 150 flores de tres especies, con cuatro medidas de cada una.
+
+```python
+from sklearn.datasets import load_iris
+iris = load_iris(as_frame=True)
+df = iris.frame          # DataFrame con las 4 medidas y la columna 'target' (0, 1 o 2)
+```
+
+### Echar un primer vistazo
+
+Lo primero con un dataset nuevo es mirarlo:
+
+- `df.head()` y `df.tail(3)`: las primeras (5 por defecto) o las últimas filas.
+- `df.shape`: `(filas, columnas)`.
+- `df.info()`: el nombre, el tipo y cuántos valores **no nulos** tiene cada columna. Sirve para detectar columnas que se han leído como texto en vez de como número, o que tienen huecos.
+- `df.describe()`: estadísticas de cada columna numérica (media, desviación típica, mínimo, cuartiles, máximo).
+- `df["col"].value_counts()`: cuántas veces aparece cada valor de una columna. Imprescindible con columnas de categorías.
+- `df.dtypes` y `astype`: ver y cambiar el tipo de las columnas, igual que en NumPy: `df.astype({"edad": "int32"})`.
+
+### Seleccionar: columnas, `loc` e `iloc`
+
+- `df["col"]` da una columna (una `Series`). `df[["col1", "col2"]]`, con **doble corchete**, da varias columnas (un `DataFrame`).
+- **`loc`** selecciona por **etiquetas**: `df.loc[fila, columna]` con el *nombre* de la fila (su índice) y el de la columna. Con `loc`, los rangos **incluyen el final**: `df.loc[0:3, "a":"c"]` son las filas con etiqueta 0, 1, 2 **y 3**.
+- **`iloc`** selecciona por **posiciones**, como en NumPy: `df.iloc[0, 1]` es la primera fila y la segunda columna. Con `iloc`, los rangos **no incluyen el final**: `df.iloc[0:3]` son tres filas.
+
+Al principio el índice es 0, 1, 2… y `loc` e `iloc` parecen lo mismo. Dejan de serlo en cuanto reordenas o filtras, porque **cada fila conserva su etiqueta**. Si quieres volver a numerar desde 0, usa `df.reset_index(drop=True)`. Y al revés, `df.set_index("col")` convierte una columna en el índice, para acceder a las filas por ese valor con `loc`.
+
+### Filtrar, crear columnas y ordenar
+
+- **Filtrar** funciona igual que las máscaras de NumPy: `df["lluvia"] > 900` es una `Series` de booleanos, y `df[df["lluvia"] > 900]` se queda con las filas donde vale `True`. Las condiciones se combinan con `&` y `|`, cada una entre paréntesis.
+- **Crear una columna** es asignarla: `df["densidad"] = df["habitantes"] / df["km2"]`. La operación se hace fila a fila, sin bucles, como en NumPy. Para borrar columnas o filas: `df.drop(columns="col")`.
+- **Ordenar:** `df.sort_values("col")` (de menor a mayor) o `df.sort_values("col", ascending=False)`.
+- **Reemplazar valores:** `df["activo"].replace({0: "no", 1: "sí"})`.
+
+Salvo la asignación de columnas, estas operaciones **devuelven un DataFrame nuevo** y no modifican el original: para quedarte con el cambio, asígnalo (`df = df.sort_values("col")`).
+
+<PythonCell client:visible codigo={`import pandas as pd
+
+# Datos inventados de cinco ciudades
+df = pd.DataFrame({
+    "ciudad": ["Alcoy", "Burgos", "Cáceres", "Denia", "Elche"],
+    "temp_media": [15.1, 10.9, 16.4, 18.0, 18.3],
+    "lluvia_mm": [480, 560, 520, 430, 270],
+})
+print(df, end="\\n\\n")
+
+print(df.loc[1, "ciudad"], "|", df.iloc[1, 0])   # por etiqueta | por posición
+
+secas = df[df["lluvia_mm"] < 450]                 # filtro con una máscara
+print(secas, end="\\n\\n")
+
+df["lluvia_m"] = df["lluvia_mm"] / 1000           # columna nueva, sin bucles
+ordenado = df.sort_values("temp_media", ascending=False)
+print(ordenado, end="\\n\\n")
+
+# Tras ordenar, cada fila conserva su etiqueta:
+print("loc[0] :", ordenado.loc[0, "ciudad"])      # la fila con etiqueta 0
+print("iloc[0]:", ordenado.iloc[0]["ciudad"])     # la que ahora está la primera`} />
+
+### Agrupar: `groupby`
+
+Muchas preguntas sobre datos son del tipo *"¿cuánto vale X para cada Y?"*: la nota media de cada grupo, las ventas de cada mes, el tamaño medio de cada especie de flor. Para eso está `groupby`, que hace tres cosas:
+
+1. **Separa** las filas en grupos según el valor de una columna.
+2. **Aplica** una agregación a cada grupo (media, suma, cuenta…).
+3. **Combina** los resultados en una tabla con una fila por grupo.
+
+```python
+df.groupby("especie").mean()                              # media de cada columna, por especie
+df.groupby("especie")["pétalo_largo"].max()               # solo una columna
+df.groupby("especie").agg(["min", "mean", "max"])         # varias agregaciones a la vez
+df.groupby("especie").agg(media=("pétalo_largo", "mean"), n=("pétalo_largo", "size"))
+```
+
+<PythonCell client:visible codigo={`import pandas as pd
+from sklearn.datasets import load_iris
+
+iris = load_iris(as_frame=True)
+df = iris.frame.drop(columns="target")
+df.columns = ["sépalo_largo", "sépalo_ancho", "pétalo_largo", "pétalo_ancho"]
+df["especie"] = iris.target_names[iris.target]      # 0, 1, 2 → nombres
+
+print(df.head(), end="\\n\\n")
+print(df.describe().round(2), end="\\n\\n")
+print(df["especie"].value_counts(), end="\\n\\n")
+
+print(df.groupby("especie").mean().round(2), end="\\n\\n")
+print(df.groupby("especie")["pétalo_largo"].agg(["min", "mean", "max"]))`} />
+
+Con una sola línea se ve que las tres especies se distinguen sobre todo por **el pétalo**: las *setosa* lo tienen mucho más pequeño. Mirar los datos así, antes de entrenar nada, es la mejor forma de saber qué esperar de un modelo.
+
+### Errores típicos
+
+- **Indexar un DataFrame como un array:** `df[0, 1]` da error. Usa `df.iloc[0, 1]` (posición) o `df.loc[0, "col"]` (etiqueta).
+- **Confundir `loc` e `iloc` después de ordenar o filtrar.** `loc[0]` es la fila con *etiqueta* 0, esté donde esté; `iloc[0]` es la que ahora va *la primera*.
+- **Olvidar que los rangos de `loc` incluyen el final** (y los de `iloc`, no).
+- **Usar `and`/`or` en los filtros** en vez de `&`/`|`, o **olvidar los paréntesis**: `df[df["a"] > 1 & df["b"] < 5]` no hace lo que parece.
+- **Pensar que `df.sort_values(...)` cambia `df`.** Devuelve una tabla nueva; si no la asignas, se pierde.
+- **Agrupar con columnas de texto incluidas** y pedir la media: Pandas dará error porque no sabe hacer la media de un texto. Selecciona antes las columnas numéricas.
+
+<ExerciseBlock tema="saa/01-introduccion" id="iris-groupby" />
+
+## Gráficas con Matplotlib
+
+Una tabla de números esconde cosas que una gráfica enseña de un vistazo: una relación entre dos variables, un valor absurdo, dos grupos que se solapan. Por eso, antes de entrenar un modelo, **siempre** se dibujan los datos. **Matplotlib** es la librería de gráficas más usada en Python (Seaborn y la función `df.plot()` de Pandas se apoyan en ella).
+
+```python
+import matplotlib.pyplot as plt
+```
+
+### Los cuatro gráficos básicos
+
+| Función | Qué dibuja | Úsalo para |
+|---|---|---|
+| `plt.plot(x, y)` | Puntos unidos por líneas | Algo que cambia de forma continua: una función, una evolución en el tiempo |
+| `plt.scatter(x, y)` | Puntos sueltos | La relación entre dos variables numéricas (¿cuando una sube, la otra también?) |
+| `plt.bar(categorias, alturas)` | Barras | Comparar un valor entre categorías |
+| `plt.hist(valores, bins=…)` | Histograma | Ver cómo se **distribuye** una variable numérica: cuántos valores caen en cada intervalo |
+
+Hay muchos más (`pie` para gráficos circulares, `boxplot`, `imshow` para imágenes…), pero con estos cuatro se cubre casi todo lo que necesitaremos.
+
+### Que la gráfica se entienda
+
+Una gráfica sin rótulos obliga a adivinar. Lo mínimo:
+
+- **Título:** `plt.title("…")`.
+- **Ejes:** `plt.xlabel("…")` y `plt.ylabel("…")`, con unidades si las hay.
+- **Leyenda**, si hay varias series: se pone `label="…"` en cada `plot`/`scatter` y luego se llama a `plt.legend()`.
+- Otros ajustes útiles: `color=`, `linestyle=` (`"--"`, `":"`), `marker=` (`"o"`, `"x"`), los límites de los ejes con `plt.xlim(…)` y `plt.ylim(…)`, y `plt.xticks(…, rotation=90)` para girar rótulos largos.
+
+Al final, `plt.show()` muestra la figura. (Aquí las figuras se muestran solas al acabar la celda.)
+
+### Varias gráficas en una figura: `subplots`
+
+Hay dos formas de usar Matplotlib. La de arriba, con `plt.plot`, `plt.title`…, dibuja siempre en "la gráfica actual" y va bien para una sola gráfica. Para varias, se usa la forma **orientada a objetos**:
+
+```python
+fig, ejes = plt.subplots(2, 2, figsize=(10, 7))   # una figura con una rejilla 2×2 de gráficas
+ejes[0, 1].scatter(x, y)                           # cada gráfica es un objeto Axes
+ejes[0, 1].set_title("…")                          # plt.title → ax.set_title
+ejes[0, 1].set_xlabel("…")                         # plt.xlabel → ax.set_xlabel
+```
+
+`fig` es la figura entera y `ejes` es un **array de NumPy** con un objeto `Axes` (una gráfica) en cada casilla de la rejilla, que se indexa igual que una matriz. Con `plt.subplots()` sin argumentos obtienes un único `ax`: es la forma recomendada incluso para una sola gráfica.
+
+<PythonCell client:visible codigo={`import numpy as np
+import matplotlib.pyplot as plt
+from sklearn.datasets import load_iris
+
+iris = load_iris()
+X, y = iris.data, iris.target          # columnas: sépalo (largo, ancho), pétalo (largo, ancho)
+
+fig, ejes = plt.subplots(2, 2, figsize=(10, 7))
+
+# 1. plot: líneas
+x = np.linspace(0, 10, 100)
+ejes[0, 0].plot(x, np.sin(x), label="seno")
+ejes[0, 0].plot(x, np.cos(x), label="coseno", linestyle="--")
+ejes[0, 0].set_title("plot: una función")
+ejes[0, 0].set_xlabel("x"); ejes[0, 0].legend()
+
+# 2. scatter: una nube de puntos por especie
+for k, nombre in enumerate(iris.target_names):
+    ejes[0, 1].scatter(X[y == k, 2], X[y == k, 3], s=12, label=nombre)
+ejes[0, 1].set_title("scatter: pétalos de Iris")
+ejes[0, 1].set_xlabel("largo (cm)"); ejes[0, 1].set_ylabel("ancho (cm)")
+ejes[0, 1].legend()
+
+# 3. bar: un valor por categoría
+medias = [X[y == k, 2].mean() for k in range(3)]
+ejes[1, 0].bar(iris.target_names, medias, color=["tab:blue", "tab:orange", "tab:green"])
+ejes[1, 0].set_title("bar: largo medio del pétalo")
+ejes[1, 0].set_ylabel("cm")
+
+# 4. hist: cómo se distribuye una variable
+ejes[1, 1].hist(X[:, 0], bins=15, edgecolor="white")
+ejes[1, 1].set_title("hist: largo del sépalo")
+ejes[1, 1].set_xlabel("cm"); ejes[1, 1].set_ylabel("número de flores")
+
+fig.tight_layout()                     # que los rótulos no se pisen
+plt.show()`} />
+
+Mira el scatter: las *setosa* forman una nube separada de las otras dos, mientras que *versicolor* y *virginica* se tocan. Ya puedes intuir que un clasificador acertará siempre con las *setosa* y fallará, si acaso, entre las otras dos.
+
+### Errores típicos
+
+- **Usar `hist` con categorías.** Un histograma es para variables **numéricas**: agrupa los valores en intervalos. Para contar cuántas veces aparece cada categoría (cuántos alumnos de cada grupo), usa un gráfico de barras: `df["grupo"].value_counts().plot.bar()` o `plt.bar(...)`.
+- **Confundir `plot` y `scatter`.** Si los puntos no tienen un orden natural, `plot` los une con líneas que no significan nada.
+- **Llamar a `plt.legend()` sin haber puesto `label=`** en las series: sale un aviso y no aparece ninguna leyenda.
+- **Mezclar las dos formas:** con `subplots`, `plt.title(...)` solo cambia la gráfica "actual", que es la última de la rejilla, no la que acabas de dibujar. Usa `ejes[i, j].set_title(...)`.
+- **Olvidar los rótulos de los ejes.** Una gráfica sin unidades no se puede interpretar.
+
+<ExerciseBlock tema="saa/01-introduccion" id="grafica-iris" />
+
+<QuizBlock tema="saa/01-introduccion" />
+
+<Fuentes />

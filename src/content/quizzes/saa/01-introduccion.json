@@ -1,0 +1,190 @@
+{
+  "tema": "saa/01-introduccion",
+  "preguntas": [
+    {
+      "id": "ia-ml-dl",
+      "concepto": "qué-es-el-aprendizaje-automático",
+      "tipo": "unica",
+      "enunciado": "¿Qué relación hay entre inteligencia artificial (IA), aprendizaje automático (ML) y deep learning (DL)?",
+      "opciones": [
+        "Son tres nombres para lo mismo",
+        "El DL es una parte del ML, y el ML es una parte de la IA",
+        "La IA es una parte del ML, y el ML es una parte del DL",
+        "El ML y el DL son campos separados; solo el DL forma parte de la IA"
+      ],
+      "correcta": 1,
+      "explicacion": "Están contenidos uno dentro de otro: **DL ⊂ ML ⊂ IA**. La IA incluye también programas con reglas escritas a mano; el ML es la parte que aprende de datos; el DL es la parte del ML que usa redes neuronales con muchas capas. Todo DL es ML, pero no todo ML es DL."
+    },
+    {
+      "id": "ia-debil",
+      "concepto": "qué-es-el-aprendizaje-automático",
+      "tipo": "vf",
+      "enunciado": "Un programa que juega al ajedrez mejor que cualquier persona es un ejemplo de IA fuerte.",
+      "correcta": false,
+      "explicacion": "Ser muy bueno no lo hace *fuerte*. La IA fuerte sería capaz de hacer **cualquier** tarea intelectual humana; un programa de ajedrez solo sabe jugar al ajedrez, así que es **IA débil** (o estrecha). Hoy por hoy, toda la IA que existe es débil."
+    },
+    {
+      "id": "reglas-o-datos",
+      "concepto": "qué-es-el-aprendizaje-automático",
+      "tipo": "unica",
+      "enunciado": "Tienes dos programas de tres en raya. El primero sigue una lista de prioridades (ganar si puede, si no bloquear, si no ocupar el centro…). El segundo se ha entrenado con miles de partidas jugadas. ¿Qué los diferencia?",
+      "opciones": [
+        "El primero no es un programa de IA y el segundo sí",
+        "En el primero las reglas las escribe una persona; en el segundo, un algoritmo las extrae de los datos de las partidas",
+        "El segundo no necesita que nadie lo programe",
+        "El primero siempre juega peor que el segundo"
+      ],
+      "correcta": 1,
+      "explicacion": "Esa es la idea central del ML: **no se programan las reglas del problema, se aprenden de ejemplos**. Los dos son IA (también lo son los sistemas de reglas escritas a mano). El segundo sí se programa: alguien escribe el algoritmo de aprendizaje y elige los datos. Y no tiene por qué jugar mejor: depende de la calidad de las reglas y de los datos."
+    },
+    {
+      "id": "terminologia",
+      "concepto": "qué-es-el-aprendizaje-automático",
+      "tipo": "multiple",
+      "enunciado": "Un dataset de pisos tiene las columnas `metros`, `habitaciones`, `barrio` y `precio`, y quieres **predecir el precio**. ¿Qué afirmaciones son correctas?",
+      "opciones": [
+        "Cada fila (cada piso) es una instancia",
+        "`precio` es la etiqueta (el objetivo, `y`)",
+        "`metros`, `habitaciones` y `barrio` son características (`X`)",
+        "El modelo es la tabla de datos",
+        "Predecir es el proceso de ajustar el modelo mirando los datos"
+      ],
+      "correcta": [0, 1, 2],
+      "explicacion": "Las filas son **instancias**, la columna a predecir es la **etiqueta** y las que la describen son **características**. El **modelo** no es la tabla: es lo que el algoritmo produce al aprender de ella, una función que recibe `X` y devuelve una predicción. Ajustar el modelo con los datos es **entrenar**; **predecir** es usarlo después con pisos nuevos cuyo precio no conocemos."
+    },
+    {
+      "id": "etiqueta-codificada",
+      "concepto": "tipos-de-aprendizaje",
+      "tipo": "unica",
+      "enunciado": "En un dataset de flores la etiqueta es la especie, guardada como un número: 0 = setosa, 1 = versicolor, 2 = virginica. ¿Qué tipo de problema es predecirla?",
+      "opciones": [
+        "Regresión, porque la etiqueta es un número",
+        "Clasificación, porque la etiqueta es una categoría aunque esté escrita con números",
+        "No supervisado, porque los números no son etiquetas",
+        "Aprendizaje por refuerzo"
+      ],
+      "correcta": 1,
+      "explicacion": "Lo que cuenta es **qué significa** la etiqueta, no cómo está guardada. El 0, el 1 y el 2 son solo nombres de especies: predecir 1.5 no tiene sentido y no hay especies \"más cerca\" unas de otras. Es **clasificación** (supervisada, porque tenemos la etiqueta de cada flor)."
+    },
+    {
+      "id": "no-supervisado",
+      "concepto": "tipos-de-aprendizaje",
+      "tipo": "multiple",
+      "enunciado": "¿Cuáles de estas tareas son de **aprendizaje no supervisado**?",
+      "opciones": [
+        "Agrupar a los clientes de una tienda por sus hábitos de compra, sin saber de antemano qué grupos hay",
+        "Predecir el precio de un coche a partir de miles de ventas anteriores con su precio",
+        "Encontrar operaciones con tarjeta que no se parecen a las demás, sin ejemplos marcados como fraude",
+        "Que un programa aprenda a jugar a un videojuego intentando subir su puntuación",
+        "Resumir 50 columnas muy relacionadas entre sí en solo 3"
+      ],
+      "correcta": [0, 2, 4],
+      "explicacion": "**Clustering**, **detección de anomalías** y **reducción de dimensionalidad** trabajan solo con `X`, sin etiquetas: son no supervisados. Predecir el precio con ventas que incluyen su precio es **supervisado** (regresión). Aprender de una puntuación es **aprendizaje por refuerzo**: no hay dataset con respuestas, solo recompensas por las acciones."
+    },
+    {
+      "id": "slicing",
+      "concepto": "arrays-de-numpy",
+      "tipo": "unica",
+      "enunciado": "Con `v = np.array([10, 20, 30, 40, 50])`, ¿qué da `v[1:3]`?",
+      "opciones": [
+        "`[10 20 30]`",
+        "`[20 30 40]`",
+        "`[20 30]`",
+        "`[10 20]`"
+      ],
+      "correcta": 2,
+      "explicacion": "Los índices empiezan en 0 (así que la posición 1 es el 20) y el final del rango **no se incluye**: `1:3` son las posiciones 1 y 2, es decir, `[20 30]`. Un rango `a:b` siempre tiene `b - a` elementos."
+    },
+    {
+      "id": "mascara-suma",
+      "concepto": "arrays-de-numpy",
+      "tipo": "numerica",
+      "enunciado": "Con `a = np.arange(10)`, ¿cuánto vale `a[a % 3 == 0].sum()`?",
+      "correcta": 18,
+      "tolerancia": 0.001,
+      "explicacion": "`np.arange(10)` va del 0 al 9. La máscara `a % 3 == 0` vale `True` en los múltiplos de 3: 0, 3, 6 y 9. Al indexar con ella nos quedamos con `[0 3 6 9]`, que suman **18**. Ojo con el 0: también es múltiplo de 3 (y no cambia la suma)."
+    },
+    {
+      "id": "broadcasting-forma",
+      "concepto": "operaciones-con-arrays",
+      "tipo": "unica",
+      "enunciado": "`A` tiene forma `(4, 1)` y `B` tiene forma `(3,)`. ¿Qué pasa con `A + B`?",
+      "opciones": [
+        "Da error porque las formas son distintas",
+        "Da un array de forma `(4, 3)`",
+        "Da un array de forma `(4, 1)`",
+        "Da un array de forma `(3, 4)`"
+      ],
+      "correcta": 1,
+      "explicacion": "Por broadcasting se comparan las formas por la derecha: `1` con `3` (vale, el 1 se estira a 3) y `4` con la dimensión que le falta a `B`, que cuenta como `1` (se estira a 4). Resultado: `(4, 3)`. La columna `A` se repite 3 veces a lo ancho y la fila `B`, 4 veces a lo alto."
+    },
+    {
+      "id": "axis-suma",
+      "concepto": "operaciones-con-arrays",
+      "tipo": "numerica",
+      "enunciado": "Con `M = np.arange(12).reshape(3, 4)` (las filas son `[0 1 2 3]`, `[4 5 6 7]` y `[8 9 10 11]`), ¿cuánto vale `M.sum(axis=0)[1]`?",
+      "correcta": 15,
+      "tolerancia": 0.001,
+      "explicacion": "`axis=0` recorre las filas y deja **un resultado por columna**: `[12 15 18 21]`. La posición 1 es la suma de la segunda columna: 1 + 5 + 9 = **15**. Si hubieras sumado la segunda *fila* (`axis=1`), saldría 22."
+    },
+    {
+      "id": "asterisco",
+      "concepto": "operaciones-con-arrays",
+      "tipo": "vf",
+      "enunciado": "Si `A` y `B` son arrays de NumPy de forma `(2, 2)`, `A * B` calcula el producto de matrices del álgebra (filas por columnas).",
+      "correcta": false,
+      "explicacion": "`*` multiplica **casilla a casilla**: la casilla `[i, j]` del resultado es `A[i, j] * B[i, j]`. El producto de matrices es `A @ B` (o `np.matmul`, `np.dot`). Con `A = B = [[1, 2], [3, 4]]`, `A * B` da `[[1, 4], [9, 16]]` y `A @ B` da `[[7, 10], [15, 22]]`."
+    },
+    {
+      "id": "loc-iloc",
+      "concepto": "dataframes-de-pandas",
+      "tipo": "unica",
+      "enunciado": "`df` tiene tres filas con índice 0, 1, 2: pan (1.2 €), leche (0.9 €) y huevos (2.5 €). Haces `o = df.sort_values(\"precio\", ascending=False)`. ¿Qué dan `o.loc[0, \"producto\"]` y `o.iloc[0][\"producto\"]`?",
+      "opciones": [
+        "Los dos dan \"huevos\"",
+        "Los dos dan \"pan\"",
+        "`loc` da \"pan\" e `iloc` da \"huevos\"",
+        "`loc` da \"huevos\" e `iloc` da \"pan\""
+      ],
+      "correcta": 2,
+      "explicacion": "Al ordenar, cada fila **conserva su etiqueta**: pan sigue siendo la fila 0, aunque ahora esté en segunda posición. `loc` busca por **etiqueta** (la fila 0 → pan) e `iloc` por **posición** (la primera tras ordenar → huevos, la más cara). Si quieres que las etiquetas vuelvan a ser 0, 1, 2 en el nuevo orden, usa `reset_index(drop=True)`."
+    },
+    {
+      "id": "groupby-media",
+      "concepto": "dataframes-de-pandas",
+      "tipo": "numerica",
+      "enunciado": "`df = pd.DataFrame({\"grupo\": [\"A\", \"B\", \"A\", \"B\", \"A\"], \"nota\": [6, 9, 8, 6, 7]})`. ¿Cuánto vale `df.groupby(\"grupo\")[\"nota\"].mean()` para el grupo **B**?",
+      "correcta": 7.5,
+      "tolerancia": 0.001,
+      "explicacion": "`groupby` separa las filas por el valor de `grupo`. Las del grupo B son la segunda y la cuarta, con notas 9 y 6, y su media es (9 + 6) / 2 = **7.5**. (El grupo A tiene 6, 8 y 7, de media 7; la media de toda la columna sería 7.2.)"
+    },
+    {
+      "id": "hist-o-bar",
+      "concepto": "gráficas-con-matplotlib",
+      "tipo": "unica",
+      "enunciado": "Tienes las notas (de 0 a 10, con decimales) de 200 alumnos y quieres ver si la mayoría aprueba por poco o hay notas de todo tipo. ¿Qué gráfico usas?",
+      "opciones": [
+        "`plt.hist(notas, bins=10)`",
+        "`plt.plot(notas)`",
+        "`plt.pie(notas)`",
+        "`plt.scatter(notas, notas)`"
+      ],
+      "correcta": 0,
+      "explicacion": "La pregunta es **cómo se distribuye** una variable numérica, y para eso está el **histograma**: agrupa las notas en intervalos y cuenta cuántas caen en cada uno. `plot` uniría las notas con líneas en el orden de la lista, que no significa nada; `pie` trataría cada nota como una porción; un scatter de una variable contra sí misma es una diagonal."
+    },
+    {
+      "id": "titulo-subplots",
+      "concepto": "gráficas-con-matplotlib",
+      "tipo": "unica",
+      "enunciado": "Ejecutas `fig, ejes = plt.subplots(1, 2)`, luego `ejes[0].scatter(x, y)` y por último `plt.title(\"Mi título\")`. ¿Dónde aparece el título?",
+      "opciones": [
+        "En la gráfica de la izquierda, `ejes[0]`, donde está el scatter",
+        "En la gráfica de la derecha, `ejes[1]`",
+        "Encima de la figura entera, centrado sobre las dos gráficas",
+        "En ninguna: da error"
+      ],
+      "correcta": 1,
+      "explicacion": "`plt.title` actúa sobre la gráfica \"actual\", que después de `subplots` es la **última creada** (`ejes[1]`), no la que acabas de usar. Dibujar con `ejes[0].scatter` no la convierte en la actual. Con `subplots`, usa siempre los métodos del objeto: `ejes[0].set_title(\"Mi título\")`. Para un título sobre toda la figura existe `fig.suptitle`."
+    }
+  ]
+}

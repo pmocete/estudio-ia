@@ -1,0 +1,186 @@
+tema: saa/01-introduccion
+ejercicios:
+  - id: submatriz
+    concepto: arrays-de-numpy
+    titulo: Recorta un bloque de una matriz
+    enunciado: |
+      `M` es una matriz de 6×6 con los números del 1 al 36, colocados fila a fila.
+      Guarda en `bloque` la submatriz formada por las **filas 1, 2 y 3** y las **columnas 2, 3 y 4**
+      (contando desde 0, como siempre en Python). Tiene que salir una matriz de 3×3 que empieza por 9 y acaba en 23.
+
+      Hazlo con **una sola expresión de slicing**, sin bucles. Pista: recuerda que el final de un rango no se incluye.
+    inicial: |
+      import numpy as np
+
+      M = np.arange(1, 37).reshape(6, 6)
+      print(M)
+
+      bloque = ...   # filas 1 a 3 y columnas 2 a 4
+    solucion: |
+      import numpy as np
+
+      M = np.arange(1, 37).reshape(6, 6)
+      print(M)
+
+      bloque = M[1:4, 2:5]
+      print(bloque)
+    comprobaciones: |
+      import numpy as np
+      assert bloque is not ..., "Sustituye `...` por un slicing de `M`, con la forma `M[filas, columnas]`."
+      bloque = np.asarray(bloque)
+      assert bloque.shape == (3, 3), f"El bloque debe tener 3 filas y 3 columnas y el tuyo tiene forma {bloque.shape}. Recuerda que el final del rango no se incluye: las filas 1, 2 y 3 son `1:4`."
+      assert bloque[0, 0] == 9, f"El bloque debe empezar por 9 y empieza por {bloque[0, 0]}: ¿empiezas en la fila 1 y la columna 2?"
+      assert np.array_equal(bloque, M[1:4, 2:5]), "La forma y la primera casilla están bien, pero hay valores que no coinciden: revisa el rango de columnas."
+
+  - id: estandarizar-a-mano
+    concepto: operaciones-con-arrays
+    titulo: Estandariza las columnas con broadcasting
+    enunciado: |
+      `X` tiene 178 vinos y 13 medidas químicas de cada uno, en escalas muy distintas
+      (algunas columnas valen décimas y otras, cientos). Estandarízalas **a mano**, sin `StandardScaler`:
+
+      1. Guarda en `medias` la media de **cada columna** y en `desv` su desviación típica (con `X.mean(...)` y `X.std(...)`; elige bien el `axis`).
+      2. Guarda en `X_std` el resultado de restar a cada columna su media y dividir por su desviación: `(x - media) / desviación`.
+
+      No hace falta ningún bucle: el broadcasting se encarga de aplicar cada media y cada desviación a su columna.
+      Las comprobaciones comparan tu resultado con el de `StandardScaler`.
+    inicial: |
+      import numpy as np
+      from sklearn.datasets import load_wine
+
+      X = load_wine().data     # forma (178, 13)
+
+      medias = ...   # 1. una media por columna
+      desv = ...     # 1. una desviación típica por columna
+      X_std = ...    # 2. estandarizar con broadcasting
+    solucion: |
+      import numpy as np
+      from sklearn.datasets import load_wine
+
+      X = load_wine().data     # forma (178, 13)
+
+      medias = X.mean(axis=0)
+      desv = X.std(axis=0)
+      X_std = (X - medias) / desv
+
+      print(X_std.mean(axis=0).round(3))
+      print(X_std.std(axis=0).round(3))
+    comprobaciones: |
+      import numpy as np
+      from sklearn.preprocessing import StandardScaler
+      assert medias is not ... and desv is not ..., "Calcula primero `medias` y `desv` con `X.mean(...)` y `X.std(...)`."
+      assert np.shape(medias) == (13,), f"`medias` debe tener un valor por columna (13) y tiene forma {np.shape(medias)}. Para un resultado por columna, usa `axis=0`."
+      assert np.shape(desv) == (13,), f"`desv` debe tener un valor por columna (13) y tiene forma {np.shape(desv)}. Para un resultado por columna, usa `axis=0`."
+      assert np.allclose(medias, X.mean(axis=0)), "`medias` no tiene la media de cada columna: usa `X.mean(axis=0)`."
+      assert X_std is not ..., "Falta calcular `X_std` a partir de `X`, `medias` y `desv`."
+      X_std = np.asarray(X_std)
+      assert X_std.shape == X.shape, f"`X_std` debe tener la misma forma que `X` {X.shape} y tiene {X_std.shape}."
+      if not np.allclose(X_std, StandardScaler().fit_transform(X)):
+          assert not np.allclose(X_std, (X - X.mean(axis=0)) / X.std(axis=0, ddof=1)), "Casi: has usado la desviación que divide entre n − 1 (`ddof=1`). `StandardScaler` usa la que divide entre n, que es la que da `X.std(axis=0)` sin más."
+          assert False, "`X_std` no coincide con `StandardScaler`: resta `medias` y luego divide entre `desv`, con paréntesis: `(X - medias) / desv`."
+
+  - id: iris-groupby
+    concepto: dataframes-de-pandas
+    titulo: Media de cada medida por especie
+    enunciado: |
+      `df` es el dataset Iris con una columna `especie` y las cuatro medidas de cada flor.
+
+      1. Guarda en `medias` un DataFrame con **una fila por especie** y **una columna por medida**, con la media de cada medida en esa especie.
+      2. Mirando `medias`, guarda en `mas_ancho` el nombre (un texto) de la especie con el **sépalo más ancho** de media.
+
+      Pista: `groupby`, y para el paso 2, `medias["sépalo_ancho"].idxmax()` devuelve la etiqueta de la fila con el valor máximo.
+    inicial: |
+      import pandas as pd
+      from sklearn.datasets import load_iris
+
+      iris = load_iris(as_frame=True)
+      df = iris.frame.drop(columns="target")
+      df.columns = ["sépalo_largo", "sépalo_ancho", "pétalo_largo", "pétalo_ancho"]
+      df["especie"] = iris.target_names[iris.target]
+      print(df.head())
+
+      medias = ...      # 1. una fila por especie
+      mas_ancho = ...   # 2. la especie con el sépalo más ancho de media
+    solucion: |
+      import pandas as pd
+      from sklearn.datasets import load_iris
+
+      iris = load_iris(as_frame=True)
+      df = iris.frame.drop(columns="target")
+      df.columns = ["sépalo_largo", "sépalo_ancho", "pétalo_largo", "pétalo_ancho"]
+      df["especie"] = iris.target_names[iris.target]
+      print(df.head())
+
+      medias = df.groupby("especie").mean()
+      mas_ancho = medias["sépalo_ancho"].idxmax()
+
+      print(medias.round(2))
+      print("Sépalo más ancho:", mas_ancho)
+    comprobaciones: |
+      import numpy as np
+      import pandas as pd
+      columnas = ["sépalo_largo", "sépalo_ancho", "pétalo_largo", "pétalo_ancho"]
+      assert medias is not ..., "Falta calcular `medias` con `df.groupby(...)`."
+      assert isinstance(medias, pd.DataFrame), "`medias` debería ser un DataFrame: agrupa por especie y aplica `.mean()` sin quedarte con una sola columna."
+      assert sorted(medias.index) == ["setosa", "versicolor", "virginica"], "Las filas de `medias` deben ser las tres especies: agrupa por la columna `especie`."
+      assert sorted(medias.columns) == sorted(columnas), f"`medias` debe tener una columna por medida ({', '.join(columnas)}) y tiene {list(medias.columns)}."
+      for e in ["setosa", "versicolor", "virginica"]:
+          esperado = df.loc[df["especie"] == e, columnas].mean()
+          assert np.allclose(medias.loc[e, columnas].astype(float), esperado), f"Las medias de {e} no son correctas: ¿has usado `.mean()`?"
+      assert mas_ancho is not ..., "Falta el paso 2: guarda en `mas_ancho` el nombre de la especie."
+      correcta = df.groupby("especie")["sépalo_ancho"].mean().idxmax()
+      assert isinstance(mas_ancho, str), "`mas_ancho` debe ser el nombre de la especie, un texto como `\"versicolor\"`."
+      assert mas_ancho == correcta, f"'{mas_ancho}' no es la especie con el sépalo más ancho de media: mira la columna `sépalo_ancho` de `medias`."
+
+  - id: grafica-iris
+    concepto: gráficas-con-matplotlib
+    titulo: Un scatter que se entienda
+    enunciado: |
+      Dibuja un **gráfico de dispersión** de las 150 flores de Iris con el **largo del pétalo en el eje x**
+      y el **ancho del pétalo en el eje y**. Después ponle:
+
+      - un **título**,
+      - un **rótulo en cada eje** (con las unidades, cm).
+
+      Opcional: colorea cada punto según su especie con `c=y`.
+    inicial: |
+      import matplotlib.pyplot as plt
+      from sklearn.datasets import load_iris
+
+      iris = load_iris()
+      X, y = iris.data, iris.target
+      largo = X[:, 2]   # largo del pétalo (cm)
+      ancho = X[:, 3]   # ancho del pétalo (cm)
+
+      fig, ax = plt.subplots()
+      ...   # 1. dibuja el scatter
+      ...   # 2. título y rótulos de los ejes
+      plt.show()
+    solucion: |
+      import matplotlib.pyplot as plt
+      from sklearn.datasets import load_iris
+
+      iris = load_iris()
+      X, y = iris.data, iris.target
+      largo = X[:, 2]   # largo del pétalo (cm)
+      ancho = X[:, 3]   # ancho del pétalo (cm)
+
+      fig, ax = plt.subplots()
+      ax.scatter(largo, ancho, c=y, cmap="viridis", s=15)
+      ax.set_title("Pétalos de las flores de Iris")
+      ax.set_xlabel("largo del pétalo (cm)")
+      ax.set_ylabel("ancho del pétalo (cm)")
+      plt.show()
+    comprobaciones: |
+      import numpy as np
+      fig = plt.gcf()
+      assert fig.axes, "No hay ninguna gráfica: crea una con `fig, ax = plt.subplots()`."
+      ax = fig.axes[0]
+      nubes = [c for c in ax.collections if len(c.get_offsets()) > 0]
+      assert nubes, "La gráfica está vacía: dibuja los puntos con `ax.scatter(largo, ancho)`."
+      puntos = np.concatenate([np.asarray(c.get_offsets()) for c in nubes])
+      assert len(puntos) == 150, f"Debería haber 150 puntos (uno por flor) y hay {len(puntos)}."
+      assert np.allclose(np.sort(puntos[:, 0]), np.sort(largo)) and np.allclose(np.sort(puntos[:, 1]), np.sort(ancho)), "Los puntos no son los del enunciado: el largo del pétalo va en el eje x y el ancho en el eje y (`ax.scatter(largo, ancho)`)."
+      assert ax.get_title().strip(), "Falta el título: `ax.set_title(\"...\")`."
+      assert ax.get_xlabel().strip(), "Falta el rótulo del eje x: `ax.set_xlabel(\"...\")`."
+      assert ax.get_ylabel().strip(), "Falta el rótulo del eje y: `ax.set_ylabel(\"...\")`."
