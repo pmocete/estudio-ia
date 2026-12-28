@@ -76,6 +76,7 @@ ejercicios:
               "fn": "correos de spam (`y_test == 1`) que el filtro deja pasar (`y_pred == 0`): el spam que se cuela"}
       def _cuenta(nombre, v):
           assert v is not ..., f"Rellena `{nombre}`: cuenta los {_def[nombre]}, con `np.sum(...)`."
+          assert v is not None, f"`{nombre}` es `None`, no un valor. Si has escrito `{nombre} = print(...)`, recuerda que `print` muestra el valor pero devuelve `None`: guarda el resultado en la variable e imprímelo en otra línea."
           assert not isinstance(v, (str, bytes)), f"`{nombre}` es un texto, {v!r}, no un número: guarda directamente lo que devuelve `np.sum(...)`."
           if np.size(v) > 1:
               assert False, f"`{nombre}` es un array de {np.size(v)} valores. Falta contarlos: `np.sum((y_test == ...) & (y_pred == ...))` devuelve un solo número."
@@ -99,6 +100,7 @@ ejercicios:
           assert sum(_v.values()) == _n, f"Tus cuatro casillas suman {sum(_v.values())} y deberían sumar {_n}, el número de correos de test: cada correo cae en exactamente una."
           _k = next(k for k in ["vp", "fp", "vn", "fn"] if _v[k] != _r[k])
           assert False, f"`{_k}` vale {_v[_k]} y debería valer {_r[_k]}: son los {_def[_k]}. Combina las dos condiciones con `&`."
+      assert matriz is not None, "`matriz` es `None`, no un valor. Si has escrito `matriz = print(...)`, recuerda que `print` muestra el valor pero devuelve `None`: guarda el resultado en la variable e imprímelo en otra línea."
       assert matriz is not ..., "Las cuatro casillas están bien. Ahora guarda en `matriz` un array 2×2 con la disposición de scikit-learn: `np.array([[vn, fp], [fn, vp]])`."
       try:
           _m = np.asarray(matriz, dtype=float)
@@ -192,6 +194,7 @@ ejercicios:
       _pw = _w[0] * _pm + _w[1] * _pb
       def _num(nombre, v, pista):
           assert v is not ..., f"Rellena `{nombre}`: {pista}"
+          assert v is not None, f"`{nombre}` es `None`, no un valor. Si has escrito `{nombre} = print(...)`, recuerda que `print` muestra el valor pero devuelve `None`: guarda el resultado en la variable e imprímelo en otra línea."
           assert not isinstance(v, (str, bytes)), f"`{nombre}` es un texto, {v!r}, no un número: guarda directamente lo que devuelve la función, sin comillas ni `format`."
           assert np.size(v) == 1, f"`{nombre}` tiene {np.size(v)} valores: ¿has usado `average=None`? Se pide un solo número, el de la clase maligno."
           try:
@@ -225,9 +228,13 @@ ejercicios:
       _n0 = int(np.sum(_yte == 0))
       _e = malignos_escapados
       assert _e is not ..., "Las proporciones están bien. Rellena `malignos_escapados`: los tumores con `y_test == 0` (maligno real) y `y_pred == 1` (predicho benigno)."
+      assert _e is not None, "`malignos_escapados` es `None`, no un valor. Si has escrito `malignos_escapados = print(...)`, recuerda que `print` muestra el valor pero devuelve `None`: guarda el resultado en la variable e imprímelo en otra línea."
       assert not isinstance(_e, (str, bytes)), f"`malignos_escapados` es un texto, {_e!r}, no un número."
       assert np.size(_e) == 1, f"`malignos_escapados` es un array de {np.size(_e)} valores: falta contarlos con `np.sum(...)`."
-      _e = float(np.ravel(_e)[0])
+      try:
+          _e = float(np.ravel(_e)[0])
+      except (TypeError, ValueError):
+          assert False, f"`malignos_escapados` tiene que ser un número entero (cuántos tumores), y es `{_e!r}`."
       if _e != _fn0:
           assert not (0 < _e < 1 and _igual(_e, 1 - _rm)), "`malignos_escapados` es la **proporción** de malignos que se escapan (1 − sensibilidad). Se pide el **número** de tumores."
           assert _e != _fp0, f"{int(_e)} son los tumores **benignos** que el modelo marca como malignos (falsas alarmas). ¿Has tomado el `fn` de `.ravel()`? Ahí el positivo es la clase 1 (benigno), así que su `fn` es «benigno real, predicho maligno». Los malignos que se escapan son `y_test == 0` y `y_pred == 1`, lo que `ravel()` llama `fp`."
@@ -239,9 +246,9 @@ ejercicios:
     concepto: curva-roc-y-auc
     titulo: Un umbral para que no se escapen los malignos
     enunciado: |
-      Con el modelo del ejercicio anterior, la sensibilidad para los malignos es 0,953: con el umbral por defecto se
-      escapan 3 de los 64 malignos del test. Queremos una sensibilidad de **al menos 0,98** y, entre los umbrales que la
-      consiguen, el que tenga **más precisión** (el que dé menos falsas alarmas).
+      Con el modelo del ejercicio anterior y el umbral por defecto, se escapan algunos malignos. Queremos una sensibilidad
+      de **al menos 0,98** para los malignos y, entre los umbrales que la consiguen, el que tenga **más precisión** (el
+      que dé menos falsas alarmas).
 
       1. Guarda en `p_maligno` la probabilidad de maligno de cada tumor de test. `modelo.predict_proba(X_test)` tiene una
          columna por clase, en el orden de `modelo.classes_`.
@@ -321,6 +328,7 @@ ejercicios:
       _igual = lambda a, b: bool(np.isclose(a, b, rtol=1e-7, atol=1e-9))
       # 1. p_maligno
       assert p_maligno is not ..., "Rellena `p_maligno`: la columna de `modelo.predict_proba(X_test)` que corresponde a maligno (la clase 0)."
+      assert p_maligno is not None, "`p_maligno` es `None`, no un valor. Si has escrito `p_maligno = print(...)`, recuerda que `print` muestra el valor pero devuelve `None`: guarda el resultado en la variable e imprímelo en otra línea."
       assert not isinstance(p_maligno, (str, bytes)), "`p_maligno` tiene que ser un array de probabilidades, no un texto."
       try:
           _v = np.asarray(p_maligno, dtype=float)
@@ -338,6 +346,7 @@ ejercicios:
           assert False, "`p_maligno` no coincide con `modelo.predict_proba(X_test)[:, 0]` del modelo del enunciado. ¿Has cambiado la división o el modelo?"
       # 2. umbral
       assert umbral is not ..., "`p_maligno` está bien. Ahora busca `umbral` con `precision_recall_curve(y_test, p_maligno, pos_label=0)`."
+      assert umbral is not None, "`umbral` es `None`, no un valor. Si has escrito `umbral = print(...)`, recuerda que `print` muestra el valor pero devuelve `None`: guarda el resultado en la variable e imprímelo en otra línea."
       assert not isinstance(umbral, (str, bytes)), f"`umbral` es un texto, {umbral!r}, no un número."
       assert np.size(umbral) == 1, f"`umbral` tiene {np.size(umbral)} valores. Se pide uno solo: el de mayor precisión entre los que dan sensibilidad ≥ 0,98."
       try:
@@ -350,7 +359,22 @@ ejercicios:
       _P1, _R1, _T1 = _prc(_yte, _pr)   # el error de no pasar pos_label=0: la curva mide la clase 1
       _c1 = np.where(_R1[:-1] >= 0.98)[0]
       _u_sin_pos = _T1[_c1[np.argmax(_P1[_c1])]] if len(_c1) else None
-      _sin_pos = _u_sin_pos is not None and _igual(_u, _u_sin_pos) and not (_ru >= 0.98 and _pu is not None and _pu >= _pbest - 1e-12)
+      _correcto = _ru >= 0.98 and _pu is not None and _pu >= _pbest - 1e-12
+      if not _correcto and _u <= _pr.min():
+          # Todos se predicen malignos. Dos causas dan este mismo umbral (el mínimo de p_maligno): no pasar
+          # pos_label=0 o quedarse con el umbral válido más bajo. Se distinguen por las curvas que haya guardado el alumno.
+          _P0, _R0, _ = _prc(_yte, _pr, pos_label=0)
+          def _coincide(ref):
+              for _nm, _x in list(globals().items()):
+                  if not _nm.startswith("_") and isinstance(_x, np.ndarray) and _x.shape == ref.shape and _x.dtype.kind == "f" and np.allclose(_x, ref):
+                      return True
+              return False
+          _curva0 = _coincide(_R0) or _coincide(_P0)
+          _curva1 = (_coincide(_R1) or _coincide(_P1)) and not _curva0
+          assert not _curva1, "Falta `pos_label=0` en `precision_recall_curve`. Sin él, la curva toma como positiva la clase 1 (benigno) aunque le pases `p_maligno`, y la precisión y la sensibilidad que te da no son las de los malignos: `precision_recall_curve(y_test, p_maligno, pos_label=0)`."
+          assert not _curva0, f"Con `umbral` = {_u:g} todos los tumores se predicen malignos: sensibilidad 1, pero precisión {_pu:.3f}. Te has quedado con el umbral válido **más bajo** (el primero de la lista). Entre todos los que dan sensibilidad ≥ 0,98, busca el de **mayor precisión**: `validos[np.argmax(precision[validos])]`."
+          assert False, f"Con `umbral` = {_u:g} todos los tumores se predicen malignos: sensibilidad 1, pero precisión {_pu:.3f}. Hay dos causas habituales: falta `pos_label=0` en `precision_recall_curve`, o te has quedado con el umbral válido más bajo en vez del de mayor precisión entre los que dan sensibilidad ≥ 0,98."
+      _sin_pos = _u_sin_pos is not None and _igual(_u, _u_sin_pos) and not _correcto
       assert not _sin_pos, "Falta `pos_label=0` en `precision_recall_curve`. Sin él, la curva toma como positiva la clase 1 (benigno) aunque le pases `p_maligno`, y la precisión y la sensibilidad que te da no son las de los malignos: `precision_recall_curve(y_test, p_maligno, pos_label=0)`."
       if _ru < 0.98:
           assert not _igual(_u, 0.5), f"0,5 es el umbral por defecto: con él la sensibilidad es {_r05:.3f} y se escapan malignos. Hay que bajarlo."
@@ -364,9 +388,13 @@ ejercicios:
       for _nom, _val_al, _ok, _otra, _que, _otra_que in [("precision_umbral", precision_umbral, _pu, _ru, "precisión", "sensibilidad"),
                                                           ("sensibilidad_umbral", sensibilidad_umbral, _ru, _pu, "sensibilidad", "precisión")]:
           assert _val_al is not ..., f"El umbral está bien. Rellena `{_nom}`: predice `np.where(p_maligno >= umbral, 0, 1)` y calcula la {_que} con `pos_label=0`."
+          assert _val_al is not None, f"`{_nom}` es `None`, no un valor. Si has escrito `{_nom} = print(...)`, recuerda que `print` muestra el valor pero devuelve `None`: guarda el resultado en la variable e imprímelo en otra línea."
           assert not isinstance(_val_al, (str, bytes)), f"`{_nom}` es un texto, {_val_al!r}, no un número."
           assert np.size(_val_al) == 1, f"`{_nom}` tiene {np.size(_val_al)} valores; se pide un solo número."
-          _a = float(np.ravel(_val_al)[0])
+          try:
+              _a = float(np.ravel(_val_al)[0])
+          except (TypeError, ValueError):
+              assert False, f"`{_nom}` tiene que ser un número entre 0 y 1, y es `{_val_al!r}`."
           if _igual(_a, _ok):
               continue
           assert not _igual(_a, _ok * 100), f"`{_nom}` está en porcentaje. Déjala entre 0 y 1."
@@ -454,6 +482,7 @@ ejercicios:
       _igual = lambda a, b: bool(np.isclose(a, b, rtol=1e-7, atol=1e-9))
       def _num(nombre, v, pista):
           assert v is not ..., f"Rellena `{nombre}`: {pista}"
+          assert v is not None, f"`{nombre}` es `None`, no un valor. Si has escrito `{nombre} = print(...)`, recuerda que `print` muestra el valor pero devuelve `None`: guarda el resultado en la variable e imprímelo en otra línea."
           assert not isinstance(v, (str, bytes)), f"`{nombre}` es un texto, {v!r}, no un número: guarda directamente lo que devuelve la función."
           assert np.size(v) == 1, f"`{nombre}` tiene {np.size(v)} valores: ¿has guardado los errores de cada paciente? Falta hacer la media."
           try:

@@ -127,7 +127,7 @@
       "id": "roc-errores",
       "concepto": "curva-roc-y-auc",
       "tipo": "multiple",
-      "enunciado": "Un modelo binario tiene `modelo.classes_ = [0, 1]` (la clase positiva es la 1) y `p = modelo.predict_proba(X)[:, 1]`. ¿Cuáles de estas líneas son **errores**?",
+      "enunciado": "`modelo` es una **regresión logística** binaria con `modelo.classes_ = [0, 1]` (la clase positiva es la 1), y `p = modelo.predict_proba(X)[:, 1]`. ¿Cuáles de estas líneas son **errores**?",
       "opciones": [
         "`roc_auc_score(y, modelo.predict(X))`",
         "`fpr, tpr, u = roc_curve(y, p)`",
@@ -138,7 +138,7 @@
         0,
         2
       ],
-      "explicacion": "`roc_auc_score` necesita **puntuaciones**: con las clases de `predict` solo hay un umbral y sale otro número (la media de la sensibilidad y la especificidad con ese umbral). `roc_curve` devuelve **`fpr, tpr, umbrales`**, en ese orden: desempaquetarlo al revés no da error, pero dibuja la curva reflejada. Con `p` (la columna de la clase 1 de `predict_proba`) o con `decision_function` el AUC es el mismo, porque solo depende del orden de las puntuaciones."
+      "explicacion": "`roc_auc_score` necesita **puntuaciones**: con las clases de `predict` solo hay un umbral y sale otro número (la media de la sensibilidad y la especificidad con ese umbral). `roc_curve` devuelve **`fpr, tpr, umbrales`**, en ese orden: desempaquetarlo al revés no da error, pero dibuja la curva reflejada. Con `p` (la columna de la clase 1 de `predict_proba`) o con `decision_function` el AUC es el mismo: en una regresión logística las dos puntuaciones ordenan los casos igual (la probabilidad es la sigmoide de la otra), y el AUC solo depende del orden. Otros modelos, como KNN o un árbol, no tienen `decision_function`."
     },
     {
       "id": "auc-desequilibrio",
@@ -169,7 +169,7 @@
       "id": "homogeneidad-un-grupo-por-punto",
       "concepto": "métricas-de-clustering",
       "tipo": "unica",
-      "enunciado": "Hay 9 puntos de 3 clases y un algoritmo pone **cada punto en su propio grupo** (9 grupos). ¿Qué pasa con las métricas?",
+      "enunciado": "Hay 9 puntos de 3 clases, **3 de cada clase**, y un algoritmo pone **cada punto en su propio grupo** (9 grupos). ¿Qué pasa con las métricas?",
       "opciones": [
         "Homogeneidad 1 y completitud baja: cada grupo tiene una sola clase, pero cada clase está repartida en 3 grupos",
         "Homogeneidad baja y completitud 1",

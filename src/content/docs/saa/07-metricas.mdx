@@ -110,7 +110,7 @@ Un falso negativo es un caso positivo que el modelo dio por negativo: el fraude 
 Esta es la disposición de **scikit-learn**:
 
 - **Filas = clase real, columnas = clase predicha.** `confusion_matrix(y_real, y_pred)`, en ese orden.
-- Las clases van **ordenadas** (0 antes que 1, o por orden alfabético si son textos), salvo que digas otro orden con `labels=`. Con `labels=[1, 0]` la clase 1 pasa a la primera fila y la primera columna.
+- Las clases van **ordenadas** como las ordena `sorted` (0 antes que 1; con textos, por el código de cada carácter, así que `"B"` va antes que `"a"`), salvo que digas otro orden con `labels=`. Con `labels=[1, 0]` la clase 1 pasa a la primera fila y la primera columna.
 - En binario, `confusion_matrix(y_real, y_pred).ravel()` devuelve los cuatro números en el orden `tn, fp, fn, tp`, tomando como positiva **la segunda clase** del orden (la 1).
 
 Muchos libros dibujan la matriz con el positivo arriba a la izquierda, y algunos ponen lo predicho en las filas. No te fíes de la posición: lee los rótulos.
@@ -353,7 +353,7 @@ for profundidad in [1, 2]:
 Con profundidad 1, la clase 2 tiene F1 = 0 (sus 15 vinos se reparten entre las otras dos). El F1 micro es 0,667 (la exactitud), el weighted 0,561 y el macro 0,520: el macro es el que más castiga haber ignorado una clase entera. Con profundidad 2 los tres promedios quedan casi iguales (0,852, 0,851 y 0,852), porque las clases tienen tamaños parecidos y a ninguna le va mucho peor que a las otras.
 
 <Aside type="caution" title="Micro y macro en los apuntes">
-En los apuntes, la descripción del promedio **micro** ("promediar los resultados de cada clase") es en realidad la del **macro**; el micro suma primero los recuentos de todas las clases. Además, el tercer valor de `precision_recall_fscore_support` es el **F1**, no la exactitud. Y la regla "macro si hay desequilibrio, micro si no" es una simplificación: el macro sirve cuando te importan todas las clases por igual; el micro, cuando te importa cada caso por igual. Con clases equilibradas, salen parecidos.
+En los apuntes, la explicación del promedio **micro** se presta a confusión: habla de promediar los resultados de cada clase, que es lo que hace el **macro**. Su ejemplo numérico, en cambio, es correcto: suma los aciertos de las dos clases y divide entre el total de casos, que es justo el micro. Quédate con el ejemplo: el micro suma primero los recuentos de todas las clases; el macro promedia las métricas de cada clase. Además, el tercer valor de `precision_recall_fscore_support` es el **F1**, no la exactitud. Y la regla de los apuntes de usar el macro con desequilibrio y el micro sin él es una simplificación: el macro sirve cuando te importan todas las clases por igual; el micro, cuando te importa cada caso por igual. Con clases equilibradas, salen parecidos.
 </Aside>
 
 ### Errores típicos
@@ -368,13 +368,13 @@ En los apuntes, la descripción del promedio **micro** ("promediar los resultado
 
 Casi todos los clasificadores no deciden directamente: dan una **puntuación** y la comparan con un **umbral**. La regresión logística, por ejemplo, calcula la probabilidad de la clase 1 y por defecto predice 1 si pasa de 0,5 ([tema 2](/estudio-ia/saa/02-regresion/#el-umbral)). Pero 0,5 no tiene nada de especial: cada umbral da otra matriz de confusión.
 
-- **Bajar el umbral** marca más casos como positivos: suben los VP (más sensibilidad) y también los FP (más FPR; la precisión suele bajar).
+- **Bajar el umbral** marca más casos como positivos: suben (o se quedan igual) los VP, es decir, la sensibilidad, y también los FP (más FPR; la precisión suele bajar).
 - **Subirlo** hace lo contrario.
 
 En scikit-learn hay dos formas de obtener las puntuaciones:
 
 - **`predict_proba(X)`** da una columna por clase, en el orden de `modelo.classes_`. La probabilidad de la clase 1 es `predict_proba(X)[:, 1]`.
-- **`decision_function(X)`** da una puntuación sin límites (en la regresión logística, la $z$ antes de la sigmoide; en una SVM, la distancia con signo a la frontera). El umbral equivalente a 0,5 es 0. Una `SVC` solo tiene `predict_proba` si se crea con `probability=True`.
+- **`decision_function(X)`** da una puntuación sin límites (en la regresión logística, la $z$ antes de la sigmoide; en una SVM, un valor proporcional a la distancia con signo a la frontera). Su signo es lo que usa `predict`: el umbral natural es 0. En la regresión logística, 0 equivale exactamente a la probabilidad 0,5. En una SVM no tiene por qué: una `SVC` solo tiene `predict_proba` si se crea con `probability=True`, esas probabilidades se calculan aparte y pueden no coincidir con lo que dice `predict`.
 
 Para aplicar otro umbral, compara tú: `(modelo.predict_proba(X)[:, 1] >= 0.3).astype(int)`.
 
@@ -407,7 +407,7 @@ El **AUC** (*area under the curve*) es el área bajo la curva ROC: un solo núme
 
 Tiene una lectura muy clara: **el AUC es la probabilidad de que, si eliges al azar un positivo y un negativo, el modelo dé más puntuación al positivo** (los empates cuentan la mitad). Por eso:
 
-- Solo depende del **orden** de las puntuaciones, no de sus valores: da lo mismo con `predict_proba` que con `decision_function`.
+- Solo depende del **orden** de las puntuaciones, no de sus valores: en una regresión logística da lo mismo con `predict_proba` que con `decision_function`, porque la probabilidad crece con la puntuación.
 - Un AUC **menor que 0,5** significa que el modelo ordena al revés. Invirtiendo su decisión, sería mejor que el azar.
 - `roc_auc_score(y_real, puntuaciones)` necesita **puntuaciones**. Si le pasas las clases de `predict`, solo hay dos valores y la "curva" tiene un único punto intermedio, el del umbral por defecto: sale otro número, que no resume todos los umbrales.
 
@@ -511,7 +511,7 @@ En regresión no hay aciertos ni fallos: cada predicción se equivoca **un poco*
 
 | Métrica | Fórmula | Unidades | Con un error muy grande |
 |---|---|---|---|
-| **MAE**, error absoluto medio | $\frac{1}{n}\sum \lvert y_i - \hat y_i \rvert$ | Las de $y$ | Cuenta lo que mide: es **robusta** |
+| **MAE**, error absoluto medio | $\frac{1}{n}\sum \lvert y_i - \hat y_i \rvert$ | Las de $y$ | Cada error cuenta en proporción a su tamaño: es **robusta** |
 | **MSE**, error cuadrático medio | $\frac{1}{n}\sum (y_i - \hat y_i)^2$ | Las de $y$ al cuadrado | Se dispara: el error se eleva al cuadrado |
 | **RMSE** | $\sqrt{\text{MSE}}$ | Las de $y$ | Pesa mucho más que en el MAE |
 | **$R^2$** | $1 - \frac{\sum (y_i - \hat y_i)^2}{\sum (y_i - \bar y)^2}$ | Sin unidades | Baja (puede ser negativo) |
