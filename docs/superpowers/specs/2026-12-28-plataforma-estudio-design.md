@@ -40,7 +40,7 @@ Se publica en GitHub Pages. Se construye con una asignatura piloto completa — 
 ## 3. Restricciones
 
 - **Hosting:** GitHub Pages, repo público (cuenta gratuita). Todo lo que esté en el repo es público.
-- **Material no publicable:** todas las carpetas `*/Temario/` quedan fuera vía `.gitignore`. Son la fuente de trabajo local, nunca se suben ni se copian literalmente. Tampoco se publican datasets de origen dudoso.
+- **Material no publicable:** todas las carpetas `Asignaturas/*/Temario/` (y `Asignaturas/` entera) quedan fuera vía `.gitignore`. Son la fuente de trabajo local, nunca se suben ni se copian literalmente. Tampoco se publican datasets de origen dudoso.
 - **Licencias de las fuentes abiertas:**
   - Modelos de IA (lawer/mia, Carles Gonzàlez): CC BY-NC-SA 4.0 según la web → se puede adaptar citando autor, sin uso comercial, misma licencia para lo derivado.
   - Programación de IA (B) (gerardfp/programacion_ia): sin licencia declarada → solo enlazar y escribir contenido propio, no copiar textos.
@@ -67,8 +67,8 @@ Esta misma carpeta (`Web estudio/`) es el repo.
 Web estudio/
 ├─ AGENTS.md                 # reglas para agentes (y humanos)
 ├─ CLAUDE.md                 # → "lee AGENTS.md"
-├─ .gitignore                # incluye */Temario/, node_modules, dist
-├─ <Asignatura>/Temario/     # material original, LOCAL, ignorado
+├─ .gitignore                # incluye Asignaturas/, */Temario/, node_modules, dist
+├─ Asignaturas/<Asignatura>/Temario/  # material original, LOCAL, ignorado
 ├─ docs/superpowers/specs/   # este documento
 ├─ site/  (o raíz del proyecto Astro — a elección del builder)
 │  ├─ src/content/docs/<asignatura>/<NN-tema>.mdx
@@ -132,7 +132,7 @@ JavaScript puro en el navegador (instantáneos, sin Pyodide). Cada uno es un com
 
 ### 5.8 Contenido piloto: SAA
 
-Fuente: `Sistemas de Aprendizaje Automático/Temario/` (PDFs 1–1.3 y notebooks 2–7 con sus ejercicios).
+Fuente: `Asignaturas/Sistemas de Aprendizaje Automático/Temario/` (PDFs 1–1.3 y notebooks 2–7 con sus ejercicios).
 
 | # | Tema | Conceptos principales |
 |---|---|---|
@@ -154,7 +154,7 @@ Cada tema: explicación de todos sus conceptos, cuestionario (~10–15 preguntas
 
 ### 5.9 Despliegue
 
-GitHub Actions: en cada push a `main`, build de Astro y publicación en GitHub Pages. La URL base del proyecto (`/<repo>/`) configurada en Astro. El `.gitignore` con `*/Temario/` debe existir **antes** del primer commit (las exportaciones de Aules contienen correos de profesores); comprobar con `git status` que ningún fichero de `Temario/` está en el índice antes de cada push inicial.
+GitHub Actions: en cada push a `main`, build de Astro y publicación en GitHub Pages. La URL base del proyecto (`/<repo>/`) configurada en Astro. El `.gitignore` con `Asignaturas/` y `*/Temario/` debe existir **antes** del primer commit (las exportaciones de Aules contienen correos de profesores); comprobar con `git status` que ningún fichero de `Temario/` está en el índice antes de cada push inicial.
 
 ### 5.9b Otras asignaturas
 
