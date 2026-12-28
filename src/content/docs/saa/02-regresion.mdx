@@ -1,0 +1,704 @@
+---
+title: 2. Regresión
+description: Predecir un número a partir de otros. La recta de regresión, la función de coste, el descenso del gradiente y sus variantes, R², la regresión polinómica, la múltiple y la logística.
+tema: saa/02-regresion
+sidebar:
+  order: 2
+conceptos:
+  - { id: regresión-lineal-simple, nombre: Regresión lineal simple }
+  - { id: la-función-de-coste, nombre: La función de coste }
+  - { id: descenso-del-gradiente, nombre: Descenso del gradiente }
+  - { id: variantes-estocástico-y-minilotes, nombre: 'Variantes: estocástico y minilotes' }
+  - { id: el-coeficiente-de-determinación, nombre: El coeficiente de determinación }
+  - { id: regresión-polinómica, nombre: Regresión polinómica }
+  - { id: regresión-lineal-múltiple, nombre: Regresión lineal múltiple }
+  - { id: regresión-logística, nombre: Regresión logística }
+fuentes:
+  - '2. Regresión.ipynb'
+  - 'Ejercicio1.ipynb'
+  - 'Ejercicio1-Normalizacion.ipynb'
+  - 'Ejercicio2.ipynb'
+---
+
+import ConceptList from '../../../components/ConceptList.astro';
+import QuizBlock from '../../../components/QuizBlock.astro';
+import ExerciseBlock from '../../../components/ExerciseBlock.astro';
+import PythonCell from '../../../components/PythonCell';
+import GradienteViz from '../../../components/viz/GradienteViz';
+import Fuentes from '../../../components/Fuentes.astro';
+import { Aside } from '@astrojs/starlight/components';
+
+En el [tema 1](/estudio-ia/saa/01-introduccion/#tipos-de-aprendizaje) vimos que la **regresión** es el aprendizaje supervisado en el que la respuesta es un **número**: el precio de un piso, la nota de un examen, cuánto avanzará una enfermedad. Es un tema clave, porque casi todas las ideas que aparecen aquí (un modelo con parámetros, una función que mide cuánto se equivoca, un algoritmo que la va reduciendo, entrenamiento y test) se repiten en todos los modelos que veremos después, redes neuronales incluidas.
+
+<ConceptList />
+
+## Regresión lineal simple
+
+Tienes los datos de unos cuantos pisos: su superficie y su precio. Si los dibujas, los puntos forman una nube alargada que sube hacia la derecha: más metros, más caro. La idea de la regresión lineal es **trazar la recta que mejor resume esa nube** y usarla para predecir el precio de un piso que no está en los datos.
+
+Una recta queda definida por dos números:
+
+$$
+\hat y = w\,x + b
+$$
+
+- $x$ es la **variable de entrada** (la superficie) e $\hat y$ («y gorro») es la **predicción** del modelo. Escribimos $\hat y$ y no $y$ para no confundirla con el valor real.
+- $w$ es la **pendiente**: cuánto cambia la predicción cuando $x$ aumenta en una unidad. Si $w = 1{,}8$ y el precio va en miles de euros, cada metro cuadrado más suma 1 800 € a la predicción.
+- $b$ es la **ordenada en el origen**: el valor de $\hat y$ cuando $x = 0$, el punto donde la recta corta el eje vertical.
+
+$w$ y $b$ son los **parámetros** del modelo. *Entrenar* el modelo es encontrar los valores de $w$ y $b$ que mejor encajan con los datos.
+
+| En los apuntes | En machine learning | En scikit-learn |
+|---|---|---|
+| $m$ (pendiente) | $w$ (*weight*, peso) | `modelo.coef_` |
+| $b$ (punto de corte) | $b$ (*bias*, sesgo) | `modelo.intercept_` |
+
+### Los residuos
+
+Ninguna recta pasa por todos los puntos. La diferencia entre el valor real de un punto y lo que predice la recta se llama **residuo** (o error):
+
+$$
+e_i = y_i - \hat y_i
+$$
+
+Un residuo positivo significa que el punto está **por encima** de la recta (el modelo se queda corto); uno negativo, que está por debajo.
+
+Un ejemplo pequeño, con cuatro puntos y dos rectas candidatas:
+
+| $x$ | $y$ | Recta A: $\hat y = 2x + 1$ | Residuo A | Recta B: $\hat y = x + 3$ | Residuo B |
+|---|---|---|---|---|---|
+| 1 | 3 | 3 | 0 | 4 | −1 |
+| 2 | 5 | 5 | 0 | 5 | 0 |
+| 3 | 6 | 7 | −1 | 6 | 0 |
+| 4 | 9 | 9 | 0 | 7 | 2 |
+
+A simple vista la recta A parece mejor: sus residuos son más pequeños. Para decidirlo con rigor hay que resumir todos los residuos en un solo número: es la función de coste de la siguiente sección. La más habitual es la suma de los residuos al cuadrado, y para una sola variable la recta que la hace mínima se calcula con dos fórmulas directas (el método de **mínimos cuadrados**):
+
+$$
+w = \frac{\sum_i (x_i - \bar x)(y_i - \bar y)}{\sum_i (x_i - \bar x)^2}
+\qquad
+b = \bar y - w\,\bar x
+$$
+
+donde $\bar x$ e $\bar y$ son las medias. Con los cuatro puntos de la tabla salen $w = 1{,}9$ y $b = 1$: ni la A ni la B, sino una tercera recta, mejor que las dos según ese criterio.
+
+La celda compara estas fórmulas con `LinearRegression` de scikit-learn sobre 30 pisos inventados, y dibuja los residuos como segmentos grises:
+
+<PythonCell client:visible codigo={`import numpy as np
+from sklearn.linear_model import LinearRegression
+import matplotlib.pyplot as plt
+
+# 30 pisos sintéticos: superficie (m²) y precio (miles de €)
+rng = np.random.default_rng(0)
+metros = rng.uniform(40, 150, size=30)
+precio = 1.8 * metros + 40 + rng.normal(0, 20, size=30)
+
+# 1) A mano, con las fórmulas de mínimos cuadrados
+x_media, y_media = metros.mean(), precio.mean()
+w = np.sum((metros - x_media) * (precio - y_media)) / np.sum((metros - x_media) ** 2)
+b = y_media - w * x_media
+print(f"A mano:       w = {w:.4f}   b = {b:.4f}")
+
+# 2) Con scikit-learn: X tiene que ser una matriz (filas × columnas)
+modelo = LinearRegression().fit(metros.reshape(-1, 1), precio)
+print(f"scikit-learn: w = {modelo.coef_[0]:.4f}   b = {modelo.intercept_:.4f}")
+
+pred = w * metros + b
+residuos = precio - pred
+print("Primeros residuos:", residuos[:4].round(1))
+print("Suma de los residuos:", round(residuos.sum(), 6))
+
+plt.scatter(metros, precio, label="pisos")
+orden = np.argsort(metros)
+plt.plot(metros[orden], pred[orden], color="red", label=f"ŷ = {w:.2f}·x + {b:.1f}")
+plt.vlines(metros, pred, precio, color="gray", lw=0.8, label="residuos")
+plt.xlabel("superficie (m²)"); plt.ylabel("precio (miles de €)")
+plt.legend(); plt.show()`} />
+
+Los dos caminos dan lo mismo: $w \approx 1{,}80$ y $b \approx 46$. Fíjate también en que **los residuos suman 0**: la recta de mínimos cuadrados deja tanto error por encima como por debajo (siempre pasa por el punto medio $(\bar x, \bar y)$).
+
+### Errores típicos
+
+- **Pasar a scikit-learn un vector en vez de una matriz.** `fit` espera `X` con forma `(filas, columnas)`, aunque solo haya una columna. Con un array de una dimensión da error; por eso el `reshape(-1, 1)`. Con Pandas, usa `df[["metros"]]` (doble corchete) en vez de `df["metros"]`.
+- **Interpretar $b$ fuera de los datos.** Aquí $b \approx 46$ diría que un piso de 0 m² cuesta 46 000 €, lo cual no tiene sentido. La recta solo es fiable en el rango de $x$ con el que se entrenó; fuera de él (extrapolar) puede equivocarse mucho.
+- **Leer la pendiente como una causa.** Que el precio suba con los metros en los datos no demuestra que añadir un metro cause ese aumento. La regresión mide asociación.
+- **Usar una recta cuando la nube es curva.** Si los residuos forman un patrón (positivos en los extremos y negativos en el centro, por ejemplo), una recta no basta: ver [regresión polinómica](#regresión-polinómica).
+
+## La función de coste
+
+Para elegir la mejor recta necesitamos **un número que diga cuánto se equivoca**: la **función de coste** (o de pérdida, *loss*). Entrenar será buscar los parámetros que la hacen mínima.
+
+La primera idea, sumar los residuos, no funciona: los positivos y los negativos se anulan. La recta horizontal $\hat y = 5{,}75$ (la media de las $y$ del ejemplo) tiene residuos que suman exactamente 0, y es una recta malísima. Hay que quitar el signo, y hay dos formas habituales:
+
+$$
+\text{MAE} = \frac{1}{m}\sum_{i=1}^{m} |y_i - \hat y_i|
+$$
+
+$$
+\text{MSE} = \frac{1}{m}\sum_{i=1}^{m} (y_i - \hat y_i)^2
+$$
+
+donde $m$ es el número de datos. El **MAE** (error absoluto medio) y el **MSE** (error cuadrático medio, *mean squared error*). En regresión lineal se usa casi siempre el MSE. Con el ejemplo de la sección anterior:
+
+| Recta | Residuos | MAE | MSE |
+|---|---|---|---|
+| A: $\hat y = 2x + 1$ | 0, 0, −1, 0 | 0,25 | 0,25 |
+| B: $\hat y = x + 3$ | −1, 0, 0, 2 | 0,75 | 1,25 |
+| Mínimos cuadrados: $\hat y = 1{,}9x + 1$ | 0,1; 0,2; −0,7; 0,4 | 0,35 | 0,175 |
+
+La recta de mínimos cuadrados tiene el MSE más bajo de todas las rectas posibles (para eso está hecha), aunque aquí su MAE sea peor que el de la A: cada función de coste tiene su propio «mejor».
+
+### ¿Por qué al cuadrado?
+
+1. **Quita el signo**, como el valor absoluto.
+2. **Castiga mucho más los errores grandes.** Un solo error de 4 suma $4^2 = 16$, mientras que cuatro errores de 1 suman $4 \cdot 1^2 = 4$. El modelo prefiere equivocarse un poco en muchos puntos que mucho en uno.
+3. **Es una función suave.** Se puede derivar en todas partes (el valor absoluto tiene un pico en 0), y eso es lo que necesitan tanto las fórmulas de mínimos cuadrados como el descenso del gradiente. Además, en regresión lineal el MSE tiene forma de **cuenco**: un único mínimo, sin trampas.
+
+El precio de elevar al cuadrado es que el MSE es **sensible a los valores atípicos**: un punto muy alejado pesa tanto que puede inclinar la recta hacia él. Y sus unidades son las de $y$ al cuadrado (euros²), así que para interpretarlo se usa a menudo su raíz, el **RMSE** $= \sqrt{\text{MSE}}$, que vuelve a estar en euros.
+
+<Aside type="caution" title="¿1/m, 1/(2m) o nada? Da igual para el mínimo">
+Según la fuente verás el coste escrito de varias formas: con $\frac{1}{m}$ (el MSE, que es lo que calcula `mean_squared_error` de scikit-learn), con $\frac{1}{2m}$ o sin dividir (la suma de residuos al cuadrado, **RSS**). Multiplicar una función por una constante positiva **no cambia dónde está su mínimo**, así que las tres llevan a la misma recta. El $\frac{1}{2}$ se pone por comodidad: al derivar, el 2 del cuadrado lo cancela. Lo único que cambia es el tamaño del gradiente, y con él la tasa de aprendizaje adecuada (con $\frac{1}{2m}$ el gradiente es la mitad que con $\frac{1}{m}$). En esta página, y en el visualizador, usamos
+
+$$
+J(w, b) = \frac{1}{2m}\sum_{i=1}^{m} (\hat y_i - y_i)^2
+$$
+
+En los apuntes aparece también el RSE: ojo, es la **raíz** de $\frac{\text{RSS}}{m-2}$ (una estimación de la desviación típica del ruido), no la división sin raíz.
+</Aside>
+
+### Errores típicos
+
+- **Buscar un coste de 0.** Con datos reales hay ruido (dos pisos iguales no cuestan lo mismo), así que ninguna recta tiene coste 0. Si un modelo consigue coste 0 en entrenamiento, más que alegrarte deberías sospechar que se ha aprendido los datos de memoria.
+- **Comparar MSE de problemas distintos.** Un MSE de 400 es enorme si predices notas de 0 a 10 y minúsculo si predices precios en euros. El MSE solo sirve para comparar modelos sobre los mismos datos. Para un número sin unidades, usa [R²](#el-coeficiente-de-determinación).
+- **Olvidar que el MSE está al cuadrado.** Un MSE de 400 (miles de €)² significa un error típico de unos $\sqrt{400} = 20$ mil euros, no de 400.
+
+## Descenso del gradiente
+
+Con una variable hay fórmula directa, pero muchos modelos no la tienen (la regresión logística de este mismo tema, las redes neuronales). Para ellos se usa un método iterativo que es la base de casi todo el aprendizaje automático: el **descenso del gradiente**.
+
+Imagina el coste $J(w, b)$ como un paisaje: cada punto del suelo es una pareja $(w, b)$ y la altura es el coste de esa recta. Para la regresión lineal ese paisaje es un **cuenco**, y queremos llegar al fondo. Estás en algún punto de la ladera, con niebla: no ves el fondo, pero sí notas hacia dónde baja el terreno bajo tus pies. La estrategia es **dar un paso cuesta abajo, volver a mirar la pendiente y repetir**.
+
+La pendiente la dan las **derivadas parciales** de $J$: cuánto sube el coste si aumentas un poco $w$ (dejando $b$ quieto), y cuánto si aumentas un poco $b$. Con $\hat y_i = w x_i + b$ y la regla de la cadena:
+
+$$
+\frac{\partial J}{\partial w} = \frac{1}{m}\sum_{i=1}^{m} (\hat y_i - y_i)\,x_i
+$$
+
+$$
+\frac{\partial J}{\partial b} = \frac{1}{m}\sum_{i=1}^{m} (\hat y_i - y_i)
+$$
+
+Las dos juntas forman el **gradiente**, que apunta hacia donde el coste **sube** más deprisa. Por eso se camina en sentido contrario:
+
+$$
+w \leftarrow w - \alpha \frac{\partial J}{\partial w}
+\qquad
+b \leftarrow b - \alpha \frac{\partial J}{\partial b}
+$$
+
+- El **signo menos** es la clave. Si $\frac{\partial J}{\partial w} > 0$, aumentar $w$ empeora el coste, así que hay que reducir $w$. Si es negativa, hay que aumentarlo.
+- $\alpha$ es la **tasa de aprendizaje** (*learning rate*): el tamaño del paso. La elige quien entrena el modelo; no se aprende de los datos (es un **hiperparámetro**).
+- Las dos derivadas se calculan **con los valores actuales** de $w$ y $b$, y después se actualizan los dos.
+- Cerca del fondo la pendiente es casi plana, así que los pasos se hacen pequeños **solos**, aunque $\alpha$ no cambie.
+
+Se repite un número fijo de iteraciones, o hasta que el coste deja de bajar de forma apreciable.
+
+<Aside type="note" title="Las derivadas de los apuntes">
+Los apuntes derivan el MSE con $\frac{1}{m}$ y escriben $D_m = \frac{-2}{m}\sum x_i(y_i - \hat y_i)$. Es la misma derivada que la de arriba multiplicada por 2 (y con el residuo escrito al revés, de ahí el signo menos). Cualquiera de las dos versiones funciona.
+</Aside>
+
+### Un paso a mano
+
+Volvamos a los cuatro puntos $(1, 3), (2, 5), (3, 6), (4, 9)$. Empezamos en $w = 0$, $b = 0$ con $\alpha = 0{,}05$.
+
+1. Predicciones: todas 0. Errores $\hat y_i - y_i$: $-3, -5, -6, -9$. Coste: $J = \frac{9 + 25 + 36 + 81}{8} = 18{,}875$.
+2. Derivadas: $\frac{\partial J}{\partial w} = \frac{(-3)(1) + (-5)(2) + (-6)(3) + (-9)(4)}{4} = -16{,}75$ y $\frac{\partial J}{\partial b} = \frac{-3 - 5 - 6 - 9}{4} = -5{,}75$.
+3. Las dos son negativas: hay que **aumentar** $w$ y $b$. Nuevos valores: $w = 0 - 0{,}05 \cdot (-16{,}75) = 0{,}8375$ y $b = 0 - 0{,}05 \cdot (-5{,}75) = 0{,}2875$.
+4. Nuevo coste: $J \approx 6{,}47$. Ha bajado de 18,9 a 6,5 en un solo paso.
+
+### El efecto de la tasa de aprendizaje
+
+Con esos mismos datos, el coste tras los tres primeros pasos es:
+
+| $\alpha$ | Paso 1 | Paso 2 | Paso 3 | Qué pasa |
+|---|---|---|---|---|
+| 0,05 | 6,47 | 2,26 | 0,83 | Baja de forma constante |
+| 0,1 | 0,61 | 0,11 | 0,096 | Baja mucho más deprisa |
+| 0,3 | 42,6 | 96,5 | 218,4 | **Diverge**: cada paso se pasa del fondo y acaba más arriba |
+
+Si $\alpha$ es muy pequeña, el descenso es seguro pero lentísimo. Si es demasiado grande, cada paso salta al otro lado del cuenco y más alto que antes: el coste crece sin parar hasta dar `inf` o `nan`. Lo mejor está en medio, y hay que buscarlo probando.
+
+Pruébalo en el visualizador. El primer panel muestra los datos y la recta actual (la discontinua es la solución exacta); el segundo, el coste en cada iteración; el tercero, el paisaje de $J(w, b)$ visto desde arriba, donde **el color más intenso es menos coste** y la ✕ marca el mínimo. Con la variante *Batch*:
+
+- Con $\alpha = 0{,}01$, pulsa **Animar**: el punto avanza muy despacio por el mapa.
+- Con $\alpha = 1$ o $1{,}5$ llega al mínimo en unas decenas de pasos. Con $1{,}5$ fíjate en que la trayectoria va en zigzag: cada paso cruza el valle de un lado a otro.
+- Con $\alpha = 2$ o más, el coste se dispara.
+
+<GradienteViz client:visible />
+
+Fíjate también en la forma del paisaje: es un valle alargado. En la dirección larga el suelo es casi plano y los pasos son cortos, mientras que en la dirección estrecha es empinado y una $\alpha$ grande hace rebotar. Eso es lo que limita la $\alpha$ máxima.
+
+### Solución cerrada o descenso del gradiente
+
+Para la regresión lineal existe una **solución cerrada**: una fórmula que da los parámetros óptimos de golpe, sin iterar. Con muchas variables se escribe con matrices (las **ecuaciones normales**), $\mathbf{w} = (X^\top X)^{-1} X^\top \mathbf{y}$, donde $X$ lleva una columna de unos para que $b$ sea un peso más, y las dos fórmulas del principio son el caso de una sola variable. `LinearRegression` de scikit-learn usa este camino, resuelto con un método numérico estable (mínimos cuadrados con `scipy.linalg.lstsq`): **no hace descenso del gradiente**, no tiene tasa de aprendizaje y no itera.
+
+| | Solución cerrada | Descenso del gradiente |
+|---|---|---|
+| Resultado | El mínimo exacto | Una aproximación que mejora con cada iteración |
+| Hiperparámetros | Ninguno | $\alpha$ y el número de iteraciones |
+| Coste | Crece mucho con el número de **columnas** (resolver un sistema de $p \times p$ es del orden de $p^3$) | Cada paso es barato; escala a millones de filas y columnas |
+| Cuándo se usa | Regresión lineal con un número moderado de columnas | Cuando no hay fórmula (logística, redes neuronales) o los datos son enormes |
+
+Como el coste de la regresión lineal es un cuenco con un solo mínimo, el descenso del gradiente, con una $\alpha$ adecuada y suficientes iteraciones, llega a **la misma recta** que la solución cerrada.
+
+<Aside type="caution" title="Matices sobre los apuntes">
+- La matriz que hay que invertir en la solución cerrada es $X^\top X$, de tamaño $p \times p$ (una fila y una columna por **variable**), no la matriz de datos. El cuello de botella es tener muchas variables, más que muchas filas.
+- En la parte de SGD, los apuntes ponen `LinearRegression` bajo el título «Con Gradient Descent hacíamos». Como acabamos de ver, `LinearRegression` no usa descenso del gradiente: resuelve el problema de forma exacta.
+</Aside>
+
+### La escala de los datos importa
+
+En el código de los apuntes, con $x$ entre 25 y 70, cualquier tasa por encima de unas 4 diezmilésimas diverge, y por eso usan una diminuta: 0,00001. Con ella, tras sus 1000 iteraciones la pendiente casi ha llegado a su valor óptimo, pero $b$ apenas se ha movido de 0. El motivo está en la derivada respecto a $w$, que multiplica cada error por $x_i$: si $x$ vale decenas, esa derivada es decenas de veces mayor que la de $b$. Una $\alpha$ lo bastante pequeña para que $w$ no se dispare hace que $b$ avance a paso de tortuga. La solución es **estandarizar** las columnas antes de entrenar (restar la media y dividir por la desviación típica, como en el [tema 1](/estudio-ia/saa/01-introduccion/#operaciones-con-arrays)), y entonces valen tasas del orden de 0,01 a 1.
+
+Ahora prográmalo tú:
+
+<ExerciseBlock tema="saa/02-regresion" id="gradiente-a-mano" />
+
+### Errores típicos
+
+- **Sumar el gradiente en vez de restarlo.** Se sube la cuesta y el coste crece en cada paso.
+- **Usar sumas en vez de medias** (olvidar el $\frac{1}{m}$). El gradiente queda multiplicado por el número de datos y una $\alpha$ que parecía razonable diverge.
+- **Ver `nan` y no saber por qué.** Casi siempre es una $\alpha$ demasiado grande (o datos sin escalar): el coste ha crecido hasta desbordarse.
+- **Usar el $w$ ya actualizado para calcular la derivada de $b$.** Las dos derivadas se calculan con los valores del paso anterior.
+- **Pensar que `LinearRegression` itera.** Su resultado es exacto; el que tiene $\alpha$ e iteraciones es `SGDRegressor` (sección siguiente).
+
+## Variantes: estocástico y minilotes
+
+En el descenso del gradiente de la sección anterior, cada paso usa **todos** los datos para calcular el gradiente. Se llama descenso **por lotes** (*batch*). Con 40 puntos es instantáneo; con 100 millones de filas, cada paso exige recorrerlas todas, y se necesitan cientos de pasos.
+
+La idea para acelerarlo es la misma que la de una encuesta: no hace falta preguntar a todo el país para hacerse una idea de lo que opina. El gradiente calculado con **una parte de los datos** elegida al azar se parece al de todos, y es muchísimo más barato.
+
+| Variante | Datos por paso | Pasos por época | Cómo es cada paso |
+|---|---|---|---|
+| **Batch** | Todos ($m$) | 1 | Exacto pero caro |
+| **Estocástico** (SGD) | 1, al azar | $m$ | Baratísimo pero muy ruidoso |
+| **Minilotes** (*mini-batch*) | Unos pocos (10–1000, a menudo 32 o 64), al azar | $m$ / tamaño del lote | El término medio |
+
+Una **época** es una pasada completa por los datos. En una época, el batch da un solo paso; el estocástico da $m$ pasos, cada uno con un dato.
+
+- El **estocástico** avanza muy deprisa al principio, pero su trayectoria tiembla: cada dato empuja en una dirección un poco distinta. Con una $\alpha$ fija y datos con ruido, **nunca se queda quieto en el mínimo**: sigue dando saltos a su alrededor. Por eso se suele ir reduciendo $\alpha$ con el tiempo.
+- Los **minilotes** promedian el ruido de varios datos y aprovechan que el ordenador calcula muy rápido con vectores. Son el estándar para entrenar redes neuronales.
+
+En el visualizador de arriba cambia la **variante** a *Estocástico* y anima con $\alpha = 0{,}5$: el punto llega pronto cerca de la ✕, pero no se detiene, y la curva del coste baila. Con *Minilotes* (8 datos por paso) el baile es mucho menor.
+
+La celda programa las tres variantes con NumPy sobre 1000 puntos y dibuja el coste a lo largo de 10 épocas:
+
+<PythonCell client:visible codigo={`import numpy as np
+import matplotlib.pyplot as plt
+from sklearn.linear_model import LinearRegression
+
+rng = np.random.default_rng(1)
+m = 1000
+x = rng.normal(0, 1, m)                 # ya en una escala pequeña (media 0, desviación 1)
+y = 3 * x + 2 + rng.normal(0, 1, m)
+
+def coste(w, b):
+    return np.mean((w * x + b - y) ** 2) / 2
+
+def descenso(tam_lote, alfa, epocas=10, semilla=0):
+    """Descenso del gradiente por lotes de tamaño tam_lote (m = batch, 1 = estocástico)."""
+    r = np.random.default_rng(semilla)
+    w, b = 0.0, 0.0
+    historia = [coste(w, b)]
+    for _ in range(epocas):
+        orden = r.permutation(m)            # barajar en cada época
+        for i in range(0, m, tam_lote):
+            lote = orden[i:i + tam_lote]
+            error = w * x[lote] + b - y[lote]
+            w -= alfa * np.mean(error * x[lote])
+            b -= alfa * np.mean(error)
+            historia.append(coste(w, b))
+    return w, b, historia
+
+lr = LinearRegression().fit(x.reshape(-1, 1), y)
+print(f"Solución exacta:  w = {lr.coef_[0]:.3f}  b = {lr.intercept_:.3f}")
+
+variantes = [("batch (1000 datos)", m, 0.1), ("minilotes (32 datos)", 32, 0.1), ("estocástico (1 dato)", 1, 0.05)]
+for nombre, tam, alfa in variantes:
+    w, b, h = descenso(tam, alfa)
+    pasos = len(h) - 1
+    print(f"{nombre:22s} α={alfa:<5} pasos={pasos:5d}  w = {w:.3f}  b = {b:.3f}  coste = {h[-1]:.4f}")
+    plt.plot(np.linspace(0, 10, len(h)), h, label=nombre, lw=1)
+
+plt.axhline(coste(lr.coef_[0], lr.intercept_), color="black", ls="--", lw=1, label="mínimo exacto")
+plt.yscale("log"); plt.xlabel("épocas (pasadas completas por los datos)"); plt.ylabel("coste J")
+plt.legend(); plt.show()`} />
+
+Lo que se ve: en 10 épocas el batch solo ha dado 10 pasos y aún está lejos (coste 1,40 frente al mínimo de 0,52). Los minilotes (320 pasos) y el estocástico (10 000 pasos) llegan al mínimo en menos de una época, pero el estocástico se queda temblando por encima del mínimo, mientras que los minilotes se asientan. Ojo: esto no significa que el batch sea malo, sino que **por cada pasada por los datos** da un solo paso. Cada uno de sus pasos es el más preciso de los tres.
+
+### `SGDRegressor` en scikit-learn
+
+scikit-learn trae un regresor lineal entrenado por descenso estocástico: `SGDRegressor`. Lo que conviene saber:
+
+- Por defecto **reduce la tasa de aprendizaje** poco a poco (`learning_rate="invscaling"`, partiendo de `eta0=0.01`), para que el ruido del estocástico se vaya calmando.
+- Su parámetro **`alpha` no es la tasa de aprendizaje**: es la fuerza de una penalización que mantiene pequeños los coeficientes (por defecto, una regularización L2 muy suave). La tasa es `eta0`.
+- `max_iter` cuenta **épocas**, y para antes si el coste deja de mejorar (`tol`).
+- **Necesita los datos escalados.** Mira lo que pasa sin escalar:
+
+<PythonCell client:visible codigo={`import numpy as np
+from sklearn.linear_model import LinearRegression, SGDRegressor
+from sklearn.preprocessing import StandardScaler
+from sklearn.pipeline import make_pipeline
+
+# 200 pisos: superficie (40–150 m²) y habitaciones (1–5) → precio (miles de €)
+rng = np.random.default_rng(0)
+metros = rng.uniform(40, 150, 200)
+habitaciones = rng.integers(1, 6, 200)
+X = np.column_stack([metros, habitaciones])
+y = 1.8 * metros + 10 * habitaciones + 30 + rng.normal(0, 20, 200)
+
+exacto = LinearRegression().fit(X, y)
+print(f"LinearRegression (exacta):  R² = {exacto.score(X, y):.4f}")
+
+# SGD con los datos tal cual: los gradientes son enormes y los pasos se disparan
+sin_escalar = SGDRegressor(random_state=0).fit(X, y)
+print(f"SGDRegressor sin escalar:   R² = {sin_escalar.score(X, y):.3g}")
+print("   coeficientes:", np.array2string(sin_escalar.coef_, precision=2))
+
+# SGD con las columnas estandarizadas (media 0, desviación 1)
+escalado = make_pipeline(StandardScaler(), SGDRegressor(random_state=0)).fit(X, y)
+print(f"StandardScaler + SGD:       R² = {escalado.score(X, y):.4f}")`} />
+
+Sin escalar, los coeficientes acaban valiendo miles de millones y el R² (que veremos en la sección siguiente) es un número negativo absurdo. **No sale ningún aviso**: simplemente el modelo no sirve. Con `StandardScaler` delante, en un *pipeline* (una cadena de pasos que se entrena y se aplica de una vez), alcanza prácticamente el mismo R² que la solución exacta. Cómo funciona `StandardScaler` por dentro lo verás en el tema 3, *Preparación de datos*.
+
+<Aside type="note" title="partial_fit y los minilotes">
+Los apuntes entrenan «por minilotes» llamando a `partial_fit` con 10 filas al azar cada vez. `partial_fit` hace **una época de descenso estocástico** sobre las filas que recibe: las recorre **de una en una** y da un paso por fila. Así que, en sentido estricto, eso es descenso estocástico sobre trozos de los datos, no minilotes (que darían un solo paso por lote con el gradiente medio). `partial_fit` es útil de verdad cuando los datos no caben en memoria y hay que ir pasándoselos por partes.
+</Aside>
+
+### Errores típicos
+
+- **Confundir el `alpha` de `SGDRegressor` con la tasa de aprendizaje.** Es la regularización; la tasa es `eta0`.
+- **No escalar los datos.** Con descenso del gradiente, en cualquiera de sus variantes, escalar no es opcional.
+- **Esperar exactamente los mismos coeficientes que `LinearRegression`.** El estocástico da una aproximación (y `SGDRegressor` además regulariza un poco por defecto). Se parecen, pero no son idénticos.
+- **Confundir pasos con épocas.** 10 épocas de estocástico con 1000 datos son 10 000 pasos.
+- **No barajar.** Si los datos están ordenados (por ejemplo, de menor a mayor precio), los primeros pasos solo ven pisos baratos y el modelo se tuerce. `SGDRegressor` baraja en cada época por defecto (`shuffle=True`).
+
+## El coeficiente de determinación
+
+Un modelo de precios tiene un MSE de 400. ¿Es bueno? Depende: si los pisos cuestan entre 100 y 300 mil euros, un error típico de 20 mil está bien; si cuestan entre 10 y 30, es un desastre. Necesitamos una medida que no dependa de las unidades.
+
+La idea del **coeficiente de determinación**, $R^2$, es comparar el modelo con el modelo más tonto posible: el que **predice siempre la media** $\bar y$, sin mirar $x$.
+
+$$
+R^2 = 1 - \frac{SS_{res}}{SS_{tot}}
+$$
+
+$$
+SS_{res} = \sum_{i} (y_i - \hat y_i)^2
+$$
+
+$$
+SS_{tot} = \sum_{i} (y_i - \bar y)^2
+$$
+
+- $SS_{res}$ es el error de nuestro modelo (la suma de residuos al cuadrado).
+- $SS_{tot}$ es el error del modelo que predice siempre la media: mide cuánto varían las $y$.
+- $R^2$ es la **proporción de la variación de $y$ que explica el modelo**.
+
+Con los cuatro puntos de antes ($\bar y = 5{,}75$, $SS_{tot} = 18{,}75$):
+
+| Modelo | $SS_{res}$ | $R^2$ |
+|---|---|---|
+| Mínimos cuadrados, $\hat y = 1{,}9x + 1$ | 0,70 | $1 - 0{,}70/18{,}75 = 0{,}963$ |
+| Recta B, $\hat y = x + 3$ | 5 | 0,733 |
+| Predecir siempre 5,75 (la media) | 18,75 | 0 |
+| Predecir siempre 9 | 61 | **−2,25** |
+
+Cómo leerlo:
+
+- $R^2 = 1$: predicciones perfectas.
+- $R^2 = 0$: el modelo no mejora a predecir la media.
+- $R^2 < 0$: el modelo es **peor** que predecir la media. Sí, puede ser negativo: no hay límite por abajo.
+
+¿Cuándo sale negativo en la práctica? Sobre los datos de entrenamiento, una `LinearRegression` con término independiente da siempre un $R^2$ entre 0 y 1 (en el peor caso puede elegir $w = 0$ y $b = \bar y$, que da $R^2 = 0$). Pero en **test**, con datos que el modelo no ha visto, nada lo impide. En la sección de regresión polinómica verás un modelo con $R^2 = -0{,}25$ en test.
+
+<Aside type="caution" title="La fórmula de los apuntes">
+Los apuntes definen $R^2 = \frac{\sum (\hat y_i - \bar y)^2}{\sum (y_i - \bar y)^2}$ y dicen que siempre está entre 0 y 1. Eso solo es cierto **en los datos de entrenamiento de una regresión lineal con término independiente**, donde las dos fórmulas coinciden. En general (en test, o con otros modelos) no coinciden, y la que usa scikit-learn es $1 - SS_{res}/SS_{tot}$, que puede ser negativa. Lo mismo pasa con calcular $R^2$ como el cuadrado de la correlación entre $x$ e $y$: solo vale para la regresión lineal simple, en entrenamiento.
+</Aside>
+
+En scikit-learn hay dos formas de calcularlo:
+
+```python
+from sklearn.metrics import r2_score
+r2_score(y_test, modelo.predict(X_test))   # primero los valores reales
+modelo.score(X_test, y_test)               # en un regresor, score devuelve R²
+```
+
+<ExerciseBlock tema="saa/02-regresion" id="r2-a-mano" />
+
+### Errores típicos
+
+- **Leer $R^2$ como un porcentaje de aciertos.** Un $R^2$ de 0,8 no significa que el modelo acierte el 80 % de las veces: significa que explica el 80 % de la variación de $y$. En regresión no hay «aciertos». La exactitud (porcentaje de aciertos) es una métrica de **clasificación**.
+- **Cambiar el orden de los argumentos de `r2_score`.** No es simétrica: `r2_score(y_pred, y_test)` da otro número. Primero van los valores reales.
+- **Medirlo solo en entrenamiento.** En una `LinearRegression`, el $R^2$ de entrenamiento nunca baja al añadir columnas (como mucho, el peso de la nueva columna será 0), aunque el modelo empeore con datos nuevos. El que dice cómo generaliza es el de test.
+- **Pensar que un $R^2$ alto garantiza un buen modelo.** Una recta sobre datos curvos puede tener un $R^2$ alto y equivocarse sistemáticamente en ciertas zonas. Mira también los residuos.
+- **Pensar que un $R^2$ bajo hace inútil al modelo.** En fenómenos con mucho ruido (comportamiento humano, medicina), un $R^2$ de 0,3 puede ser valioso.
+
+## Regresión polinómica
+
+A veces la nube de puntos no sigue una recta sino una curva. Una recta, por mucho que la ajustes, se equivocará por sistema. La solución no es cambiar de algoritmo, sino **cambiar las columnas**: añadir $x^2$, $x^3$… como si fueran variables nuevas.
+
+$$
+\hat y = b + w_1 x + w_2 x^2 + \dots + w_d x^d
+$$
+
+$d$ es el **grado** del polinomio. Aunque la curva no sea una recta, el modelo sigue siendo **lineal en los parámetros**: $\hat y$ es una suma de columnas multiplicadas por pesos, igual que en la regresión múltiple. Solo que esas columnas son $x$, $x^2$, $x^3$… Por eso se puede resolver con la misma `LinearRegression`. «Lineal» se refiere a los parámetros $w$, no a la forma de la curva.
+
+`PolynomialFeatures` crea esas columnas:
+
+- Con una columna $x = 2$ y `degree=3`, `include_bias=False` devuelve $[2, 4, 8]$, es decir, $[x, x^2, x^3]$.
+- Con varias columnas también añade los **productos cruzados**. Con dos columnas $a$ y $b$ y grado 2: $[a, b, a^2, ab, b^2]$. El número de columnas crece muy deprisa: 3 columnas con grado 2 dan 9, y con grado 3, 19.
+- `include_bias=False` evita una columna de unos (el término independiente ya lo pone `LinearRegression`).
+
+Lo más cómodo es encadenar los dos pasos en un *pipeline*, para que los datos nuevos se transformen igual que los de entrenamiento:
+
+```python
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import PolynomialFeatures
+from sklearn.linear_model import LinearRegression
+
+modelo = make_pipeline(PolynomialFeatures(degree=3, include_bias=False), LinearRegression())
+modelo.fit(X_train, y_train)
+modelo.predict(X_nuevos)   # crea x, x², x³ de los datos nuevos y predice
+```
+
+¿Qué grado elegir? La celda ajusta los grados 1, 3 y 10 a unos datos generados con un polinomio de grado 3 más ruido. Los separa en entrenamiento (círculos) y test (cuadrados) y calcula el $R^2$ en cada parte:
+
+<PythonCell client:visible codigo={`import numpy as np
+import matplotlib.pyplot as plt
+from sklearn.preprocessing import PolynomialFeatures
+from sklearn.linear_model import LinearRegression
+from sklearn.pipeline import make_pipeline
+from sklearn.model_selection import train_test_split
+
+# Datos que siguen una curva (un polinomio de grado 3) más ruido
+rng = np.random.default_rng(3)
+x = rng.uniform(-3, 3, 30)
+y = 0.5 * x**3 - 2 * x + 1 + rng.normal(0, 1, 30)
+X = x.reshape(-1, 1)
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.4, random_state=0)
+
+malla = np.linspace(-3, 3, 300).reshape(-1, 1)
+plt.scatter(X_train, y_train, label="entrenamiento")
+plt.scatter(X_test, y_test, marker="s", facecolors="none", edgecolors="black", label="test")
+for grado in [1, 3, 10]:
+    modelo = make_pipeline(PolynomialFeatures(degree=grado, include_bias=False), LinearRegression())
+    modelo.fit(X_train, y_train)
+    print(f"grado {grado:2d}:  R² entrenamiento = {modelo.score(X_train, y_train):.3f}   R² test = {modelo.score(X_test, y_test):.3f}")
+    plt.plot(malla, modelo.predict(malla), label=f"grado {grado}")
+
+plt.ylim(y.min() - 3, y.max() + 3)
+plt.xlabel("x"); plt.ylabel("y"); plt.legend(); plt.show()`} />
+
+| Grado | $R^2$ entrenamiento | $R^2$ test | Diagnóstico |
+|---|---|---|---|
+| 1 | 0,279 | −0,251 | Se queda corto: una recta no puede seguir la curva (**subajuste**) |
+| 3 | 0,899 | 0,772 | Captura la forma real de los datos |
+| 10 | 0,952 | 0,332 | Se retuerce para pasar cerca de cada punto de entrenamiento y falla en los de test (**sobreajuste**) |
+
+El $R^2$ de entrenamiento **siempre sube** (o se queda igual) al aumentar el grado, porque un polinomio de grado 10 puede imitar a cualquiera de grado menor. El de test, no: llega un momento en que el modelo empieza a aprenderse el **ruido** de los datos de entrenamiento, que no se repite en datos nuevos. Ese fenómeno, el **sobreajuste** (*overfitting*), es uno de los grandes problemas del aprendizaje automático, y lo estudiarás a fondo en el tema 6, *Aprendizaje supervisado*.
+
+Ahora busca tú el mejor grado para otros datos:
+
+<ExerciseBlock tema="saa/02-regresion" id="polinomica-grado" />
+
+<Aside type="note" title="Elegir con test es hacer trampa (un poco)">
+En el ejercicio elegimos el grado mirando el $R^2$ de test porque es lo más sencillo. Pero si eliges con el test, ese test ya no es una medida imparcial de cómo funcionará el modelo con datos nuevos: lo has usado para decidir. Lo correcto es elegir con un conjunto de **validación** (o con validación cruzada) y reservar el test para la nota final. Lo verás en el tema 6.
+</Aside>
+
+### Errores típicos
+
+- **Elegir el grado por el $R^2$ de entrenamiento.** Siempre ganaría el grado más alto.
+- **Creer que es un modelo no lineal distinto.** Es regresión lineal sobre columnas nuevas; todo lo que sabes de la regresión lineal sigue valiendo.
+- **Extrapolar.** Fuera del rango de los datos, los polinomios de grado alto se disparan hacia arriba o hacia abajo (mira los extremos de la curva de grado 10).
+- **Olvidar transformar los datos nuevos.** Si creas las columnas a mano con `fit_transform` en entrenamiento, hay que aplicar el mismo `transform` a los datos de test antes de predecir. El *pipeline* lo hace por ti.
+- **Grados altos sin escalar.** $x^{10}$ con $x = 100$ es $10^{20}$: los números se vuelven enormes y los cálculos, inestables.
+
+## Regresión lineal múltiple
+
+El precio de un piso no depende solo de los metros: también de las habitaciones, la planta, el barrio… La **regresión lineal múltiple** usa varias variables a la vez:
+
+$$
+\hat y = b + w_1 x_1 + w_2 x_2 + \dots + w_p x_p
+$$
+
+Cada variable tiene su propio peso. Con dos variables el modelo ya no es una recta sino un **plano**, y con más, un hiperplano. En forma de matrices se escribe $\hat{\mathbf{y}} = X\mathbf{w} + b$, donde cada fila de $X$ es un dato y cada columna una variable.
+
+Por ejemplo, si un modelo ha aprendido $\hat y = 30 + 1{,}8 \cdot \text{metros} + 10 \cdot \text{habitaciones}$ (en miles de euros), un piso de 90 m² y 3 habitaciones vale, según el modelo, $30 + 162 + 30 = 222$ mil euros.
+
+### Interpretar los coeficientes
+
+$w_j$ es **cuánto cambia la predicción si $x_j$ aumenta en una unidad y las demás variables se quedan igual**. En el ejemplo, una habitación más (con los mismos metros) suma 10 000 €.
+
+Dos consecuencias importantes:
+
+- **El tamaño de un coeficiente depende de las unidades.** Si mides la superficie en cm² en vez de m², su coeficiente se divide entre 10 000, pero la variable es igual de importante. Comparar coeficientes solo tiene sentido si todas las columnas están en la misma escala (por ejemplo, estandarizadas).
+- **Si dos variables están muy correlacionadas** (*multicolinealidad*), el modelo puede repartir el efecto entre ellas de forma arbitraria, incluso con signos opuestos. Las predicciones siguen siendo buenas, pero los coeficientes por separado dejan de ser interpretables.
+
+### Entrenamiento y test
+
+Para saber si un modelo sirve hay que medirlo con datos que **no ha visto**. Por eso los datos se dividen en dos partes que no se mezclan: **entrenamiento** (para ajustar los parámetros) y **test** (para evaluar). `train_test_split` hace la división al azar; `test_size` dice qué proporción va a test y `random_state` fija el azar para que el resultado sea reproducible.
+
+La celda usa `load_diabetes`: 442 pacientes con 10 medidas (edad, sexo, índice de masa corporal `bmi`, tensión media `bp` y seis análisis de sangre `s1`–`s6`) y, como objetivo, un número que mide cuánto ha avanzado su diabetes un año después. Cargamos las medidas en sus unidades originales (`scaled=False`) y entrenamos dos veces: con los datos tal cual y estandarizándolos antes.
+
+<PythonCell client:visible codigo={`import numpy as np
+import pandas as pd
+from sklearn.datasets import load_diabetes
+from sklearn.model_selection import train_test_split
+from sklearn.linear_model import LinearRegression
+from sklearn.preprocessing import StandardScaler
+from sklearn.pipeline import make_pipeline
+
+# 442 pacientes, 10 medidas en sus unidades originales (edad en años, IMC, tensión…)
+datos = load_diabetes(as_frame=True, scaled=False)
+X, y = datos.data, datos.target          # y: progresión de la enfermedad al cabo de un año
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.25, random_state=1)
+
+modelo = LinearRegression().fit(X_train, y_train)
+print(f"R² entrenamiento = {modelo.score(X_train, y_train):.3f}   R² test = {modelo.score(X_test, y_test):.3f}")
+
+# El mismo modelo, pero con las columnas estandarizadas antes
+estandar = make_pipeline(StandardScaler(), LinearRegression()).fit(X_train, y_train)
+print(f"Con StandardScaler: R² test = {estandar.score(X_test, y_test):.3f}")
+print("¿Mismas predicciones?", np.allclose(modelo.predict(X_test), estandar.predict(X_test)))
+
+coefs = pd.DataFrame({
+    "sin escalar": modelo.coef_,
+    "estandarizado": estandar[-1].coef_,
+}, index=X.columns).round(2)
+print(coefs)`} />
+
+Qué hay que ver en la salida:
+
+- **El $R^2$ de test (0,444) es menor que el de entrenamiento (0,536).** Es lo habitual: el modelo se ajusta mejor a los datos que ha visto (con pocos datos, por azar, a veces sale al revés).
+- **Escalar no cambia ni las predicciones ni el $R^2$** de `LinearRegression`. Estandarizar es solo un cambio de unidades, y los coeficientes y el término independiente lo compensan exactamente.
+- **Pero los coeficientes cambian mucho.** Sin escalar, `s5` tiene el coeficiente más grande (56) y `bmi` uno de 6,2. Pero `s5` solo varía entre 3,3 y 6,1, mientras que el IMC va de 18 a 42. Estandarizados, los dos quedan a la par (unos 30 y 28): son las dos variables con más peso. Para interpretar el coeficiente sin escalar del IMC: cada punto más de IMC, con todo lo demás igual, suma 6,2 a la progresión predicha.
+- **`s1` y `s2` tienen coeficientes grandes y de signo contrario** (−25 y +12, estandarizados). Son dos medidas del colesterol con una correlación de 0,90: el modelo compensa una con la otra. No significa que el colesterol total «proteja».
+
+Que escalar no cambie nada es una propiedad de `LinearRegression` (solución exacta y sin penalización). En los modelos que se entrenan con descenso del gradiente (como `SGDRegressor`) o que penalizan los coeficientes grandes (como `Ridge` o la regresión logística de la sección siguiente), **escalar sí cambia el resultado**.
+
+<ExerciseBlock tema="saa/02-regresion" id="diabetes-multiple" />
+
+### Errores típicos
+
+- **Ordenar las variables por importancia con coeficientes sin escalar.** Un coeficiente grande puede deberse solo a que la variable se mide en unidades pequeñas.
+- **Leer los coeficientes como causas.** «Si bajo el IMC de un paciente, su progresión bajará 6,2 por punto» no se deduce del modelo: solo describe la asociación en estos datos.
+- **Evaluar en entrenamiento.** El $R^2$ de entrenamiento es optimista. El que importa es el de test.
+- **Ajustar el escalador con todos los datos.** El `StandardScaler` debe aprender medias y desviaciones solo del entrenamiento y aplicarlas después al test. Si lo ajustas con todo, la información del test se cuela en el entrenamiento. El *pipeline* lo hace bien por ti; lo verás con calma en el tema 3.
+- **Meter categorías codificadas como números.** Si el barrio se codifica 1, 2, 3…, el modelo creerá que el barrio 3 está «el triple» de algo que el 1. Las categorías necesitan otra codificación (tema 3).
+
+## Regresión logística
+
+Ahora la pregunta es de sí o no: ¿aprobará este alumno?, ¿es maligno este tumor? Es un problema de **clasificación**. Podríamos codificar «no» como 0 y «sí» como 1 y hacer una regresión lineal, pero la recta daría valores como −0,3 o 1,4, que no significan nada. Lo que querríamos es una **probabilidad**, un número entre 0 y 1.
+
+La regresión logística lo consigue en dos pasos:
+
+1. Calcula una puntuación lineal, igual que antes: $z = w\,x + b$ (o $z = b + w_1 x_1 + \dots + w_p x_p$ con varias variables).
+2. La pasa por la **función sigmoide**, que aplasta cualquier número al intervalo $(0, 1)$:
+
+$$
+\sigma(z) = \frac{1}{1 + e^{-z}}
+\qquad
+p = \sigma(w\,x + b)
+$$
+
+$p$ es la probabilidad de la clase 1. Algunos valores: $\sigma(0) = 0{,}5$; $\sigma(2) = 0{,}881$; $\sigma(4) = 0{,}982$; $\sigma(-1) = 0{,}269$. Cuanto más positiva es la puntuación, más cerca de 1; cuanto más negativa, más cerca de 0.
+
+### El umbral
+
+Para decidir una clase hay que cortar en algún sitio. Lo habitual es un **umbral de 0,5**: si $p \geq 0{,}5$, clase 1; si no, clase 0. Como $\sigma(z) = 0{,}5$ justo cuando $z = 0$, eso equivale a mirar el signo de $w\,x + b$. La **frontera de decisión** es donde $w\,x + b = 0$: un punto con una variable, una recta con dos, un plano con tres. Por eso la regresión logística es un **clasificador lineal**.
+
+El umbral no tiene por qué ser 0,5. En un cribado médico puede convenir bajarlo (dar la alarma con $p \geq 0{,}2$) para que se escapen menos casos, a cambio de más falsas alarmas. Cómo elegirlo lo verás en el tema 7, *Métricas*.
+
+La celda entrena una regresión logística con datos inventados de horas de estudio y aprobados, dibuja la sigmoide que ha aprendido y comprueba a mano una de sus probabilidades:
+
+<PythonCell client:visible codigo={`import numpy as np
+import matplotlib.pyplot as plt
+from sklearn.linear_model import LogisticRegression
+
+# 60 alumnos: horas de estudio y si aprobaron (1) o no (0)
+rng = np.random.default_rng(4)
+horas = rng.uniform(0, 10, 60)
+aprueba = (rng.random(60) < 1 / (1 + np.exp(-1.3 * (horas - 5)))).astype(int)
+
+modelo = LogisticRegression().fit(horas.reshape(-1, 1), aprueba)
+w, b = modelo.coef_[0, 0], modelo.intercept_[0]
+print(f"z = {w:.3f}·horas {b:+.3f}   →  p = σ(z)")
+print(f"Frontera (p = 0,5, es decir, z = 0): {-b / w:.2f} horas")
+
+nuevos = np.array([[2.0], [5.0], [8.0]])
+print("predict_proba (columnas: P(suspende), P(aprueba)):")
+print(modelo.predict_proba(nuevos).round(3))
+print("predict:", modelo.predict(nuevos))
+print("A mano, σ(w·8 + b) =", round(1 / (1 + np.exp(-(w * 8 + b))), 3))
+
+malla = np.linspace(0, 10, 200).reshape(-1, 1)
+plt.scatter(horas, aprueba, alpha=0.6, label="alumnos (0 = suspende, 1 = aprueba)")
+plt.plot(malla, modelo.predict_proba(malla)[:, 1], color="red", label="P(aprueba) = σ(w·x + b)")
+plt.axhline(0.5, color="gray", ls="--", lw=1, label="umbral 0,5")
+plt.axvline(-b / w, color="gray", ls=":", lw=1)
+plt.xlabel("horas de estudio"); plt.ylabel("probabilidad de aprobar")
+plt.legend(loc="lower right", bbox_to_anchor=(1, 0.08)); plt.show()`} />
+
+La frontera queda en 5,02 horas. Un alumno con 5 horas tiene $p = 0{,}495$: por muy poco, el modelo predice que suspende. `predict` aplica el umbral; `predict_proba` te da las probabilidades, que suelen ser más útiles: no es lo mismo un 0,495 que un 0,02.
+
+### La función de coste: log-loss
+
+Con la sigmoide de por medio, el MSE deja de ser un buen coste: deja de tener forma de cuenco (aparecen zonas casi planas donde el descenso del gradiente se atasca) y castiga poco los errores graves. Se usa la **entropía cruzada** o **log-loss**:
+
+$$
+J = \frac{1}{m}\sum_{i=1}^{m} \ell_i
+$$
+
+$$
+\ell_i = -\big[ y_i \ln p_i + (1 - y_i) \ln (1 - p_i) \big]
+$$
+
+Es la media del coste $\ell_i$ de cada dato. Parece complicado, pero en $\ell_i$ solo sobrevive un término: si $y_i = 1$, el coste es $-\ln p_i$; si $y_i = 0$, es $-\ln(1 - p_i)$. Es decir, **menos el logaritmo de la probabilidad que el modelo dio a la clase correcta**. Para un dato de la clase 1:
+
+| Probabilidad dada a la clase correcta | Log-loss $-\ln p$ | Error al cuadrado $(1 - p)^2$ |
+|---|---|---|
+| 0,9 | 0,105 | 0,01 |
+| 0,5 | 0,693 | 0,25 |
+| 0,1 | 2,303 | 0,81 |
+| 0,01 | 4,605 | 0,98 |
+
+Con el error al cuadrado, equivocarse con un 0,1 o con un 0,01 cuesta casi lo mismo. Con log-loss, estar **muy seguro y equivocado** cuesta muchísimo (y tiende a infinito si $p \to 0$). Además, el log-loss de la regresión logística sí tiene forma de cuenco (es *convexo*): no hay mínimos locales en los que atascarse. Lo que no tiene es fórmula cerrada: se minimiza de forma iterativa (scikit-learn usa por defecto el optimizador `lbfgs`, un primo sofisticado del descenso del gradiente).
+
+### En scikit-learn
+
+- `LogisticRegression` es un **clasificador**, aunque se llame regresión (el nombre es histórico: hace una regresión sobre la puntuación que luego se convierte en probabilidad).
+- `predict(X)` devuelve la clase; `predict_proba(X)` devuelve una columna por clase, **en el orden de `modelo.classes_`**.
+- **Está regularizada por defecto** (`C=1.0`): penaliza los coeficientes grandes. Cuanto menor es `C`, más fuerte es la penalización. Por eso conviene escalar los datos: la penalización trata igual a todas las columnas.
+- Si los datos no están escalados, `lbfgs` puede no llegar al mínimo en sus 100 iteraciones por defecto y lanza un `ConvergenceWarning`. Lo correcto es escalar (con un *pipeline*), no subir `max_iter` a ciegas.
+- Con más de dos clases funciona igual: usa una generalización de la sigmoide llamada *softmax*, que da una probabilidad para cada clase, y `predict_proba` tiene una columna por clase.
+- Se evalúa con métricas de clasificación, como la **exactitud** (`accuracy_score`, la proporción de aciertos), no con $R^2$.
+
+<Aside type="caution" title="R² en un clasificador">
+En los apuntes se calcula `r2_score` sobre las clases predichas por la regresión logística, y después la exactitud. El $R^2$ trata las etiquetas 0 y 1 como números y no tiene una interpretación clara en clasificación. Para un clasificador, quédate con la exactitud (y con las métricas del tema 7).
+</Aside>
+
+<ExerciseBlock tema="saa/02-regresion" id="logistica-cancer" />
+
+### Errores típicos
+
+- **Pensar que es un modelo de regresión.** Predice clases (con sus probabilidades), no un número continuo.
+- **Elegir mal la columna de `predict_proba`.** La columna $j$ es la clase `modelo.classes_[j]`. En `load_breast_cancer` la clase 0 es *maligno*, así que `predict_proba(X)[:, 1]` es la probabilidad de **benigno**.
+- **Medirla con $R^2$ o con MSE.** Para clasificación, exactitud y las métricas del tema 7.
+- **No escalar** y tapar el `ConvergenceWarning` subiendo `max_iter`.
+- **Tomar el umbral de 0,5 como una ley.** Es una elección, y a veces no es la mejor.
+- **Leer los coeficientes como cambios de probabilidad.** Un coeficiente $w$ dice cuánto sube la **puntuación** $z$ por unidad de $x$. Cómo cambia la probabilidad depende de dónde estés en la sigmoide: en el centro cambia rápido, en los extremos casi nada.
+
+<QuizBlock tema="saa/02-regresion" />
+
+<Fuentes />

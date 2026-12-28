@@ -1,0 +1,192 @@
+{
+  "tema": "saa/02-regresion",
+  "preguntas": [
+    {
+      "id": "interpretar-pendiente",
+      "concepto": "regresión-lineal-simple",
+      "tipo": "unica",
+      "enunciado": "Un modelo predice el precio de un coche usado (en euros) a partir de su antigüedad `x` (en años): `ŷ = −850·x + 21 000`. ¿Qué significa el −850?",
+      "opciones": [
+        "Por cada año más de antigüedad, el precio predicho baja 850 €",
+        "Un coche recién comprado vale 850 €",
+        "El modelo se equivoca en 850 € de media",
+        "El 85 % de los coches pierde valor cada año"
+      ],
+      "correcta": 0,
+      "explicacion": "El −850 es la **pendiente** `w`: cuánto cambia la predicción cuando `x` aumenta en una unidad. Al ser negativa, la predicción baja 850 € por año. El 21 000 es la **ordenada en el origen** `b`, la predicción para `x = 0` (un coche de 0 años). El error del modelo no aparece en la ecuación: se mide aparte, con el MSE o el R²."
+    },
+    {
+      "id": "calcular-residuo",
+      "concepto": "regresión-lineal-simple",
+      "tipo": "numerica",
+      "enunciado": "Con la recta `ŷ = 2x + 1`, ¿cuál es el **residuo** del punto `(3; 8,5)`?",
+      "correcta": 1.5,
+      "tolerancia": 0.001,
+      "explicacion": "La recta predice `ŷ = 2·3 + 1 = 7`. El residuo es **real menos predicho**: `e = 8,5 − 7 = 1,5`. Es positivo, así que el punto está por encima de la recta: el modelo se ha quedado corto."
+    },
+    {
+      "id": "por-que-cuadrado",
+      "concepto": "la-función-de-coste",
+      "tipo": "multiple",
+      "enunciado": "¿Qué afirmaciones sobre el **MSE** (la media de los residuos al cuadrado) son correctas?",
+      "opciones": [
+        "Al elevar al cuadrado, los residuos positivos y negativos ya no se anulan",
+        "Castiga mucho más un error grande que varios pequeños",
+        "Es una función suave que se puede derivar en todas partes",
+        "Es poco sensible a los valores atípicos",
+        "Si se usa 1/(2m) en vez de 1/m, la recta óptima cambia"
+      ],
+      "correcta": [0, 1, 2],
+      "explicacion": "El cuadrado quita el signo, hace que un error de 4 pese 16 (frente a 4 de cuatro errores de 1) y da una función derivable, con forma de cuenco en la regresión lineal. Precisamente por castigar tanto los errores grandes, el MSE es **muy** sensible a los valores atípicos. Y multiplicar el coste por una constante positiva (1/m, 1/(2m) o nada) no mueve el mínimo: la recta óptima es la misma."
+    },
+    {
+      "id": "unidades-mse",
+      "concepto": "la-función-de-coste",
+      "tipo": "vf",
+      "enunciado": "Un modelo que predice precios de pisos en miles de euros tiene un MSE de 400. Eso significa que su error típico es de unos 400 000 €.",
+      "correcta": false,
+      "explicacion": "El MSE está en las unidades de `y` **al cuadrado** (miles de euros²). Para volver a las unidades originales hay que sacar la raíz: el RMSE es `√400 = 20`, es decir, un error típico de unos **20 000 €**."
+    },
+    {
+      "id": "un-paso-gradiente",
+      "concepto": "descenso-del-gradiente",
+      "tipo": "numerica",
+      "enunciado": "Tienes los puntos `(1, 2)`, `(2, 4)` y `(3, 6)`, el coste `J = 1/(2m)·Σ(ŷ − y)²` y empiezas en `w = 0`, `b = 0` con `α = 0,1`. ¿Cuánto vale `w` después de **un** paso de descenso del gradiente?",
+      "correcta": 0.9333,
+      "tolerancia": 0.005,
+      "explicacion": "Con `w = b = 0` todas las predicciones son 0, así que los errores `ŷ − y` son −2, −4 y −6. La derivada respecto a `w` es la media de `error·x`: `(−2·1 − 4·2 − 6·3) / 3 = −28/3 ≈ −9,333`. El nuevo valor es `w = 0 − 0,1·(−9,333) ≈ 0,933`. La derivada es negativa, así que `w` **aumenta**: va hacia la pendiente correcta, que es 2."
+    },
+    {
+      "id": "coste-se-dispara",
+      "concepto": "descenso-del-gradiente",
+      "tipo": "unica",
+      "enunciado": "Entrenas con descenso del gradiente y el coste vale 12, 30, 85, 240… en las primeras iteraciones, y al final sale `nan`. ¿Cuál es la causa más probable?",
+      "opciones": [
+        "La tasa de aprendizaje es demasiado grande",
+        "La tasa de aprendizaje es demasiado pequeña",
+        "Hacen falta más iteraciones",
+        "El modelo ya ha llegado al mínimo"
+      ],
+      "correcta": 0,
+      "explicacion": "Si el coste **crece** en cada paso, cada paso salta al otro lado del valle y aterriza más alto que antes: la tasa `α` es demasiado grande y el descenso **diverge** hasta desbordarse (`inf`, `nan`). Con una `α` demasiado pequeña el coste bajaría, solo que muy despacio. Otras causas típicas del mismo síntoma: datos sin escalar o haber sumado el gradiente en vez de restarlo."
+    },
+    {
+      "id": "linearregression-cerrada",
+      "concepto": "descenso-del-gradiente",
+      "tipo": "vf",
+      "enunciado": "`LinearRegression` de scikit-learn calcula los coeficientes con descenso del gradiente, así que conviene darle una tasa de aprendizaje adecuada.",
+      "correcta": false,
+      "explicacion": "`LinearRegression` usa la **solución cerrada** (mínimos cuadrados, resueltos con un método numérico estable): da el mínimo exacto sin iterar y no tiene tasa de aprendizaje. El regresor lineal que sí se entrena con descenso del gradiente es `SGDRegressor`."
+    },
+    {
+      "id": "sgd-no-se-para",
+      "concepto": "variantes-estocástico-y-minilotes",
+      "tipo": "unica",
+      "enunciado": "Con descenso estocástico y una `α` fija, el modelo llega enseguida cerca del mínimo, pero el coste sigue subiendo y bajando sin estabilizarse. ¿Por qué?",
+      "opciones": [
+        "Cada paso usa un solo dato al azar, así que la dirección del paso cambia de un dato a otro y nunca se anula del todo",
+        "La tasa es demasiado grande y el método está divergiendo",
+        "El descenso estocástico busca un mínimo distinto del de batch",
+        "Faltan épocas: con más, acabaría parándose exactamente en el mínimo"
+      ],
+      "correcta": 0,
+      "explicacion": "El gradiente de un solo dato es una **estimación ruidosa** del gradiente de todos. Cerca del mínimo, cada dato sigue empujando hacia su lado, así que con una `α` fija el modelo se queda temblando alrededor del mínimo (no se aleja, como pasaría si divergiera). Por eso se va reduciendo `α` con el tiempo o se usan minilotes, que promedian el ruido de varios datos."
+    },
+    {
+      "id": "sgdregressor",
+      "concepto": "variantes-estocástico-y-minilotes",
+      "tipo": "multiple",
+      "enunciado": "¿Qué afirmaciones sobre `SGDRegressor` de scikit-learn son correctas?",
+      "opciones": [
+        "Necesita los datos escalados: sin escalar, puede dar coeficientes absurdos sin avisar",
+        "Su parámetro `alpha` es la tasa de aprendizaje",
+        "`max_iter` es el número máximo de épocas",
+        "Da exactamente los mismos coeficientes que `LinearRegression`",
+        "`partial_fit` hace una época de descenso estocástico sobre las filas que recibe"
+      ],
+      "correcta": [0, 2, 4],
+      "explicacion": "Con columnas en escalas grandes, los gradientes son enormes y los pasos se disparan: hay que poner un `StandardScaler` delante. El `alpha` de `SGDRegressor` es la fuerza de la **regularización**; la tasa es `eta0`. `max_iter` cuenta épocas (pasadas completas por los datos). El resultado es una aproximación, parecida pero no idéntica a la de `LinearRegression` (además, regulariza un poco por defecto). Y `partial_fit` recorre las filas que le pasas una a una: es útil cuando los datos no caben en memoria."
+    },
+    {
+      "id": "calcular-r2",
+      "concepto": "el-coeficiente-de-determinación",
+      "tipo": "numerica",
+      "enunciado": "Los valores reales son `y = [2, 4, 6, 8]` y el modelo predice `ŷ = [3, 4, 5, 9]`. ¿Cuánto vale R²?",
+      "correcta": 0.85,
+      "tolerancia": 0.005,
+      "explicacion": "`SS_res` es la suma de los residuos al cuadrado: `1 + 0 + 1 + 1 = 3`. La media de `y` es 5, así que `SS_tot = 9 + 1 + 1 + 9 = 20`. Entonces `R² = 1 − 3/20 = 0,85`: el modelo explica el 85 % de la variación de `y`."
+    },
+    {
+      "id": "leer-r2",
+      "concepto": "el-coeficiente-de-determinación",
+      "tipo": "multiple",
+      "enunciado": "¿Qué afirmaciones sobre R² son correctas?",
+      "opciones": [
+        "Puede ser negativo en los datos de test",
+        "Un R² de 0,8 significa que el modelo acierta el 80 % de las predicciones",
+        "Un R² de 0 significa que el modelo no mejora a predecir siempre la media",
+        "`r2_score(y_pred, y_test)` da lo mismo que `r2_score(y_test, y_pred)`",
+        "Un R² alto en entrenamiento garantiza un R² alto en test"
+      ],
+      "correcta": [0, 2],
+      "explicacion": "R² compara el error del modelo con el del modelo que predice siempre la media: 0 es empatar con él, y un valor negativo, hacerlo peor, algo que puede pasar con datos que el modelo no ha visto. No es un porcentaje de aciertos (en regresión no hay aciertos): mide qué proporción de la variación de `y` explica el modelo. `r2_score` no es simétrica: primero van los valores reales. Y un modelo puede ajustarse muy bien al entrenamiento y fallar en test (sobreajuste)."
+    },
+    {
+      "id": "polinomica",
+      "concepto": "regresión-polinómica",
+      "tipo": "multiple",
+      "enunciado": "Sobre la regresión polinómica con `PolynomialFeatures` + `LinearRegression`, ¿qué afirmaciones son correctas?",
+      "opciones": [
+        "Sigue siendo una regresión lineal: es lineal en los parámetros, aunque la curva no sea una recta",
+        "El mejor grado es el que da el R² de entrenamiento más alto",
+        "Al subir el grado, el R² de test puede bajar aunque el de entrenamiento suba",
+        "`PolynomialFeatures(degree=2, include_bias=False)` sobre 3 columnas genera 6 columnas"
+      ],
+      "correcta": [0, 2],
+      "explicacion": "`PolynomialFeatures` añade columnas (`x²`, `x³`, productos cruzados…) y `LinearRegression` busca un peso para cada una: el modelo es una suma ponderada, lineal en los pesos. El R² de entrenamiento nunca baja al subir el grado, así que elegir por él llevaría siempre al grado máximo; con grados altos el modelo se aprende el ruido (**sobreajuste**) y empeora en test. Con 3 columnas y grado 2 salen **9**: las 3 originales, sus 3 cuadrados y los 3 productos cruzados."
+    },
+    {
+      "id": "escalar-linearregression",
+      "concepto": "regresión-lineal-múltiple",
+      "tipo": "unica",
+      "enunciado": "Entrenas una `LinearRegression` con los datos tal cual y otra con un `StandardScaler` delante. ¿Qué cambia entre los dos modelos?",
+      "opciones": [
+        "Los coeficientes; las predicciones y el R² son los mismos",
+        "Nada: coeficientes, predicciones y R² son idénticos",
+        "El R² mejora con los datos escalados",
+        "Las predicciones cambian, pero el R² es el mismo"
+      ],
+      "correcta": 0,
+      "explicacion": "Estandarizar es un cambio de unidades. `LinearRegression` encuentra el mínimo exacto y tiene término independiente, así que compensa el cambio ajustando coeficientes e intercepto: las predicciones (y con ellas el R²) no cambian. Los coeficientes, en cambio, pasan a medir el efecto de **una desviación típica** de cada variable, y solo así se pueden comparar entre sí. Con descenso del gradiente o con modelos regularizados, escalar sí cambia el resultado."
+    },
+    {
+      "id": "leer-predict-proba",
+      "concepto": "regresión-logística",
+      "tipo": "unica",
+      "enunciado": "Una `LogisticRegression` entrenada con `load_breast_cancer` (clase 0 = maligno, clase 1 = benigno) devuelve `predict_proba` = `[[0.3, 0.7]]` para un tumor. ¿Qué hace `predict` con el umbral por defecto?",
+      "opciones": [
+        "Predice benigno (clase 1), porque la probabilidad de la clase 1 es 0,7 ≥ 0,5",
+        "Predice maligno, porque es la primera columna",
+        "Predice maligno con una probabilidad del 70 %",
+        "No predice nada: con probabilidades distintas de 0 y 1 la clase queda indeterminada"
+      ],
+      "correcta": 0,
+      "explicacion": "Las columnas de `predict_proba` siguen el orden de `modelo.classes_`, aquí `[0, 1]`: P(maligno) = 0,3 y P(benigno) = 0,7. Con el umbral de 0,5, `predict` elige la clase 1, benigno. Confundir las columnas es uno de los errores más comunes (y en este dataset es fácil, porque la clase 0 es la «positiva» en el sentido médico)."
+    },
+    {
+      "id": "logistica-afirmaciones",
+      "concepto": "regresión-logística",
+      "tipo": "multiple",
+      "enunciado": "¿Qué afirmaciones sobre la regresión logística son correctas?",
+      "opciones": [
+        "Es un modelo de clasificación, aunque se llame regresión",
+        "Con el umbral de 0,5, la frontera de decisión es donde `w·x + b = 0`",
+        "Se entrena minimizando el MSE, igual que la regresión lineal",
+        "Con log-loss, predecir 0,01 para la clase correcta cuesta mucho más que predecir 0,4",
+        "Se evalúa con R², igual que la regresión lineal"
+      ],
+      "correcta": [0, 1, 3],
+      "explicacion": "Predice clases a partir de una probabilidad `p = σ(w·x + b)`. Como `σ(0) = 0,5`, el umbral de 0,5 equivale a mirar el signo de `w·x + b`, y la frontera es lineal. Se entrena con **log-loss** (entropía cruzada), que vale `−ln p` para la clase correcta: `−ln 0,01 ≈ 4,6` frente a `−ln 0,4 ≈ 0,92`, así que castiga mucho los errores cometidos con mucha seguridad. Como es un clasificador, se evalúa con exactitud y otras métricas de clasificación, no con R²."
+    }
+  ]
+}

@@ -1,0 +1,328 @@
+tema: saa/02-regresion
+ejercicios:
+  - id: gradiente-a-mano
+    concepto: descenso-del-gradiente
+    titulo: Programa el descenso del gradiente
+    enunciado: |
+      `x` e `y` son 50 puntos que siguen más o menos una recta. Completa el bucle para que el descenso del gradiente
+      encuentre `w` y `b` minimizando el coste J(w, b) = 1/(2m) · Σ (ŷᵢ − yᵢ)²:
+
+      1. `dw` y `db`: las dos derivadas parciales de J, calculadas con **todos** los datos (son medias, no sumas).
+      2. Las dos líneas de actualización: cada parámetro da un paso de tamaño `alfa` **en contra** de su derivada.
+
+      Si lo haces bien, tras las 1000 iteraciones `w` y `b` coincidirán (hasta la segunda cifra decimal) con los de
+      `LinearRegression`, que calcula la solución exacta sin iterar.
+    inicial: |
+      import numpy as np
+
+      rng = np.random.default_rng(5)
+      x = rng.uniform(0, 2, 50)
+      y = 3 * x + 1.5 + rng.normal(0, 0.5, 50)
+
+      w, b = 0.0, 0.0
+      alfa = 0.1
+      for epoca in range(1000):
+          y_pred = w * x + b
+          error = y_pred - y
+          dw = 0.0     # 1. derivada de J respecto a w
+          db = 0.0     # 1. derivada de J respecto a b
+          w = w        # 2. actualiza w
+          b = b        # 2. actualiza b
+    solucion: |
+      import numpy as np
+
+      rng = np.random.default_rng(5)
+      x = rng.uniform(0, 2, 50)
+      y = 3 * x + 1.5 + rng.normal(0, 0.5, 50)
+
+      w, b = 0.0, 0.0
+      alfa = 0.1
+      for epoca in range(1000):
+          y_pred = w * x + b
+          error = y_pred - y
+          dw = np.mean(error * x)
+          db = np.mean(error)
+          w = w - alfa * dw
+          b = b - alfa * db
+
+      print(f"w = {w:.4f}   b = {b:.4f}")
+    comprobaciones: |
+      import numpy as np
+      from sklearn.linear_model import LinearRegression
+      _ref = LinearRegression().fit(x.reshape(-1, 1), y)
+      _w, _b = _ref.coef_[0], _ref.intercept_
+      assert np.isfinite(w) and np.isfinite(b) and abs(w) < 1e6 and abs(b) < 1e6, "`w` y `b` se han disparado (o son `nan`): el descenso diverge. Comprueba que **restas** `alfa * dw` (si lo sumas, subes la cuesta) y que `dw` y `db` son **medias** (`np.mean`), no sumas: con una suma el gradiente es 50 veces mayor y el paso se pasa de largo."
+      assert not (w == 0 and b == 0), "`w` y `b` siguen valiendo 0: rellena `dw` y `db` y cambia las dos líneas de actualización por `w = w - alfa * dw` y su equivalente para `b`."
+      if abs(w - _w) >= 1e-2 or abs(b - _b) >= 1e-2:
+          assert not np.isclose(w, b), f"Has llegado a w = {w:.3f} y b = {b:.3f}, iguales: ¿usas la misma derivada para los dos? La de `w` multiplica cada error por su `x` (`np.mean(error * x)`); la de `b`, no (`np.mean(error)`)."
+          assert False, f"Has llegado a w = {w:.3f} y b = {b:.3f}, pero la solución exacta es w = {_w:.3f} y b = {_b:.3f}. Revisa las derivadas: ∂J/∂w = media de error·x y ∂J/∂b = media de error. Y deja las 1000 iteraciones."
+
+  - id: r2-a-mano
+    concepto: el-coeficiente-de-determinación
+    titulo: Calcula R² a mano
+    enunciado: |
+      El modelo predice la progresión de la diabetes usando **solo el índice de masa corporal**.
+      Ya está entrenado y `y_pred` tiene sus predicciones para los pacientes de test.
+
+      1. Completa la función `r2_a_mano(y_real, y_estimada)` con la definición
+         R² = 1 − SS_res / SS_tot, donde SS_res es la suma de los residuos al cuadrado y
+         SS_tot la suma de las distancias al cuadrado de cada `y_real` a **su** media.
+      2. Guarda en `r2_modelo` el R² del modelo en test.
+      3. Guarda en `r2_constante` el R² de un modelo «tonto» que predice para todos la media de `y_train`
+         (ya tienes sus predicciones en `y_constante`). Antes de ejecutar, piensa: ¿qué valor esperas?
+
+      Sin `r2_score` dentro de la función: las comprobaciones la comparan con `r2_score` con muchos datos distintos.
+    inicial: |
+      import numpy as np
+      from sklearn.datasets import load_diabetes
+      from sklearn.linear_model import LinearRegression
+      from sklearn.model_selection import train_test_split
+
+      X, y = load_diabetes(return_X_y=True)
+      X = X[:, [2]]   # solo la columna del índice de masa corporal
+      X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.25, random_state=0)
+      modelo = LinearRegression().fit(X_train, y_train)
+      y_pred = modelo.predict(X_test)
+      y_constante = np.full(len(y_test), y_train.mean())
+
+      def r2_a_mano(y_real, y_estimada):
+          ss_res = ...   # suma de (real − estimada)²
+          ss_tot = ...   # suma de (real − media de y_real)²
+          return ...
+
+      r2_modelo = ...      # 2.
+      r2_constante = ...   # 3.
+    solucion: |
+      import numpy as np
+      from sklearn.datasets import load_diabetes
+      from sklearn.linear_model import LinearRegression
+      from sklearn.model_selection import train_test_split
+
+      X, y = load_diabetes(return_X_y=True)
+      X = X[:, [2]]   # solo la columna del índice de masa corporal
+      X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.25, random_state=0)
+      modelo = LinearRegression().fit(X_train, y_train)
+      y_pred = modelo.predict(X_test)
+      y_constante = np.full(len(y_test), y_train.mean())
+
+      def r2_a_mano(y_real, y_estimada):
+          ss_res = np.sum((y_real - y_estimada) ** 2)
+          ss_tot = np.sum((y_real - np.mean(y_real)) ** 2)
+          return 1 - ss_res / ss_tot
+
+      r2_modelo = r2_a_mano(y_test, y_pred)
+      r2_constante = r2_a_mano(y_test, y_constante)
+      print(f"R² del modelo: {r2_modelo:.4f}")
+      print(f"R² de predecir siempre la media de entrenamiento: {r2_constante:.5f}")
+    comprobaciones: |
+      import numpy as np
+      from sklearn.metrics import r2_score
+      _r = np.random.default_rng(0)
+      _a = _r.normal(10, 3, 40)
+      _p = _a + _r.normal(0, 2, 40)
+      _v = r2_a_mano(_a, _p)
+      assert _v is not ..., "Completa `r2_a_mano`: calcula `ss_res`, `ss_tot` y devuelve `1 - ss_res / ss_tot`."
+      _v = float(_v)
+      _ok = r2_score(_a, _p)
+      if not np.isclose(_v, _ok):
+          assert not np.isclose(_v, r2_score(_p, _a)), "Tu función intercambia los papeles: `ss_tot` mide la dispersión de `y_estimada` en vez de la de `y_real`. `ss_tot` se calcula solo con los valores **reales** y su media."
+          assert not np.isclose(_v, 1 - np.sum((_a - _p) ** 2) / np.sum((_a - _p.mean()) ** 2)), "En `ss_tot` restas la media de `y_estimada`. La referencia es la media de los valores **reales**: `np.mean(y_real)`."
+          assert not np.isclose(_v, np.sum((_p - _a.mean()) ** 2) / np.sum((_a - _a.mean()) ** 2)), "Estás usando SS_reg / SS_tot (la variación de las predicciones respecto a la media). Solo coincide con R² en los datos de entrenamiento de una regresión lineal con término independiente; en general hay que usar `1 - ss_res / ss_tot`."
+          assert not np.isclose(_v, np.sum((_a - _p) ** 2) / np.sum((_a - _a.mean()) ** 2)), "Casi: devuelves `ss_res / ss_tot`, que es la parte de la variación que el modelo **no** explica. R² es `1 - ss_res / ss_tot`."
+          assert False, f"Con unos datos de prueba tu función da {_v:.4f} y `r2_score` da {_ok:.4f}. Revisa que elevas al cuadrado tanto los residuos como las distancias a la media antes de sumar."
+      assert r2_modelo is not ... and r2_constante is not ..., "La función ya está bien. Ahora guarda en `r2_modelo` y `r2_constante` el resultado de aplicarla a `y_test` con `y_pred` y con `y_constante`."
+      assert np.isclose(float(r2_modelo), r2_score(y_test, y_pred)), "`r2_modelo` no es el R² de `y_pred` frente a `y_test`. El primer argumento son los valores reales: `r2_a_mano(y_test, y_pred)`."
+      assert np.isclose(float(r2_constante), r2_score(y_test, y_constante)), "`r2_constante` no es el R² de `y_constante` frente a `y_test`: `r2_a_mano(y_test, y_constante)`."
+
+  - id: polinomica-grado
+    concepto: regresión-polinómica
+    titulo: Elige el grado del polinomio
+    enunciado: |
+      Los puntos de `x` e `y` siguen una curva, ya están separados en entrenamiento y test.
+      Para cada grado del **1 al 10**:
+
+      1. Crea un modelo `make_pipeline(PolynomialFeatures(degree=grado, include_bias=False), LinearRegression())`
+         y entrénalo con los datos de **entrenamiento**.
+      2. Guarda en el diccionario `r2_test` su R² en **test**, con el grado como clave: `r2_test[grado] = ...`.
+
+      Después guarda en `mejor_grado` el grado con mayor R² en test. Pista: `max(r2_test, key=r2_test.get)` devuelve
+      la clave con el valor más alto. Imprime también el R² de entrenamiento y compara cómo evolucionan los dos.
+    inicial: |
+      import numpy as np
+      from sklearn.preprocessing import PolynomialFeatures
+      from sklearn.linear_model import LinearRegression
+      from sklearn.pipeline import make_pipeline
+      from sklearn.model_selection import train_test_split
+
+      rng = np.random.default_rng(3)
+      x = rng.uniform(0, 6, 40)
+      y = 3 * np.sin(x) + 0.5 * x + rng.normal(0, 0.6, 40)
+      X_train, X_test, y_train, y_test = train_test_split(x.reshape(-1, 1), y, test_size=0.3, random_state=0)
+
+      r2_test = {}
+      for grado in range(1, 11):
+          ...   # 1. y 2.
+
+      mejor_grado = ...
+    solucion: |
+      import numpy as np
+      from sklearn.preprocessing import PolynomialFeatures
+      from sklearn.linear_model import LinearRegression
+      from sklearn.pipeline import make_pipeline
+      from sklearn.model_selection import train_test_split
+
+      rng = np.random.default_rng(3)
+      x = rng.uniform(0, 6, 40)
+      y = 3 * np.sin(x) + 0.5 * x + rng.normal(0, 0.6, 40)
+      X_train, X_test, y_train, y_test = train_test_split(x.reshape(-1, 1), y, test_size=0.3, random_state=0)
+
+      r2_test = {}
+      for grado in range(1, 11):
+          modelo = make_pipeline(PolynomialFeatures(degree=grado, include_bias=False), LinearRegression())
+          modelo.fit(X_train, y_train)
+          r2_test[grado] = modelo.score(X_test, y_test)
+          print(f"grado {grado:2d}: R² entrenamiento = {modelo.score(X_train, y_train):.3f}   R² test = {r2_test[grado]:.3f}")
+
+      mejor_grado = max(r2_test, key=r2_test.get)
+      print("Mejor grado:", mejor_grado)
+    comprobaciones: |
+      import numpy as np
+      from sklearn.preprocessing import PolynomialFeatures
+      from sklearn.linear_model import LinearRegression
+      from sklearn.pipeline import make_pipeline
+      _test, _train = {}, {}
+      for _g in range(1, 11):
+          _m = make_pipeline(PolynomialFeatures(degree=_g, include_bias=False), LinearRegression()).fit(X_train, y_train)
+          _test[_g] = _m.score(X_test, y_test)
+          _train[_g] = _m.score(X_train, y_train)
+      assert isinstance(r2_test, dict) and sorted(r2_test) == list(range(1, 11)), f"`r2_test` debe tener una entrada por cada grado del 1 al 10 (`r2_test[grado] = ...` dentro del bucle). Ahora tiene las claves {sorted(r2_test) if isinstance(r2_test, dict) else r2_test}."
+      _mal = [g for g in range(1, 11) if not np.isclose(float(r2_test[g]), _test[g])]
+      if _mal:
+          assert not all(np.isclose(float(r2_test[g]), _train[g]) for g in _mal), "Los valores de `r2_test` son los R² de **entrenamiento**. Evalúa con `modelo.score(X_test, y_test)`."
+          assert False, f"El R² de test no coincide para los grados {_mal}. Entrena con `X_train, y_train` y evalúa con `modelo.score(X_test, y_test)`, con `include_bias=False`."
+      assert mejor_grado is not ..., "`r2_test` está bien. Ahora guarda en `mejor_grado` el grado con mayor R² en test: `max(r2_test, key=r2_test.get)`."
+      assert mejor_grado != 10, "El grado 10 es el que mejor se ajusta a los datos de entrenamiento, pero no el que mejor predice datos nuevos. Elige por el R² de **test**."
+      assert mejor_grado == max(_test, key=_test.get), f"`mejor_grado` vale {mejor_grado}, pero no es el grado con mayor valor en `r2_test`. Usa `max(r2_test, key=r2_test.get)`."
+
+  - id: diabetes-multiple
+    concepto: regresión-lineal-múltiple
+    titulo: Regresión múltiple con tres variables
+    enunciado: |
+      Vamos a predecir la progresión de la diabetes con tres columnas de `load_diabetes`:
+      el índice de masa corporal (`bmi`), la tensión arterial media (`bp`) y un análisis de sangre (`s5`).
+
+      1. Separa `X` e `y` en entrenamiento y test con `train_test_split`, usando `test_size=0.25` y `random_state=0`.
+      2. Entrena una `LinearRegression` con los datos de entrenamiento y guárdala en `modelo`.
+      3. Guarda en `r2_test` su R² sobre los datos de **test**.
+      4. Mira `modelo.coef_`: ¿qué columna tiene el coeficiente más grande? (Estas columnas ya vienen estandarizadas
+         en `load_diabetes`, así que sí se pueden comparar).
+    inicial: |
+      import pandas as pd
+      from sklearn.datasets import load_diabetes
+      from sklearn.model_selection import train_test_split
+      from sklearn.linear_model import LinearRegression
+
+      datos = load_diabetes(as_frame=True)
+      X = datos.data[["bmi", "bp", "s5"]]
+      y = datos.target
+
+      X_train, X_test, y_train, y_test = ..., ..., ..., ...   # 1.
+      modelo = ...   # 2.
+      r2_test = ...  # 3.
+    solucion: |
+      import pandas as pd
+      from sklearn.datasets import load_diabetes
+      from sklearn.model_selection import train_test_split
+      from sklearn.linear_model import LinearRegression
+
+      datos = load_diabetes(as_frame=True)
+      X = datos.data[["bmi", "bp", "s5"]]
+      y = datos.target
+
+      X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.25, random_state=0)
+      modelo = LinearRegression().fit(X_train, y_train)
+      r2_test = modelo.score(X_test, y_test)
+
+      print(f"R² en test: {r2_test:.4f}")
+      print(pd.Series(modelo.coef_, index=X.columns).round(1))
+    comprobaciones: |
+      import numpy as np
+      from sklearn.linear_model import LinearRegression
+      assert X_train is not ... and X_test is not ..., "Separa los datos con `train_test_split(X, y, test_size=0.25, random_state=0)`, que devuelve cuatro cosas en este orden: `X_train, X_test, y_train, y_test`."
+      assert len(X_test) == 111, f"`X_test` tiene {len(X_test)} filas y debería tener 111 (el 25 % de 442, redondeado hacia arriba). Usa `test_size=0.25`."
+      assert list(X_test.index[:3]) == [362, 249, 271], "El reparto no es el esperado: usa `random_state=0` en `train_test_split`, y pásale `X` e `y` en ese orden."
+      assert isinstance(modelo, LinearRegression) and hasattr(modelo, "coef_"), "`modelo` debe ser una `LinearRegression` **entrenada**: `LinearRegression().fit(X_train, y_train)`."
+      assert r2_test is not ..., "Falta calcular `r2_test` con `modelo.score(X_test, y_test)`."
+      _ok = 0.3219716169604413
+      if abs(float(r2_test) - _ok) > 1e-6:
+          assert not np.isclose(float(r2_test), modelo.score(X_train, y_train)), "Ese es el R² de **entrenamiento**. Lo que interesa es cómo predice pacientes que no ha visto: `modelo.score(X_test, y_test)`."
+          assert False, f"`r2_test` vale {float(r2_test):.4f} y debería valer {_ok:.4f}. ¿Has entrenado con `X_train, y_train` y evaluado con `X_test, y_test`? Si usas `r2_score`, el primer argumento son los valores reales: `r2_score(y_test, modelo.predict(X_test))`."
+
+  - id: logistica-cancer
+    concepto: regresión-logística
+    titulo: Regresión logística para diagnosticar tumores
+    enunciado: |
+      `load_breast_cancer` tiene 569 tumores descritos con 30 medidas, y la etiqueta: **0 = maligno**, 1 = benigno.
+      Un modelo que dijera siempre «benigno» acertaría el 62,9 % de los tumores de test: hay que hacerlo bastante mejor.
+
+      1. Crea `modelo` como un *pipeline* que primero estandarice las columnas y después aplique una regresión logística:
+         `make_pipeline(StandardScaler(), LogisticRegression())`. Entrénalo con los datos de entrenamiento.
+      2. Guarda en `exactitud` la proporción de aciertos en **test** (`accuracy_score` o `modelo.score`).
+      3. Guarda en `p_maligno` la probabilidad que da el modelo de que el **primer** tumor de test (`X_test[:1]`) sea
+         **maligno**. Cuidado con qué columna de `predict_proba` eliges: mira `modelo.classes_`.
+    inicial: |
+      from sklearn.datasets import load_breast_cancer
+      from sklearn.model_selection import train_test_split
+      from sklearn.preprocessing import StandardScaler
+      from sklearn.linear_model import LogisticRegression
+      from sklearn.pipeline import make_pipeline
+      from sklearn.metrics import accuracy_score
+
+      X, y = load_breast_cancer(return_X_y=True)
+      X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.25, random_state=0)
+
+      modelo = ...      # 1.
+      exactitud = ...   # 2.
+      p_maligno = ...   # 3.
+    solucion: |
+      from sklearn.datasets import load_breast_cancer
+      from sklearn.model_selection import train_test_split
+      from sklearn.preprocessing import StandardScaler
+      from sklearn.linear_model import LogisticRegression
+      from sklearn.pipeline import make_pipeline
+      from sklearn.metrics import accuracy_score
+
+      X, y = load_breast_cancer(return_X_y=True)
+      X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.25, random_state=0)
+
+      modelo = make_pipeline(StandardScaler(), LogisticRegression())
+      modelo.fit(X_train, y_train)
+      exactitud = accuracy_score(y_test, modelo.predict(X_test))
+      p_maligno = modelo.predict_proba(X_test[:1])[0, 0]   # columna 0 = clase 0 = maligno
+
+      print(f"Exactitud en test: {exactitud:.3f}")
+      print("Clases:", modelo.classes_)
+      print(f"P(maligno) del primer tumor de test: {p_maligno:.4f}")
+    comprobaciones: |
+      import numpy as np
+      from sklearn.pipeline import Pipeline
+      from sklearn.preprocessing import StandardScaler
+      from sklearn.linear_model import LogisticRegression
+      assert modelo is not ..., "Crea `modelo` con `make_pipeline(StandardScaler(), LogisticRegression())` y entrénalo con `modelo.fit(X_train, y_train)`."
+      assert not isinstance(modelo, LogisticRegression), "`modelo` es una `LogisticRegression` sola. Sin estandarizar, el optimizador no llega a converger con sus 100 iteraciones por defecto (de ahí el `ConvergenceWarning`). Mete un `StandardScaler` delante con `make_pipeline`."
+      assert isinstance(modelo, Pipeline), "`modelo` debe ser un pipeline: `make_pipeline(StandardScaler(), LogisticRegression())`."
+      _pasos = [type(p) for _, p in modelo.steps]
+      assert StandardScaler in _pasos and isinstance(modelo.steps[-1][1], LogisticRegression), "El pipeline tiene que llevar un `StandardScaler` y terminar en una `LogisticRegression`."
+      assert hasattr(modelo.steps[-1][1], "coef_"), "El pipeline no está entrenado: llama a `modelo.fit(X_train, y_train)`."
+      assert exactitud is not ..., "Falta `exactitud`: `accuracy_score(y_test, modelo.predict(X_test))`."
+      _acc = modelo.score(X_test, y_test)
+      if not np.isclose(float(exactitud), _acc):
+          assert not np.isclose(float(exactitud), modelo.score(X_train, y_train)), "Esa es la exactitud en **entrenamiento**: mide con `X_test` e `y_test`."
+          assert False, f"`exactitud` vale {float(exactitud):.3f}, pero tu modelo acierta {_acc:.3f} en test. Calcúlala con `accuracy_score(y_test, modelo.predict(X_test))`."
+      assert _acc > 0.95, f"Tu modelo acierta {_acc:.3f} en test y debería superar 0,95. Entrena con `X_train, y_train` y deja la `LogisticRegression` con sus parámetros por defecto."
+      assert p_maligno is not ..., "Falta `p_maligno`: usa `modelo.predict_proba(X_test[:1])` y quédate con la columna de la clase 0."
+      _pr = modelo.predict_proba(X_test[:1])[0]
+      _v = np.ravel(p_maligno)
+      assert _v.size == 1, f"`p_maligno` debe ser un solo número y tiene {_v.size} valores. `predict_proba(X_test[:1])` da una fila con dos columnas: elige una con `[0, columna]`."
+      assert not np.isclose(_v[0], _pr[1]), "Esa es la probabilidad de **benigno**. Las columnas de `predict_proba` siguen el orden de `modelo.classes_`, que es [0, 1], y aquí 0 = maligno: usa la columna 0."
+      assert np.isclose(_v[0], _pr[0]), "`p_maligno` no coincide con la probabilidad de la clase 0 del primer tumor de test: `modelo.predict_proba(X_test[:1])[0, 0]`."
