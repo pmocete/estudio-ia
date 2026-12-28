@@ -107,13 +107,29 @@ test.describe('visualizador del sobreajuste', () => {
     await expect(grado).toHaveAttribute('aria-valuetext', 'grado 4');
     await grado.fill('14');
     await expect(diag(page)).toContainText('Sobreajuste');
-    await expect(viz.locator('[data-error-train]')).toHaveText('0');
+    await expect(viz.locator('[data-error-train]')).toHaveText('< 0,0001');
+    await expect(viz.locator('[data-error-test]')).toHaveText(/^\d+,\d · 10⁸$/);
     for (const g of ['15', '9', '1']) {
       await grado.fill(g);
       const texto = (await viz.textContent()) ?? '';
       expect(texto).not.toContain('NaN');
       expect(texto).not.toContain('Infinity');
     }
+  });
+
+  test('el texto de Buen ajuste es cierto en g*−1, g* y un grado mayor dentro de 1,5×', async ({ page }) => {
+    await page.goto(PAGINA);
+    await esperarIsla(page, '[data-viz="sobreajuste"]');
+    const viz = page.locator('[data-viz="sobreajuste"]');
+    const grado = viz.getByLabel('Grado del polinomio');
+    await grado.fill('3');
+    await expect(diag(page)).toContainText('Buen ajuste');
+    await expect(diag(page)).toContainText(/veces el del mejor grado \(4\); solo se habla de subajuste/);
+    await grado.fill('4');
+    await expect(diag(page)).toContainText('es el grado con menor error en test');
+    await grado.fill('5');
+    await expect(diag(page)).toContainText('Buen ajuste');
+    await expect(diag(page)).toContainText(/1,06 veces el del mejor grado \(4\), sin pasar de 1,5/);
   });
 
   test('grado 15 avisa de que hay tantos coeficientes como puntos', async ({ page }) => {
@@ -123,6 +139,7 @@ test.describe('visualizador del sobreajuste', () => {
     await expect(viz.locator('[data-nota]')).toHaveCount(0);
     await viz.getByLabel('Grado del polinomio').fill('15');
     await expect(viz.locator('[data-nota]')).toContainText('infinitas curvas');
+    await expect(viz.locator('[data-nota]')).toContainText('idéntica a la del grado 14');
   });
 
   test('la casilla Función real dibuja la curva real y hay 15 puntos de entrenamiento y 60 de test', async ({ page }) => {

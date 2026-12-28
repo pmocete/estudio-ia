@@ -101,3 +101,25 @@ export function gradoOptimo(errores: ErrorGrado[]): number | null {
   const ok = errores.filter((e) => Number.isFinite(e.test));
   return ok.length ? ok.reduce((m, e) => (e.test < m.test ? e : m)).grado : null;
 }
+
+/** Cuántas veces es el error en test de `grado` el mínimo (null si no se puede calcular). */
+export function razonSobreMinimo(grado: number, errores: ErrorGrado[]): number | null {
+  const g = gradoOptimo(errores);
+  const mejor = errores.find((e) => e.grado === g);
+  const actual = errores.find((e) => e.grado === grado);
+  if (!mejor || !actual || !(mejor.test > 0) || !Number.isFinite(actual.test)) return null;
+  return actual.test / mejor.test;
+}
+
+/** Error para mostrar: "—" si no es finito, "< 0,0001" si es casi cero, notación "2,4 · 10⁸" si es enorme. */
+export function formatearError(e: number): string {
+  if (!Number.isFinite(e)) return '—';
+  const f = (v: number, d: number) => v.toLocaleString('es-ES', { maximumFractionDigits: d });
+  if (e < 1e-4) return '< 0,0001';
+  if (e >= 1e6) {
+    const exp = Math.floor(Math.log10(e));
+    const sup = String(exp).split('').map((c) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[+c]).join('');
+    return `${f(e / 10 ** exp, 1)} · 10${sup}`;
+  }
+  return f(e, 4);
+}

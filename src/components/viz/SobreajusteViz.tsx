@@ -1,6 +1,6 @@
 import { useId, useMemo, useState } from 'preact/hooks';
 import { formatearNumero } from '../../lib/viz/gradiente';
-import { ajustar, diagnostico, evaluar, generarMuestra, gradoOptimo, mse, type Diagnostico, type ErrorGrado } from '../../lib/viz/polinomio';
+import { ajustar, diagnostico, evaluar, generarMuestra, gradoOptimo, mse, razonSobreMinimo, formatearError, type Diagnostico, type ErrorGrado } from '../../lib/viz/polinomio';
 import './viz.css';
 
 const N_TRAIN = 15;
@@ -31,9 +31,19 @@ const MUESTRAS = 200;
 const num = formatearNumero;
 const pot = (k: number) => (k < 0 ? `0,${'0'.repeat(-k - 1)}1` : num(10 ** k, 0));
 
-const TEXTO: Record<Diagnostico, { titulo: string; resto: (g: number | null) => string }> = {
+const TEXTO: Record<Diagnostico, { titulo: string; resto: (g: number | null, grado: number, razon: number | null) => string }> = {
   subajuste: { titulo: 'Subajuste', resto: () => 'el polinomio es demasiado simple y no llega a seguir la forma de los datos.' },
-  'buen ajuste': { titulo: 'Buen ajuste', resto: (g) => `el error en test es el mínimo o está muy cerca de él${g === null ? '' : ` (el mejor grado es ${num(g, 0)})`}.` },
+  'buen ajuste': {
+    titulo: 'Buen ajuste',
+    resto: (g, grado, razon) => {
+      if (g === null || razon === null) return 'no se puede comparar con el mejor grado.';
+      if (grado === g) return `es el grado con menor error en test.`;
+      const rz = `su error en test es ${num(razon, 2)} veces el del mejor grado (${num(g, 0)})`;
+      return grado < g
+        ? `${rz}; solo se habla de subajuste a partir de dos grados por debajo del mejor.`
+        : `${rz}, sin pasar de 1,5 veces, que es donde empezaría el sobreajuste.`;
+    },
+  },
   sobreajuste: { titulo: 'Sobreajuste', resto: () => 'el polinomio se ajusta al ruido de los puntos de entrenamiento y generaliza peor: su error en test supera en más de 1,5 veces el del mejor grado.' },
 };
 
@@ -65,14 +75,13 @@ export default function SobreajusteViz() {
     [],
   );
   const linea = (k: 'train' | 'test') => ERRORES.map((e) => `${ex(e.grado).toFixed(2)},${ey(e[k]).toFixed(2)}`).join(' ');
-  const fuera = ERRORES.some((e) => e.test > 10 ** E1);
-
+  
   return (
     <figure class="ei-viz ei-card not-content" data-viz="sobreajuste" aria-label="Visualizador interactivo del sobreajuste al subir el grado de un polinomio">
       <div class="ei-viz__cab">
         <p class="ei-eyebrow">Visualizador · Sobreajuste y grado del polinomio</p>
         <p class="ei-viz__fase" data-diagnostico={diag} role="status">
-          <b>{t.titulo}</b>: {t.resto(G_OPT)}
+          <b>{t.titulo}</b>: {t.resto(G_OPT, grado, razonSobreMinimo(grado, ERRORES))}
         </p>
       </div>
 
@@ -87,9 +96,10 @@ export default function SobreajusteViz() {
               {TEST.x.map((x, i) => <circle key={i} data-test class="ei-viz__ptest" cx={px(x)} cy={py(TEST.y[i])} r="1.3" />)}
               {TRAIN.x.map((x, i) => <circle key={i} data-train class="ei-viz__ptrain" cx={px(x)} cy={py(TRAIN.y[i])} r="1.5" />)}
             </g>
+            {[-1, 0, 1].map((v) => <text key={v} class="ei-viz__eje ei-viz__eje--izq" x="1" y={py(v) - 1}>{v < 0 ? '−1' : v}</text>)}
           </svg>
           <figcaption class="ei-viz__leyenda">
-            Puntos rellenos naranjas: los {N_TRAIN} de entrenamiento, con los que se ajusta el polinomio. Puntos huecos violetas: los {N_TEST} de test, que el modelo no ve al ajustar. Curva azul: el polinomio ajustado. {real && 'Línea discontinua gris: la función real, sin ruido. '}El gráfico recorta lo que se sale del recuadro: con grados altos la curva se dispara fuera de él y no se ve entera.
+            Puntos rellenos naranjas: los {N_TRAIN} de entrenamiento, con los que se ajusta el polinomio. Puntos huecos violetas: los {N_TEST} de test, que el modelo no ve al ajustar. Curva azul: el polinomio ajustado. {real && 'Línea discontinua gris: la función real, sin ruido. '}El eje vertical va de −1,6 a 1,6 (marcas en −1, 0 y 1). El gráfico recorta lo que se sale del recuadro: con grados altos la curva se dispara fuera de él y no se ve entera.
           </figcaption>
         </figure>
 
@@ -109,18 +119,18 @@ export default function SobreajusteViz() {
             {[1, 5, 10, 15].map((g) => <text key={g} class="ei-viz__eje" x={ex(g)} y={L - 1.5}>{g}</text>)}
           </svg>
           <figcaption class="ei-viz__leyenda">
-            Error cuadrático medio (eje vertical, escala logarítmica) según el grado (eje horizontal). Línea naranja con puntos rellenos: error en entrenamiento. Línea violeta con puntos huecos: error en test. La barra vertical marca el grado elegido. Los valores fuera del recuadro se recortan{fuera ? ': el error en test llega a ser enorme con grados altos' : ''}.
+            Error cuadrático medio (eje vertical, escala logarítmica) según el grado (eje horizontal). Línea naranja con puntos rellenos: error en entrenamiento. Línea violeta con puntos huecos: error en test. El recuadro llega de 0,01 a 1.000: un error menor se dibuja pegado al borde inferior (el de entrenamiento baja casi a 0 con grados altos) y uno mayor, pegado al borde superior (el de test se dispara). La barra vertical discontinua marca el grado elegido.
           </figcaption>
         </figure>
       </div>
 
       <div class="ei-viz__datos">
-        <div><span class="ei-eyebrow">Error en entrenamiento</span><b data-error-train>{num(err.train, 4)}</b></div>
-        <div><span class="ei-eyebrow">Error en test</span><b data-error-test>{num(err.test, 4)}</b></div>
+        <div><span class="ei-eyebrow">Error en entrenamiento</span><b data-error-train>{formatearError(err.train)}</b></div>
+        <div><span class="ei-eyebrow">Error en test</span><b data-error-test>{formatearError(err.test)}</b></div>
       </div>
       {grado >= N_TRAIN && (
         <p class="ei-viz__aviso" data-nota role="status">
-          Con grado {num(grado, 0)} hay tantos coeficientes como puntos de entrenamiento o más: infinitas curvas pasan por todos ellos. Aquí se dibuja la de grado {N_TRAIN - 1}, la de menor grado que los interpola.
+          Con grado {num(grado, 0)} hay tantos coeficientes como puntos de entrenamiento o más: infinitas curvas pasan por todos ellos. Aquí se dibuja la de grado {N_TRAIN - 1}, la de menor grado que los interpola, así que la curva es idéntica a la del grado {N_TRAIN - 1}.
         </p>
       )}
 

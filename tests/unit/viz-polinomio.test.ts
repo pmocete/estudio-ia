@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { generarMuestra, ajustar, evaluar, mse, diagnostico } from '../../src/lib/viz/polinomio';
+import { generarMuestra, ajustar, evaluar, mse, diagnostico, razonSobreMinimo, formatearError } from '../../src/lib/viz/polinomio';
 
 const finitos = (v: number[]) => v.every(Number.isFinite);
 const train = generarMuestra(7, 15, 0.25);
@@ -92,5 +92,29 @@ describe('diagnostico con la muestra fija', () => {
   });
   it('sin errores finitos no inventa un diagnóstico peligroso', () => {
     expect(diagnostico(3, [])).toBe('buen ajuste');
+  });
+});
+
+describe('razonSobreMinimo y formatearError', () => {
+  it('en g*−1 y en un grado > g* dentro de 1,5× el diagnóstico es buen ajuste y la razón es coherente', () => {
+    expect(diagnostico(gOpt - 1, errores)).toBe('buen ajuste');
+    expect(razonSobreMinimo(gOpt, errores)).toBeCloseTo(1, 12);
+    const r = razonSobreMinimo(gOpt - 1, errores)!;
+    expect(r).toBeGreaterThanOrEqual(1);
+    const dentro = errores.find((e) => e.grado > gOpt && diagnostico(e.grado, errores) === 'buen ajuste')!;
+    const r2 = razonSobreMinimo(dentro.grado, errores)!;
+    expect(r2).toBeGreaterThanOrEqual(1);
+    expect(r2).toBeLessThanOrEqual(1.5);
+  });
+  it('razón nula sin datos', () => {
+    expect(razonSobreMinimo(3, [])).toBeNull();
+  });
+  it('formatea sin falsear: casi cero, enormes y no finitos', () => {
+    expect(formatearError(1e-20)).toBe('< 0,0001');
+    expect(formatearError(0)).toBe('< 0,0001');
+    expect(formatearError(0.0743)).toBe('0,0743');
+    expect(formatearError(240707214.342)).toBe('2,4 · 10⁸');
+    expect(formatearError(NaN)).toBe('—');
+    expect(formatearError(Infinity)).toBe('—');
   });
 });
