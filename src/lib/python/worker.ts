@@ -42,7 +42,16 @@ self.onmessage = (e: MessageEvent<MensajeAlWorker>) => {
       return;
     }
     self.postMessage({ id, estado: 'ejecutando' } satisfies MensajeDelWorker);
-    const res = await ejecutar(py, req, leer);
+    let res: ResultadoPython;
+    try {
+      res = await ejecutar(py, req, leer);
+    } catch (err) {
+      // Nunca dejar una celda esperando: cualquier fallo inesperado vuelve como error
+      res = {
+        ok: false, stdout: '', stderr: '', imagenes: [], fallo: 'codigo',
+        error: `Error inesperado al ejecutar: ${err instanceof Error ? err.message : String(err)}`,
+      };
+    }
     self.postMessage({ id, res } satisfies MensajeDelWorker);
-  });
+  }).catch(() => {}); // la cola sigue viva pase lo que pase
 };

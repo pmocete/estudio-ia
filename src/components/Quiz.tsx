@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import type { Concepto, Pregunta } from '../lib/schemas';
 import { corregir, conceptosFlojos } from '../lib/quiz';
-import { cargarProgreso, guardarProgreso, registrar, resumenTema } from '../lib/progress';
+import { cargarProgreso, guardarProgreso, podar, registrar, resumenTema } from '../lib/progress';
 import { inlineMd } from '../lib/inline';
 import './quiz.css';
 
@@ -52,7 +52,8 @@ export default function Quiz({ tema, preguntas, conceptos }: Props) {
 
   function onCorregir() {
     const resultados = preguntas.map((p) => ({ itemId: `q:${p.id}`, concepto: p.concepto, ok: corregir(p, resp[p.id]) }));
-    guardarProgreso(registrar(cargarProgreso(), tema, resultados, new Date()));
+    const actual = podar(cargarProgreso(), tema, 'q:', preguntas.map((p) => p.id));
+    guardarProgreso(registrar(actual, tema, resultados, new Date()));
     setCorregido(true);
     requestAnimationFrame(() =>
       document.getElementById(`quiz-resultado-${tema}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }),

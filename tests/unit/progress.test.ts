@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  STORAGE_KEY, cargarProgreso, guardarProgreso, registrar, puntuacionConcepto,
+  podar, STORAGE_KEY, cargarProgreso, guardarProgreso, registrar, puntuacionConcepto,
   colorDe, resumenTema, borrarAsignatura, vacio,
 } from '../../src/lib/progress';
 
@@ -95,5 +95,28 @@ describe('persistencia', () => {
   it('no lanza si no hay almacenamiento (SSR)', () => {
     expect(cargarProgreso(undefined)).toEqual(vacio());
     expect(() => guardarProgreso(vacio(), undefined)).not.toThrow();
+  });
+});
+
+describe('podar', () => {
+  const ahora = new Date('2026-12-28T10:00:00Z');
+  const base = registrar(vacio(), 'saa/05-clustering', [
+    { itemId: 'q:vieja', concepto: 'k-means', ok: false },
+    { itemId: 'q:nueva', concepto: 'k-means', ok: true },
+    { itemId: 'ej:viejo', concepto: 'k-means', ok: false },
+  ], ahora);
+  const otroTema = registrar(base, 'saa/04-reduccion', [{ itemId: 'q:vieja', concepto: 'pca', ok: false }], ahora);
+
+  it('quita las preguntas del tema que ya no existen y deja el resto', () => {
+    const p = podar(otroTema, 'saa/05-clustering', 'q:', ['nueva']);
+    expect(Object.keys(p.items).sort()).toEqual([
+      'saa/04-reduccion#q:vieja', 'saa/05-clustering#ej:viejo', 'saa/05-clustering#q:nueva',
+    ]);
+    expect(puntuacionConcepto(podar(p, 'saa/05-clustering', 'ej:', []), 'saa/05-clustering', 'k-means')).toBe(1);
+  });
+
+  it('no modifica el progreso original', () => {
+    podar(otroTema, 'saa/05-clustering', 'q:', []);
+    expect(Object.keys(otroTema.items)).toHaveLength(4);
   });
 });

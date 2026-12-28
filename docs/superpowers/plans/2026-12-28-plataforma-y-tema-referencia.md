@@ -255,6 +255,6 @@ tests/unit/*.test.ts   tests/content/*.test.ts   tests/python/*.test.ts   tests/
 ### Task 11: Publicación (requiere visto bueno explícito)
 
 - [ ] **Step 1:** Preguntar al autor: "¿Creo el repo público `pmocete/estudio-ia`, subo `main` y activo GitHub Pages?" y esperar un sí.
-- [ ] **Step 2:** `git ls-files | grep -ci temario` → `0`; `git log -p | grep -c '@edu.gva.es'` → `0`.
+- [ ] **Step 2:** `git ls-files | grep -ci temario` → `0`; `git log -p | grep -cE '[A-Za-z0-9._%+-]+@edu\.gva\.es'` → `0`.
 - [ ] **Step 3:** `gh repo create pmocete/estudio-ia --public --source . --push`; activar Pages con origen GitHub Actions (`gh api -X POST repos/pmocete/estudio-ia/pages -f build_type=workflow`).
 - [ ] **Step 4:** Esperar el workflow (`gh run watch`) y comprobar que `https://pmocete.github.io/estudio-ia/saa/05-clustering/` responde 200 y el cuestionario funciona.

@@ -3,13 +3,15 @@ import CodeEditor, { type EditorApi } from './python/CodeEditor';
 import Salida from './python/Salida';
 import EstadoPython from './python/Estado';
 import { usePython, datasetsComoArchivos } from './python/usePython';
-import { cargarProgreso, guardarProgreso, registrar } from '../lib/progress';
+import { cargarProgreso, guardarProgreso, podar, registrar } from '../lib/progress';
 import type { ResultadoPython } from '../lib/python/client';
 import { inlineMd } from '../lib/inline';
 import './python/python.css';
 
 interface Props {
   tema: string;
+  /** Ids de todos los ejercicios actuales del tema (para olvidar intentos de ejercicios borrados). */
+  idsTema: string[];
   id: string;
   concepto: string;
   conceptoNombre: string;
@@ -46,7 +48,8 @@ export default function Exercise(p: Props) {
     const v = veredictoDe(r);
     setVeredicto(v);
     if (v && v.tipo !== 'error') {
-      guardarProgreso(registrar(cargarProgreso(), p.tema, [{ itemId: `ej:${p.id}`, concepto: p.concepto, ok: r.ok }], new Date()));
+      const actual = podar(cargarProgreso(), p.tema, 'ej:', p.idsTema);
+      guardarProgreso(registrar(actual, p.tema, [{ itemId: `ej:${p.id}`, concepto: p.concepto, ok: r.ok }], new Date()));
     }
   }
 

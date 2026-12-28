@@ -59,3 +59,22 @@ test('funciona con localStorage corrupto', async ({ page }) => {
   await expect(page.locator('[data-resultado]')).toBeVisible();
   expect(errores).toEqual([]);
 });
+
+test('los fallos de preguntas que ya no existen dejan de contar', async ({ page }) => {
+  const concepto = preguntas[0].concepto;
+  const viejo = { version: 1, items: { [`${TEMA}#q:pregunta-borrada`]: { ok: false, at: '2026-01-01T00:00:00.000Z', concepto } } };
+  await page.addInitScript((v) => {
+    if (!sessionStorage.getItem('sembrado')) {
+      localStorage.setItem('estudio-ia:progreso:v1', v);
+      sessionStorage.setItem('sembrado', '1');
+    }
+  }, JSON.stringify(viejo));
+  await page.goto(URL);
+  await esperarIsla(page, '[data-pregunta]');
+  for (const p of preguntas) await responder(page, p, true);
+  await page.getByRole('button', { name: 'Corregir' }).click();
+  await expect(page.locator('[data-resultado]')).toBeVisible();
+  await page.goto('/estudio-ia/saa/progreso/');
+  await esperarIsla(page, '[data-tema]');
+  await expect(page.locator(`[data-tema="${TEMA}"] [data-concepto="${concepto}"]`)).toHaveAttribute('data-color', 'verde');
+});

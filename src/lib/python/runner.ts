@@ -55,11 +55,20 @@ def _ei_run(codigo, comprobaciones):
     imagenes = []
     plt = sys.modules.get('matplotlib.pyplot')
     if plt is not None:
-        for n in plt.get_fignums():
-            buf = io.BytesIO()
-            plt.figure(n).savefig(buf, format='png', dpi=110, bbox_inches='tight')
-            imagenes.append('data:image/png;base64,' + base64.b64encode(buf.getvalue()).decode())
-        plt.close('all')
+        try:
+            for n in plt.get_fignums():
+                buf = io.BytesIO()
+                plt.figure(n).savefig(buf, format='png', dpi=110, bbox_inches='tight')
+                imagenes.append('data:image/png;base64,' + base64.b64encode(buf.getvalue()).decode())
+        except Exception as e:
+            # Algo de la figura no se puede dibujar (p. ej. LaTeX mal escrito en un título)
+            msg = 'No se pudo dibujar la figura:\\n' + ''.join(traceback.format_exception_only(type(e), e))
+            if res['ok']:
+                res.update(ok=False, fallo='codigo', error=msg)
+            else:
+                res['error'] = (res['error'] or '') + '\\n' + msg
+        finally:
+            plt.close('all')
     res.update(stdout=out.getvalue(), stderr=err.getvalue(), imagenes=imagenes)
     return json.dumps(res)
 `;

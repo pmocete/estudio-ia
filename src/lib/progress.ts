@@ -93,3 +93,16 @@ export function borrarAsignatura(p: Progreso, asignatura: string): Progreso {
     items: Object.fromEntries(Object.entries(p.items).filter(([k]) => !k.startsWith(prefijo))),
   };
 }
+
+/**
+ * Quita del tema los intentos de preguntas (`q:`) o ejercicios (`ej:`) que ya no existen,
+ * para que un id renombrado o borrado no siga contando en la puntuación.
+ */
+export function podar(p: Progreso, tema: string, tipo: 'q:' | 'ej:', vigentes: string[]): Progreso {
+  const prefijo = `${tema}#${tipo}`;
+  const validas = new Set(vigentes.map((id) => prefijo + id));
+  return {
+    version: 1,
+    items: Object.fromEntries(Object.entries(p.items).filter(([k]) => !k.startsWith(prefijo) || validas.has(k))),
+  };
+}

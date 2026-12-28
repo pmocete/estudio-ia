@@ -51,6 +51,17 @@ describe('ejecutar', { timeout: 180_000 }, () => {
     expect(r.error).toContain('NameError');
   });
 
+  it('un error al dibujar la figura se muestra y no rompe la siguiente ejecución', async () => {
+    const r = await ejecutar(py, { codigo: 'import matplotlib.pyplot as plt\nplt.plot([1, 2])\nplt.title(r"$\\frac{1}{$")' }, sinArchivos);
+    expect(r.ok).toBe(false);
+    expect(r.fallo).toBe('codigo');
+    expect(r.error).toMatch(/figura/i);
+    const r2 = await ejecutar(py, { codigo: 'import matplotlib.pyplot as plt\nplt.plot([3, 1])\nprint("sigue")' }, sinArchivos);
+    expect(r2.ok).toBe(true);
+    expect(r2.stdout).toBe('sigue\n');
+    expect(r2.imagenes).toHaveLength(1);
+  });
+
   it('plt.show() muestra la figura sin avisos en stderr', async () => {
     const r = await ejecutar(py, { codigo: 'import matplotlib.pyplot as plt\nplt.plot([1, 2])\nplt.show()' }, sinArchivos);
     expect(r.ok).toBe(true);
