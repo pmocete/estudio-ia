@@ -13,6 +13,8 @@ Cómo se construye cada fila:
   no coincidan y se vea el efecto de los atípicos al escalar.
 - horas_semana: jornada laboral; 0 para casi todos los mayores de 66.
 - compra (0/1): más probable con ingresos altos y en los más jóvenes.
+  Se calcula con los ingresos de antes de crear los atípicos, así que esos 6
+  clientes conservan la compra que les tocaba con su sueldo normal.
 - Valores ausentes (celda vacía), elegidos al azar y al final: 40 en edad (8 %),
   25 en ingresos (5 %) y 15 en horas_semana (3 %). compra nunca falta.
 """

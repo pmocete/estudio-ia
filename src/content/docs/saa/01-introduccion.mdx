@@ -328,7 +328,7 @@ try:
 except ValueError as e:
     print("Error:", e)`} />
 
-Esto se usa constantemente en ML. Por ejemplo, para **estandarizar** las columnas de un dataset (restar a cada columna su media y dividir por su desviación típica, para que todas queden en la misma escala): `(X - X.mean(axis=0)) / X.std(axis=0)`. `X` tiene forma `(filas, columnas)` y `X.mean(axis=0)` tiene forma `(columnas,)`, así que la media de cada columna se resta en todas las filas. Es justo lo que hace `StandardScaler` de scikit-learn, que usaremos en el tema 3, *Preparación de datos*.
+Esto se usa constantemente en ML. Por ejemplo, para **estandarizar** las columnas de un dataset (restar a cada columna su media y dividir por su desviación típica, para que todas queden en la misma escala): `(X - X.mean(axis=0)) / X.std(axis=0)`. `X` tiene forma `(filas, columnas)` y `X.mean(axis=0)` tiene forma `(columnas,)`, así que la media de cada columna se resta en todas las filas. Es justo lo que hace `StandardScaler` de scikit-learn, que usaremos en el [tema 3, *Preparación de datos*](/estudio-ia/saa/03-preparacion-de-datos/#estandarizar-y-normalizar).
 
 ### Agregaciones y el parámetro axis
 

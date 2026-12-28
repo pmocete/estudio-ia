@@ -23,7 +23,7 @@ import PythonCell from '../../../components/PythonCell';
 import Fuentes from '../../../components/Fuentes.astro';
 import { Aside } from '@astrojs/starlight/components';
 
-En los temas [2](/estudio-ia/saa/02-regresion/#regresión-lineal-simple) y [5](/estudio-ia/saa/05-clustering/#qué-es-el-clustering) los datos llegaban limpios: todo números, sin huecos y en un array listo para `fit`. Los datos reales casi nunca son así. Traen textos (`"Valencia"`, `"máster"`), celdas vacías, columnas en escalas muy distintas y algún valor disparatado. Un modelo de scikit-learn no sabe qué hacer con nada de eso: o da un error, o, peor, entrena sin quejarse y aprende algo equivocado.
+En el [tema 2](/estudio-ia/saa/02-regresion/#regresión-lineal-simple) los datos llegaban limpios: todo números, sin huecos y en un array listo para `fit` (y así llegarán también en los ejemplos del [tema 5](/estudio-ia/saa/05-clustering/#qué-es-el-clustering)). Los datos reales casi nunca son así. Traen textos (`"Valencia"`, `"máster"`), celdas vacías, columnas en escalas muy distintas y algún valor disparatado. Un modelo de scikit-learn no sabe qué hacer con nada de eso: o da un error, o, peor, entrena sin quejarse y aprende algo equivocado.
 
 Preparar los datos suele llevar más tiempo que entrenar el modelo, y es donde se cometen los errores más caros. En este tema seguiremos el camino completo con un mismo dataset, de la primera mirada a un *pipeline* que lo hace todo sin trampas.
 
@@ -201,7 +201,7 @@ print(ohe.transform(nuevos))`} />
 
 Fíjate en tres cosas:
 
-- **`drop_first=True` deja cuatro columnas.** La quinta sobra: si un cliente no es de Barcelona, Castellón, Madrid ni Valencia, es de Alicante. Las cinco columnas suman siempre 1, y en una regresión lineal sin regularizar eso hace que los coeficientes no estén bien definidos (es la llamada *trampa de las variables ficticias*). Quitar una lo resuelve: la provincia quitada es la **referencia**, y el coeficiente de cada una de las otras se lee como «la diferencia con Alicante». Para la mayoría de los demás modelos se pueden dejar las cinco.
+- **`drop_first=True` deja cuatro columnas.** La quinta sobra: si un cliente no es de Barcelona, Castellón, Madrid ni Valencia, es de Alicante. Las cinco columnas suman siempre 1, y en una regresión lineal **con término independiente** y sin regularizar eso hace que los coeficientes no estén bien definidos (la columna de unos del término independiente es exactamente la suma de las cinco) (es la llamada *trampa de las variables ficticias*). Quitar una lo resuelve: la provincia quitada es la **referencia**, y el coeficiente de cada una de las otras se lee como «la diferencia con Alicante». Para la mayoría de los demás modelos se pueden dejar las cinco.
 - **Las columnas se multiplican.** Cada variable con $k$ categorías se convierte en $k$ columnas (o $k-1$). Con cinco provincias no pasa nada; con el código postal (miles de valores) tendrías miles de columnas casi vacías. En esos casos se agrupan las categorías poco frecuentes en una de «otras» (`OneHotEncoder` tiene `min_frequency` y `max_categories` para eso) o se busca otra representación.
 - **Los datos nuevos son el problema de `get_dummies`.** Con los tres clientes nuevos salen tres columnas en lugar de cinco, y una de ellas es para Murcia, que el modelo nunca vio: no encajan con las columnas con las que se entrenó. `OneHotEncoder` siempre devuelve las mismas cinco, y con `handle_unknown="ignore"` la provincia desconocida queda como una fila de ceros (sin esa opción, da un error). Por eso, en cuanto hay entrenamiento y test, se usa `OneHotEncoder`.
 
@@ -402,7 +402,16 @@ Los detalles que hacen fallar a `cut` y a `qcut`:
 - **Lo que cae fuera de todos los tramos es `NaN`.** Si el último corte es 80 y hay alguien de 85, se queda sin tramo.
 - **`qcut` falla si hay muchos valores repetidos.** En `horas_semana`, 191 clientes trabajan 40 horas, así que la mediana y el tercer cuartil coinciden y `pd.qcut(df["horas_semana"], 4)` da el error «Bin edges must be unique». Con `duplicates="drop"` se fusionan esos tramos (y salen menos de los pedidos).
 
-El resultado es una variable **ordinal**: puedes usar los números del tramo (`labels=False`) o pasarla a one-hot si no quieres suponer que los saltos entre tramos son iguales. En scikit-learn, `KBinsDiscretizer` hace lo mismo con `strategy="uniform"` (como `cut`) o `"quantile"` (como `qcut`), y, como cualquier transformador, aprende los cortes con `fit`.
+El resultado es una variable **ordinal**: puedes usar los números del tramo (`labels=False`) o pasarla a one-hot si no quieres suponer que los saltos entre tramos son iguales. En scikit-learn está `KBinsDiscretizer`, que, como cualquier transformador, aprende los cortes con `fit`. Su `strategy="uniform"` hace tramos de la misma anchura (como `cut` con un número de tramos) y `"quantile"`, la opción por defecto, usa los cuantiles (como `qcut`). Dos detalles que despistan:
+
+- **Por defecto no devuelve el número del tramo**, sino su **one-hot**, y además como matriz dispersa (`encode="onehot"`). Para obtener 0, 1, 2… como con `labels=False`, pide `encode="ordinal"`.
+- **Con `"quantile"`, scikit-learn 1.8 lanza un `FutureWarning`**: la forma de calcular los cuantiles cambiará en la versión 1.9. Desaparece si la fijas tú; `quantile_method="linear"` es la que usa `qcut` y da los mismos cortes:
+
+```python
+from sklearn.preprocessing import KBinsDiscretizer
+kb = KBinsDiscretizer(n_bins=4, encode="ordinal", strategy="quantile", quantile_method="linear")
+tramo = kb.fit_transform(df[["ingresos"]].dropna())   # 0, 1, 2 o 3; cortes en kb.bin_edges_
+```
 
 ### Errores típicos
 
@@ -419,7 +428,7 @@ $$
 d = \sqrt{30^2 + 500^2} \approx 500{,}9
 $$
 
-La distancia sale casi igual a la diferencia de ingresos: la edad apenas cuenta, solo porque se mide con números más pequeños. Es el problema que vimos con [K-means](/estudio-ia/saa/05-clustering/#los-límites-de-k-means), y también afecta al [descenso del gradiente](/estudio-ia/saa/02-regresion/#la-escala-de-los-datos-importa). La solución es **poner todas las columnas en una escala comparable**.
+La distancia sale casi igual a la diferencia de ingresos: la edad apenas cuenta, solo porque se mide con números más pequeños. Este problema afecta al [descenso del gradiente](/estudio-ia/saa/02-regresion/#la-escala-de-los-datos-importa), como viste en el tema 2, y lo volverás a encontrar con [K-means](/estudio-ia/saa/05-clustering/#los-límites-de-k-means) en el tema 5. La solución es **poner todas las columnas en una escala comparable**.
 
 ### Estandarizar: z-score
 
