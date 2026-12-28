@@ -506,14 +506,14 @@ plt.xlabel("x"); plt.ylabel("y"); plt.legend(); plt.show()`} />
 | 3 | 0,899 | 0,772 | Captura la forma real de los datos |
 | 10 | 0,952 | 0,332 | Se retuerce para pasar cerca de cada punto de entrenamiento y falla en los de test (**sobreajuste**) |
 
-El $R^2$ de entrenamiento **siempre sube** (o se queda igual) al aumentar el grado, porque un polinomio de grado 10 puede imitar a cualquiera de grado menor. El de test, no: llega un momento en que el modelo empieza a aprenderse el **ruido** de los datos de entrenamiento, que no se repite en datos nuevos. Ese fenómeno, el **sobreajuste** (*overfitting*), es uno de los grandes problemas del aprendizaje automático, y lo estudiarás a fondo en el tema 6, *Aprendizaje supervisado*.
+El $R^2$ de entrenamiento **siempre sube** (o se queda igual) al aumentar el grado, porque un polinomio de grado 10 puede imitar a cualquiera de grado menor. El de test, no: llega un momento en que el modelo empieza a aprenderse el **ruido** de los datos de entrenamiento, que no se repite en datos nuevos. Ese fenómeno, el **sobreajuste** (*overfitting*), es uno de los grandes problemas del aprendizaje automático, y lo estudiarás a fondo en el [tema 6, *Aprendizaje supervisado*](/estudio-ia/saa/06-aprendizaje-supervisado/#sobreajuste-y-subajuste).
 
 Ahora busca tú el mejor grado para otros datos:
 
 <ExerciseBlock tema="saa/02-regresion" id="polinomica-grado" />
 
 <Aside type="note" title="Elegir con test es hacer trampa (un poco)">
-En el ejercicio elegimos el grado mirando el $R^2$ de test porque es lo más sencillo. Pero si eliges con el test, ese test ya no es una medida imparcial de cómo funcionará el modelo con datos nuevos: lo has usado para decidir. Lo correcto es elegir con un conjunto de **validación** (o con validación cruzada) y reservar el test para la nota final. Lo verás en el tema 6.
+En el ejercicio elegimos el grado mirando el $R^2$ de test porque es lo más sencillo. Pero si eliges con el test, ese test ya no es una medida imparcial de cómo funcionará el modelo con datos nuevos: lo has usado para decidir. Lo correcto es elegir con un conjunto de **validación** (o con validación cruzada) y reservar el test para la nota final. Lo verás en el [tema 6](/estudio-ia/saa/06-aprendizaje-supervisado/#entrenamiento-validación-y-test).
 </Aside>
 
 ### Errores típicos

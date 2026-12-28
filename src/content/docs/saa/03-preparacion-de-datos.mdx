@@ -304,7 +304,7 @@ Yendo más lejos: si los ingresos, las horas de trabajo o los estudios tienen re
 2. Las filas **sin** edad son las que hay que predecir.
 3. Se ponen las predicciones en los huecos.
 
-Antes de fiarnos, conviene medir si vale la pena: apartamos algunas filas con edad conocida, hacemos como que no la sabemos y comparamos el error de rellenar con la mediana y con el modelo. La celda usa un **bosque aleatorio** (`RandomForestRegressor`), un modelo que combina las predicciones de muchos árboles de decisión (los árboles los verás en el tema 6, *Aprendizaje supervisado*):
+Antes de fiarnos, conviene medir si vale la pena: apartamos algunas filas con edad conocida, hacemos como que no la sabemos y comparamos el error de rellenar con la mediana y con el modelo. La celda usa un **bosque aleatorio** (`RandomForestRegressor`), un modelo que combina las predicciones de muchos árboles de decisión (los árboles los verás en el [tema 6, *Aprendizaje supervisado*](/estudio-ia/saa/06-aprendizaje-supervisado/#árboles-de-decisión)):
 
 <PythonCell client:visible datasets={["saa/clientes.csv"]} codigo={`import pandas as pd
 from sklearn.ensemble import RandomForestRegressor

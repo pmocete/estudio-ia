@@ -235,7 +235,7 @@ Dos detalles importantes:
 
 ### RFECV: que la validación cruzada elija cuántas
 
-¿Cuatro variables? ¿Seis? **RFECV** prueba todos los tamaños y elige el que da mejor resultado en **validación cruzada**: divide el entrenamiento en varios trozos (5, por defecto), entrena con todos menos uno y evalúa con el que queda fuera, y lo repite hasta que cada trozo ha sido el de evaluación una vez. El resultado es la media de esas evaluaciones. La verás a fondo en el tema 6, *Aprendizaje supervisado*.
+¿Cuatro variables? ¿Seis? **RFECV** prueba todos los tamaños y elige el que da mejor resultado en **validación cruzada**: divide el entrenamiento en varios trozos (5, por defecto), entrena con todos menos uno y evalúa con el que queda fuera, y lo repite hasta que cada trozo ha sido el de evaluación una vez. El resultado es la media de esas evaluaciones. La verás a fondo en el [tema 6, *Aprendizaje supervisado*](/estudio-ia/saa/06-aprendizaje-supervisado/#validación-cruzada).
 
 <PythonCell client:visible codigo={`import pandas as pd
 import matplotlib.pyplot as plt
@@ -351,7 +351,7 @@ modelo = make_pipeline(StandardScaler(), SelectFromModel(Lasso(alpha=5)), Linear
 modelo.fit(X_train, y_train)    # escala, elige variables con Lasso y ajusta la regresión: todo con el entrenamiento
 ```
 
-La regularización da para mucho más que elegir variables (es una de las herramientas principales contra el sobreajuste) y la estudiarás a fondo en el tema 6, *Aprendizaje supervisado*.
+La regularización da para mucho más que elegir variables (es una de las herramientas principales contra el sobreajuste) y la estudiarás a fondo en el [tema 6, *Aprendizaje supervisado*](/estudio-ia/saa/06-aprendizaje-supervisado/#regularización-ridge-y-lasso).
 
 ### Errores típicos
 

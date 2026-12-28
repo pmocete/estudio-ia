@@ -1,0 +1,771 @@
+---
+title: 6. Aprendizaje supervisado
+description: Sobreajuste, sesgo y varianza, regularización, y tres familias de modelos (SVM, KNN y árboles de decisión) para aprender de datos etiquetados sin memorizarlos.
+tema: saa/06-aprendizaje-supervisado
+sidebar:
+  order: 6
+conceptos:
+  - { id: sobreajuste-y-subajuste, nombre: Sobreajuste y subajuste }
+  - { id: sesgo-y-varianza, nombre: Sesgo y varianza }
+  - { id: regularización-ridge-y-lasso, nombre: 'Regularización: Ridge y Lasso' }
+  - { id: máquinas-de-vectores-soporte, nombre: Máquinas de vectores soporte }
+  - { id: k-vecinos-más-cercanos, nombre: K vecinos más cercanos }
+  - { id: árboles-de-decisión, nombre: Árboles de decisión }
+fuentes:
+  - '6. Aprendizaje supervisado.ipynb'
+  - 'Ejercicio_aprendizaje_supervisado.ipynb'
+---
+
+import ConceptList from '../../../components/ConceptList.astro';
+import QuizBlock from '../../../components/QuizBlock.astro';
+import ExerciseBlock from '../../../components/ExerciseBlock.astro';
+import PythonCell from '../../../components/PythonCell';
+import SobreajusteViz from '../../../components/viz/SobreajusteViz';
+import KnnViz from '../../../components/viz/KnnViz';
+import Fuentes from '../../../components/Fuentes.astro';
+import { Aside } from '@astrojs/starlight/components';
+
+En el **aprendizaje supervisado** cada fila de los datos trae su respuesta: el precio del piso, si el tumor es maligno, la especie de la flor ([tema 1](/estudio-ia/saa/01-introduccion/#tipos-de-aprendizaje)). El modelo aprende de esos ejemplos para predecir la respuesta de casos nuevos. Ya conoces dos modelos supervisados: la [regresión lineal](/estudio-ia/saa/02-regresion/#regresión-lineal-múltiple) y la [regresión logística](/estudio-ia/saa/02-regresion/#regresión-logística).
+
+Este tema empieza por el problema central de todos ellos: aprender **sin memorizar**. Un modelo que acierta todos los ejemplos de entrenamiento y falla con los nuevos no sirve para nada. Veremos cómo detectarlo, de dónde viene y cómo frenarlo. Después, tres familias de modelos nuevos con ideas muy distintas: buscar la frontera con más margen (SVM), copiar a los vecinos (KNN) y hacer preguntas (árboles de decisión).
+
+<ConceptList />
+
+## Sobreajuste y subajuste
+
+Piensa en dos maneras de preparar un examen de matemáticas. Una alumna entiende los métodos y los aplica a cualquier problema. Otro alumno se aprende de memoria las soluciones de los ejercicios de clase. En los ejercicios de clase los dos sacan un 10. En el examen, con problemas nuevos, solo a la primera le va bien.
+
+Un modelo puede hacer lo mismo. Por eso se mide su error en dos sitios:
+
+- El **error de entrenamiento**: el que comete con los datos con los que ha aprendido.
+- El **error de test** (o de generalización): el que comete con datos que no ha visto. Es el que importa, porque es el que tendrá con los casos de mañana.
+
+Comparando los dos se distinguen tres situaciones:
+
+| | Error de entrenamiento | Error de test | Qué pasa |
+|---|---|---|---|
+| **Subajuste** (*underfitting*) | Alto | Alto, parecido al de entrenamiento | El modelo es demasiado simple: no capta ni la forma de los datos con los que aprende |
+| **Buen ajuste** | Bajo | Bajo, algo mayor que el de entrenamiento | Ha aprendido el patrón y generaliza |
+| **Sobreajuste** (*overfitting*) | Muy bajo | Mucho mayor que el de entrenamiento | Se ha aprendido también el **ruido** de los ejemplos, que no se repite en datos nuevos |
+
+Ya lo viste en la [regresión polinómica](/estudio-ia/saa/02-regresion/#regresión-polinómica): un polinomio de grado 1 se quedaba corto y uno de grado 10 se retorcía para pasar cerca de cada punto. Juega con este visualizador. Tiene 15 puntos de entrenamiento (rellenos) y 60 de test (huecos), generados con la misma función más ruido:
+
+<SobreajusteViz client:visible />
+
+Prueba esto:
+
+1. **Grado 1.** Una recta no puede seguir la curva: los dos errores son altos (0,24 en entrenamiento, 0,22 en test). Es subajuste. Que el de test salga incluso un poco menor es casualidad: con pocos datos pasa.
+2. **Grado 4.** Es el grado con menor error en test (0,074). Marca *Función real*: la curva azul se parece mucho a la línea discontinua.
+3. **Sube poco a poco hasta 14.** El error de entrenamiento no deja de bajar, porque un polinomio de más grado puede imitar a cualquiera de grado menor. El de test, en cambio, empieza a subir con el grado 5, con el 6 el visualizador ya marca sobreajuste, y luego se dispara: con grado 9 vale 93,9, más de 3 000 veces el de entrenamiento (0,0276). Con grado 14, el polinomio pasa **exactamente** por los 15 puntos (error de entrenamiento prácticamente 0) y entre ellos hace locuras: el error de test es de unos 240 millones (2,4 · 10⁸).
+
+### Cómo se detecta
+
+- **Comparando el error de entrenamiento con el de datos no vistos.** Una diferencia pequeña es normal. Una diferencia grande es sobreajuste. Si los dos son altos, es subajuste.
+- **Con una curva de validación:** el error de entrenamiento y el de validación frente a la complejidad del modelo (el grado, la profundidad de un árbol…), como la gráfica de la derecha del visualizador (allí, con el test). El de entrenamiento baja siempre; el de validación baja, toca fondo y vuelve a subir. El buen modelo está en el fondo de la segunda curva.
+
+### Cómo se combate
+
+| Si hay sobreajuste | Si hay subajuste |
+|---|---|
+| **Más datos de entrenamiento**: cuantos más ejemplos, más le cuesta al modelo aprenderse el ruido | Un modelo **más complejo** (más grado, más profundidad…) |
+| Un modelo **más simple** (menos grado, menos profundidad, más vecinos en KNN) | **Mejores variables**: a veces falta la información que explica la respuesta |
+| **Regularizar**: penalizar la complejidad (lo vemos en [Ridge y Lasso](#regularización-ridge-y-lasso)) | **Regularizar menos** |
+| **Menos variables** ([tema 4](/estudio-ia/saa/04-reduccion-de-dimensionalidad/#por-qué-reducir-dimensiones)) | |
+| En redes neuronales, **dejar de entrenar a tiempo** (*early stopping*): entrenar demasiadas épocas también acaba memorizando | |
+
+Ojo con la primera fila: **más datos no arreglan el subajuste**. Si una recta no puede seguir una curva, no podrá con 15 puntos ni con 15 000.
+
+### Entrenamiento, validación y test
+
+Para elegir el grado del polinomio hay que comparar varios modelos. ¿Con qué datos? Si eliges con el test, el test deja de ser una medida imparcial: lo has usado para decidir, y el modelo elegido parecerá mejor de lo que es. Es una forma sutil de [fuga de datos](/estudio-ia/saa/03-preparacion-de-datos/#la-fuga-de-datos). Por eso, con rigor, los datos tienen **tres papeles**:
+
+| Conjunto | Para qué se usa |
+|---|---|
+| **Entrenamiento** | Para que el modelo aprenda sus **parámetros** (los coeficientes de una regresión, las preguntas de un árbol…) |
+| **Validación** | Para elegir los **hiperparámetros**, que son lo que decides tú antes de entrenar (el grado, el α de Ridge, la k de KNN…) y para comparar modelos |
+| **Test** | Para medir, **una sola vez y al final**, cómo funcionará el modelo elegido con datos nuevos |
+
+### Validación cruzada
+
+Apartar un trozo fijo para validar tiene dos problemas: se pierden datos para entrenar y el resultado depende de la suerte de qué filas caen en ese trozo. La **validación cruzada con k particiones** (*k-fold cross-validation*) lo soluciona:
+
+1. Divide el **entrenamiento** en $k$ trozos (*folds*) del mismo tamaño, o casi. Lo habitual es $k = 5$ o $k = 10$ (esta $k$ no tiene nada que ver con la de KNN, que verás más abajo).
+2. Entrena con $k - 1$ trozos y evalúa con el que queda fuera.
+3. Repite $k$ veces, cada vez dejando fuera un trozo distinto.
+4. La nota es la **media** de las $k$ evaluaciones (y su desviación típica dice cuánto varía).
+
+Cada fila se usa para validar exactamente una vez. Cuesta $k$ entrenamientos en vez de uno.
+
+```python
+from sklearn.model_selection import cross_val_score
+
+notas = cross_val_score(modelo, X_train, y_train, cv=5)   # un array con 5 notas
+notas.mean(), notas.std()
+```
+
+- La nota es la de `modelo.score`: $R^2$ en regresión y exactitud en clasificación. Con `scoring=` se elige otra.
+- Con `cv=5` (el valor por defecto), en un **clasificador** reparte las filas con `StratifiedKFold`, que mantiene en cada trozo la proporción de cada clase. En regresión usa `KFold`. Ninguno de los dos baraja: si tus filas están ordenadas (por fecha, por paciente…), pasa un reparto que baraje, como `cv=KFold(5, shuffle=True, random_state=0)` (o `StratifiedKFold` con los mismos argumentos, en clasificación).
+- `modelo` puede ser un *pipeline*: así el escalador se ajusta en cada vuelta solo con los trozos de entrenamiento, sin fugas.
+- **`GridSearchCV`** automatiza la búsqueda: prueba todas las combinaciones de hiperparámetros que le des con validación cruzada, guarda la mejor en `best_params_` y, como `refit=True` por defecto, vuelve a entrenar ese modelo con todo el entrenamiento para que lo uses directamente.
+
+La celda elige el grado de un polinomio con validación cruzada y solo al final mira el test:
+
+<PythonCell client:visible codigo={`import numpy as np
+from sklearn.preprocessing import PolynomialFeatures
+from sklearn.linear_model import LinearRegression
+from sklearn.pipeline import make_pipeline
+from sklearn.model_selection import train_test_split, cross_val_score
+
+# Una curva (un seno) con ruido
+rng = np.random.default_rng(1)
+x = rng.uniform(0, 1, 60)
+y = np.sin(2 * np.pi * x) + rng.normal(0, 0.3, 60)
+X_train, X_test, y_train, y_test = train_test_split(x.reshape(-1, 1), y, test_size=0.25, random_state=0)
+
+def polinomio(grado):
+    return make_pipeline(PolynomialFeatures(degree=grado, include_bias=False), LinearRegression())
+
+print("grado   R² entrenamiento   R² validación cruzada")
+media_cv = {}
+for grado in [1, 3, 5, 7, 9, 12, 15]:
+    r2_train = polinomio(grado).fit(X_train, y_train).score(X_train, y_train)
+    media_cv[grado] = cross_val_score(polinomio(grado), X_train, y_train, cv=5).mean()
+    print(f"{grado:5d}   {r2_train:16.3f}   {media_cv[grado]:21.3f}")
+
+mejor = max(media_cv, key=media_cv.get)
+final = polinomio(mejor).fit(X_train, y_train)
+print(f"\\nGrado elegido con validación cruzada: {mejor}")
+print(f"R² en test (se mira una sola vez, al final): {final.score(X_test, y_test):.3f}")`} />
+
+El $R^2$ de entrenamiento sube siempre, de 0,532 con grado 1 a 0,938 con grado 15. El de validación cruzada sube hasta el grado 3 (0,884), baja despacio y luego se hunde: con grado 15 es −13,1 (un $R^2$ negativo significa que predice peor que la media). Se elige el grado 3 y el test, mirado una sola vez, da 0,859.
+
+### Errores típicos
+
+- **Mirar solo el error de entrenamiento.** No dice nada de cómo generaliza el modelo: con suficiente complejidad, siempre se puede bajar a 0.
+- **Elegir los hiperparámetros con el test** y después presentar ese test como la nota del modelo. Saldrá optimista.
+- **Ajustar el escalador con todos los datos antes de la validación cruzada.** Mete información de los trozos de validación en el entrenamiento. Pon el escalador dentro de un *pipeline*.
+- **Creer que más datos arreglan el subajuste.** Solo ayudan contra el sobreajuste.
+- **Alarmarse por cualquier diferencia.** El error de test casi siempre es algo mayor que el de entrenamiento. Lo preocupante es una diferencia grande.
+
+## Sesgo y varianza
+
+Imagina que repites el experimento muchas veces: cada vez consigues un conjunto de entrenamiento distinto (otros pacientes, otras casas, de la misma población), entrenas el mismo tipo de modelo y le pides una predicción para el mismo caso. Cada predicción es un dardo lanzado a una diana cuyo centro es el valor real.
+
+- El **sesgo** (*bias*) es lo lejos que queda del centro **el promedio** de los dardos: un error sistemático, que se repite entrene con los datos que entrene.
+- La **varianza** es lo **dispersos** que caen los dardos: cuánto cambia el modelo cuando cambian los datos de entrenamiento.
+
+| | Varianza baja (dardos juntos) | Varianza alta (dardos dispersos) |
+|---|---|---|
+| **Sesgo bajo** (centrados en la diana) | Lo ideal | Acierta en promedio, pero cada modelo concreto puede fallar mucho: **sobreajuste** |
+| **Sesgo alto** (desplazados) | Siempre se equivoca lo mismo: **subajuste** | Lo peor de los dos mundos |
+
+Un modelo demasiado simple (una recta para datos curvos) tiene **sesgo alto**: se equivoca siempre de la misma manera, por muchos datos que le des. Un modelo demasiado complejo (un polinomio de grado 14 con 15 puntos) tiene **varianza alta**: con otros 15 puntos saldría una curva completamente distinta.
+
+### La descomposición del error
+
+Supón que los datos salen de $y = f(x) + \varepsilon$, donde $f$ es la relación real y $\varepsilon$ un ruido de media 0 y varianza $\sigma^2$. Si $\hat f$ es el modelo entrenado, su error cuadrático esperado en un punto $x$ (promediando sobre todos los conjuntos de entrenamiento posibles y sobre el ruido) se reparte en tres partes:
+
+$$
+\mathbb{E}\big[(y - \hat f(x))^2\big] = \text{sesgo}^2 + \text{varianza} + \sigma^2
+$$
+
+$$
+\begin{aligned}
+\text{sesgo}^2 &= \big(\mathbb{E}[\hat f(x)] - f(x)\big)^2 \\
+\text{varianza} &= \mathbb{E}\Big[\big(\hat f(x) - \mathbb{E}[\hat f(x)]\big)^2\Big]
+\end{aligned}
+$$
+
+- $\mathbb{E}[\hat f(x)]$ es la predicción media: el centro del grupo de dardos. El sesgo² compara ese centro con el valor real; la varianza mide cuánto se separan de él las predicciones concretas.
+- El **ruido** $\sigma^2$ es **irreducible**: ningún modelo puede predecir la parte de $y$ que es puro azar. Es el suelo del error.
+
+La celda hace literalmente el experimento de la diana. Entrena 200 veces cada modelo con 20 puntos de la misma curva (cambia solo el ruido), dibuja 25 de las curvas obtenidas y calcula el sesgo² y la varianza:
+
+<PythonCell client:visible codigo={`import numpy as np
+import matplotlib.pyplot as plt
+from numpy.polynomial import Polynomial
+
+rng = np.random.default_rng(1)
+real = lambda x: np.sin(2 * np.pi * x)   # la función que queremos aprender
+x = np.linspace(0, 1, 20)                # 20 puntos de entrenamiento, siempre en las mismas x
+malla = np.linspace(0, 1, 100)
+ruido = 0.3                              # desviación típica del ruido: su varianza es 0,09
+
+fig, ejes = plt.subplots(1, 3, figsize=(12, 3.6), sharey=True)
+for eje, grado in zip(ejes, [1, 4, 12]):
+    curvas = []
+    for _ in range(200):                 # 200 conjuntos de entrenamiento: cambia solo el ruido
+        y = real(x) + rng.normal(0, ruido, 20)
+        curvas.append(Polynomial.fit(x, y, grado)(malla))
+    curvas = np.array(curvas)
+    media = curvas.mean(axis=0)
+    sesgo2 = np.mean((media - real(malla)) ** 2)   # lo lejos que queda la curva media de la real
+    varianza = np.mean(curvas.var(axis=0))           # lo que bailan las curvas alrededor de su media
+    total = sesgo2 + varianza + ruido**2
+    print(f"grado {grado:2d}:  sesgo² = {sesgo2:.4f}   varianza = {varianza:.4f}   error esperado = {total:.3f}")
+    for c in curvas[:25]:
+        eje.plot(malla, c, color="tab:blue", alpha=0.25)
+    eje.plot(malla, real(malla), "k--", lw=2, label="función real")
+    eje.plot(malla, media, "r", lw=2, label="curva media")
+    eje.set_ylim(-2, 2); eje.set_title(f"grado {grado}")
+ejes[0].legend(loc="lower left")
+plt.show()`} />
+
+| Grado | Sesgo² | Varianza | Error esperado (con el ruido, 0,09) |
+|---|---|---|---|
+| 1 | 0,2075 | 0,0084 | 0,306 |
+| 4 | 0,0051 | 0,0195 | 0,115 |
+| 12 | 0,0002 | 0,0724 | 0,163 |
+
+Las rectas casi no cambian de un experimento a otro (varianza mínima), pero todas fallan igual. Las curvas de grado 12 aciertan en promedio (la curva media roja casi coincide con la real), pero cada una baila por su cuenta. El grado 4 tiene la mejor suma.
+
+### El compromiso
+
+Al aumentar la complejidad, el sesgo baja y la varianza sube. El error total tiene forma de U: el mejor modelo no es el que minimiza uno de los dos, sino su **suma**. Casi todos los hiperparámetros del tema mueven este equilibrio:
+
+| Hiperparámetro | Al subirlo… |
+|---|---|
+| Grado del polinomio | Menos sesgo, más varianza |
+| $\alpha$ de Ridge o Lasso | Más sesgo, menos varianza |
+| $k$ de KNN | Más sesgo, menos varianza |
+| `max_depth` de un árbol | Menos sesgo, más varianza |
+| `C` y `gamma` de una SVM | Menos sesgo, más varianza |
+
+Más datos de entrenamiento reducen la varianza sin aumentar el sesgo: por eso ayudan contra el sobreajuste y no contra el subajuste.
+
+<Aside type="note" title="Una simplificación de los apuntes">
+En los apuntes, la varianza se describe como la diferencia de error entre entrenamiento y test, y el sesgo como no ajustarse al entrenamiento. Son buenas pistas para diagnosticar, pero no son las definiciones: una diferencia grande entre entrenamiento y test es un **síntoma** de varianza alta. La varianza es cuánto cambiaría el modelo si lo entrenaras con otros datos, y el sesgo, cuánto se aleja su predicción media de la realidad.
+</Aside>
+
+### Errores típicos
+
+- **Confundir este sesgo con otros.** No es el término independiente $b$ de una regresión (que en inglés también se llama *bias*), ni el sesgo de una muestra poco representativa. Elegir mal los datos sí puede hacer que el modelo se equivoque sistemáticamente, pero es otro problema.
+- **Confundir esta varianza con la de los datos.** Es la variabilidad del **modelo** entre distintos entrenamientos, no la de una columna.
+- **Creer que se puede llegar a error 0.** El ruido $\sigma^2$ no lo elimina ningún modelo.
+- **Bajar solo el sesgo** (o solo la varianza). El objetivo es la suma.
+
+## Regularización: Ridge y Lasso
+
+Una regresión lineal con muchas variables, o con variables muy correlacionadas, puede sobreajustar: para pasar cerca de cada punto de entrenamiento encuentra coeficientes enormes que se compensan entre sí (+500 en una variable, −480 en otra casi igual). Con datos nuevos esas compensaciones fallan.
+
+La **regularización** añade a la [función de coste](/estudio-ia/saa/02-regresion/#la-función-de-coste) un término que **penaliza los coeficientes grandes**. El modelo ya no busca solo equivocarse poco: busca equivocarse poco **con coeficientes pequeños**. A cambio de un poco más de sesgo, se gana mucha menos varianza.
+
+Con $\hat y_i = b + \sum_j w_j x_{ij}$, estos son los costes que minimiza scikit-learn:
+
+**Ridge (penalización L2)**, la suma de los cuadrados de los coeficientes:
+
+$$
+J_{\text{Ridge}} = \sum_{i=1}^{n} (y_i - \hat y_i)^2 + \alpha \sum_{j=1}^{p} w_j^2
+$$
+
+**Lasso (penalización L1)**, la suma de sus valores absolutos:
+
+$$
+J_{\text{Lasso}} = \frac{1}{2n}\sum_{i=1}^{n} (y_i - \hat y_i)^2 + \alpha \sum_{j=1}^{p} \lvert w_j \rvert
+$$
+
+Por ejemplo, con dos coeficientes $w = (3, -4)$ y $\alpha = 0{,}5$, la penalización L2 vale $0{,}5 \cdot (9 + 16) = 12{,}5$ y la L1, $0{,}5 \cdot (3 + 4) = 3{,}5$.
+
+Tres detalles:
+
+- **$\alpha$ es el hiperparámetro** que dice cuánto pesa la penalización. Con $\alpha = 0$ no hay penalización y vuelves a la regresión lineal normal (usa `LinearRegression`: `Lasso(alpha=0)` no converge bien y avisa). Cuanto mayor es $\alpha$, más pequeños los coeficientes. Con $\alpha$ enorme, todos acaban cerca de 0 y el modelo predice casi la media: subajuste.
+- **El término independiente $b$ no se penaliza** (la suma empieza en $j = 1$). Penalizarlo haría que el modelo dependiera de dónde está el cero de $y$.
+- **Fíjate en el $\frac{1}{2n}$ de Lasso.** Ridge no lo tiene, así que un mismo $\alpha$ no significa lo mismo en los dos modelos: no compares sus $\alpha$.
+
+<Aside type="note" title="λ o α">
+En los apuntes, y en muchos libros, el peso de la penalización se llama $\lambda$ y las sumas empiezan en $j = 0$, como si también se penalizara el término independiente. En scikit-learn se llama `alpha` y el término independiente no se penaliza.
+</Aside>
+
+### Ridge encoge, Lasso elimina
+
+- **Ridge** encoge todos los coeficientes hacia 0, pero **ninguno llega exactamente a 0**. Funciona muy bien con variables correlacionadas: en vez de dar +500 a una y −480 a su gemela, les da un peso moderado a las dos.
+- **Lasso** lleva algunos coeficientes **exactamente a 0**: elimina variables. Por eso sirve para seleccionarlas, como viste en los [métodos embebidos del tema 4](/estudio-ia/saa/04-reduccion-de-dimensionalidad/#métodos-embebidos).
+
+¿Por qué esa diferencia? La penalización L2 de un coeficiente, $w^2$, casi no empuja cuando $w$ ya es pequeño (la de 0,1 vale 0,01). La L1, $\lvert w \rvert$, empuja con la misma fuerza hasta el final, y le sale a cuenta dejarlo en 0 si esa variable aporta poco.
+
+Si quieres un poco de cada, **`ElasticNet`** suma las dos penalizaciones; `l1_ratio` dice qué parte es L1 (con 1 es Lasso; cuanto más cerca de 0, más se parece a Ridge).
+
+### Escalar antes
+
+La penalización trata igual a todos los coeficientes, pero el tamaño de un coeficiente depende de las unidades de su variable: si mides en gramos en vez de en kilos, el coeficiente se divide entre mil. Sin escalar, Ridge y Lasso castigan a las variables por sus unidades, no por su utilidad. Por eso van siempre detrás de un `StandardScaler`, dentro de un *pipeline* ([tema 4](/estudio-ia/saa/04-reduccion-de-dimensionalidad/#escalar-antes-siempre)).
+
+### Regularización contra el sobreajuste
+
+La celda toma los datos de diabetes (10 variables, 442 pacientes) y crea con `PolynomialFeatures(degree=2)` los cuadrados y los productos de cada par de variables: 65 columnas para 331 pacientes de entrenamiento. Una regresión lineal sin penalizar sobreajusta. Después recorre muchos valores de $\alpha$ con Ridge y con Lasso:
+
+<PythonCell client:visible codigo={`import numpy as np
+import matplotlib.pyplot as plt
+from sklearn.datasets import load_diabetes
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import PolynomialFeatures, StandardScaler
+from sklearn.pipeline import make_pipeline
+from sklearn.linear_model import LinearRegression, Ridge, Lasso
+
+X, y = load_diabetes(return_X_y=True, scaled=False)
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.25, random_state=1)
+
+def preparar():   # 10 columnas → 65 (cuadrados y productos de pares), todas estandarizadas
+    return [PolynomialFeatures(degree=2, include_bias=False), StandardScaler()]
+
+ols = make_pipeline(*preparar(), LinearRegression()).fit(X_train, y_train)
+print(f"Sin regularizar: R² train = {ols.score(X_train, y_train):.3f}   R² test = {ols.score(X_test, y_test):.3f}")
+
+def recorrido(Modelo, alphas):
+    coefs, r2_tr, r2_te = [], [], []
+    for a in alphas:
+        m = make_pipeline(*preparar(), Modelo(alpha=a)).fit(X_train, y_train)
+        coefs.append(m[-1].coef_)
+        r2_tr.append(m.score(X_train, y_train)); r2_te.append(m.score(X_test, y_test))
+    return np.array(coefs), r2_tr, r2_te
+
+alphas_r = np.logspace(-2, 4, 30)
+alphas_l = np.geomspace(0.5, 30, 25)   # con α más pequeños, Lasso necesitaría más iteraciones
+coef_r, tr_r, te_r = recorrido(Ridge, alphas_r)
+coef_l, tr_l, te_l = recorrido(Lasso, alphas_l)
+
+fig, ejes = plt.subplots(2, 2, figsize=(12, 7), sharex="col")
+ejes[0, 0].semilogx(alphas_r, coef_r, lw=0.8); ejes[0, 0].set_title("Ridge: los 65 coeficientes se encogen")
+ejes[0, 1].semilogx(alphas_l, coef_l, lw=0.8); ejes[0, 1].set_title("Lasso: muchos coeficientes llegan a 0")
+for col, (alphas, tr, te) in enumerate([(alphas_r, tr_r, te_r), (alphas_l, tr_l, te_l)]):
+    eje = ejes[1, col]
+    eje.semilogx(alphas, tr, "o-", ms=3, label="R² entrenamiento")
+    eje.semilogx(alphas, te, "s-", ms=3, label="R² test")
+    eje.set_xlabel("α (escala logarítmica)"); eje.set_ylim(0, 0.7); eje.legend()
+ejes[0, 0].set_ylabel("coeficiente"); ejes[1, 0].set_ylabel("R²")
+plt.show()
+
+i, j = int(np.argmax(te_r)), int(np.argmax(te_l))
+print(f"Mejor Ridge: α = {alphas_r[i]:.1f}   R² test = {te_r[i]:.3f}")
+print(f"Mejor Lasso: α = {alphas_l[j]:.2f}   R² test = {te_l[j]:.3f}   coeficientes distintos de 0: {np.sum(coef_l[j] != 0)} de 65")`} />
+
+Sin penalizar, el $R^2$ es 0,631 en entrenamiento y 0,212 en test: sobreajuste de libro. Al subir $\alpha$, el de entrenamiento baja sin parar (cada vez se permite ajustarse menos) y el de test sube hasta 0,433 con Ridge ($\alpha \approx 33$) y hasta 0,424 con Lasso, que además se queda con solo 8 de las 65 columnas. Con $\alpha$ demasiado grande, los dos bajan: subajuste. Es la U del sesgo y la varianza, vista desde el otro lado.
+
+Para ver el efecto, aquí se mira el test en cada $\alpha$. En un trabajo real elegirías $\alpha$ con validación cruzada (`RidgeCV` y `LassoCV` lo hacen solos) y mirarías el test una sola vez. Y una comparación honesta: una regresión lineal con las 10 variables originales, sin cuadrados ni productos, ya llega a 0,44 en este test. Aquí la regularización rescata a un modelo demasiado complejo; un modelo más simple habría sido otra salida igual de buena.
+
+### En clasificación
+
+La [regresión logística](/estudio-ia/saa/02-regresion/#regresión-logística) de scikit-learn ya está regularizada por defecto con L2, pero su hiperparámetro es `C`, que funciona **al revés** que $\alpha$: es su inverso, y cuanto **menor** es `C`, **más fuerte** es la penalización. Para L1 se usa `LogisticRegression(l1_ratio=1, solver="liblinear")`. En los apuntes verás `penalty="l1"`: en scikit-learn 1.8 todavía funciona, pero está obsoleto y avisa. Existe también `RidgeClassifier` (y `RidgeClassifierCV`, que elige $\alpha$ con validación cruzada), que trata la clase como un número −1 o 1 y le aplica Ridge.
+
+Ahora tú. Con otra división de los mismos datos, busca el mejor $\alpha$ de una lista:
+
+<ExerciseBlock tema="saa/06-aprendizaje-supervisado" id="ridge-alpha" />
+
+### Errores típicos
+
+- **No escalar.** La penalización castiga las unidades, no la utilidad.
+- **Elegir $\alpha$ con el $R^2$ de entrenamiento.** Siempre ganaría el $\alpha$ más pequeño, porque penalizar nunca ayuda a ajustarse a los datos de entrenamiento.
+- **Esperar que Ridge elimine variables.** Las encoge, pero ninguna llega a 0.
+- **Comparar el $\alpha$ de Ridge con el de Lasso.** Sus costes están escalados de forma distinta.
+- **Subir `C` en una regresión logística para regularizar más.** Es al revés: `C` es el inverso de la fuerza.
+
+## Máquinas de vectores soporte
+
+Tienes dos clases que se pueden separar con una recta. En realidad hay infinitas rectas que las separan. ¿Cuál es la mejor? La idea de las **máquinas de vectores soporte** (*support vector machines*, SVM) es elegir la que deja **la calle más ancha** entre las dos clases: la que queda lo más lejos posible de los puntos más cercanos de cada lado. Una frontera pegada a los puntos de una clase fallaría con el primer punto nuevo que cayera un poco más allá. Una con mucho margen es más robusta.
+
+- El **margen** es la anchura de esa calle.
+- Los **vectores soporte** son los puntos que quedan en el borde de la calle (o, como verás enseguida, dentro de ella o al otro lado). **Solo ellos deciden la frontera**: si mueves cualquier otro punto sin cruzar la calle, la frontera no cambia.
+
+Con dos variables la frontera es una recta; con tres, un plano; con más, un **hiperplano**: $\mathbf{w} \cdot \mathbf{x} + b = 0$. La clase se decide por el signo de $\mathbf{w} \cdot \mathbf{x} + b$, y la anchura de la calle resulta ser $2 / \lVert \mathbf{w} \rVert$. Maximizar el margen equivale a minimizar $\lVert \mathbf{w} \rVert$.
+
+### Margen blando: el parámetro C
+
+Con datos reales casi nunca hay una calle limpia: siempre hay puntos mezclados. El **margen blando** permite que algunos puntos se metan en la calle o incluso queden al otro lado, pero cobra por ello. Cada punto $i$ tiene una holgura $\xi_i \ge 0$ (0 si está en su lado y fuera de la calle) y la SVM minimiza:
+
+$$
+\frac{1}{2}\lVert \mathbf{w} \rVert^2 + C \sum_{i=1}^{n} \xi_i
+$$
+
+`C` es el **precio de cada violación** (por defecto, `C=1.0`):
+
+- **`C` grande:** violar sale caro. La calle se estrecha para dejar fuera a casi todos los puntos y la frontera se ajusta mucho al entrenamiento: menos sesgo, más varianza (riesgo de **sobreajuste**).
+- **`C` pequeño:** violar sale barato. La calle es ancha, tolera errores y la frontera es más suave: más sesgo, menos varianza (riesgo de **subajuste**).
+
+Fíjate en que `C` es, como en la regresión logística, el inverso de una regularización: cuanto mayor, menos se regulariza.
+
+<Aside type="caution" title="C no es un número de puntos">
+En los apuntes se dice que `C` indica el número de puntos que pueden violar el margen. No es exactamente así: `C` es un precio por violación, y cuántos puntos acaban violando el margen sale de la optimización. El parámetro que sí acota la **proporción** de puntos que violan el margen es `nu`, el de la variante `NuSVC`.
+</Aside>
+
+### Kernels: fronteras curvas
+
+¿Y si las clases no se pueden separar con una recta? Imagina puntos sobre una línea: los de la clase A en el centro y los de la B a los dos lados. Ningún punto de corte los separa. Pero si añades una segunda coordenada, $x^2$, los de los lados suben y los del centro se quedan abajo: ahora una recta horizontal los separa. **Llevar los datos a más dimensiones puede hacerlos separables.**
+
+El problema es que esas dimensiones nuevas pueden ser muchísimas. El **truco del kernel** lo evita: la SVM solo necesita saber cuánto se parecen dos puntos (un producto escalar), y un **kernel** calcula ese parecido como si los puntos estuvieran en el espacio grande, sin construirlo nunca.
+
+| Kernel | Fórmula de parecido $K(\mathbf{x}, \mathbf{z})$ | Frontera |
+|---|---|---|
+| `"linear"` | $\mathbf{x} \cdot \mathbf{z}$ | Recta (hiperplano) |
+| `"poly"` | $(\gamma\, \mathbf{x} \cdot \mathbf{z} + r)^d$, con `degree=3` y `coef0=0` por defecto | Curvas polinómicas |
+| `"rbf"` (el de por defecto) | $e^{-\gamma \lVert \mathbf{x} - \mathbf{z} \rVert^2}$ | Cualquier forma |
+| `"sigmoid"` | $\tanh(\gamma\, \mathbf{x} \cdot \mathbf{z} + r)$ | Se usa poco |
+
+En el kernel RBF (*radial basis function*, gaussiano), dos puntos se parecen mucho si están cerca y casi nada si están lejos. **`gamma`** dice lo rápido que cae ese parecido con la distancia:
+
+- **`gamma` grande:** cada punto solo influye en su entorno más inmediato. La frontera rodea a cada punto de entrenamiento: sobreajuste.
+- **`gamma` pequeño:** cada punto influye lejos. La frontera es suave, casi una recta: subajuste.
+
+El valor por defecto, `gamma="scale"`, es $1 / (p \cdot \operatorname{Var}(X))$, con $p$ el número de columnas y $\operatorname{Var}(X)$ la varianza de **todos** los valores de `X` juntos. Si una columna tiene números mucho más grandes que las demás, esa varianza la decide ella sola.
+
+La celda compara los tres kernels principales sobre dos medias lunas. Los círculos negros marcan los vectores soporte:
+
+<PythonCell client:visible codigo={`import numpy as np
+import matplotlib.pyplot as plt
+from sklearn.datasets import make_moons
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler
+from sklearn.pipeline import make_pipeline
+from sklearn.svm import SVC
+
+X, y = make_moons(n_samples=200, noise=0.25, random_state=0)
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, random_state=0)
+xx, yy = np.meshgrid(np.linspace(-2, 3, 200), np.linspace(-1.5, 2, 200))
+malla = np.c_[xx.ravel(), yy.ravel()]
+
+kernels = {"lineal": SVC(kernel="linear"), "polinómico (grado 3)": SVC(kernel="poly", degree=3), "RBF": SVC(kernel="rbf")}
+fig, ejes = plt.subplots(1, 3, figsize=(13, 4))
+for eje, (nombre, svc) in zip(ejes, kernels.items()):
+    modelo = make_pipeline(StandardScaler(), svc).fit(X_train, y_train)
+    eje.contourf(xx, yy, modelo.predict(malla).reshape(xx.shape), alpha=0.25, cmap="coolwarm")
+    eje.scatter(X_train[:, 0], X_train[:, 1], c=y_train, cmap="coolwarm", s=15)
+    sv = X_train[svc.support_]   # los vectores soporte
+    eje.scatter(sv[:, 0], sv[:, 1], s=60, facecolors="none", edgecolors="black", linewidths=0.8)
+    acc_tr, acc_te = modelo.score(X_train, y_train), modelo.score(X_test, y_test)
+    eje.set_title(f"{nombre}\\ntrain {acc_tr:.2f} · test {acc_te:.2f} · {len(sv)} vect. soporte")
+    print(f"{nombre:22s} exactitud train = {acc_tr:.3f}   test = {acc_te:.3f}   vectores soporte = {len(sv)}")
+plt.show()`} />
+
+La recta se queda en un 85 % de exactitud en test; el polinomio de grado 3 no mejora (83,3 %); el RBF sigue la forma de las lunas y llega al 95 %. Fíjate en cuántos vectores soporte hay (más de 50 de 140 puntos): con `C=1` y ruido, muchos puntos caen dentro de la calle.
+
+Ahora el efecto de `C` y `gamma` con el kernel RBF:
+
+<PythonCell client:visible codigo={`import numpy as np
+import matplotlib.pyplot as plt
+from sklearn.datasets import make_moons
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler
+from sklearn.pipeline import make_pipeline
+from sklearn.svm import SVC
+
+X, y = make_moons(n_samples=200, noise=0.25, random_state=0)
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, random_state=0)
+xx, yy = np.meshgrid(np.linspace(-2, 3, 200), np.linspace(-1.5, 2, 200))
+malla = np.c_[xx.ravel(), yy.ravel()]
+
+fig, ejes = plt.subplots(2, 3, figsize=(12, 7))
+for fila, C in zip(ejes, [1, 1000]):
+    for eje, gamma in zip(fila, [0.1, 1, 50]):
+        modelo = make_pipeline(StandardScaler(), SVC(C=C, gamma=gamma)).fit(X_train, y_train)
+        eje.contourf(xx, yy, modelo.predict(malla).reshape(xx.shape), alpha=0.25, cmap="coolwarm")
+        eje.scatter(X_train[:, 0], X_train[:, 1], c=y_train, cmap="coolwarm", s=12)
+        acc_tr, acc_te = modelo.score(X_train, y_train), modelo.score(X_test, y_test)
+        eje.set_title(f"C={C}, gamma={gamma}: train {acc_tr:.2f} · test {acc_te:.2f}", fontsize=9)
+        eje.set_xticks([]); eje.set_yticks([])
+        print(f"C={C:5d} gamma={gamma:5}:  train = {acc_tr:.3f}   test = {acc_te:.3f}")
+plt.show()`} />
+
+Con `gamma=0.1` y `C=1` la frontera es casi recta (83,6 % en entrenamiento, 85 % en test): subajuste. Con `gamma=50` la frontera hace islas alrededor de los puntos: 99,3 % en entrenamiento y 93,3 % en test con `C=1`, y con `C=1000`, 100 % y 91,7 %. Los dos parámetros se refuerzan: por eso se buscan juntos, con `GridSearchCV` y valores en escala logarítmica (0,1, 1, 10, 100…).
+
+### Hay que escalar
+
+La SVM trabaja con distancias y productos escalares, así que una columna con números grandes manda sobre las demás, y además descoloca `gamma="scale"`. Con los datos sin escalar, la SVM puede ir bastante peor; con un `StandardScaler` delante, todas las columnas cuentan. Compruébalo con los tumores de mama:
+
+<ExerciseBlock tema="saa/06-aprendizaje-supervisado" id="svm-escalado" />
+
+### SVC, SVR y compañía
+
+| Clase | Para qué |
+|---|---|
+| `SVC` | Clasificación con cualquier kernel. Con más de dos clases, entrena internamente un clasificador por cada pareja de clases (*uno contra uno*) |
+| `LinearSVC` | Solo kernel lineal, pero mucho más rápido con muchos datos |
+| `NuSVC` | Como `SVC`, con `nu` en lugar de `C` |
+| `SVR` | **Regresión**: busca una función con un tubo de anchura `epsilon` (0,1 por defecto) a su alrededor. Los errores dentro del tubo no cuentan; los puntos fuera de él o en su borde son los vectores soporte |
+
+Dos cosas prácticas de `SVC`:
+
+- **No da probabilidades por defecto.** `predict` da la clase y `decision_function` la distancia con signo a la frontera, pero `predict_proba` solo existe con `SVC(probability=True)`, que las estima con una validación cruzada interna: entrena más despacio y, en algún punto dudoso, la probabilidad puede no cuadrar con `predict`.
+- **Es lento con muchos datos.** El entrenamiento crece más que el cuadrado del número de filas: con decenas de miles de filas se nota mucho. Ahí conviene `LinearSVC`.
+
+Frente a la regresión logística: con kernel lineal las dos trazan un hiperplano, pero la logística usa todos los puntos y da probabilidades, mientras que la SVM solo mira los vectores soporte y busca el margen máximo. En la práctica, se prueban las dos.
+
+### Errores típicos
+
+- **No escalar** antes de la SVM.
+- **Subir `C` y `gamma` hasta acertar el 100 % del entrenamiento.** Es la receta del sobreajuste.
+- **Ajustar `C` y `gamma` por separado**, o en pasos de uno en uno. Se influyen: búscalos juntos y en escala logarítmica.
+- **Pedir `predict_proba` sin `probability=True`.** Da un `AttributeError`.
+- **Usar `SVC` con cientos de miles de filas.** Puede tardar horas.
+
+## K vecinos más cercanos
+
+«Dime con quién andas y te diré quién eres». Para clasificar un caso nuevo, **KNN** (*k-nearest neighbors*) busca los $k$ casos de entrenamiento más parecidos y se queda con la clase que más se repite entre ellos. No hay más.
+
+1. Calcula la distancia del punto nuevo a **todos** los puntos de entrenamiento.
+2. Se queda con los $k$ más cercanos.
+3. **Clasificación:** vota la clase mayoritaria (`predict_proba` da la proporción de votos). **Regresión** (`KNeighborsRegressor`): predice la media de sus $y$.
+
+Por ejemplo, con estos cinco puntos de entrenamiento en una sola variable, $x = 1, 2, 4, 7, 10$ con $y = 10, 12, 20, 30, 40$, la predicción de `KNeighborsRegressor(n_neighbors=3)` para $x = 5$ usa los tres más cercanos (4, 7 y 2, a distancias 1, 2 y 3): $(20 + 30 + 12) / 3 \approx 20{,}67$.
+
+La distancia por defecto es la **euclídea** (`metric="minkowski"` con `p=2`); con `p=1` es la de **Manhattan**, la suma de las diferencias en valor absoluto. Por defecto todos los vecinos votan igual (`weights="uniform"`); con `weights="distance"` cada voto pesa $1/d$, así que los vecinos más cercanos cuentan más.
+
+### Un modelo perezoso
+
+KNN es un **aprendiz perezoso** (*lazy learner*): no aprende ningún parámetro. `fit` solo guarda los datos (y, como mucho, los organiza en un índice para buscar vecinos más deprisa). Todo el trabajo llega al predecir. Es lo contrario de una regresión lineal, que tarda en entrenar y luego predice con una suma.
+
+Eso tiene consecuencias:
+
+- **Predecir es lento**: cada predicción mide distancias a todo el entrenamiento. Con millones de filas, cada consulta cuesta.
+- **El modelo es el dataset**: hay que llevárselo entero a producción.
+- **Con muchas dimensiones falla**: las distancias pierden significado y todos los puntos acaban casi igual de lejos ([tema 4](/estudio-ia/saa/04-reduccion-de-dimensionalidad/#por-qué-reducir-dimensiones)). Reducir antes dimensiones con [PCA](/estudio-ia/saa/04-reduccion-de-dimensionalidad/#pca) suele ayudar.
+- **Le cuestan las variables categóricas**: ¿a qué distancia está «rojo» de «azul»? Con *one-hot*, todas las categorías quedan a la misma distancia, y eso no siempre tiene sentido.
+- **Siempre contesta**: aunque el punto nuevo esté lejísimos de todo, KNN le dará la clase de sus vecinos, igual de convencido.
+
+### La escala manda
+
+Como todo se basa en distancias, una columna con números grandes decide sola quién es vecino de quién. En el dataset de vinos, la columna de prolina va de 278 a 1680; la de matiz (*hue*), de 0,48 a 1,71. Sin escalar, KNN prácticamente solo mira la prolina:
+
+<PythonCell client:visible codigo={`from sklearn.datasets import load_wine
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler
+from sklearn.pipeline import make_pipeline
+from sklearn.neighbors import KNeighborsClassifier
+
+X, y = load_wine(return_X_y=True)   # 178 vinos, 13 medidas químicas de escalas muy distintas
+print("Rango de cada columna:", (X.max(axis=0) - X.min(axis=0)).round(1))
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.25, random_state=0)
+
+sin = KNeighborsClassifier().fit(X_train, y_train)                          # k = 5 por defecto
+con = make_pipeline(StandardScaler(), KNeighborsClassifier()).fit(X_train, y_train)
+print(f"KNN sin escalar: {sin.score(X_test, y_test):.3f}")
+print(f"KNN escalado:    {con.score(X_test, y_test):.3f}")`} />
+
+Del 73,3 % al 97,8 % de exactitud solo por escalar.
+
+### Elegir k
+
+$k$ (`n_neighbors`, 5 por defecto) es el hiperparámetro que controla la complejidad:
+
+- **$k = 1$:** cada punto de entrenamiento decide su zona. La frontera sigue hasta el último punto ruidoso, y en entrenamiento acierta todo (cada punto es su propio vecino más cercano, salvo que haya puntos repetidos con clases distintas). Sobreajuste.
+- **$k$ grande:** la frontera se suaviza. En el extremo, con $k$ igual al número de filas, predice siempre la clase mayoritaria. Subajuste.
+
+Lo compruebas en el visualizador. Puntos rellenos de entrenamiento, huecos de test, y el fondo coloreado con la clase que predeciría KNN en cada zona:
+
+<KnnViz client:visible />
+
+1. **Empieza en $k = 1$.** Acierta el 100 % del entrenamiento, pero la frontera está llena de islas y entrantes (137 cambios de clase en la cuadrícula). En test se queda en un 86,7 %.
+2. **Sube a $k = 7$.** La frontera se suaviza y el test llega al 90 %, el mejor de esta muestra.
+3. **Llévalo a $k = 51$.** Con 80 puntos de entrenamiento, cada votación reúne a más de la mitad de los puntos: la frontera se vuelve demasiado simple y el test baja al 83,3 %.
+4. **Haz clic en el plano** (o pulsa *Punto de ejemplo*) para ver los $k$ vecinos de un punto nuevo y cómo votan. Cambia $k$ con el punto marcado: cerca de la frontera, la predicción puede darse la vuelta.
+5. **Baja el ruido a 0.** Con $k$ hasta 7 se acierta todo, también en test. Con $k = 51$ el test baja al 88,3 %: es el subajuste, sin ruido que lo disimule. Si subes el ruido al máximo, todo empeora y la curva de test se vuelve irregular: con 60 puntos de test, unos pocos aciertos de más o de menos la mueven.
+
+La curva de error frente a $k$ (a la derecha) es la forma de elegir. Pero, igual que con el grado del polinomio, la curva buena es la de **validación**, no la de test. La celda la calcula con validación cruzada sobre los tumores de mama:
+
+<PythonCell client:visible codigo={`import numpy as np
+import matplotlib.pyplot as plt
+from sklearn.datasets import load_breast_cancer
+from sklearn.model_selection import train_test_split, cross_val_score
+from sklearn.preprocessing import StandardScaler
+from sklearn.pipeline import make_pipeline
+from sklearn.neighbors import KNeighborsClassifier
+
+X, y = load_breast_cancer(return_X_y=True)
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.25, random_state=0)
+
+ks = list(range(1, 52, 2))
+err_train, err_cv = [], []
+for k in ks:
+    modelo = make_pipeline(StandardScaler(), KNeighborsClassifier(n_neighbors=k))
+    err_train.append(1 - modelo.fit(X_train, y_train).score(X_train, y_train))
+    err_cv.append(1 - cross_val_score(modelo, X_train, y_train, cv=5).mean())
+
+mejor = ks[int(np.argmin(err_cv))]
+plt.plot(ks, err_train, "o-", label="entrenamiento")
+plt.plot(ks, err_cv, "s-", label="validación cruzada")
+plt.axvline(mejor, color="gray", ls="--")
+plt.xlabel("k (vecinos)"); plt.ylabel("error = 1 − exactitud"); plt.legend()
+plt.title(f"Error de KNN según k · mejor k = {mejor}")
+plt.show()
+print(f"k = 1:  error train = {err_train[0]:.3f}   error validación = {err_cv[0]:.3f}")
+print(f"k = {mejor}:  error train = {err_train[ks.index(mejor)]:.3f}   error validación = {min(err_cv):.3f}")
+print(f"k = 51: error train = {err_train[-1]:.3f}   error validación = {err_cv[-1]:.3f}")`} />
+
+Con $k = 1$ el error de entrenamiento es 0 y el de validación, 5,4 %. El mínimo de validación está en $k = 9$ (3,7 %), y con $k = 51$ vuelve a subir (6,6 %).
+
+**¿Por qué $k$ impar?** Con dos clases y $k$ impar, la votación no puede empatar. Con $k$ par sí (2 contra 2), y scikit-learn resuelve el empate eligiendo la clase que va primero en `classes_` (la de etiqueta menor), lo que no tiene nada que ver con los datos. Con tres o más clases, un $k$ impar ya no garantiza que no haya empate (5 vecinos pueden votar 2, 2 y 1).
+
+<ExerciseBlock tema="saa/06-aprendizaje-supervisado" id="knn-elegir-k" />
+
+### Errores típicos
+
+- **No escalar.** Es el error más común y el que más exactitud cuesta.
+- **Elegir $k$ con la exactitud de entrenamiento.** Siempre ganaría $k = 1$.
+- **Usar $k$ par con dos clases.** Puede haber empates.
+- **Pensar que `fit` aprende algo.** Solo guarda los datos: el coste está en `predict`.
+- **Usarlo con muchísimas filas o muchísimas columnas** sin pensar en el tiempo de predicción ni en la maldición de la dimensionalidad.
+
+## Árboles de decisión
+
+Un árbol de decisión es un juego de las veinte preguntas. Para clasificar una flor pregunta: «¿la anchura del pétalo es ≤ 0,8 cm?». Si sí, es *setosa*. Si no, otra pregunta: «¿es ≤ 1,75 cm?»… hasta llegar a una respuesta. Cada pregunta mira **una sola variable** y la compara con un **umbral**.
+
+- El **nodo raíz** es la primera pregunta, la que recibe todos los datos.
+- Cada **nodo interno** es una pregunta que divide sus datos en dos.
+- Cada **hoja** da la predicción: la clase mayoritaria de los datos de entrenamiento que llegan a ella (o la media de sus $y$, en regresión).
+
+### Cómo elige las preguntas
+
+El árbol se construye de arriba abajo. En cada nodo prueba **todas las variables y todos los umbrales posibles**, y se queda con la pregunta que deja a los dos hijos **más puros**: con datos lo más parecidos posible, idealmente de una sola clase. Luego repite lo mismo en cada hijo. Es un algoritmo **voraz**: elige la mejor pregunta en cada paso, sin mirar si otra peor ahora llevaría a un árbol mejor después.
+
+La impureza se mide con el **índice de Gini** (por defecto en scikit-learn):
+
+$$
+G = 1 - \sum_{i=1}^{c} p_i^2
+$$
+
+donde $p_i$ es la proporción de la clase $i$ en el nodo. Vale 0 si todos los datos son de la misma clase y es máximo cuando están mezclados a partes iguales (0,5 con dos clases). Un nodo con 30 datos de una clase y 10 de otra tiene $G = 1 - 0{,}75^2 - 0{,}25^2 = 0{,}375$.
+
+La alternativa es la **entropía** (`criterion="entropy"`, o `"log_loss"`, que es lo mismo):
+
+$$
+H = -\sum_{i=1}^{c} p_i \log_2 p_i
+$$
+
+También vale 0 en un nodo puro y llega a 1 con dos clases al 50 %. Para el nodo de 30 y 10, $H \approx 0{,}811$. En la práctica, Gini y entropía dan árboles muy parecidos; Gini es algo más rápido de calcular.
+
+Una pregunta es buena si **reduce mucho la impureza**: la del padre menos la media de la de los hijos, ponderada por cuántos datos va a cada uno. Si el nodo de 30 y 10 ($G = 0{,}375$) se divide en un hijo con 25 y 2 ($G = 0{,}137$) y otro con 5 y 8 ($G = 0{,}473$), la impureza media de los hijos es $\frac{27}{40} \cdot 0{,}137 + \frac{13}{40} \cdot 0{,}473 = 0{,}246$, y la pregunta gana $0{,}375 - 0{,}246 = 0{,}129$.
+
+### Leer un árbol
+
+La gran ventaja de los árboles es que **se entienden**: puedes enseñar el árbol a un médico y seguir con el dedo por qué ha decidido algo. `plot_tree` lo dibuja:
+
+<PythonCell client:visible codigo={`import matplotlib.pyplot as plt
+from sklearn.datasets import load_iris
+from sklearn.tree import DecisionTreeClassifier, plot_tree
+
+iris = load_iris()
+arbol = DecisionTreeClassifier(max_depth=3, random_state=0).fit(iris.data, iris.target)
+
+plt.figure(figsize=(12, 6))
+plot_tree(arbol, feature_names=iris.feature_names, class_names=list(iris.target_names),
+          filled=True, rounded=True, fontsize=9)
+plt.show()
+for nombre, imp in zip(iris.feature_names, arbol.feature_importances_):
+    print(f"{nombre:18s} importancia = {imp:.3f}")`} />
+
+Cada caja muestra:
+
+- la **pregunta** (no aparece en las hojas); si se cumple, se baja a la izquierda;
+- **`gini`**: la impureza del nodo;
+- **`samples`**: cuántos datos de entrenamiento llegan a él;
+- **`value`**: cuántos son de cada clase (aquí, `[50, 50, 50]` en la raíz);
+- **`class`**: la clase mayoritaria, que es la que predice si el nodo es una hoja.
+
+La raíz tiene Gini $1 - 3 \cdot (1/3)^2 \approx 0{,}667$. La primera pregunta separa todas las *setosa* en una hoja pura (Gini 0). `feature_importances_` resume cuánto ha reducido la impureza cada variable en todo el árbol: aquí, la anchura del pétalo hace casi todo el trabajo (0,946).
+
+### Profundidad y sobreajuste
+
+Con los parámetros por defecto (`max_depth=None`, `min_samples_leaf=1`), el árbol sigue dividiendo hasta que todas las hojas son puras. Así acierta el 100 % del entrenamiento (salvo que haya filas idénticas con clases distintas)… porque, en el peor caso, acaba con una hoja para cada punto raro: lo ha memorizado. Los árboles sin límite son el ejemplo clásico de **varianza alta**: cambia unos pocos datos de entrenamiento y sale otro árbol.
+
+Para frenarlo:
+
+- **`max_depth`**: el número máximo de preguntas encadenadas.
+- **`min_samples_leaf`**: cuántos datos tiene que tener, como mínimo, cada hoja. Impide hojas para un solo punto.
+- `min_samples_split`, `max_leaf_nodes` y `ccp_alpha` (poda) hacen algo parecido.
+
+Más profundidad significa menos sesgo y más varianza. La celda dibuja la **curva de validación** de un árbol con `validation_curve`, que hace la validación cruzada para cada valor de un hiperparámetro:
+
+<PythonCell client:visible codigo={`import numpy as np
+import matplotlib.pyplot as plt
+from sklearn.datasets import load_breast_cancer
+from sklearn.model_selection import train_test_split, validation_curve
+from sklearn.tree import DecisionTreeClassifier
+
+X, y = load_breast_cancer(return_X_y=True)
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.25, random_state=0)
+
+profundidades = list(range(1, 11))
+acc_train, acc_val = validation_curve(DecisionTreeClassifier(random_state=0), X_train, y_train,
+                                      param_name="max_depth", param_range=profundidades, cv=5)
+plt.plot(profundidades, acc_train.mean(axis=1), "o-", label="entrenamiento")
+plt.plot(profundidades, acc_val.mean(axis=1), "s-", label="validación cruzada")
+plt.xlabel("max_depth"); plt.ylabel("exactitud"); plt.legend(); plt.title("Curva de validación de un árbol")
+plt.show()
+for d, tr, va in zip(profundidades, acc_train.mean(axis=1), acc_val.mean(axis=1)):
+    print(f"max_depth = {d:2d}:  train = {tr:.3f}   validación = {va:.3f}")`} />
+
+La exactitud de entrenamiento sube de 0,927 a 1,000: con `max_depth=8` el árbol ya acierta todo el entrenamiento. La de validación sube hasta 0,911 con profundidad 3 y luego se estanca alrededor de 0,90-0,91: las preguntas extra solo sirven para memorizar. Ante un empate, quédate con el árbol más simple.
+
+<ExerciseBlock tema="saa/06-aprendizaje-supervisado" id="arbol-profundidad" />
+
+### Árboles de regresión
+
+`DecisionTreeRegressor` funciona igual, pero cada hoja predice la **media** de las $y$ que llegan a ella, y la impureza es el error cuadrático (`criterion="squared_error"`). Como cada hoja da un único valor, la predicción es una **función a escalones**:
+
+<PythonCell client:visible codigo={`import numpy as np
+import matplotlib.pyplot as plt
+from sklearn.tree import DecisionTreeRegressor
+
+rng = np.random.default_rng(0)
+x = np.sort(rng.uniform(0, 5, 80))
+y = np.sin(x) + rng.normal(0, 0.15, 80)
+malla = np.linspace(0, 5, 500).reshape(-1, 1)
+
+plt.scatter(x, y, s=12, color="gray", label="datos")
+for prof in [2, 5]:
+    arbol = DecisionTreeRegressor(max_depth=prof, random_state=0).fit(x.reshape(-1, 1), y)
+    plt.plot(malla, arbol.predict(malla), lw=2, label=f"max_depth={prof} ({arbol.get_n_leaves()} hojas)")
+plt.xlabel("x"); plt.ylabel("y"); plt.legend(); plt.title("Un árbol de regresión predice a escalones")
+plt.show()`} />
+
+Con profundidad 2 hay 4 escalones; con 5, muchos más, y algunos ya persiguen el ruido. Una consecuencia: **un árbol no sabe extrapolar**. Fuera del rango de los datos de entrenamiento, predice el valor del último escalón, por lejos que estés.
+
+### No necesitan escalar
+
+Un árbol pregunta «¿x ≤ 30 000?». Si divides esa columna entre 1 000, la pregunta pasa a ser «¿x ≤ 30?» y separa exactamente los mismos datos. Cada pregunta mira una sola variable, así que las escalas de las demás no importan. Escalar no cambia el árbol ([tema 3](/estudio-ia/saa/03-preparacion-de-datos/#qué-modelos-lo-necesitan)).
+
+### Muchos árboles: el bosque aleatorio
+
+Un árbol solo es inestable, pero muchos árboles distintos, votando, se equivocan menos: sus errores se compensan. Un **bosque aleatorio** (`RandomForestClassifier`, `RandomForestRegressor`) entrena muchos árboles (`n_estimators=100` por defecto), cada uno:
+
+- con una **muestra con reemplazo** del entrenamiento, del mismo tamaño (*bootstrap*): unas filas salen repetidas y otras (más o menos un tercio) se quedan fuera;
+- y, en cada pregunta, eligiendo entre un **subconjunto al azar de las variables** (`max_features="sqrt"` en clasificación: la raíz cuadrada del número de columnas). En `RandomForestRegressor`, por defecto, usa todas las variables.
+
+La clasificación final es la votación (en scikit-learn, la media de las probabilidades) y la regresión, la media. Cada árbol tiene varianza alta, pero la media de muchos árboles distintos tiene mucha menos. Con `oob_score=True`, cada árbol se evalúa con las filas que se le quedaron fuera (*out-of-bag*): una estimación de validación gratis, sin apartar datos.
+
+<PythonCell client:visible codigo={`from sklearn.datasets import load_breast_cancer
+from sklearn.model_selection import train_test_split
+from sklearn.tree import DecisionTreeClassifier
+from sklearn.ensemble import RandomForestClassifier
+
+X, y = load_breast_cancer(return_X_y=True)
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.25, random_state=0)
+
+arbol = DecisionTreeClassifier(random_state=0).fit(X_train, y_train)
+bosque = RandomForestClassifier(n_estimators=100, oob_score=True, random_state=0).fit(X_train, y_train)
+print(f"Un árbol:  train = {arbol.score(X_train, y_train):.3f}   test = {arbol.score(X_test, y_test):.3f}")
+print(f"Bosque:    train = {bosque.score(X_train, y_train):.3f}   test = {bosque.score(X_test, y_test):.3f}   OOB = {bosque.oob_score_:.3f}")`} />
+
+Los dos aciertan el 100 % del entrenamiento, pero en test el árbol se queda en 88,1 % y el bosque llega al 97,2 %. La estimación OOB (96,2 %) se acerca bastante sin haber tocado el test. El precio: se pierde la interpretabilidad de un solo árbol.
+
+### Errores típicos
+
+- **Dejar el árbol sin límite** y fiarse del 100 % de entrenamiento.
+- **Escalar antes de un árbol.** No hace daño, pero no sirve de nada.
+- **Leer `feature_importances_` como causas.** Dicen qué variables ha usado el árbol para dividir, no qué causa qué. Además favorecen a las variables con muchos valores distintos (tienen más umbrales donde elegir) y, entre dos variables casi iguales, el árbol puede quedarse con una y dejar a la otra a 0.
+- **Usar un árbol de regresión para extrapolar.** Fuera del rango de los datos, la predicción se queda plana.
+
+## ¿Cuál uso?
+
+| | Ridge / Lasso | SVM | KNN | Árbol de decisión |
+|---|---|---|---|---|
+| ¿Hay que escalar? | Sí | Sí | Sí | No |
+| Frontera o función | Lineal | Lineal o curva (kernel) | Cualquier forma | A escalones, paralela a los ejes |
+| ¿Se entiende el modelo? | Sí, por sus coeficientes | Poco (con kernel) | Por sus vecinos | Sí, se puede dibujar |
+| Entrenar | Rápido | Lento con muchas filas | Inmediato | Rápido |
+| Predecir | Inmediato | Rápido | Lento con muchas filas | Inmediato |
+| Hiperparámetros clave | `alpha` | `C`, `kernel`, `gamma` | `n_neighbors`, `weights` | `max_depth`, `min_samples_leaf` |
+| Versión de regresión | Son de regresión (`RidgeClassifier` para clasificar) | `SVR` | `KNeighborsRegressor` | `DecisionTreeRegressor` |
+
+No hay un modelo ganador. Lo sensato es probar varios con validación cruzada, sobre los mismos datos y con la misma preparación, y quedarse con el mejor. Hasta ahora hemos comparado casi siempre con la exactitud, pero no siempre basta: si solo el 2 % de los casos son fraudes, un modelo que diga siempre «no es fraude» acierta el 98 %. Las métricas para esos casos las verás en el tema 7, *Métricas*.
+
+<QuizBlock tema="saa/06-aprendizaje-supervisado" />
+
+<Fuentes />
