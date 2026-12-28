@@ -110,7 +110,7 @@ El algoritmo aprende de un dataset **etiquetado**: para cada instancia le damos 
 
 Según cómo sea la etiqueta hay dos tipos de problema:
 
-- **Regresión:** la etiqueta es un **número** que puede tomar cualquier valor dentro de un rango. Ejemplos: el precio de un coche a partir de sus kilómetros y su antigüedad, el salario a partir de la experiencia. (Tema 2, *Regresión*.)
+- **Regresión:** la etiqueta es un **número** que puede tomar cualquier valor dentro de un rango. Ejemplos: el precio de un coche a partir de sus kilómetros y su antigüedad, el salario a partir de la experiencia. ([Tema 2, *Regresión*](/estudio-ia/saa/02-regresion/).)
 - **Clasificación:** la etiqueta es una **categoría** de una lista cerrada. Ejemplos: la especie de una flor, si un correo es spam o no, si se concede un préstamo. ([Tema 6, *Aprendizaje supervisado*](/estudio-ia/saa/06-aprendizaje-supervisado/).)
 
 Truco para no confundirlos: pregúntate si tiene sentido decir que una predicción está "cerca" de la respuesta. Predecir 19 800 € para un coche que vale 20 000 € es casi acertar (regresión). Predecir "versicolor" para una "virginica" es simplemente un fallo (clasificación).
@@ -513,7 +513,7 @@ Con una sola línea se ve que las tres especies se distinguen sobre todo por **e
 - **Indexar un DataFrame como un array:** `df[0, 1]` da error. Usa `df.iloc[0, 1]` (posición) o `df.loc[0, "col"]` (etiqueta).
 - **Confundir `loc` e `iloc` después de ordenar o filtrar.** `loc[0]` es la fila con *etiqueta* 0, esté donde esté; `iloc[0]` es la que ahora va *la primera*.
 - **Olvidar que los rangos de `loc` incluyen el final** (y los de `iloc`, no).
-- **Usar `and`/`or` en los filtros** en vez de `&`/`|`, o **olvidar los paréntesis**: `df[df["a"] > 1 & df["b"] < 5]` da error (`ValueError`), porque Python calcula `1 & df["b"]` antes que las comparaciones. Lo correcto es `df[(df["a"] > 1) & (df["b"] < 5)]`.
+- **Usar `and`/`or` en los filtros** en vez de `&`/`|`, o **olvidar los paréntesis**: `df[df["a"] > 1 & df["b"] < 5]` da error (`TypeError` o `ValueError`, según el tipo de las columnas), porque Python calcula `1 & df["b"]` antes que las comparaciones. Lo correcto es `df[(df["a"] > 1) & (df["b"] < 5)]`.
 - **Pensar que `df.sort_values(...)` cambia `df`.** Devuelve una tabla nueva; si no la asignas, se pierde.
 - **Agrupar con columnas de texto incluidas** y pedir la media: Pandas dará error porque no sabe hacer la media de un texto. Selecciona antes las columnas numéricas.
 

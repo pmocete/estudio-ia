@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { rng } from '../../lib/viz/kmeans';
-import { generarDatos, formatearNumero, coste, paso, minimosCuadrados, rejillaCoste, type Modo } from '../../lib/viz/gradiente';
+import { generarDatos, formatearNumero, formatearRecta, coste, paso, minimosCuadrados, rejillaCoste, type Modo } from '../../lib/viz/gradiente';
 import './viz.css';
 
 const ALFAS = [0.01, 0.05, 0.1, 0.3, 0.5, 1, 1.5, 2, 2.5];
@@ -118,7 +118,7 @@ export default function GradienteViz() {
               <line data-recta class="ei-viz__recta" x1={dx(0)} y1={dy(est.b)} x2={dx(1)} y2={dy(est.w + est.b)} />
             </g>
           </svg>
-          <figcaption class="ei-viz__leyenda">Datos y recta ŷ = {num(est.w)}·x + {num(est.b)}. Línea discontinua: la mejor recta (mínimos cuadrados)</figcaption>
+          <figcaption class="ei-viz__leyenda">Datos y recta {formatearRecta(est.w, est.b)}. Línea discontinua: la mejor recta (mínimos cuadrados)</figcaption>
         </figure>
 
         <figure class="ei-viz__panel">

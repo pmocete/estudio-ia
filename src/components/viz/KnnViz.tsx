@@ -118,7 +118,7 @@ export default function KnnViz() {
             {[1, 11, 21, 31, 41, 51].map((v) => <text key={v} class="ei-viz__eje" x={ex(v)} y={L - 1.5}>{v}</text>)}
           </svg>
           <figcaption class="ei-viz__leyenda">
-            Error (100 % − exactitud, eje vertical de 0 a 50 %; lo que pase de 50 % se recorta) según k (eje horizontal, solo valores impares). Línea violeta con puntos rellenos: error en entrenamiento. Línea azul con puntos huecos: error en test. La barra vertical discontinua marca el k elegido.
+            Error (100 % − exactitud, eje vertical de 0 a 50 %; lo que pase de 50 % se recorta) según k (eje horizontal, solo valores impares). Línea naranja con puntos rellenos: error en entrenamiento. Línea violeta con puntos huecos: error en test. La barra vertical discontinua marca el k elegido.
           </figcaption>
         </figure>
       </div>

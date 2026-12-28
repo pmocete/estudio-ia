@@ -22,11 +22,14 @@ describe('ejercicios', { timeout: 300_000 }, () => {
     it(`${tema} › ${e.id}: la solución supera las comprobaciones`, async () => {
       const r = await ejecutar(py, { codigo: e.solucion, comprobaciones: e.comprobaciones, paquetes: e.paquetes, archivos: archivos(e.datasets) }, leer);
       expect(r.error ?? '').toBe('');
+      expect(r.stderr).toBe('');
       expect(r.ok).toBe(true);
     });
     it(`${tema} › ${e.id}: el código inicial NO supera las comprobaciones`, async () => {
       const r = await ejecutar(py, { codigo: e.inicial, comprobaciones: e.comprobaciones, paquetes: e.paquetes, archivos: archivos(e.datasets) }, leer);
       expect(r.ok).toBe(false);
+      // Falla en una comprobación (con su pista), no porque el código inicial se rompa.
+      expect(r.fallo).toBe('comprobacion');
     });
   }
 });

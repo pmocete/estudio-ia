@@ -483,7 +483,7 @@ La SVM trabaja con distancias y productos escalares, así que una columna con n�
 
 Dos cosas prácticas de `SVC`:
 
-- **No da probabilidades por defecto.** `predict` da la clase y `decision_function` la distancia con signo a la frontera, pero `predict_proba` solo existe con `SVC(probability=True)`, que las estima con una validación cruzada interna: entrena más despacio y, en algún punto dudoso, la probabilidad puede no cuadrar con `predict`.
+- **No da probabilidades por defecto.** `predict` da la clase y `decision_function` un valor de decisión (en el caso lineal, $\mathbf{w}\cdot\mathbf{x}+b$) cuyo signo decide la clase y que es proporcional a la distancia con signo a la frontera (la distancia es ese valor dividido por $\|\mathbf{w}\|$), pero `predict_proba` solo existe con `SVC(probability=True)`, que las estima con una validación cruzada interna: entrena más despacio y, en algún punto dudoso, la probabilidad puede no cuadrar con `predict`.
 - **Es lento con muchos datos.** El entrenamiento crece más que el cuadrado del número de filas: con decenas de miles de filas se nota mucho. Ahí conviene `LinearSVC`.
 
 Frente a la regresión logística: con kernel lineal las dos trazan un hiperplano, pero la logística usa todos los puntos y da probabilidades, mientras que la SVM solo mira los vectores soporte y busca el margen máximo. En la práctica, se prueban las dos.

@@ -21,7 +21,7 @@
       "tipo": "vf",
       "enunciado": "Un programa que juega al ajedrez mejor que cualquier persona es un ejemplo de IA fuerte.",
       "correcta": false,
-      "explicacion": "Ser muy bueno no lo hace *fuerte*. La IA fuerte sería capaz de hacer **cualquier** tarea intelectual humana; un programa de ajedrez solo sabe jugar al ajedrez, así que es **IA débil** (o estrecha). Hoy por hoy, toda la IA que existe es débil."
+      "explicacion": "Ser muy bueno no lo hace *fuerte*. La IA fuerte sería capaz de hacer **cualquier** tarea intelectual humana; un programa de ajedrez solo sabe jugar al ajedrez, así que es **IA débil** (o estrecha). La opinión mayoritaria es que, hoy por hoy, toda la IA que existe es débil."
     },
     {
       "id": "reglas-o-datos",

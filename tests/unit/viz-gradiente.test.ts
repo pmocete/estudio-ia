@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { rng } from '../../src/lib/viz/kmeans';
-import { generarDatos, formatearNumero, coste, gradiente, paso, minimosCuadrados, rejillaCoste } from '../../src/lib/viz/gradiente';
+import { generarDatos, formatearNumero, coste, gradiente, paso, minimosCuadrados, rejillaCoste, formatearRecta } from '../../src/lib/viz/gradiente';
 
 const datos = generarDatos(5, 60, 2, 1, 0.15);
 
@@ -93,5 +93,12 @@ describe('descenso del gradiente', () => {
     expect(r.w).toBe(0);
     expect(r.b).toBeCloseTo(3);
     expect(minimosCuadrados([])).toEqual({ w: 0, b: 0 });
+  });
+
+  it('formatearRecta escribe el signo de b sin "+ -" y sin -0', () => {
+    expect(formatearRecta(2, 1.5)).toBe('ŷ = 2·x + 1,5');
+    expect(formatearRecta(2, -0.5)).toBe('ŷ = 2·x − 0,5');
+    expect(formatearRecta(-1, -0.0001)).toBe('ŷ = -1·x + 0');
+    expect(formatearRecta(0, 0)).toBe('ŷ = 0·x + 0');
   });
 });

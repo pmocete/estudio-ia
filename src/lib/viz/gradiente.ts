@@ -74,3 +74,10 @@ export function formatearNumero(v: number, dec = 3): string {
   const t = v.toLocaleString('es-ES', { maximumFractionDigits: dec });
   return /^-0(,0+)?$/.test(t) ? '0' : t;
 }
+
+/** Ecuación de la recta para mostrarla: "ŷ = w·x + b", o "ŷ = w·x − b" si b es negativa. */
+export function formatearRecta(w: number, b: number): string {
+  const nb = formatearNumero(b);
+  const resto = nb.startsWith('-') ? `− ${nb.slice(1)}` : `+ ${nb}`;
+  return `ŷ = ${formatearNumero(w)}·x ${resto}`;
+}

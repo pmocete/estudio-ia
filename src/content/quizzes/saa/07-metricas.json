@@ -121,7 +121,7 @@
         "Que el 80 % de sus alarmas son ciertas"
       ],
       "correcta": 2,
-      "explicacion": "El AUC resume **todos los umbrales a la vez** y es la probabilidad de que el modelo **ordene bien** un par (positivo, negativo) elegido al azar, contando los empates como medio acierto. No es la exactitud (opción 1), ni la sensibilidad de un umbral concreto (opción 2), ni la precisión (opción 4). Un 0,5 es lo que hace un modelo que puntúa al azar."
+      "explicacion": "El AUC resume **todos los umbrales a la vez** y es la probabilidad de que el modelo **ordene bien** un par (positivo, negativo) elegido al azar, contando los empates como medio acierto. No es la exactitud, ni la sensibilidad de un umbral concreto, ni la precisión. Un 0,5 es lo que hace un modelo que puntúa al azar."
     },
     {
       "id": "roc-errores",
