@@ -1,0 +1,85 @@
+{
+  "tema": "saa/05-clustering",
+  "preguntas": [
+    {
+      "id": "borrador-0",
+      "concepto": "k-means",
+      "tipo": "vf",
+      "enunciado": "Pregunta borrador 0",
+      "correcta": true,
+      "explicacion": "Borrador."
+    },
+    {
+      "id": "borrador-1",
+      "concepto": "dbscan",
+      "tipo": "vf",
+      "enunciado": "Pregunta borrador 1",
+      "correcta": true,
+      "explicacion": "Borrador."
+    },
+    {
+      "id": "borrador-2",
+      "concepto": "elección-de-k",
+      "tipo": "vf",
+      "enunciado": "Pregunta borrador 2",
+      "correcta": true,
+      "explicacion": "Borrador."
+    },
+    {
+      "id": "borrador-3",
+      "concepto": "k-means",
+      "tipo": "vf",
+      "enunciado": "Pregunta borrador 3",
+      "correcta": true,
+      "explicacion": "Borrador."
+    },
+    {
+      "id": "borrador-4",
+      "concepto": "dbscan",
+      "tipo": "vf",
+      "enunciado": "Pregunta borrador 4",
+      "correcta": true,
+      "explicacion": "Borrador."
+    },
+    {
+      "id": "borrador-5",
+      "concepto": "elección-de-k",
+      "tipo": "vf",
+      "enunciado": "Pregunta borrador 5",
+      "correcta": true,
+      "explicacion": "Borrador."
+    },
+    {
+      "id": "borrador-6",
+      "concepto": "k-means",
+      "tipo": "vf",
+      "enunciado": "Pregunta borrador 6",
+      "correcta": true,
+      "explicacion": "Borrador."
+    },
+    {
+      "id": "borrador-7",
+      "concepto": "dbscan",
+      "tipo": "vf",
+      "enunciado": "Pregunta borrador 7",
+      "correcta": true,
+      "explicacion": "Borrador."
+    },
+    {
+      "id": "borrador-8",
+      "concepto": "elección-de-k",
+      "tipo": "vf",
+      "enunciado": "Pregunta borrador 8",
+      "correcta": true,
+      "explicacion": "Borrador."
+    },
+    {
+      "id": "borrador-9",
+      "concepto": "k-means",
+      "tipo": "vf",
+      "enunciado": "Pregunta borrador 9",
+      "correcta": true,
+      "explicacion": "Borrador."
+    }
+  ]
+}
