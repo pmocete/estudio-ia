@@ -93,7 +93,7 @@
         "`[10 20]`"
       ],
       "correcta": 2,
-      "explicacion": "Los índices empiezan en 0 (así que la posición 1 es el 20) y el final del rango **no se incluye**: `1:3` son las posiciones 1 y 2, es decir, `[20 30]`. Un rango `a:b` siempre tiene `b - a` elementos."
+      "explicacion": "Los índices empiezan en 0 (así que la posición 1 es el 20) y el final del rango **no se incluye**: `1:3` son las posiciones 1 y 2, es decir, `[20 30]`. Si `a` y `b` caen dentro del array, un rango `a:b` tiene `b - a` elementos (si `b` se pasa del final, NumPy se para en el último sin dar error: `v[3:9]` solo tiene 2)."
     },
     {
       "id": "mascara-suma",

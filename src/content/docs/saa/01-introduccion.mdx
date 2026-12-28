@@ -69,7 +69,7 @@ Todo DL es ML y todo ML es IA, pero no al revés.
 - La **IA débil** (o estrecha) resuelve **una tarea concreta**: reconocer caras, traducir, recomendar series, jugar al ajedrez. Puede hacerlo mejor que cualquier persona, pero no sabe hacer nada fuera de su tarea.
 - La **IA fuerte** (o general) sería un sistema capaz de hacer **cualquier tarea intelectual** que pueda hacer una persona, y de pasar de una a otra.
 
-Hoy por hoy, toda la IA que existe es IA débil. Incluso los asistentes que conversan y escriben texto con mucha soltura son sistemas entrenados para una tarea (predecir texto), aunque esa tarea dé mucho de sí. La IA fuerte sigue siendo un objetivo de investigación.
+La opinión mayoritaria es que, hoy por hoy, toda la IA que existe es IA débil. Los grandes modelos de lenguaje (los asistentes que conversan y escriben texto) han abierto el debate, porque hacen tareas muy variadas: resumir, traducir, programar, explicar… Aun así, siguen lejos de una IA general: fallan de formas en que una persona no fallaría y no aprenden por sí mismos tareas nuevas como lo hace una persona. La IA fuerte sigue siendo un objetivo de investigación.
 
 ### El vocabulario básico
 
@@ -250,7 +250,7 @@ print(temps)`} />
 - **Olvidar que el final de un rango no se incluye:** `v[1:3]` tiene **dos** elementos, no tres. Y `np.arange(1, 10)` acaba en 9.
 - **Usar `and` y `or` con arrays:** `(v > 2) and (v < 5)` da error. Con arrays se usan `&`, `|` y `~`, y **cada condición entre paréntesis**: `(v > 2) & (v < 5)`. Sin paréntesis, `v > 2 & v < 5` también da error, porque Python calcula `2 & v` antes que las comparaciones.
 - **Indexar una matriz como una lista de listas:** `M[1][2]` funciona, pero `M[1, 2]` es lo habitual y es lo único que funciona con slicing en varias dimensiones (`M[:, 2]`; `M[:][2]` *no* es la columna 2, es la fila 2).
-- **Pensar que un slice es una copia.** Un slice de NumPy es una *vista* del array original: si modificas `b = a[0:3]`, también cambia `a`. Si necesitas una copia independiente, usa `a[0:3].copy()`.
+- **Pensar que un slice es una copia.** Un slice de NumPy es una *vista* del array original: si haces `b = a[0:3]` y luego cambias un elemento de `b` (`b[0] = 99`), también cambia `a[0]`. Si necesitas una copia independiente, usa `a[0:3].copy()`.
 
 <ExerciseBlock tema="saa/01-introduccion" id="submatriz" />
 
@@ -415,7 +415,7 @@ df = pd.read_csv("datos.csv", sep=";", decimal=",")   # CSV "a la española": ; 
 df.to_csv("resultado.csv", index=False)               # guardar, sin la columna del índice
 ```
 
-La ruta es relativa a la carpeta donde se ejecuta tu programa (en Google Colab, a la carpeta del cuaderno). Si al cargar ves **una sola columna** con todo junto, el separador no era el que creías: prueba con `sep=";"`.
+La ruta es relativa a la carpeta donde se ejecuta tu programa. En Google Colab esa carpeta es `/content`, que es donde van los ficheros que subes desde el panel *Archivos*: basta con `pd.read_csv("datos.csv")`. Si al cargar ves **una sola columna** con todo junto, el separador no era el que creías: prueba con `sep=";"`.
 
 En esta web no usaremos ficheros: los datasets que vienen con scikit-learn se pueden cargar directamente como DataFrame con `as_frame=True`. Por ejemplo, el famoso **Iris**: 150 flores de tres especies, con cuatro medidas de cada una.
 
@@ -449,7 +449,7 @@ Al principio el índice es 0, 1, 2… y `loc` e `iloc` parecen lo mismo. Dejan d
 - **Filtrar** funciona igual que las máscaras de NumPy: `df["lluvia"] > 900` es una `Series` de booleanos, y `df[df["lluvia"] > 900]` se queda con las filas donde vale `True`. Las condiciones se combinan con `&` y `|`, cada una entre paréntesis.
 - **Crear una columna** es asignarla: `df["densidad"] = df["habitantes"] / df["km2"]`. La operación se hace fila a fila, sin bucles, como en NumPy. Para borrar columnas o filas: `df.drop(columns="col")`.
 - **Ordenar:** `df.sort_values("col")` (de menor a mayor) o `df.sort_values("col", ascending=False)`.
-- **Reemplazar valores:** `df["activo"].replace({0: "no", 1: "sí"})`.
+- **Reemplazar valores:** `df["talla"].replace({"S": "pequeña", "M": "mediana", "L": "grande"})`.
 
 Salvo la asignación de columnas, estas operaciones **devuelven un DataFrame nuevo** y no modifican el original: para quedarte con el cambio, asígnalo (`df = df.sort_values("col")`).
 
@@ -513,7 +513,7 @@ Con una sola línea se ve que las tres especies se distinguen sobre todo por **e
 - **Indexar un DataFrame como un array:** `df[0, 1]` da error. Usa `df.iloc[0, 1]` (posición) o `df.loc[0, "col"]` (etiqueta).
 - **Confundir `loc` e `iloc` después de ordenar o filtrar.** `loc[0]` es la fila con *etiqueta* 0, esté donde esté; `iloc[0]` es la que ahora va *la primera*.
 - **Olvidar que los rangos de `loc` incluyen el final** (y los de `iloc`, no).
-- **Usar `and`/`or` en los filtros** en vez de `&`/`|`, o **olvidar los paréntesis**: `df[df["a"] > 1 & df["b"] < 5]` no hace lo que parece.
+- **Usar `and`/`or` en los filtros** en vez de `&`/`|`, o **olvidar los paréntesis**: `df[df["a"] > 1 & df["b"] < 5]` da error (`ValueError`), porque Python calcula `1 & df["b"]` antes que las comparaciones. Lo correcto es `df[(df["a"] > 1) & (df["b"] < 5)]`.
 - **Pensar que `df.sort_values(...)` cambia `df`.** Devuelve una tabla nueva; si no la asignas, se pierde.
 - **Agrupar con columnas de texto incluidas** y pedir la media: Pandas dará error porque no sabe hacer la media de un texto. Selecciona antes las columnas numéricas.
 
@@ -605,7 +605,7 @@ Mira el scatter: las *setosa* forman una nube separada de las otras dos, mientra
 
 - **Usar `hist` con categorías.** Un histograma es para variables **numéricas**: agrupa los valores en intervalos. Para contar cuántas veces aparece cada categoría (cuántos alumnos de cada grupo), usa un gráfico de barras: `df["grupo"].value_counts().plot.bar()` o `plt.bar(...)`.
 - **Confundir `plot` y `scatter`.** Si los puntos no tienen un orden natural, `plot` los une con líneas que no significan nada.
-- **Llamar a `plt.legend()` sin haber puesto `label=`** en las series: sale un aviso y no aparece ninguna leyenda.
+- **Llamar a `plt.legend()` sin haber puesto `label=`** en las series: sale un aviso ("No artists with labels found…") y la leyenda queda vacía.
 - **Mezclar las dos formas:** con `subplots`, `plt.title(...)` solo cambia la gráfica "actual", que es la última de la rejilla, no la que acabas de dibujar. Usa `ejes[i, j].set_title(...)`.
 - **Olvidar los rótulos de los ejes.** Una gráfica sin unidades no se puede interpretar.
 
