@@ -10,7 +10,7 @@ ejercicios:
       (la más fuerte en **valor absoluto**: una correlación de −0,7 es más fuerte que una de 0,5) y guarda:
 
       - en `variable`, su nombre (un texto, como `"age"`);
-      - en `r`, su correlación con `target`, con su signo.
+      - en `r`, su correlación con `target`, con su signo y **sin redondear** (o redondeada a 2 decimales como mínimo).
     inicial: |
       import pandas as pd
       from sklearn.datasets import load_diabetes
@@ -60,10 +60,12 @@ ejercicios:
           _r = None
       assert _r is not None and np.isfinite(_r), f"`r` tiene que ser un número, y es `{r!r}`."
       _v = _p[_ok]
-      assert not np.isclose(_r, 1), "`r` vale 1: esa es la correlación de `target` consigo misma. Guarda la de la variable que has elegido."
+      assert not np.isclose(_r, 1), "`r` vale 1. O es la correlación de `target` consigo misma, o has redondeado sin decimales. Guarda la correlación de la variable que has elegido, sin redondear."
       assert not np.isclose(_r, _s[_ok], atol=5e-4), f"`r` ({_r:.3f}) es la correlación de **Spearman**. Se pide la de Pearson, que es la que calcula `corr()` por defecto."
       assert not np.isclose(_r, _v**2, atol=5e-4), f"`r` ({_r:.3f}) es la correlación **al cuadrado** (lo que en una regresión simple sería R²). Se pide la correlación misma."
       assert not np.isclose(_r, -_v, atol=5e-3), "Tienes la correlación con el signo cambiado."
+      _dec = next((k for k in range(0, 2) if np.isclose(_r, round(_r, k), atol=1e-12)), None)
+      assert not (_dec is not None and np.isclose(_r, round(_v, _dec), atol=1e-12)), f"`r` vale {_r}: es la correlación correcta, pero redondeada a {_dec} decimal{'es' if _dec != 1 else ''}, y así se pierde demasiada precisión (la de `{_ok}` es {_v:.4f}). Guárdala sin redondear, o con 2 decimales como mínimo."
       assert abs(_r - _v) < 5e-3, f"`r` vale {_r:.4f}, pero la correlación de Pearson de `{_ok}` con `target` es otra. Calcúlala con `df[\"{_ok}\"].corr(df[\"target\"])`."
 
   - id: rfe-diabetes
@@ -199,6 +201,10 @@ ejercicios:
       _serie = Lasso(alpha=2).fit(load_diabetes(as_frame=True).data, _y)
       _ok = int((_ref.coef_ == 0).sum())
       assert modelo is not ..., "Rellena `modelo`: un `Lasso(alpha=2)` entrenado con `X` estandarizada e `y`."
+      from sklearn.pipeline import Pipeline
+      if isinstance(modelo, Pipeline):
+          # Un pipeline (StandardScaler + Lasso) ajustado con X también vale: se mira su último paso
+          modelo = modelo[-1]
       assert not isinstance(modelo, (Ridge, RidgeCV)), "Has usado **Ridge**. Ridge encoge los coeficientes pero nunca los deja exactamente a 0, así que no elimina variables. Se pide `Lasso(alpha=2)`."
       assert not isinstance(modelo, LassoCV), "`LassoCV` elige él mismo el valor de α con validación cruzada. Aquí se pide un α fijo: `Lasso(alpha=2)`."
       assert isinstance(modelo, Lasso), f"`modelo` tiene que ser un `Lasso(alpha=2)`, y es un `{type(modelo).__name__}`."
@@ -379,10 +385,15 @@ ejercicios:
       assert _Ztr is not None, "`X_train_lda` y `X_test_lda` tienen que ser tablas de números (lo que devuelve `lda.transform`)."
       assert _Ztr.ndim == 2 and _Ztr.shape[1] == 2, f"`X_train_lda` tiene forma {_Ztr.shape} y debería tener 2 columnas, una por componente. ¿Has guardado `X_train_std` sin transformar?"
       assert _Ztr.shape[0] == len(_ytr), f"`X_train_lda` tiene {_Ztr.shape[0]} filas y el entrenamiento tiene {len(_ytr)}. ¿Has proyectado el test en lugar del entrenamiento?"
+      _otro = {"std": ("X_train", _Xtr, "X_test", _Xte), "bruto": ("X_train_std", _A, "X_test_std", _B)}[_clave]
+      _nombre = {"std": "X_train_std", "bruto": "X_train"}[_clave]
+      assert not _mismo(_Ztr, lda.transform(_otro[1])), f"Has ajustado `lda` con `{_nombre}` pero has proyectado `{_otro[0]}`. Proyecta el entrenamiento con los mismos datos con los que lo ajustaste: `lda.transform({_nombre})`."
       assert _mismo(_Ztr, lda.transform(_a)), "`X_train_lda` no es el entrenamiento proyectado con tu `lda`. Usa `lda.transform(X_train_std)` (o `fit_transform` al ajustarlo)."
       assert _Zte.ndim == 2 and _Zte.shape == (len(_yte), 2), f"`X_test_lda` tiene forma {_Zte.shape} y debería ser ({len(_yte)}, 2): el test proyectado, con 2 columnas."
       if _mismo(np.abs(_Zte), np.abs(_test[0].transform(_B))) or _mismo(np.abs(_Zte), np.abs(_test[1].transform(_Xte))):
           assert False, "`X_test_lda` sale de un LDA **ajustado otra vez con el test** (`fit_transform` con el test). Al test se le aplica solo `lda.transform(X_test_std)`, con lo aprendido del entrenamiento."
+      _nombre_te = {"std": "X_test_std", "bruto": "X_test"}[_clave]
+      assert not _mismo(_Zte, lda.transform(_otro[3])), f"Has ajustado `lda` con `{_nombre}`, pero al test le aplicas `lda.transform({_otro[2]})`. El test tiene que pasar por la misma preparación que el entrenamiento: si ajustas con `{_nombre}`, proyecta `{_nombre_te}` (lo más sencillo es usar `X_train_std` y `X_test_std` para todo)."
       assert _mismo(_Zte, lda.transform(_b)), "`X_test_lda` no es el test proyectado con tu `lda`. Usa `lda.transform(X_test_std)`."
       assert exactitud is not ..., "El LDA está bien. Ahora entrena `LogisticRegression()` con `X_train_lda` e `y_train` y guarda en `exactitud` su exactitud en el test."
       try:
@@ -393,6 +404,9 @@ ejercicios:
       assert not (1 < _e <= 100 and abs(_e / 100 - _ok) < 5e-3), f"`exactitud` vale {_e:.1f}: es un porcentaje. Guárdala como proporción, entre 0 y 1 (`lr.score(...)` ya la da así)."
       assert 0 <= _e <= 1, f"`exactitud` vale {_e}, y una exactitud está entre 0 y 1."
       if abs(_e - _ok) >= 5e-3:
+          _def = LogisticRegression().get_params()
+          _cambios = sorted({f"{k}={v!r}" for _o in list(globals().values()) if isinstance(_o, LogisticRegression) and getattr(_o, "n_features_in_", None) == 2 for k, v in _o.get_params().items() if v != _def.get(k)})
+          assert not _cambios, f"`exactitud` vale {_e:.3f}, pero tu regresión logística no usa las opciones por defecto ({', '.join(_cambios)}). Se pide `LogisticRegression()` sin cambiar nada, para que todos obtengamos el mismo resultado."
           assert not (abs(_e - _ok_train) < 5e-3), f"`exactitud` vale {_e:.3f}: esa es la exactitud con el **entrenamiento**. Se mide con el test: `lr.score(X_test_lda, y_test)`."
-          assert not any(abs(_e - v) < 5e-3 for v in (_directo, _todas, _con_pca)), f"`exactitud` vale {_e:.3f}. Es lo que sale usando LDA directamente como clasificador (`lda.score(...)`), o la regresión logística con las 13 columnas, o con 2 componentes de PCA. Se pide la regresión logística entrenada con las 2 componentes de LDA: `LogisticRegression().fit(X_train_lda, y_train).score(X_test_lda, y_test)`."
+          assert not any(abs(_e - v) < 5e-3 for v in (_directo, _todas, _con_pca)), f"`exactitud` vale {_e:.3f}. Es lo que sale usando LDA directamente como clasificador (`lda.score(...)`), o la regresión logística con las 13 columnas, o con 2 componentes de PCA (o cambiando las opciones de la regresión logística, como `C`). Se pide la regresión logística entrenada con las 2 componentes de LDA: `LogisticRegression().fit(X_train_lda, y_train).score(X_test_lda, y_test)`."
           assert False, f"`exactitud` vale {_e:.3f}, y la de una `LogisticRegression()` entrenada con `X_train_lda` y evaluada con `X_test_lda` es otra. ¿Has cambiado las opciones de la regresión logística o la has entrenado con otros datos?"

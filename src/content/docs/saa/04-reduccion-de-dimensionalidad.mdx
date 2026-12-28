@@ -67,7 +67,7 @@ for d in [2, 10, 100, 1000]:
     dist = np.sqrt(((puntos - q) ** 2).sum(axis=1))
     print(f"d = {d:4d}   más cercano {dist.min():6.2f}   más lejano {dist.max():6.2f}   cociente {dist.max() / dist.min():6.2f}")`} />
 
-En 2 dimensiones, el punto más lejano está 42 veces más lejos que el más cercano; en 1000 dimensiones, solo 1,11 veces. Para los algoritmos basados en distancias (KNN, K-means…) es un problema serio: si todos los puntos están más o menos igual de lejos, "el vecino más cercano" deja de significar algo (lo viste en los [límites de K-means](/estudio-ia/saa/05-clustering/#los-límites-de-k-means)).
+En 2 dimensiones, el punto más lejano está 42 veces más lejos que el más cercano; en 1000 dimensiones, solo 1,11 veces. Para los algoritmos basados en distancias (KNN, K-means…) es un problema serio: si todos los puntos están más o menos igual de lejos, "el vecino más cercano" deja de significar algo (lo verás en los [límites de K-means](/estudio-ia/saa/05-clustering/#los-límites-de-k-means), en el tema 5).
 
 **3. Coste.** Más columnas son más memoria y entrenamientos más lentos. Y en la vida real, cada columna es algo que hay que medir, guardar y mantener: si un análisis de sangre no aporta nada, mejor no pedirlo.
 
@@ -107,7 +107,12 @@ Hay otros filtros: la **correlación de Spearman** (la de Pearson calculada sobr
 1. **Correlación con el objetivo.** Se calcula la correlación de cada variable con `y` y se descartan las que tienen $|r|$ pequeño, por debajo de un umbral (en los apuntes, 0,5; el umbral es una decisión tuya, no una regla).
 2. **Correlación entre variables.** Si dos variables elegidas están muy correlacionadas entre sí (**multicolinealidad**), dicen casi lo mismo. Ya viste en el [tema 2](/estudio-ia/saa/02-regresion/#regresión-lineal-múltiple) que confunden los coeficientes de una regresión. Se suele quitar una de las dos: **la que menos se correlaciona con el objetivo**.
 
+<Aside type="note" title="Explorar con todos los datos, elegir con el entrenamiento">
+En las celdas de selección de este tema (correlaciones, p-valores, RFE, Lasso) usamos todos los datos, porque solo queremos ver cómo funciona cada método. Con un modelo de verdad, las variables se eligen **solo con el entrenamiento** (mejor dentro de un *pipeline*), y el test se reserva para evaluar el resultado. Es el error típico que viste al principio del tema.
+</Aside>
+
 Con los pacientes de diabetes:
+
 
 <PythonCell client:visible codigo={`import numpy as np
 import pandas as pd                          # as_frame=True devuelve DataFrames de pandas
@@ -283,14 +288,14 @@ $$
 \textbf{Ridge:}\quad \text{error} + \alpha \sum_{j} w_j^2
 $$
 
-El modelo ya no busca solo equivocarse poco: busca equivocarse poco **con coeficientes pequeños**. Para que una variable tenga un coeficiente grande, tiene que "ganárselo" reduciendo bastante el error. $\alpha$ decide cuánto pesa la penalización: con $\alpha = 0$ es la regresión lineal de siempre, y cuanto mayor es $\alpha$, más se encogen los coeficientes. El término independiente no se penaliza.
+El modelo ya no busca solo equivocarse poco: busca equivocarse poco **con coeficientes pequeños**. Para que una variable tenga un coeficiente grande, tiene que "ganárselo" reduciendo bastante el error. $\alpha$ decide cuánto pesa la penalización: con $\alpha = 0$ es la regresión lineal de siempre, y cuanto mayor es $\alpha$, más pequeños son los coeficientes **en conjunto** (la suma de sus valores absolutos, o de sus cuadrados). Ojo: eso no significa que cada coeficiente, uno a uno, se haga más pequeño. Si una variable pierde peso, otra correlacionada con ella puede ganarlo, e incluso cambiar de signo, como verás en la tabla de abajo con `s3`. El término independiente no se penaliza.
 
 ### Lasso anula, Ridge solo encoge
 
 La diferencia entre las dos es crucial:
 
 - **Lasso** (penalización L1, el valor absoluto) pone muchos coeficientes **exactamente a 0**. Una variable con coeficiente 0 es una variable que el modelo no usa: **Lasso selecciona variables**.
-- **Ridge** (penalización L2, el cuadrado) encoge todos los coeficientes, pero **no los lleva nunca a 0 exacto**. No selecciona nada.
+- **Ridge** (penalización L2, el cuadrado) encoge los coeficientes en conjunto, pero **no lleva ninguno a 0 exacto**. No selecciona nada.
 
 ¿Por qué? Piensa en cuánto "empuja" cada penalización hacia el 0. En Lasso, el empujón es **siempre igual de fuerte** ($\alpha$), por pequeño que sea ya el coeficiente: si la variable no reduce el error al menos eso, el coeficiente llega hasta 0 y se queda ahí. En Ridge, el empujón es **proporcional al coeficiente** ($2\alpha w_j$): cuando el coeficiente se hace pequeño, el empujón también, y nunca termina de llegar a 0.
 
@@ -310,7 +315,7 @@ coefs = pd.DataFrame({
     "Lasso α=5": Lasso(alpha=5).fit(X_std, y).coef_,
     "Ridge α=5": Ridge(alpha=5).fit(X_std, y).coef_,
 }, index=X.columns)
-print(coefs.round(2))
+print(coefs.round(2) + 0.0)                           # + 0.0 convierte los -0.0 en 0.0
 
 alfas_l = np.logspace(-1, 2, 40)                      # Lasso: α de 0,1 a 100
 alfas_r = np.logspace(-1, 4, 40)                      # Ridge: α de 0,1 a 10 000
@@ -460,7 +465,7 @@ Con `inverse_transform` se puede volver de las componentes al espacio original. 
 
 ## LDA
 
-Imagina dos clases de puntos con forma de nubes alargadas y paralelas, una al lado de la otra. La dirección de **más varianza** es la de lo largo de las nubes. Si proyectas sobre ella, las dos clases quedan **una encima de otra**. PCA haría exactamente eso, porque no sabe que hay clases. La dirección útil es la perpendicular: ahí las nubes son estrechas y quedan separadas.
+Imagina dos clases de puntos con forma de nubes alargadas y paralelas, una al lado de la otra. La dirección de **más varianza** es la de lo largo de las nubes. Si proyectas sobre ella, las dos clases quedan **una encima de otra**. Si las nubes son más largas que la distancia que las separa, la dirección de más varianza es justo esa, y PCA proyectaría sobre ella, porque no sabe que hay clases. La dirección útil es la perpendicular: ahí las nubes son estrechas y quedan separadas.
 
 El **Análisis Discriminante Lineal** (LDA, *Linear Discriminant Analysis*) busca esa dirección. Es **supervisado**: necesita conocer la clase de cada fila (`fit(X, y)`). Busca las direcciones en las que, al proyectar:
 
@@ -486,13 +491,15 @@ LDA da **como mucho $C - 1$ componentes**, donde $C$ es el número de clases (y 
 
 `LinearDiscriminantAnalysis` es, además, un **clasificador**: tiene `predict` y `score`. Supone que los datos de cada clase forman una nube con forma de campana y que todas las clases tienen la misma forma (la misma covarianza). Con eso, las fronteras entre clases son rectas (hiperplanos). Puedes usarlo de dos formas: para reducir dimensiones y pasarle el resultado a otro modelo, o directamente como modelo.
 
-<PythonCell client:visible codigo={`import matplotlib.pyplot as plt
+<PythonCell client:visible codigo={`import numpy as np
+import matplotlib.pyplot as plt
 from sklearn.datasets import load_wine
 from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import StandardScaler
 from sklearn.decomposition import PCA
 from sklearn.discriminant_analysis import LinearDiscriminantAnalysis
 from sklearn.linear_model import LogisticRegression
+from sklearn.pipeline import make_pipeline
 
 X, y = load_wine(return_X_y=True)
 X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, random_state=1, stratify=y)
@@ -507,6 +514,25 @@ for nombre, red in [("PCA", pca), ("LDA", lda)]:
     lr = LogisticRegression().fit(red.transform(X_train_std), y_train)
     print(f"Regresión logística sobre 2 componentes {nombre}: exactitud en test = {lr.score(red.transform(X_test_std), y_test):.3f}")
 print(f"LDA usado directamente como clasificador: exactitud en test = {lda.score(X_test_std, y_test):.3f}")
+sin_reducir = LogisticRegression().fit(X_train_std, y_train).score(X_test_std, y_test)
+print(f"Regresión logística con las 13 columnas, sin reducir: exactitud en test = {sin_reducir:.3f}")
+
+# Una sola división engaña: repetimos con 20 divisiones distintas
+modelos = {
+    "LDA (2) + logística": lambda: make_pipeline(StandardScaler(), LinearDiscriminantAnalysis(n_components=2), LogisticRegression()),
+    "PCA (2) + logística": lambda: make_pipeline(StandardScaler(), PCA(n_components=2), LogisticRegression()),
+    "13 columnas + logística": lambda: make_pipeline(StandardScaler(), LogisticRegression()),
+}
+notas = {nombre: [] for nombre in modelos}
+for semilla in range(20):
+    a, b, c, d = train_test_split(X, y, test_size=0.3, random_state=semilla, stratify=y)
+    for nombre, crear in modelos.items():
+        notas[nombre].append(crear().fit(a, c).score(b, d))
+print("Media en 20 divisiones:")
+for nombre, v in notas.items():
+    print(f"  {nombre:24s} {np.mean(v):.3f}")
+lda_n, pca_n = np.array(notas["LDA (2) + logística"]), np.array(notas["PCA (2) + logística"])
+print(f"LDA gana a PCA en {(lda_n > pca_n).sum()} divisiones, empata en {(lda_n == pca_n).sum()} y pierde en {(lda_n < pca_n).sum()}")
 
 fig, ejes = plt.subplots(1, 2, figsize=(11, 4))
 for eje, nombre, red in [(ejes[0], "PCA", pca), (ejes[1], "LDA", lda)]:
@@ -515,7 +541,11 @@ for eje, nombre, red in [(ejes[0], "PCA", pca), (ejes[1], "LDA", lda)]:
     eje.set_xlabel(nombre + "1"); eje.set_ylabel(nombre + "2"); eje.set_title(nombre + " (entrenamiento)")
 plt.show()`} />
 
-En el dibujo de LDA, las tres variedades forman tres grupos compactos y bien separados; en el de PCA también se distinguen, pero con más mezcla en las fronteras. Esta vez, las cifras de test van al revés que el dibujo: la regresión logística acierta el 96,3 % con las 2 componentes de LDA y el 98,1 % con las de PCA. Con solo 54 vinos de test, eso es un vino de diferencia, y depende de qué vinos caigan en el test: no saques conclusiones de una sola división. Usado directamente como clasificador, LDA acierta el 98,1 %.
+En el dibujo de LDA, las tres variedades forman tres grupos compactos y bien separados; en el de PCA también se distinguen, pero con más mezcla en las fronteras.
+
+Las cifras de esta división (`random_state=1`, la misma del ejercicio) van al revés que el dibujo: la regresión logística acierta el 96,3 % con las 2 componentes de LDA y el 98,1 % con las de PCA. Con 54 vinos de test, eso es un solo vino de diferencia. Por eso la celda repite la prueba con **20 divisiones distintas**, y entonces sale lo habitual: de media, LDA + logística acierta el 98,4 %, PCA + logística el 96,1 % y la logística con las 13 columnas el 98,6 %. LDA gana a PCA en 12 divisiones, empata en 7 y solo pierde en 1, justo la que hemos dibujado. Con 2 columnas en vez de 13, LDA conserva casi todo lo necesario para clasificar. La lección: **no saques conclusiones de una sola división**, y menos con pocos datos.
+
+Usado directamente como clasificador, en esta división LDA acierta el 98,1 %, lo mismo que la logística con las 13 columnas.
 
 `explained_variance_ratio_` existe también en LDA, pero no mide lo mismo que en PCA: dice qué parte de la **separación entre clases** recoge cada componente (aquí, un 68 % y un 32 %), no qué parte de la varianza total.
 
@@ -546,7 +576,7 @@ En el dibujo de LDA, las tres variedades forman tres grupos compactos y bien sep
 | Datos nuevos | `transform` | `transform` |
 | Úsalo para… | Comprimir, quitar redundancia, dibujar, preparar datos sin etiquetas | Reducir dimensiones antes de clasificar, o como clasificador sencillo |
 
-La regla rápida: **si no hay etiquetas, PCA**. Si las hay y el objetivo es clasificar, prueba LDA (y compara con PCA o con no reducir: con pocos datos, el ganador cambia de una división a otra, como acabas de ver).
+La regla rápida: **si no hay etiquetas, PCA**. Si las hay y el objetivo es clasificar, prueba LDA, y compara con PCA y con no reducir usando varias divisiones (o validación cruzada): con pocos datos, una sola división puede dar el ganador equivocado, como acabas de ver con `random_state=1`.
 
 <Aside type="note" title="¿Variables continuas?">
 En los apuntes se lee que PCA y LDA se usan cuando las variables dependientes son continuas. Lo que tiene que ser numérico y continuo son las **variables de entrada** (las columnas de `X`), porque las dos técnicas trabajan con medias, varianzas y covarianzas. La variable objetivo, en LDA, es **categórica** (la clase); PCA ni la usa. Para variables de entrada categóricas existen técnicas parecidas a PCA, como el análisis de correspondencias múltiples (MCA).
