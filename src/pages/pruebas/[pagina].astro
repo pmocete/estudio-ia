@@ -1,14 +1,23 @@
 ---
 // Páginas solo para tests e2e: se generan únicamente con PUBLIC_PRUEBAS=1.
 import PythonCell from '../../components/PythonCell';
+import GradienteViz from '../../components/viz/GradienteViz';
+import '../../styles/theme.css';
 
 export function getStaticPaths() {
-  return import.meta.env.PUBLIC_PRUEBAS ? [{ params: { pagina: 'python' } }] : [];
+  return import.meta.env.PUBLIC_PRUEBAS ? [{ params: { pagina: 'python' } }, { params: { pagina: 'viz' } }] : [];
 }
 ---
 <html lang="es">
   <head><meta charset="utf-8" /><meta name="robots" content="noindex" /><title>Pruebas</title></head>
-  <body>
-    <PythonCell client:load codigo={'import pandas as pd\nprint(pd.read_csv("mini.csv").shape)'} datasets={['test/mini.csv']} />
+  <body style="max-width: 46rem; margin: 0 auto; padding: 1rem; background: var(--sl-color-black); color: var(--sl-color-gray-1); font-family: var(--sl-font);">
+    {Astro.params.pagina === 'python' && (
+      <PythonCell client:load codigo={'import pandas as pd\nprint(pd.read_csv("mini.csv").shape)'} datasets={['test/mini.csv']} />
+    )}
+    {Astro.params.pagina === 'viz' && (
+      <>
+        <GradienteViz client:load />
+      </>
+    )}
   </body>
 </html>

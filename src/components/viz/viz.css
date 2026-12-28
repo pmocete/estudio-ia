@@ -46,3 +46,19 @@
 .ei-viz__botones { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 0.45rem; }
 .ei-viz__pie { margin-top: 0.9rem; font-size: 0.85rem; color: var(--sl-color-gray-3); line-height: 1.5; }
 @media (max-width: 40rem) { .ei-viz__controles { grid-template-columns: 1fr; } .ei-viz { padding: 0.9rem; } }
+
+/* Descenso del gradiente */
+.ei-viz__paneles { display: grid; gap: 0.8rem; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); margin: 0.6rem 0; }
+.ei-viz__panel { margin: 0; display: grid; gap: 0.2rem; min-width: 0; }
+.ei-viz__panel .ei-viz__svg { margin: 0; }
+.ei-viz__leyenda { font-size: 0.78rem; color: var(--sl-color-gray-3); }
+.ei-viz__fase[data-fase='diverge'] b { color: var(--ei-rojo); }
+.ei-viz__recta { stroke: var(--sl-color-accent); stroke-width: 0.8; stroke-linecap: round; }
+.ei-viz__optima { stroke: var(--sl-color-gray-3); stroke-width: 0.4; stroke-dasharray: 1 1; }
+.ei-viz__curva { fill: none; stroke: var(--sl-color-accent); stroke-width: 0.9; stroke-linejoin: round; }
+.ei-viz__celda { fill: var(--sl-color-accent); shape-rendering: crispEdges; }
+.ei-viz__trayectoria { fill: none; stroke: var(--ei-c1); stroke-width: 0.5; stroke-linejoin: round; }
+.ei-viz__posicion { fill: var(--ei-c1); stroke: var(--ei-surface); stroke-width: 0.4; }
+.ei-viz__minimo { stroke: var(--sl-color-white); stroke-width: 0.7; stroke-linecap: round; fill: none; }
+.ei-viz__eje { fill: var(--sl-color-gray-3); font-size: 3.6px; text-anchor: middle; }
+.ei-viz__select { font: inherit; padding: 0.35rem 0.5rem; border-radius: var(--ei-radius-sm); border: 1px solid var(--ei-border); background: var(--ei-surface-2); color: var(--sl-color-white); width: 100%; }
