@@ -67,3 +67,10 @@ export function rejillaCoste(datos: P[], w: [number, number], b: [number, number
   const t = (rango: [number, number], i: number) => (n === 1 ? rango[0] : rango[0] + ((rango[1] - rango[0]) * i) / (n - 1));
   return Array.from({ length: n }, (_, i) => Array.from({ length: n }, (_, j) => coste(datos, t(w, j), t(b, i))));
 }
+
+/** Número con formato español, sin "-0" ni NaN/Infinity (esos se muestran como "—"). */
+export function formatearNumero(v: number, dec = 3): string {
+  if (!Number.isFinite(v)) return '—';
+  const t = v.toLocaleString('es-ES', { maximumFractionDigits: dec });
+  return /^-0(,0+)?$/.test(t) ? '0' : t;
+}

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { rng } from '../../src/lib/viz/kmeans';
-import { generarDatos, coste, gradiente, paso, minimosCuadrados, rejillaCoste } from '../../src/lib/viz/gradiente';
+import { generarDatos, formatearNumero, coste, gradiente, paso, minimosCuadrados, rejillaCoste } from '../../src/lib/viz/gradiente';
 
 const datos = generarDatos(5, 60, 2, 1, 0.15);
 
@@ -54,9 +54,23 @@ describe('descenso del gradiente', () => {
 
   it('paso con pocos datos y sin datos no produce NaN', () => {
     const r = rng(1);
-    expect(paso([[0.5, 1]], 0, 0, 0.1, 'minilotes', r)).toEqual({ w: expect.any(Number), b: expect.any(Number) });
-    expect(paso([], 1, 2, 0.1, 'estocastico', r)).toEqual({ w: 1, b: 2 });
+    for (const modo of ['batch', 'estocastico', 'minilotes'] as const) {
+      const uno = paso([[0.5, 1]], 0, 0, 0.1, modo, r);
+      expect(Number.isFinite(uno.w) && Number.isFinite(uno.b)).toBe(true);
+      expect(paso([], 1, 2, 0.1, modo, r)).toEqual({ w: 1, b: 2 });
+    }
+    expect(gradiente([], 1, 2)).toEqual({ dw: 0, db: 0 });
     expect(coste([], 1, 2)).toBe(0);
+    expect(Number.isNaN(coste([], 1, 2))).toBe(false);
+  });
+
+  it('formatearNumero no muestra -0 ni valores no finitos', () => {
+    expect(formatearNumero(-0.0004, 3)).toBe('0');
+    expect(formatearNumero(-0, 3)).toBe('0');
+    expect(formatearNumero(-0.25, 3)).toBe('-0,25');
+    expect(formatearNumero(0.1, 3)).toBe('0,1');
+    expect(formatearNumero(NaN)).toBe('—');
+    expect(formatearNumero(Infinity)).toBe('—');
   });
 
   it('el mínimo de la rejilla está a menos de una celda de los mínimos cuadrados', () => {

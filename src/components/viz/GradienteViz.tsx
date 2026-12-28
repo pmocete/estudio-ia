@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { rng } from '../../lib/viz/kmeans';
-import { generarDatos, coste, paso, minimosCuadrados, rejillaCoste, type Modo } from '../../lib/viz/gradiente';
+import { generarDatos, formatearNumero, coste, paso, minimosCuadrados, rejillaCoste, type Modo } from '../../lib/viz/gradiente';
 import './viz.css';
 
 const ALFAS = [0.01, 0.05, 0.1, 0.3, 0.5, 1, 1.5, 2, 2.5];
@@ -24,7 +24,7 @@ const dy = (y: number) => H - M - ((y - YMIN) / (YMAX - YMIN)) * (H - 2 * M);
 const mw = (w: number) => M + ((w - RW[0]) / (RW[1] - RW[0])) * (W - 2 * M);
 const mb = (b: number) => H - M - ((b - RB[0]) / (RB[1] - RB[0])) * (H - 2 * M);
 
-const num = (v: number, dec = 3) => (Number.isFinite(v) ? v.toLocaleString('es-ES', { maximumFractionDigits: dec }) : '—');
+const num = formatearNumero;
 const fmtCoste = (v: number) => (!Number.isFinite(v) ? '—' : v >= 1e5 ? v.toExponential(2).replace('.', ',') : num(v, 4));
 
 interface Estado {
@@ -89,8 +89,10 @@ export default function GradienteViz() {
   const logs = est.costes.map((v) => Math.log10(v + 1e-9));
   const lmin = Math.min(...logs), lmax = Math.max(...logs);
   const yc = (l: number) => H - M - (lmax === lmin ? 0.5 : (l - lmin) / (lmax - lmin)) * (H - 2 * M);
-  const celda = (W - 2 * M) / RES;
-  const celdaH = (H - 2 * M) / RES;
+  // Las muestras de la rejilla están en los extremos (i/(RES−1)): cada celda se centra en su muestra.
+  const celda = (W - 2 * M) / (RES - 1);
+  const celdaH = (H - 2 * M) / (RES - 1);
+  const agotado = est.it >= MAX_AUTO;
 
   return (
     <figure class="ei-viz ei-card not-content" data-viz="gradiente" aria-label="Visualizador interactivo del descenso del gradiente">
@@ -116,7 +118,7 @@ export default function GradienteViz() {
               <line data-recta class="ei-viz__recta" x1={dx(0)} y1={dy(est.b)} x2={dx(1)} y2={dy(est.w + est.b)} />
             </g>
           </svg>
-          <figcaption class="ei-viz__leyenda">Datos y recta ŷ = {num(est.w)}·x + {num(est.b)}</figcaption>
+          <figcaption class="ei-viz__leyenda">Datos y recta ŷ = {num(est.w)}·x + {num(est.b)}. Línea discontinua: la mejor recta (mínimos cuadrados)</figcaption>
         </figure>
 
         <figure class="ei-viz__panel">
@@ -136,12 +138,12 @@ export default function GradienteViz() {
           <svg class="ei-viz__svg" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Mapa de colores del coste según w y b, con la trayectoria del descenso">
             <defs><clipPath id="gv-clip-mapa"><rect x={M} y={M} width={W - 2 * M} height={H - 2 * M} /></clipPath></defs>
             <rect x="0" y="0" width={W} height={H} rx="2" class="ei-viz__fondo" />
-            <g>
+            <g clip-path="url(#gv-clip-mapa)">
               {rejilla.map((fila, i) =>
                 fila.map((v, j) => {
                   const t = (Math.log10(v + 1e-3) - escala.min) / (escala.max - escala.min || 1);
                   return (
-                    <rect key={`${i}-${j}`} class="ei-viz__celda" x={M + j * celda} y={H - M - (i + 1) * celdaH} width={celda + 0.05} height={celdaH + 0.05} style={{ fillOpacity: (0.04 + 0.8 * (1 - t) ** 1.5).toFixed(3) }} />
+                    <rect key={`${i}-${j}`} class="ei-viz__celda" x={M + (j - 0.5) * celda} y={H - M - (i + 0.5) * celdaH} width={celda} height={celdaH} style={{ fillOpacity: (0.04 + 0.8 * (1 - t) ** 1.5).toFixed(3) }} />
                   );
                 }),
               )}
@@ -154,7 +156,7 @@ export default function GradienteViz() {
             <text x={W / 2} y={H - 0.8} class="ei-viz__eje">w</text>
             <text x="1.2" y={H / 2} class="ei-viz__eje">b</text>
           </svg>
-          <figcaption class="ei-viz__leyenda">Mapa de J(w, b): más claro = menos coste. ✕ = mínimo</figcaption>
+          <figcaption class="ei-viz__leyenda">Mapa de J(w, b): color más intenso = menos coste. ✕ = mínimo</figcaption>
         </figure>
       </div>
 
@@ -167,7 +169,7 @@ export default function GradienteViz() {
       <div class="ei-viz__controles">
         <label class="ei-viz__slider">
           <span>Tasa de aprendizaje (α): <b>{num(alfa)}</b></span>
-          <input type="range" min="0" max={ALFAS.length - 1} step="1" value={idxAlfa} aria-label="Tasa de aprendizaje (α)" aria-valuetext={String(alfa)} onInput={(e) => setIdxAlfa(+(e.target as HTMLInputElement).value)} />
+          <input type="range" min="0" max={ALFAS.length - 1} step="1" value={idxAlfa} aria-label="Tasa de aprendizaje (α)" aria-valuetext={num(alfa)} onInput={(e) => setIdxAlfa(+(e.target as HTMLInputElement).value)} />
         </label>
         <label class="ei-viz__slider">
           <span>Variante</span>
@@ -177,12 +179,15 @@ export default function GradienteViz() {
         </label>
         <div class="ei-viz__botones">
           <button type="button" class="ei-btn ei-btn--sm" onClick={dar} disabled={est.diverge || auto}>Paso</button>
-          <button type="button" class="ei-btn ei-btn--ghost ei-btn--sm" onClick={() => setAuto((a) => !a)} disabled={est.diverge}>
+          <button type="button" class="ei-btn ei-btn--ghost ei-btn--sm" aria-pressed={auto} onClick={() => setAuto((a) => !a)} disabled={est.diverge || agotado}>
             {auto ? '⏸ Pausa' : '▶ Animar'}
           </button>
           <button type="button" class="ei-btn ei-btn--ghost ei-btn--sm" onClick={reiniciar}>↻ Reiniciar</button>
         </div>
       </div>
+      {agotado && !est.diverge && (
+        <p class="ei-viz__aviso" data-limite role="status">Has llegado a {MAX_AUTO} pasos: la animación se detiene. Pulsa Reiniciar para empezar de nuevo.</p>
+      )}
       <p class="ei-viz__pie">
         Con α muy pequeña el descenso es lento; con α grande oscila; pasada cierta α diverge. En la variante estocástica la trayectoria es ruidosa porque cada paso mira un solo dato.
       </p>

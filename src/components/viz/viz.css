@@ -62,3 +62,4 @@
 .ei-viz__minimo { stroke: var(--sl-color-white); stroke-width: 0.7; stroke-linecap: round; fill: none; }
 .ei-viz__eje { fill: var(--sl-color-gray-3); font-size: 3.6px; text-anchor: middle; }
 .ei-viz__select { font: inherit; padding: 0.35rem 0.5rem; border-radius: var(--ei-radius-sm); border: 1px solid var(--ei-border); background: var(--ei-surface-2); color: var(--sl-color-white); width: 100%; }
+.ei-viz__aviso { margin: 0.6rem 0 0; font-size: 0.88rem; color: var(--ei-amarillo); }
