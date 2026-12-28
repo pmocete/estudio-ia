@@ -1,1 +1,164 @@
-/* Tema visual de Estudio IA */
+/* ============================================================
+   Estudio IA — identidad visual
+   Cuaderno de estudio: papel cálido + tinta, acento verde azulado,
+   ámbar para lo que hay que repasar.
+   ============================================================ */
+
+@import '@fontsource-variable/inter';
+@import '@fontsource-variable/fraunces/opsz.css';
+@import '@fontsource-variable/jetbrains-mono';
+
+:root {
+  --sl-font: 'Inter Variable', system-ui, sans-serif;
+  --sl-font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
+  --ei-font-display: 'Fraunces Variable', Georgia, serif;
+
+  /* Modo oscuro (por defecto en Starlight): tinta */
+  --sl-hue-accent: 168;
+  --sl-color-accent-low: hsl(168, 45%, 14%);
+  --sl-color-accent: hsl(168, 70%, 42%);
+  --sl-color-accent-high: hsl(165, 70%, 82%);
+
+  --sl-color-white: hsl(40, 30%, 97%);
+  --sl-color-gray-1: hsl(40, 15%, 92%);
+  --sl-color-gray-2: hsl(40, 8%, 78%);
+  --sl-color-gray-3: hsl(220, 6%, 58%);
+  --sl-color-gray-4: hsl(220, 8%, 38%);
+  --sl-color-gray-5: hsl(220, 12%, 24%);
+  --sl-color-gray-6: hsl(222, 16%, 15%);
+  --sl-color-black: hsl(222, 20%, 9%);
+
+  /* Estados de aprendizaje */
+  --ei-verde: hsl(152, 55%, 48%);
+  --ei-verde-bg: hsl(152, 40%, 14%);
+  --ei-amarillo: hsl(40, 92%, 58%);
+  --ei-amarillo-bg: hsl(40, 45%, 14%);
+  --ei-rojo: hsl(6, 80%, 64%);
+  --ei-rojo-bg: hsl(6, 40%, 15%);
+  --ei-gris: hsl(220, 8%, 50%);
+  --ei-gris-bg: hsl(220, 10%, 16%);
+
+  --ei-surface: hsl(222, 17%, 12%);
+  --ei-surface-2: hsl(222, 15%, 16%);
+  --ei-border: hsl(222, 12%, 24%);
+  --ei-radius: 14px;
+  --ei-radius-sm: 9px;
+  --ei-shadow: 0 1px 0 hsla(0, 0%, 100%, 0.04) inset, 0 10px 30px -12px hsla(222, 40%, 2%, 0.6);
+  --ei-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+:root[data-theme='light'] {
+  /* Modo claro: papel */
+  --sl-color-accent-low: hsl(165, 55%, 90%);
+  --sl-color-accent: hsl(170, 75%, 30%);
+  --sl-color-accent-high: hsl(172, 70%, 20%);
+
+  --sl-color-white: hsl(222, 25%, 12%);
+  --sl-color-gray-1: hsl(222, 18%, 18%);
+  --sl-color-gray-2: hsl(222, 12%, 26%);
+  --sl-color-gray-3: hsl(222, 8%, 40%);
+  --sl-color-gray-4: hsl(35, 6%, 58%);
+  --sl-color-gray-5: hsl(38, 14%, 82%);
+  --sl-color-gray-6: hsl(40, 28%, 93%);
+  --sl-color-gray-7: hsl(42, 35%, 96%);
+  --sl-color-black: hsl(45, 40%, 98.5%);
+
+  --ei-verde: hsl(152, 62%, 32%);
+  --ei-verde-bg: hsl(150, 50%, 93%);
+  --ei-amarillo: hsl(34, 90%, 40%);
+  --ei-amarillo-bg: hsl(42, 90%, 92%);
+  --ei-rojo: hsl(6, 70%, 46%);
+  --ei-rojo-bg: hsl(6, 80%, 95%);
+  --ei-gris: hsl(220, 6%, 55%);
+  --ei-gris-bg: hsl(40, 18%, 92%);
+
+  --ei-surface: hsl(0, 0%, 100%);
+  --ei-surface-2: hsl(42, 33%, 97%);
+  --ei-border: hsl(38, 18%, 85%);
+  --ei-shadow: 0 1px 2px hsla(30, 20%, 30%, 0.06), 0 12px 32px -16px hsla(30, 30%, 25%, 0.22);
+}
+
+/* ---------- Tipografía ---------- */
+.sl-markdown-content h1,
+.sl-markdown-content h2,
+.sl-markdown-content h3,
+h1#_top,
+.hero h1 {
+  font-family: var(--ei-font-display);
+  font-optical-sizing: auto;
+  letter-spacing: -0.015em;
+  font-weight: 600;
+}
+h1#_top { font-size: clamp(2rem, 4vw, 2.75rem); }
+.sl-markdown-content h2 { margin-top: 2.6em; }
+.sl-markdown-content { line-height: 1.72; }
+.sl-markdown-content p { max-width: 72ch; }
+.sl-markdown-content :not(pre) > code { font-size: 0.88em; padding: 0.1em 0.35em; border-radius: 5px; }
+
+/* Fórmulas: que no desborden en móvil */
+.katex-display { overflow-x: auto; overflow-y: hidden; padding: 0.4rem 0; }
+
+/* ---------- Bloques reutilizables (islas) ---------- */
+.ei-card {
+  background: var(--ei-surface);
+  border: 1px solid var(--ei-border);
+  border-radius: var(--ei-radius);
+  box-shadow: var(--ei-shadow);
+}
+.ei-eyebrow {
+  font-size: 0.72rem;
+  font-weight: 650;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--sl-color-gray-3);
+}
+.ei-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font: inherit;
+  font-weight: 600;
+  font-size: 0.92rem;
+  padding: 0.55rem 1.05rem;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: var(--sl-color-accent);
+  color: var(--sl-color-black);
+  cursor: pointer;
+  transition: transform 0.15s var(--ei-ease), background 0.15s, opacity 0.15s;
+}
+:root[data-theme='light'] .ei-btn { color: white; }
+.ei-btn:hover:not(:disabled) { transform: translateY(-1px); }
+.ei-btn:active:not(:disabled) { transform: translateY(0); }
+.ei-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.ei-btn:focus-visible { outline: 2px solid var(--sl-color-accent-high); outline-offset: 2px; }
+.ei-btn--ghost {
+  background: transparent;
+  color: var(--sl-color-gray-1);
+  border-color: var(--ei-border);
+}
+:root[data-theme='light'] .ei-btn--ghost { color: var(--sl-color-gray-1); }
+.ei-btn--ghost:hover:not(:disabled) { background: var(--ei-surface-2); }
+.ei-btn--danger { background: var(--ei-rojo); }
+
+.ei-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 0.18rem 0.6rem;
+  border-radius: 999px;
+  background: var(--ei-surface-2);
+  border: 1px solid var(--ei-border);
+  color: var(--sl-color-gray-2);
+  text-decoration: none;
+}
+.ei-dot { width: 0.6rem; height: 0.6rem; border-radius: 50%; flex: none; background: var(--ei-gris); }
+.ei-dot[data-color='verde'] { background: var(--ei-verde); }
+.ei-dot[data-color='amarillo'] { background: var(--ei-amarillo); }
+.ei-dot[data-color='rojo'] { background: var(--ei-rojo); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+}

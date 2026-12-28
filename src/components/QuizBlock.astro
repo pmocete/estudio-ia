@@ -1,0 +1,14 @@
+---
+import { getEntry, getCollection } from 'astro:content';
+import Quiz from './Quiz';
+
+interface Props { tema: string }
+const { tema } = Astro.props;
+const quiz = await getEntry('quizzes', tema);
+if (!quiz) throw new Error(`No existe src/content/quizzes/${tema}.json`);
+const [doc] = await getCollection('docs', (e) => e.data.tema === tema);
+const conceptos = doc?.data.conceptos ?? [];
+---
+
+<h2 id="cuestionario">Cuestionario</h2>
+<Quiz client:visible tema={tema} preguntas={quiz.data.preguntas} conceptos={conceptos} />
