@@ -75,6 +75,8 @@ ejercicios:
       _ok = _curva(lambda: [_P(), StandardScaler()])
       _mejor = _al[int(np.argmax(_ok))]
       def _num(v):
+          if isinstance(v, (str, bytes)):
+              return None   # "10" no es un número, aunque float("10") funcione
           try:
               return float(np.ravel(v)[0]) if np.size(v) == 1 else None
           except (TypeError, ValueError):
@@ -107,8 +109,11 @@ ejercicios:
           _i = int(np.argmax(np.abs(_v - _ok)))
           assert False, f"Con α = {_al[_i]}, tu R² en test es {_v[_i]:.4f} y debería ser {_ok[_i]:.4f}. Revisa el pipeline (`PolynomialFeatures(degree=2, include_bias=False)`, `StandardScaler()`, `Ridge(alpha=alpha)`), que entrenas con `X_train, y_train` y que evalúas con `X_test, y_test`."
       assert mejor_alpha is not ..., "Los R² están bien. Ahora guarda en `mejor_alpha` el α con mayor R² en test: `max(r2_test, key=r2_test.get)`."
+      assert not isinstance(mejor_alpha, str), f"`mejor_alpha` es un texto, {mejor_alpha!r}, no un número: quita las comillas o usa directamente `max(r2_test, key=r2_test.get)`."
       _m = _num(mejor_alpha)
       assert _m is not None, f"`mejor_alpha` tiene que ser un número (uno de los α), y es `{mejor_alpha!r}`."
+      _tr = _curva(lambda: [_P(), StandardScaler()], en_train=True)
+      assert not (np.isclose(_m, _al[int(np.argmax(_tr))]) and not np.isclose(_m, _mejor)), f"α = {_m:g} es el que tiene el mayor R² de **entrenamiento**. Con el entrenamiento siempre gana el α más pequeño, porque penalizar nunca ayuda a ajustarse a esos mismos datos. Elige con `r2_test`: `max(r2_test, key=r2_test.get)`."
       assert not (np.isclose(_m, _ok.max()) and not np.isclose(_m, _mejor)), "`mejor_alpha` es el **R²** más alto, no el α que lo consigue. `max(r2_test, key=r2_test.get)` devuelve la clave (el α)."
       assert not (_m == int(np.argmax(_ok)) and _m != _mejor), f"`mejor_alpha` vale {_m:g}, que es la **posición** del mejor α en la lista, no su valor. Usa `max(r2_test, key=r2_test.get)` o `alphas[np.argmax(...)]`."
       assert not (np.isclose(_m, _al[int(np.argmin(_ok))]) and not np.isclose(_m, _mejor)), f"α = {_m:g} es el que tiene el R² en test más **bajo**. Busca el más alto: `max(r2_test, key=r2_test.get)`."
@@ -162,16 +167,33 @@ ejercicios:
       from sklearn.pipeline import Pipeline, make_pipeline
       from sklearn.preprocessing import StandardScaler, MinMaxScaler, RobustScaler
       from sklearn.svm import SVC, LinearSVC, NuSVC
-      _bruto = SVC().fit(X_train, y_train)
-      _raw, _raw_tr = _bruto.score(X_test, y_test), _bruto.score(X_train, y_train)
-      _ref = make_pipeline(StandardScaler(), SVC()).fit(X_train, y_train).score(X_test, y_test)
+      from sklearn.datasets import load_breast_cancer
+      from sklearn.model_selection import train_test_split
+      # Referencias con la división original, aunque el alumno haya sobrescrito X_train o X_test
+      _X, _y = load_breast_cancer(return_X_y=True)
+      _Xtr, _Xte, _ytr, _yte = train_test_split(_X, _y, test_size=0.25, random_state=0)
+      _bruto = SVC().fit(_Xtr, _ytr)
+      _raw, _raw_tr = _bruto.score(_Xte, _yte), _bruto.score(_Xtr, _ytr)
+      _ref = make_pipeline(StandardScaler(), SVC()).fit(_Xtr, _ytr).score(_Xte, _yte)
       _umbral = (_raw + _ref) / 2
+      def _igual(a, b):
+          a = np.asarray(a)
+          return a.shape == b.shape and np.allclose(a, b)
+      if not (_igual(X_train, _Xtr) and _igual(X_test, _Xte)):
+          _Xa = np.asarray(X_train, dtype=float)
+          _est = _Xa.ndim == 2 and _Xa.shape == _Xtr.shape and np.allclose(_Xa.mean(axis=0), 0, atol=1e-6)
+          assert not _est, "Has sobrescrito `X_train` (y seguramente `X_test`) con los datos ya estandarizados. No hace falta: el `StandardScaler` va **dentro** del pipeline y escala él solo. Deja `X_train` y `X_test` como salen de `train_test_split` y entrena el pipeline con ellos; así el modelo acepta un tumor nuevo con sus medidas tal cual."
+          assert False, "`X_train` o `X_test` ya no son los de `train_test_split(X, y, test_size=0.25, random_state=0)`. No los cambies: el pipeline se encarga de escalar."
+
       def _num(v):
+          if isinstance(v, (str, bytes)):
+              return None   # "10" no es un número, aunque float("10") funcione
           try:
               return float(np.ravel(v)[0]) if np.size(v) == 1 else None
           except (TypeError, ValueError):
               return None
       assert sin_escalar is not ..., "Rellena `sin_escalar`: `SVC().fit(X_train, y_train).score(X_test, y_test)`."
+      assert not isinstance(sin_escalar, str), f"`sin_escalar` es un texto, {sin_escalar!r}, no un número: guarda directamente lo que devuelve `.score(X_test, y_test)`."
       _s = _num(sin_escalar)
       assert _s is not None, f"`sin_escalar` tiene que ser un número (una exactitud entre 0 y 1), y es `{sin_escalar!r}`."
       if not np.isclose(_s, _raw):
@@ -193,6 +215,7 @@ ejercicios:
       assert _svc.kernel == "rbf", f"Tu SVM usa `kernel='{_svc.kernel}'`. Se pide la de por defecto, con kernel RBF: `SVC()`."
       assert _svc.shape_fit_[0] == len(X_train), f"`modelo` se ha entrenado con {_svc.shape_fit_[0]} filas, y el entrenamiento tiene {len(X_train)}. Entrénalo solo con `X_train, y_train`: si usas también el test, la nota que le pongas después ya no vale."
       assert exactitud is not ..., "Falta `exactitud`: `modelo.score(X_test, y_test)`."
+      assert not isinstance(exactitud, str), f"`exactitud` es un texto, {exactitud!r}, no un número: guarda directamente lo que devuelve `.score(X_test, y_test)`."
       _e = _num(exactitud)
       assert _e is not None, f"`exactitud` tiene que ser un número entre 0 y 1, y es `{exactitud!r}`."
       _acc = modelo.score(X_test, y_test)
@@ -206,7 +229,8 @@ ejercicios:
     concepto: k-vecinos-más-cercanos
     titulo: Elige k con validación cruzada
     enunciado: |
-      Con los tumores de mama, elige el número de vecinos de KNN **sin tocar el test**:
+      Con los tumores de mama, pero con otra división en entrenamiento y test que la de la celda de arriba, elige el
+      número de vecinos de KNN **sin tocar el test**:
 
       1. Para cada k impar de 1 a 31, crea `make_pipeline(StandardScaler(), KNeighborsClassifier(n_neighbors=k))`.
       2. Calcula su exactitud media con `cross_val_score(..., X_train, y_train, cv=5)` (solo con el **entrenamiento**)
@@ -214,6 +238,7 @@ ejercicios:
       3. Guarda en `mejor_k` el k con la media más alta.
 
       El test queda reservado para el final: con el k elegido podrías entrenar con todo `X_train` y medir una sola vez.
+      ¿Sale el mismo k que en la celda? Si no, piensa por qué: con otros datos de entrenamiento, la curva cambia.
     inicial: |
       import numpy as np
       from sklearn.datasets import load_breast_cancer
@@ -223,7 +248,7 @@ ejercicios:
       from sklearn.neighbors import KNeighborsClassifier
 
       X, y = load_breast_cancer(return_X_y=True)
-      X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.25, random_state=0)
+      X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.25, random_state=6)
 
       medias = {}
       for k in range(1, 32, 2):   # 1, 3, 5, …, 31
@@ -239,7 +264,7 @@ ejercicios:
       from sklearn.neighbors import KNeighborsClassifier
 
       X, y = load_breast_cancer(return_X_y=True)
-      X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.25, random_state=0)
+      X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.25, random_state=6)
 
       medias = {}
       for k in range(1, 32, 2):   # 1, 3, 5, …, 31
@@ -255,11 +280,19 @@ ejercicios:
       from sklearn.preprocessing import StandardScaler
       from sklearn.pipeline import make_pipeline
       from sklearn.neighbors import KNeighborsClassifier
+      from sklearn.datasets import load_breast_cancer as _lbc
+      from sklearn.model_selection import train_test_split as _tts
+      _Xo, _yo = _lbc(return_X_y=True)
+      _Xtr0, _Xte0, _ytr0, _yte0 = _tts(_Xo, _yo, test_size=0.25, random_state=6)
+      _mismo = lambda a, b: np.asarray(a).shape == b.shape and np.allclose(np.asarray(a, dtype=float), b)
+      assert _mismo(X_train, _Xtr0) and _mismo(X_test, _Xte0) and _mismo(y_train, _ytr0), "`X_train`, `X_test` o `y_train` ya no son los del enunciado. No cambies la división (`test_size=0.25, random_state=6`) ni escales los datos fuera del pipeline: el `StandardScaler` va dentro."
       _ks = list(range(1, 32, 2))
       _pipe = lambda k: make_pipeline(StandardScaler(), KNeighborsClassifier(n_neighbors=k))
       _ok = np.array([cross_val_score(_pipe(k), X_train, y_train, cv=5).mean() for k in _ks])
       _mejor = _ks[int(np.argmax(_ok))]
       def _num(v):
+          if isinstance(v, (str, bytes)):
+              return None   # "10" no es un número, aunque float("10") funcione
           try:
               return float(np.ravel(v)[0]) if np.size(v) == 1 else None
           except (TypeError, ValueError):
@@ -297,9 +330,14 @@ ejercicios:
           assert not np.allclose(_v, _cv10, atol=1e-6), "Has usado 10 particiones. Se piden 5: `cv=5`."
           _kf = np.array([cross_val_score(_pipe(k), X_train, y_train, cv=KFold(5)).mean() for k in _ks])
           assert not np.allclose(_v, _kf, atol=1e-6), "Has repartido con `KFold`, que no mantiene la proporción de cada clase en cada trozo. Pasa simplemente `cv=5`: con un clasificador, `cross_val_score` usa `StratifiedKFold`."
+          from sklearn.preprocessing import MinMaxScaler, RobustScaler
+          for _Esc in (MinMaxScaler, RobustScaler):
+              _otro = np.array([cross_val_score(make_pipeline(_Esc(), KNeighborsClassifier(n_neighbors=k)), X_train, y_train, cv=5).mean() for k in _ks])
+              assert not np.allclose(_v, _otro, atol=1e-6), f"Has escalado con `{_Esc.__name__}`. Escalar así también ayuda a KNN, pero cambia las distancias y por tanto las medias: aquí se pide `StandardScaler()`."
           _i = int(np.argmax(np.abs(_v - _ok)))
           assert False, f"Con k = {_ks[_i]}, tu media es {_v[_i]:.4f} y debería ser {_ok[_i]:.4f}. Revisa: pipeline `StandardScaler()` + `KNeighborsClassifier(n_neighbors=k)` y `cross_val_score(modelo, X_train, y_train, cv=5).mean()`."
       assert mejor_k is not ..., "Las medias están bien. Ahora guarda en `mejor_k` el k con la media más alta: `max(medias, key=medias.get)`."
+      assert not isinstance(mejor_k, str), f"`mejor_k` es un texto, {mejor_k!r}, no un número: quita las comillas o usa directamente `max(medias, key=medias.get)`."
       _m = _num(mejor_k)
       assert _m is not None, f"`mejor_k` tiene que ser un número entero (uno de los k), y es `{mejor_k!r}`."
       assert not (np.isclose(_m, _ok.max()) and _m != _mejor), "`mejor_k` es la **exactitud** más alta, no el k que la consigue. `max(medias, key=medias.get)` devuelve la clave (el k)."
@@ -318,6 +356,9 @@ ejercicios:
          y entrénalo con los datos de entrenamiento. Elige la profundidad para que su exactitud en test sea **igual o
          mayor** que la del árbol libre: prueba varias (un bucle de 1 a 5 ayuda), porque no todas lo consiguen.
       3. Guarda en `exactitud` la exactitud en test de `arbol`.
+
+      Aquí eliges la profundidad mirando el test solo para ver el efecto de recortar el árbol. En un trabajo real la
+      elegirías con validación cruzada, como en la curva de validación de arriba, y mirarías el test una sola vez.
     inicial: |
       from sklearn.datasets import load_breast_cancer
       from sklearn.model_selection import train_test_split
@@ -356,14 +397,23 @@ ejercicios:
       from sklearn.pipeline import Pipeline
       from sklearn.tree import DecisionTreeClassifier
       from sklearn.ensemble import RandomForestClassifier
+      from sklearn.datasets import load_breast_cancer as _lbc
+      from sklearn.model_selection import train_test_split as _tts
+      _Xo, _yo = _lbc(return_X_y=True)
+      _Xtr0, _Xte0, _ytr0, _yte0 = _tts(_Xo, _yo, test_size=0.25, random_state=6)
+      _mismo = lambda a, b: np.asarray(a).shape == b.shape and np.allclose(np.asarray(a, dtype=float), b)
+      assert _mismo(X_train, _Xtr0) and _mismo(X_test, _Xte0) and _mismo(y_train, _ytr0), "`X_train`, `X_test` o `y_train` ya no son los del enunciado. No cambies la división (`test_size=0.25, random_state=6`): con otra división, el árbol libre y su exactitud cambian."
       _lib = DecisionTreeClassifier(random_state=0).fit(X_train, y_train)
       _al, _al_tr = _lib.score(X_test, y_test), _lib.score(X_train, y_train)
       def _num(v):
+          if isinstance(v, (str, bytes)):
+              return None   # "10" no es un número, aunque float("10") funcione
           try:
               return float(np.ravel(v)[0]) if np.size(v) == 1 else None
           except (TypeError, ValueError):
               return None
       assert exactitud_libre is not ..., "Rellena `exactitud_libre`: `arbol_libre.score(X_test, y_test)`."
+      assert not isinstance(exactitud_libre, str), f"`exactitud_libre` es un texto, {exactitud_libre!r}, no un número: guarda directamente lo que devuelve `arbol_libre.score(X_test, y_test)`."
       _el = _num(exactitud_libre)
       assert _el is not None, f"`exactitud_libre` tiene que ser un número entre 0 y 1, y es `{exactitud_libre!r}`."
       if not np.isclose(_el, _al):
@@ -384,6 +434,7 @@ ejercicios:
       _n = int(_t.tree_.n_node_samples[0])
       assert _n == len(X_train), f"`arbol` se ha entrenado con {_n} filas, y el entrenamiento tiene {len(X_train)}. Entrénalo solo con `X_train, y_train`: si usas también el test, su nota en test ya no vale."
       assert exactitud is not ..., "Falta `exactitud`: `arbol.score(X_test, y_test)`."
+      assert not isinstance(exactitud, str), f"`exactitud` es un texto, {exactitud!r}, no un número: guarda directamente lo que devuelve `.score(X_test, y_test)`."
       _e = _num(exactitud)
       assert _e is not None, f"`exactitud` tiene que ser un número entre 0 y 1, y es `{exactitud!r}`."
       _acc = arbol.score(X_test, y_test)

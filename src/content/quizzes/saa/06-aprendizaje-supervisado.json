@@ -70,9 +70,9 @@
       "id": "ruido-irreducible",
       "concepto": "sesgo-y-varianza",
       "tipo": "vf",
-      "enunciado": "Con el modelo adecuado y suficientes datos, se puede conseguir que el error esperado en datos nuevos sea exactamente 0.",
+      "enunciado": "Con datos reales, que siempre tienen algo de ruido, el modelo adecuado y suficientes datos pueden conseguir que el error esperado en datos nuevos sea exactamente 0.",
       "correcta": false,
-      "explicacion": "El error esperado es **sesgo² + varianza + ruido**, y el ruido $\\sigma^2$ es irreducible: es la parte de $y$ que no depende de las variables (azar, factores que no se han medido). Ningún modelo la puede predecir. Es el suelo del error."
+      "explicacion": "El error esperado es **sesgo² + varianza + ruido**, y el ruido $\\sigma^2$ es irreducible: es la parte de $y$ que no depende de las variables (azar, factores que no se han medido). Ningún modelo la puede predecir. Es el suelo del error: solo sería 0 con datos sin nada de ruido ($\\sigma^2 = 0$), que en la práctica no existen."
     },
     {
       "id": "lasso-ceros",
@@ -125,7 +125,7 @@
       "tipo": "multiple",
       "enunciado": "¿Qué afirmaciones sobre `SVC` de scikit-learn son ciertas?",
       "opciones": [
-        "Solo los vectores soporte determinan la frontera: mover otro punto sin cruzar la calle no la cambia",
+        "Solo los vectores soporte determinan la frontera: mover otro punto sin que entre en la calle no la cambia",
         "Con kernel RBF, un `gamma` muy grande da fronteras que rodean a cada punto de entrenamiento",
         "`predict_proba` está disponible con los parámetros por defecto",
         "Como solo mira los vectores soporte, no hace falta escalar los datos"

@@ -61,7 +61,7 @@ Prueba esto:
 ### Cómo se detecta
 
 - **Comparando el error de entrenamiento con el de datos no vistos.** Una diferencia pequeña es normal. Una diferencia grande es sobreajuste. Si los dos son altos, es subajuste.
-- **Con una curva de validación:** el error de entrenamiento y el de validación frente a la complejidad del modelo (el grado, la profundidad de un árbol…), como la gráfica de la derecha del visualizador (allí, con el test). El de entrenamiento baja siempre; el de validación baja, toca fondo y vuelve a subir. El buen modelo está en el fondo de la segunda curva.
+- **Con una curva de validación:** el error de entrenamiento y el de validación frente a la complejidad del modelo (el grado, la profundidad de un árbol…), como la gráfica de la derecha del visualizador (allí, con el test). Cuando cada modelo más complejo puede hacer todo lo que hacían los más simples (un polinomio de más grado, un árbol más profundo), el de entrenamiento no deja de bajar; el de validación baja, toca fondo y vuelve a subir. El buen modelo está en el fondo de la segunda curva. Con otros hiperparámetros la curva de entrenamiento no es tan limpia: en el visualizador de KNN, más abajo, sube y baja al cambiar k.
 
 ### Cómo se combate
 
@@ -141,7 +141,7 @@ El $R^2$ de entrenamiento sube siempre, de 0,532 con grado 1 a 0,938 con grado 1
 
 ### Errores típicos
 
-- **Mirar solo el error de entrenamiento.** No dice nada de cómo generaliza el modelo: con suficiente complejidad, siempre se puede bajar a 0.
+- **Mirar solo el error de entrenamiento.** No dice nada de cómo generaliza el modelo: con suficiente complejidad, casi siempre se puede bajar a 0 (salvo que haya filas idénticas con respuestas distintas).
 - **Elegir los hiperparámetros con el test** y después presentar ese test como la nota del modelo. Saldrá optimista.
 - **Ajustar el escalador con todos los datos antes de la validación cruzada.** Mete información de los trozos de validación en el entrenamiento. Pon el escalador dentro de un *pipeline*.
 - **Creer que más datos arreglan el subajuste.** Solo ayudan contra el sobreajuste.
@@ -363,7 +363,7 @@ Ahora tú. Con otra división de los mismos datos, busca el mejor $\alpha$ de un
 Tienes dos clases que se pueden separar con una recta. En realidad hay infinitas rectas que las separan. ¿Cuál es la mejor? La idea de las **máquinas de vectores soporte** (*support vector machines*, SVM) es elegir la que deja **la calle más ancha** entre las dos clases: la que queda lo más lejos posible de los puntos más cercanos de cada lado. Una frontera pegada a los puntos de una clase fallaría con el primer punto nuevo que cayera un poco más allá. Una con mucho margen es más robusta.
 
 - El **margen** es la anchura de esa calle.
-- Los **vectores soporte** son los puntos que quedan en el borde de la calle (o, como verás enseguida, dentro de ella o al otro lado). **Solo ellos deciden la frontera**: si mueves cualquier otro punto sin cruzar la calle, la frontera no cambia.
+- Los **vectores soporte** son los puntos que quedan en el borde de la calle (o, como verás enseguida, dentro de ella o al otro lado). **Solo ellos deciden la frontera**: si mueves cualquier otro punto sin que llegue a entrar en la calle, la frontera no cambia.
 
 Con dos variables la frontera es una recta; con tres, un plano; con más, un **hiperplano**: $\mathbf{w} \cdot \mathbf{x} + b = 0$. La clase se decide por el signo de $\mathbf{w} \cdot \mathbf{x} + b$, y la anchura de la calle resulta ser $2 / \lVert \mathbf{w} \rVert$. Maximizar el margen equivale a minimizar $\lVert \mathbf{w} \rVert$.
 
@@ -453,7 +453,7 @@ malla = np.c_[xx.ravel(), yy.ravel()]
 
 fig, ejes = plt.subplots(2, 3, figsize=(12, 7))
 for fila, C in zip(ejes, [1, 1000]):
-    for eje, gamma in zip(fila, [0.1, 1, 50]):
+    for eje, gamma in zip(fila, [0.1, 1, 100]):
         modelo = make_pipeline(StandardScaler(), SVC(C=C, gamma=gamma)).fit(X_train, y_train)
         eje.contourf(xx, yy, modelo.predict(malla).reshape(xx.shape), alpha=0.25, cmap="coolwarm")
         eje.scatter(X_train[:, 0], X_train[:, 1], c=y_train, cmap="coolwarm", s=12)
@@ -463,7 +463,7 @@ for fila, C in zip(ejes, [1, 1000]):
         print(f"C={C:5d} gamma={gamma:5}:  train = {acc_tr:.3f}   test = {acc_te:.3f}")
 plt.show()`} />
 
-Con `gamma=0.1` y `C=1` la frontera es casi recta (83,6 % en entrenamiento, 85 % en test): subajuste. Con `gamma=50` la frontera hace islas alrededor de los puntos: 99,3 % en entrenamiento y 93,3 % en test con `C=1`, y con `C=1000`, 100 % y 91,7 %. Los dos parámetros se refuerzan: por eso se buscan juntos, con `GridSearchCV` y valores en escala logarítmica (0,1, 1, 10, 100…).
+Con `gamma=0.1` y `C=1` la frontera es casi recta (83,6 % en entrenamiento, 85 % en test): subajuste. Con `gamma=1` sigue la forma de las lunas y llega al 96,7 % en test con los dos valores de `C`. Con `gamma=100` cada punto solo influye en su entorno inmediato y la frontera hace islas a su alrededor: 100 % en entrenamiento, pero el test cae al 76,7 % con `C=1` y al 78,3 % con `C=1000`. Eso es sobreajuste. Los dos parámetros se influyen: con `gamma=0.1`, subir `C` a 1000 lleva el test del 85 % al 96,7 %, porque castigar más los errores compensa una frontera demasiado suave. Por eso se buscan juntos, con `GridSearchCV` y valores en escala logarítmica (0,1, 1, 10, 100…).
 
 ### Hay que escalar
 
@@ -478,6 +478,7 @@ La SVM trabaja con distancias y productos escalares, así que una columna con n�
 | `SVC` | Clasificación con cualquier kernel. Con más de dos clases, entrena internamente un clasificador por cada pareja de clases (*uno contra uno*) |
 | `LinearSVC` | Solo kernel lineal, pero mucho más rápido con muchos datos |
 | `NuSVC` | Como `SVC`, con `nu` en lugar de `C` |
+| `OneClassSVM` | **Detección de anomalías**: se entrena solo con datos «normales», sin etiquetas, y marca como raro lo que queda fuera de la región que los encierra |
 | `SVR` | **Regresión**: busca una función con un tubo de anchura `epsilon` (0,1 por defecto) a su alrededor. Los errores dentro del tubo no cuentan; los puntos fuera de él o en su borde son los vectores soporte |
 
 Dos cosas prácticas de `SVC`:
