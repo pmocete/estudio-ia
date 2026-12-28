@@ -1,2 +1,29 @@
 tema: saa/05-clustering
-ejercicios: []
+ejercicios:
+  - id: kmeans-blobs
+    concepto: k-means
+    titulo: Tu primer K-means
+    enunciado: |
+      Agrupa los puntos de `X` en **3 clusters** con `KMeans` y guarda las etiquetas en `etiquetas`.
+    inicial: |
+      from sklearn.datasets import make_blobs
+      from sklearn.cluster import KMeans
+
+      X, _ = make_blobs(n_samples=300, centers=3, random_state=0)
+
+      modelo = ...  # crea el KMeans
+      etiquetas = ...
+    solucion: |
+      from sklearn.datasets import make_blobs
+      from sklearn.cluster import KMeans
+
+      X, _ = make_blobs(n_samples=300, centers=3, random_state=0)
+
+      modelo = KMeans(n_clusters=3, n_init=10, random_state=0)
+      etiquetas = modelo.fit_predict(X)
+    comprobaciones: |
+      import numpy as np
+      assert not isinstance(modelo, type(...)), "Todavía no has creado el modelo: sustituye los `...`."
+      assert isinstance(modelo, KMeans), "`modelo` debería ser un KMeans."
+      assert modelo.n_clusters == 3, "Pide 3 clusters con n_clusters=3."
+      assert len(np.unique(etiquetas)) == 3, "Deberías obtener 3 etiquetas distintas."

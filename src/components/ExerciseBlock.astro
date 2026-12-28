@@ -1,0 +1,31 @@
+---
+import { getEntry, getCollection } from 'astro:content';
+import { marked } from 'marked';
+import Exercise from './Exercise';
+
+interface Props { tema: string; id: string }
+const { tema, id } = Astro.props;
+const entrada = await getEntry('exercises', tema);
+const lista = entrada?.data.ejercicios ?? [];
+const indice = lista.findIndex((e) => e.id === id);
+if (indice < 0) throw new Error(`No existe el ejercicio "${id}" en src/content/exercises/${tema}.yaml`);
+const e = lista[indice];
+const [doc] = await getCollection('docs', (d) => d.data.tema === tema);
+const conceptoNombre = doc?.data.conceptos?.find((c) => c.id === e.concepto)?.nombre ?? e.concepto;
+const enunciadoHtml = await marked.parse(e.enunciado);
+---
+<Exercise
+  client:visible
+  tema={tema}
+  id={e.id}
+  numero={indice + 1}
+  concepto={e.concepto}
+  conceptoNombre={conceptoNombre}
+  titulo={e.titulo}
+  enunciadoHtml={enunciadoHtml}
+  inicial={e.inicial}
+  solucion={e.solucion}
+  comprobaciones={e.comprobaciones}
+  paquetes={e.paquetes}
+  datasets={e.datasets}
+/>

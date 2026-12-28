@@ -9,18 +9,26 @@
     "preview": "astro preview",
     "test": "vitest run tests/unit tests/content",
     "test:python": "vitest run tests/python",
-    "test:e2e": "playwright test"
+    "test:e2e": "PUBLIC_PRUEBAS=1 astro build && playwright test"
   },
   "dependencies": {
     "@astrojs/markdown-remark": "^7.4.0",
     "@astrojs/preact": "^6.1.7",
     "@astrojs/starlight": "^0.43.4",
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/lang-python": "^6.2.1",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.5",
     "@fontsource-variable/fraunces": "^6.0.2",
     "@fontsource-variable/inter": "^6.0.1",
     "@fontsource-variable/jetbrains-mono": "^6.0.1",
+    "@lezer/highlight": "^1.2.5",
     "astro": "^7.5.3",
+    "codemirror": "^6.0.2",
     "github-slugger": "^2.0.0",
     "katex": "^0.19.4",
+    "marked": "^18.4.4",
     "preact": "^11.3.0",
     "rehype-katex": "^7.0.1",
     "remark-math": "^6.0.0"

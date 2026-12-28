@@ -24,3 +24,10 @@ Borrador.
 import QuizBlock from '../../../components/QuizBlock.astro';
 
 <QuizBlock tema="saa/05-clustering" />
+
+import PythonCell from '../../../components/PythonCell';
+import ExerciseBlock from '../../../components/ExerciseBlock.astro';
+
+<PythonCell client:visible codigo={`print("hola")`} />
+
+<ExerciseBlock tema="saa/05-clustering" id="kmeans-blobs" />

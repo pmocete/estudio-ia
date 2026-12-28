@@ -1,0 +1,14 @@
+---
+// Páginas solo para tests e2e: se generan únicamente con PUBLIC_PRUEBAS=1.
+import PythonCell from '../../components/PythonCell';
+
+export function getStaticPaths() {
+  return import.meta.env.PUBLIC_PRUEBAS ? [{ params: { pagina: 'python' } }] : [];
+}
+---
+<html lang="es">
+  <head><meta charset="utf-8" /><meta name="robots" content="noindex" /><title>Pruebas</title></head>
+  <body>
+    <PythonCell client:load codigo={'import pandas as pd\nprint(pd.read_csv("mini.csv").shape)'} datasets={['test/mini.csv']} />
+  </body>
+</html>
