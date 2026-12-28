@@ -369,7 +369,7 @@ print("   coeficientes:", np.array2string(sin_escalar.coef_, precision=2))
 escalado = make_pipeline(StandardScaler(), SGDRegressor(random_state=0)).fit(X, y)
 print(f"StandardScaler + SGD:       R² = {escalado.score(X, y):.4f}")`} />
 
-Sin escalar, los coeficientes acaban valiendo miles de millones y el R² (que veremos en la sección siguiente) es un número negativo absurdo. **No sale ningún aviso**: simplemente el modelo no sirve. Con `StandardScaler` delante, en un *pipeline* (una cadena de pasos que se entrena y se aplica de una vez), alcanza prácticamente el mismo R² que la solución exacta. Cómo funciona `StandardScaler` por dentro lo verás en el tema 3, *Preparación de datos*.
+Sin escalar, los coeficientes acaban valiendo miles de millones y el R² (que veremos en la sección siguiente) es un número negativo absurdo. **No sale ningún aviso**: simplemente el modelo no sirve. Con `StandardScaler` delante, en un *pipeline* (una cadena de pasos que se entrena y se aplica de una vez), alcanza prácticamente el mismo R² que la solución exacta. Cómo funciona `StandardScaler` por dentro lo verás en el [tema 3, *Preparación de datos*](/estudio-ia/saa/03-preparacion-de-datos/#estandarizar-y-normalizar).
 
 <Aside type="note" title="partial_fit y los minilotes">
 Los apuntes entrenan «por minilotes» llamando a `partial_fit` con 10 filas al azar cada vez. `partial_fit` hace **una época de descenso estocástico** sobre las filas que recibe: las recorre **de una en una** y da un paso por fila. Así que, en sentido estricto, eso es descenso estocástico sobre trozos de los datos, no minilotes (que darían un solo paso por lote con el gradiente medio). `partial_fit` es útil de verdad cuando los datos no caben en memoria y hay que ir pasándoselos por partes.
@@ -594,8 +594,8 @@ Que escalar no cambie nada es una propiedad de `LinearRegression` (solución exa
 - **Ordenar las variables por importancia con coeficientes sin escalar.** Un coeficiente grande puede deberse solo a que la variable se mide en unidades pequeñas.
 - **Leer los coeficientes como causas.** «Si bajo el IMC de un paciente, su progresión bajará 6,2 por punto» no se deduce del modelo: solo describe la asociación en estos datos.
 - **Evaluar en entrenamiento.** El $R^2$ de entrenamiento es optimista. El que importa es el de test.
-- **Ajustar el escalador con todos los datos.** El `StandardScaler` debe aprender medias y desviaciones solo del entrenamiento y aplicarlas después al test. Si lo ajustas con todo, la información del test se cuela en el entrenamiento. El *pipeline* lo hace bien por ti; lo verás con calma en el tema 3.
-- **Meter categorías codificadas como números.** Si el barrio se codifica 1, 2, 3…, el modelo creerá que el barrio 3 está «el triple» de algo que el 1. Las categorías necesitan otra codificación (tema 3).
+- **Ajustar el escalador con todos los datos.** El `StandardScaler` debe aprender medias y desviaciones solo del entrenamiento y aplicarlas después al test. Si lo ajustas con todo, la información del test se cuela en el entrenamiento. El *pipeline* lo hace bien por ti; lo verás con calma en el [tema 3](/estudio-ia/saa/03-preparacion-de-datos/#separar-entrenamiento-y-test).
+- **Meter categorías codificadas como números.** Si el barrio se codifica 1, 2, 3…, el modelo creerá que el barrio 3 está «el triple» de algo que el 1. Las categorías necesitan otra codificación ([tema 3](/estudio-ia/saa/03-preparacion-de-datos/#variables-categóricas)).
 
 ## Regresión logística
 

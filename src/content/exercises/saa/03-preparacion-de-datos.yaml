@@ -1,0 +1,257 @@
+tema: saa/03-preparacion-de-datos
+ejercicios:
+  - id: ordinal-estudios
+    concepto: variables-categóricas
+    titulo: Codifica los estudios respetando su orden
+    datasets: [saa/clientes.csv]
+    enunciado: |
+      `estudios` es una variable **ordinal**: primaria < secundaria < fp < grado < máster.
+      Crea en `df` una columna nueva, `estudios_num`, con el número de cada nivel:
+      **primaria → 0, secundaria → 1, fp → 2, grado → 3, máster → 4**.
+
+      Puedes hacerlo con un diccionario y `map`, o con `OrdinalEncoder` indicándole el orden con `categories`.
+      No modifiques la columna `estudios`.
+    inicial: |
+      import pandas as pd
+
+      df = pd.read_csv("clientes.csv")
+
+      df["estudios_num"] = ...
+    solucion: |
+      import pandas as pd
+
+      df = pd.read_csv("clientes.csv")
+
+      orden = {"primaria": 0, "secundaria": 1, "fp": 2, "grado": 3, "máster": 4}
+      df["estudios_num"] = df["estudios"].map(orden)
+      print(df[["estudios", "estudios_num"]].drop_duplicates().sort_values("estudios_num"))
+    comprobaciones: |
+      import numpy as np
+      import pandas as pd
+      _orig = pd.read_csv("clientes.csv")
+      assert isinstance(df, pd.DataFrame) and len(df) == len(_orig), "`df` tiene que seguir siendo el DataFrame de los 500 clientes: no lo sustituyas ni quites filas."
+      assert "estudios_num" in df.columns, "Falta la columna `estudios_num` en `df`: `df[\"estudios_num\"] = ...`."
+      assert "estudios" in df.columns and (df["estudios"].astype(str) == _orig["estudios"].astype(str)).all(), "Has modificado la columna `estudios`. Déjala como estaba y guarda los números en la columna nueva, `estudios_num`."
+      _v = df["estudios_num"]
+      assert not _v.map(lambda v: v is ...).any(), "Todavía no has rellenado `estudios_num`: sustituye los `...` por la codificación."
+      _faltan = sorted(set(df.loc[_v.isna(), "estudios"]))
+      assert not _faltan, f"Hay filas con `estudios_num` vacío (NaN), las de {_faltan}. `map` deja NaN cuando una categoría no está en el diccionario **escrita exactamente igual**: revisa tildes y mayúsculas (es `\"máster\"`, con tilde)."
+      try:
+          _n = pd.to_numeric(_v)
+      except (ValueError, TypeError):
+          _n = None
+      _textos = sorted({v for v in _v if isinstance(v, str)})
+      assert _n is not None, (f"En `estudios_num` quedan textos sin convertir: {_textos}. Si usas `replace`, lo que no encuentra en el diccionario lo deja como estaba: revisa que cada categoría esté escrita exactamente igual (tildes, mayúsculas)." if _textos else "`estudios_num` tiene que contener números (0 a 4).")
+      assert (df.assign(_n=_n).groupby("estudios")["_n"].nunique() == 1).all(), "Una misma categoría tiene números distintos en filas distintas. Cada nivel de estudios debe tener siempre el mismo número."
+      _cod = {k: float(v) for k, v in df.assign(_n=_n).groupby("estudios")["_n"].first().items()}
+      _ok = {"primaria": 0, "secundaria": 1, "fp": 2, "grado": 3, "máster": 4}
+      _alfa = {c: i for i, c in enumerate(sorted(_ok))}
+      _txt = ", ".join(f"{k} → {_cod[k]:g}" for k in _ok)
+      assert _cod != _alfa, "Has codificado por **orden alfabético** (fp → 0, grado → 1, máster → 2, primaria → 3, secundaria → 4): así, primaria parece más que máster. Es lo que hacen `OrdinalEncoder()` sin `categories`, `LabelEncoder` y `.cat.codes`. Indica el orden: `OrdinalEncoder(categories=[[\"primaria\", \"secundaria\", \"fp\", \"grado\", \"máster\"]])`, o usa `map` con un diccionario."
+      assert _cod != {k: v + 1 for k, v in _ok.items()}, "El orden es correcto, pero empiezas en 1. Se pide primaria → 0, …, máster → 4."
+      assert _cod != {k: 4 - v for k, v in _ok.items()}, "Tienes el orden **al revés** (máster → 0, primaria → 4). Se pide de menos a más estudios: primaria → 0, …, máster → 4."
+      assert _cod == _ok, f"Tu codificación es: {_txt}. Se pide primaria → 0, secundaria → 1, fp → 2, grado → 3, máster → 4."
+
+  - id: one-hot-provincia
+    concepto: variables-categóricas
+    titulo: One-hot de la provincia
+    datasets: [saa/clientes.csv]
+    enunciado: |
+      `provincia` es **nominal**: ninguna provincia es «mayor» que otra. Crea un DataFrame `df_oh` que sea como `df`,
+      pero con la columna `provincia` sustituida por **cinco columnas 0/1**, una por provincia, llamadas
+      `provincia_Alicante`, `provincia_Barcelona`, `provincia_Castellón`, `provincia_Madrid` y `provincia_Valencia`.
+
+      - Las demás columnas (`id`, `edad`, `sexo`, `estudios`…) se quedan como están.
+      - Esta vez **sin** `drop_first`: queremos las cinco columnas.
+
+      Pista: `pd.get_dummies` tiene un parámetro `columns` para decir qué columnas codificar.
+    inicial: |
+      import pandas as pd
+
+      df = pd.read_csv("clientes.csv")
+
+      df_oh = ...
+    solucion: |
+      import pandas as pd
+
+      df = pd.read_csv("clientes.csv")
+
+      df_oh = pd.get_dummies(df, columns=["provincia"], dtype=int)
+      print(df_oh.head())
+    comprobaciones: |
+      import numpy as np
+      import pandas as pd
+      _orig = pd.read_csv("clientes.csv")
+      _prov = sorted(_orig["provincia"].unique())
+      _esperadas = [f"provincia_{p}" for p in _prov]
+      assert isinstance(df_oh, pd.DataFrame), "`df_oh` tiene que ser un DataFrame. Por ejemplo, `pd.get_dummies(df, columns=[\"provincia\"])`."
+      assert len(df_oh) == len(_orig), f"`df_oh` tiene {len(df_oh)} filas y debería tener las mismas que `df` ({len(_orig)}). La codificación no quita ni añade filas. Si has unido dos tablas con `pd.concat(..., axis=1)`, seguramente sus índices no coinciden (por ejemplo, tras un `reset_index`) y Pandas ha emparejado mal las filas."
+      _otras = [c for c in df_oh.columns if str(c).startswith(("sexo_", "estudios_"))]
+      assert not _otras, f"Has codificado también otras columnas de texto ({_otras[:3]}…): `pd.get_dummies(df)` sin `columns=` convierte **todas**. Usa `columns=[\"provincia\"]` (además, `estudios` es ordinal y merece la codificación del ejercicio anterior)."
+      _faltan = [c for c in _orig.columns if c != "provincia" and c not in df_oh.columns]
+      assert not _faltan, f"A `df_oh` le faltan columnas de `df`: {_faltan}. ¿Has guardado solo las columnas nuevas (`pd.get_dummies(df[\"provincia\"])`)? Pégalas al resto con `pd.concat([...], axis=1)` o usa `pd.get_dummies(df, columns=[\"provincia\"])`."
+      if "provincia" in df_oh.columns and pd.api.types.is_numeric_dtype(df_oh["provincia"]) and not any(c in df_oh.columns for c in _esperadas):
+          assert False, "Has cambiado cada provincia por un número: eso es una codificación **ordinal**, e inventa un orden (¿Madrid > Barcelona?). One-hot crea una columna 0/1 por provincia."
+      _hay = [c for c in _esperadas if c in df_oh.columns]
+      assert len(_hay) != 4, f"Tienes 4 de las 5 columnas: falta `{[c for c in _esperadas if c not in _hay][0]}`. ¿Has usado `drop_first=True`? Quitar una columna es útil en una regresión lineal, pero aquí pedimos las cinco."
+      _nuevas = [c for c in df_oh.columns if c not in _orig.columns]
+      assert len(_hay) == 5, f"No encuentro las columnas con los nombres pedidos (`provincia_Alicante`, …, `provincia_Valencia`). Las columnas nuevas que tienes son: {_nuevas}. Con `pd.get_dummies(df, columns=[\"provincia\"])` reciben ese nombre automáticamente."
+      assert "provincia" not in df_oh.columns, "`df_oh` todavía tiene la columna `provincia` con el texto. Quítala (`.drop(columns=\"provincia\")`): el modelo no puede usar texto y la información ya está en las cinco columnas nuevas."
+      try:
+          _M = df_oh[_esperadas].astype(float).to_numpy()
+      except (ValueError, TypeError):
+          _M = None
+      assert _M is not None and not np.isnan(_M).any(), "Las columnas de provincia tienen huecos o valores que no son 0/1. Si las has creado aparte y unido con `pd.concat`, revisa que los índices de las dos tablas coincidan."
+      assert np.isin(_M, [0, 1]).all(), "Las columnas de provincia solo pueden contener 0 y 1 (o `True`/`False`)."
+      assert (_M.sum(axis=1) == 1).all(), "Cada fila debería tener **exactamente un 1** entre las cinco columnas de provincia (la de su provincia) y 0 en las demás."
+      _real = _orig["provincia"].map({p: i for i, p in enumerate(_prov)}).to_numpy()
+      assert (_M.argmax(axis=1) == _real).all(), "Cada fila tiene un 1, pero no siempre en la columna de su provincia. ¿Has cambiado el orden de las filas o el índice al unir las tablas?"
+
+  - id: imputar-mediana
+    concepto: valores-ausentes
+    titulo: Rellena los ingresos con la mediana del entrenamiento
+    datasets: [saa/clientes.csv]
+    enunciado: |
+      Los datos ya están separados en entrenamiento y test. En la columna `ingresos` hay huecos en los dos.
+
+      1. Guarda en `mediana` la mediana de `ingresos` calculada **solo con `X_train`**.
+      2. Rellena con ese valor los huecos de `ingresos` en `X_train` **y** en `X_test`. Solo los de `ingresos`:
+         las demás columnas se quedan como están.
+
+      Recuerda que en Pandas 3 hay que asignar el resultado: `X_train["ingresos"] = X_train["ingresos"].fillna(...)`.
+      Si lo prefieres, puedes usar un `SimpleImputer(strategy="median")` ajustado con el entrenamiento.
+    inicial: |
+      import pandas as pd
+      from sklearn.model_selection import train_test_split
+
+      df = pd.read_csv("clientes.csv")
+      X = df.drop(columns=["id", "compra"])
+      y = df["compra"]
+      X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.25, random_state=0)
+
+      mediana = ...   # 1. mediana de los ingresos del entrenamiento
+
+      # 2. rellena los huecos de ingresos en X_train y en X_test
+    solucion: |
+      import pandas as pd
+      from sklearn.model_selection import train_test_split
+
+      df = pd.read_csv("clientes.csv")
+      X = df.drop(columns=["id", "compra"])
+      y = df["compra"]
+      X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.25, random_state=0)
+
+      mediana = X_train["ingresos"].median()
+      X_train["ingresos"] = X_train["ingresos"].fillna(mediana)
+      X_test["ingresos"] = X_test["ingresos"].fillna(mediana)
+      print(f"Mediana del entrenamiento: {mediana:.0f} €")
+      print("Huecos que quedan en ingresos:", X_train["ingresos"].isna().sum(), X_test["ingresos"].isna().sum())
+    comprobaciones: |
+      import numpy as np
+      import pandas as pd
+      from sklearn.model_selection import train_test_split
+      _df = pd.read_csv("clientes.csv")
+      _X = _df.drop(columns=["id", "compra"])
+      _Xtr, _Xte = train_test_split(_X, _df["compra"], test_size=0.25, random_state=0)[:2]
+      _m_tr, _m_te, _m_todo = _Xtr["ingresos"].median(), _Xte["ingresos"].median(), _X["ingresos"].median()
+      _media_tr, _media_todo = _Xtr["ingresos"].mean(), _X["ingresos"].mean()
+      assert isinstance(X_train, pd.DataFrame) and isinstance(X_test, pd.DataFrame), "`X_train` y `X_test` tienen que seguir siendo DataFrames."
+      assert len(X_train) >= len(_Xtr) and len(X_test) >= len(_Xte), f"Has quitado filas: `X_train` tiene {len(X_train)} y debería tener {len(_Xtr)}, y `X_test` {len(X_test)} en vez de {len(_Xte)}. Aquí no se pide eliminar los huecos, sino **rellenarlos**."
+      assert list(X_train.index) == list(_Xtr.index) and list(X_test.index) == list(_Xte.index), "Has cambiado la división. Deja la línea de `train_test_split` como estaba."
+      assert mediana is not ..., "Calcula `mediana`: la mediana de la columna `ingresos` de `X_train`."
+      _m = float(np.ravel(mediana)[0])
+      _cerca = lambda a, b: abs(a - b) < 0.5
+      if not _cerca(_m, _m_tr):
+          assert not _cerca(_m, _m_todo), f"Tu `mediana` ({_m:.0f} €) es la de **todos** los datos. La del entrenamiento es otra: si usas los datos de test para calcularla, se cuela información del test en el entrenamiento. Usa `X_train[\"ingresos\"].median()`."
+          assert not _cerca(_m, _m_te), f"Tu `mediana` ({_m:.0f} €) es la del **test**. Se calcula con el entrenamiento: `X_train[\"ingresos\"].median()`."
+          assert not (_cerca(_m, _media_tr) or _cerca(_m, _media_todo)), f"Tu valor ({_m:.0f} €) es una **media**, no la mediana. Con los ingresos, que tienen algunos valores muy altos, la media se va hacia arriba; la mediana es más robusta. Usa `.median()`."
+          assert False, f"Tu `mediana` vale {_m:.0f} €, y la mediana de los ingresos de `X_train` es {_m_tr:.0f} €. Usa `X_train[\"ingresos\"].median()`."
+      _tr, _te = X_train["ingresos"], X_test["ingresos"]
+      _hueco_tr, _hueco_te = _Xtr["ingresos"].isna(), _Xte["ingresos"].isna()
+      if _tr.isna().any():
+          assert _tr.isna().sum() != _hueco_tr.sum(), "La mediana está bien, pero `X_train[\"ingresos\"]` sigue con todos sus huecos. Si has escrito `X_train[\"ingresos\"].fillna(mediana, inplace=True)`, en Pandas 3 eso no cambia `X_train`: asigna el resultado, `X_train[\"ingresos\"] = X_train[\"ingresos\"].fillna(mediana)`."
+          assert False, "`X_train[\"ingresos\"]` todavía tiene huecos."
+      assert not _te.isna().any(), "`X_train` ya está, pero `X_test[\"ingresos\"]` sigue con huecos. Rellénalos también, **con la misma mediana** (la del entrenamiento)."
+      assert not np.allclose(_tr[_hueco_tr].astype(float), 0), "Has rellenado los huecos con 0. Un ingreso de 0 € no es «no lo sé»: usa la mediana."
+      assert np.allclose(_tr[_hueco_tr].astype(float), _m_tr), "Los huecos de `X_train` no tienen la mediana del entrenamiento. Rellénalos con `mediana`."
+      assert not np.allclose(_te[_hueco_te].astype(float), _m_te), f"En `X_test` has rellenado con la mediana **del test** ({_m_te:.0f} €). Hay que usar la del entrenamiento ({_m_tr:.0f} €): cuando llegue un cliente nuevo no tendrás «su» mediana, solo lo aprendido al entrenar. Si usas `SimpleImputer`, en el test solo `transform`, nunca `fit_transform`."
+      assert np.allclose(_te[_hueco_te].astype(float), _m_tr), f"Los huecos de `X_test` tienen que valer la mediana del entrenamiento ({_m_tr:.0f} €)."
+      assert np.allclose(_tr[~_hueco_tr].astype(float), _Xtr.loc[~_hueco_tr, "ingresos"]) and np.allclose(_te[~_hueco_te].astype(float), _Xte.loc[~_hueco_te, "ingresos"]), "Has cambiado ingresos que no faltaban. Solo hay que rellenar los huecos."
+      for _nom, _a, _b in [("X_train", X_train, _Xtr), ("X_test", X_test, _Xte)]:
+          for _c in ["edad", "horas_semana"]:
+              _h = _b[_c].isna()
+              if _c in _a.columns and _h.any() and _a.loc[_h, _c].notna().any():
+                  assert not np.isclose(_a.loc[_h, _c].astype(float), _m_tr).any(), f"En `{_nom}` también has rellenado `{_c}` con la mediana de los **ingresos**. Pasa cuando se hace `fillna` sobre el DataFrame entero: aplícalo solo a la columna, `{_nom}[\"ingresos\"] = {_nom}[\"ingresos\"].fillna(mediana)`."
+
+  - id: escalar-sin-fuga
+    concepto: separar-entrenamiento-y-test
+    titulo: Estandariza sin fuga de datos
+    datasets: [saa/clientes.csv]
+    enunciado: |
+      `X_train` y `X_test` tienen tres columnas numéricas (`edad`, `ingresos`, `horas_semana`), ya sin huecos.
+
+      1. Crea un `StandardScaler`, guárdalo en `scaler` y ajústalo **solo con el entrenamiento**.
+      2. Guarda en `X_train_esc` el entrenamiento estandarizado.
+      3. Guarda en `X_test_esc` el test estandarizado **con ese mismo escalador**, sin volver a ajustarlo.
+
+      Al terminar, `scaler.mean_` tiene que ser la media de cada columna de `X_train`.
+    inicial: |
+      import pandas as pd
+      from sklearn.model_selection import train_test_split
+      from sklearn.preprocessing import StandardScaler
+
+      df = pd.read_csv("clientes.csv").dropna()
+      X = df[["edad", "ingresos", "horas_semana"]]
+      y = df["compra"]
+      X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.25, random_state=0, stratify=y)
+
+      scaler = ...
+      X_train_esc = ...
+      X_test_esc = ...
+    solucion: |
+      import pandas as pd
+      from sklearn.model_selection import train_test_split
+      from sklearn.preprocessing import StandardScaler
+
+      df = pd.read_csv("clientes.csv").dropna()
+      X = df[["edad", "ingresos", "horas_semana"]]
+      y = df["compra"]
+      X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.25, random_state=0, stratify=y)
+
+      scaler = StandardScaler()
+      X_train_esc = scaler.fit_transform(X_train)
+      X_test_esc = scaler.transform(X_test)
+      print("Medias aprendidas:", scaler.mean_.round(1))
+      print("Media del test estandarizado:", X_test_esc.mean(axis=0).round(3))
+    comprobaciones: |
+      import numpy as np
+      import pandas as pd
+      from sklearn.preprocessing import StandardScaler
+      from sklearn.model_selection import train_test_split
+      _df = pd.read_csv("clientes.csv").dropna()
+      _X = _df[["edad", "ingresos", "horas_semana"]]
+      _Xtr, _Xte = train_test_split(_X, _df["compra"], test_size=0.25, random_state=0, stratify=_df["compra"])[:2]
+      assert list(X_train.index) == list(_Xtr.index) and list(X_test.index) == list(_Xte.index), "Has cambiado la división. Deja la línea de `train_test_split` como estaba."
+      assert scaler is not ..., "Crea el escalador: `scaler = StandardScaler()`."
+      assert isinstance(scaler, StandardScaler), f"`scaler` es un `{type(scaler).__name__}`, y se pide un `StandardScaler` (el z-score: media 0 y desviación típica 1)."
+      assert hasattr(scaler, "mean_"), "`scaler` no está ajustado: le falta `fit` (o `fit_transform`) con `X_train`."
+      _mu_tr, _mu_te, _mu_todo = _Xtr.mean().to_numpy(), _Xte.mean().to_numpy(), _X.mean().to_numpy()
+      _mu = np.asarray(scaler.mean_, dtype=float)
+      _cerca = lambda a, b: np.shape(a) == np.shape(b) and np.allclose(a, b, rtol=1e-9, atol=1e-9)
+      if not _cerca(_mu, _mu_tr):
+          assert not _cerca(_mu, _mu_todo), "Has ajustado el escalador con **todos** los datos (`X`): su media incluye a los clientes de test. Eso es fuga de datos. Ajústalo solo con `X_train`."
+          assert not _cerca(_mu, _mu_te), "`scaler.mean_` es la media del **test**: lo último que has hecho es ajustarlo con `X_test` (¿`fit_transform(X_test)`?). Así olvida lo aprendido del entrenamiento. El test solo se transforma: `scaler.transform(X_test)`."
+          assert False, "`scaler.mean_` no coincide con la media de `X_train`. Ajusta el escalador con `X_train`."
+      assert X_train_esc is not ... and X_test_esc is not ..., "El escalador está bien ajustado. Ahora guarda en `X_train_esc` y `X_test_esc` los datos transformados."
+      _a, _b = np.asarray(X_train_esc, dtype=float), np.asarray(X_test_esc, dtype=float)
+      assert _a.shape == _Xtr.shape and _b.shape == _Xte.shape, f"`X_train_esc` debería tener forma {_Xtr.shape} y `X_test_esc` {_Xte.shape}, y tienen {_a.shape} y {_b.shape}."
+      _sd_tr = _Xtr.std(ddof=0).to_numpy()
+      _ok_tr = (_Xtr.to_numpy() - _mu_tr) / _sd_tr
+      _ok_te = (_Xte.to_numpy() - _mu_tr) / _sd_tr
+      assert not _cerca(_a, _Xtr.to_numpy()), "`X_train_esc` es igual a `X_train`: falta transformarlo (`scaler.transform(X_train)`, o `scaler.fit_transform(X_train)` en un solo paso)."
+      assert _cerca(_a, _ok_tr), "`X_train_esc` no es el entrenamiento estandarizado con las medias y desviaciones del entrenamiento. Usa `scaler.transform(X_train)`."
+      assert not _cerca(_b, _Xte.to_numpy()), "`X_test_esc` es igual a `X_test`: también hay que transformar el test, con `scaler.transform(X_test)`."
+      assert not _cerca(_b, StandardScaler().fit_transform(_Xte)), "`X_test_esc` está estandarizado con la media y la desviación **del propio test** (tiene media 0 exacta). El test se transforma con lo aprendido del entrenamiento: `scaler.transform(X_test)`."
+      assert not _cerca(_b, StandardScaler().fit(_X).transform(_Xte)), "`X_test_esc` se ha transformado con un escalador ajustado con **todos** los datos. Usa `scaler.transform(X_test)`, el escalador del entrenamiento."
+      assert not _cerca(_b, (_Xte.to_numpy() - _mu_tr) / _Xtr.std(ddof=1).to_numpy()), "Casi: has dividido por la desviación típica de Pandas (`.std()`, que divide entre n − 1). `StandardScaler` divide entre n. Usa `scaler.transform(X_test)`."
+      assert _cerca(_b, _ok_te), "`X_test_esc` no es el test transformado con el escalador del entrenamiento. Usa `scaler.transform(X_test)`."

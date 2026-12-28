@@ -1,0 +1,592 @@
+---
+title: 3. Preparación de datos
+description: Antes de entrenar hay que dejar los datos listos. Inspeccionar un dataset, codificar las categorías, tratar los valores ausentes, discretizar, escalar y separar entrenamiento y test sin que se cuele información.
+tema: saa/03-preparacion-de-datos
+sidebar:
+  order: 3
+conceptos:
+  - { id: inspeccionar-un-dataset, nombre: Inspeccionar un dataset }
+  - { id: variables-categóricas, nombre: Variables categóricas }
+  - { id: valores-ausentes, nombre: Valores ausentes }
+  - { id: discretizar-en-intervalos, nombre: Discretizar en intervalos }
+  - { id: estandarizar-y-normalizar, nombre: Estandarizar y normalizar }
+  - { id: separar-entrenamiento-y-test, nombre: Separar entrenamiento y test }
+fuentes:
+  - '3. Preparación de datos.ipynb'
+  - '3. Ejercicio 2.ipynb'
+---
+
+import ConceptList from '../../../components/ConceptList.astro';
+import QuizBlock from '../../../components/QuizBlock.astro';
+import ExerciseBlock from '../../../components/ExerciseBlock.astro';
+import PythonCell from '../../../components/PythonCell';
+import Fuentes from '../../../components/Fuentes.astro';
+import { Aside } from '@astrojs/starlight/components';
+
+En los temas [2](/estudio-ia/saa/02-regresion/#regresión-lineal-simple) y [5](/estudio-ia/saa/05-clustering/#qué-es-el-clustering) los datos llegaban limpios: todo números, sin huecos y en un array listo para `fit`. Los datos reales casi nunca son así. Traen textos (`"Valencia"`, `"máster"`), celdas vacías, columnas en escalas muy distintas y algún valor disparatado. Un modelo de scikit-learn no sabe qué hacer con nada de eso: o da un error, o, peor, entrena sin quejarse y aprende algo equivocado.
+
+Preparar los datos suele llevar más tiempo que entrenar el modelo, y es donde se cometen los errores más caros. En este tema seguiremos el camino completo con un mismo dataset, de la primera mirada a un *pipeline* que lo hace todo sin trampas.
+
+<ConceptList />
+
+El dataset es `clientes.csv`: 500 clientes **inventados** de una tienda (lo genera un script con una semilla fija, así que todos vemos los mismos datos). La pregunta que nos interesa al final es si un cliente **compra** o no.
+
+| Columna | Qué es |
+|---|---|
+| `id` | Número de cliente |
+| `edad` | Años |
+| `sexo` | `H` o `M` |
+| `estudios` | `primaria`, `secundaria`, `fp`, `grado` o `máster` |
+| `provincia` | Valencia, Alicante, Castellón, Madrid o Barcelona |
+| `ingresos` | Euros al año |
+| `horas_semana` | Horas de trabajo a la semana |
+| `compra` | 1 si compró, 0 si no: es la variable objetivo |
+
+## Inspeccionar un dataset
+
+Antes de cambiar nada hay que **mirar**. Igual que un médico pregunta y explora antes de recetar, tú necesitas saber qué tienes delante: cuántas filas, qué tipo tiene cada columna, dónde hay huecos y si los valores tienen sentido. Este primer análisis se llama **análisis exploratorio de datos** (EDA, *exploratory data analysis*).
+
+Las herramientas de Pandas ya las conoces del [tema 1](/estudio-ia/saa/01-introduccion/#echar-un-primer-vistazo). Lo nuevo aquí es **qué preguntas hacerles**:
+
+| Pregunta | Cómo se responde |
+|---|---|
+| ¿Cuántos datos hay? | `df.shape` |
+| ¿Cada columna tiene el tipo que esperaba? | `df.dtypes`, `df.info()` |
+| ¿Dónde hay huecos, y cuántos? | `df.isna().sum()` |
+| ¿Los números tienen sentido? ¿Hay valores extremos? | `df.describe()` (mínimo, máximo, media frente a mediana) |
+| ¿Qué categorías hay y cuántas de cada una? | `df["col"].value_counts()`, `df["col"].unique()` |
+| ¿Está equilibrada la variable objetivo? | `df["compra"].value_counts(normalize=True)` |
+
+<PythonCell client:visible datasets={["saa/clientes.csv"]} codigo={`import pandas as pd
+
+df = pd.read_csv("clientes.csv")
+print("Forma:", df.shape)
+print(df.head())
+print()
+df.info()
+print()
+print(df.describe().round(1))
+print()
+print("Huecos por columna:")
+print(df.isna().sum())
+print()
+print(df["estudios"].value_counts())
+print()
+print(df["compra"].value_counts(normalize=True))`} />
+
+Qué hay que ver en la salida:
+
+- **`edad` aparece como `float64`**, aunque las edades son números enteros. No es un error de lectura: el hueco se representa con `NaN`, que es un número decimal, y una columna de enteros de NumPy no puede guardarlo. En cuanto una columna entera tiene un hueco, Pandas la lee como decimal.
+- **Las columnas de texto aparecen como `str`.** Es lo que hace Pandas 3. En versiones anteriores salían como `object`; en apuntes y tutoriales verás las dos cosas.
+- **Hay huecos en tres columnas:** 40 en `edad` (el 8 %), 25 en `ingresos` (5 %) y 15 en `horas_semana` (3 %). `info()` lo dice a su manera: 460, 475 y 485 valores no nulos de 500.
+- **En `ingresos`, la media (31 266 €) es mayor que la mediana (29 010 €) y el máximo es de 255 140 €**, cuando el 75 % de los clientes gana menos de 33 585 €. Unos pocos ingresos muy altos tiran de la media hacia arriba. Son **valores atípicos** (*outliers*), y lo tendremos en cuenta al rellenar huecos y al escalar.
+- **`compra` está bastante equilibrada:** 55 % de unos y 45 % de ceros.
+
+### Los huecos que no son `NaN`
+
+`isna()` solo encuentra los huecos que Pandas reconoce como tales. En muchos ficheros el «no sé» viene disfrazado: un `?`, un guion, un texto vacío, `"desconocido"`, un `-1` o un `0` en una columna donde 0 no tiene sentido (una edad de 0 años en una lista de clientes). También es muy habitual que un texto lleve **espacios de más**: `" Valencia"` y `"Valencia"` son, para Pandas, dos categorías distintas.
+
+Por eso, en cada columna de texto, mira `unique()` antes de nada. Y si encuentras marcadores de hueco, conviértelos en `NaN` al leer (`pd.read_csv("datos.csv", na_values=["?", "-"])`) o después (`df["col"].replace("?", np.nan)`), y limpia los espacios con `df["col"].str.strip()`.
+
+### Informes automáticos
+
+Hay librerías que hacen todo esto de golpe y generan un informe en HTML con un histograma por columna, las correlaciones, los huecos y avisos de posibles problemas: **ydata-profiling** (antes se llamaba *pandas-profiling*) y **DataPrep** son dos de ellas. Por ejemplo:
+
+```python
+# En Colab o en tu ordenador, no en esta web
+from ydata_profiling import ProfileReport
+ProfileReport(df, title="Clientes").to_file("informe_clientes.html")
+```
+
+Ahorran tiempo, pero **no funcionan en el Python del navegador** que usa esta web, y dependen mucho de las versiones de las demás librerías (DataPrep, por ejemplo, exige versiones antiguas de Pandas). Úsalos en Colab o en tu ordenador, y no te ahorran pensar: el informe te dice que `edad` tiene 40 huecos, pero decidir qué hacer con ellos sigue siendo cosa tuya.
+
+### Errores típicos
+
+- **Ponerse a entrenar sin mirar.** Un `NaN`, un `?` o una columna de números leída como texto aparecen tarde o temprano como un error confuso o, peor, como un modelo malo sin explicación.
+- **Fiarse solo de `describe()`.** Por defecto solo resume las columnas numéricas; las de texto no aparecen (usa `describe(include="all")` o `value_counts()`).
+- **Contar huecos solo con `isna()`.** Los marcadores como `?` o los espacios de más no son `NaN` y no salen en la cuenta.
+- **Mirar solo la media.** Si la media y la mediana están lejos, hay asimetría o valores atípicos. Compáralas siempre, y mira también el mínimo y el máximo.
+
+## Variables categóricas
+
+Un modelo de scikit-learn hace cuentas: sumas, productos, distancias. Con la palabra `"Valencia"` no puede hacer ninguna. Hay que traducir cada categoría a números, y **la forma de traducir importa**, porque un número trae consigo un orden y unas distancias. Si codificas Valencia = 1, Madrid = 2 y Barcelona = 3, el modelo «entiende» que Madrid está a medio camino entre Valencia y Barcelona, y que Barcelona vale «el triple» que Valencia. Nada de eso tiene sentido: te lo has inventado al elegir los números.
+
+La primera pregunta es, entonces, si las categorías tienen un orden natural:
+
+| Tipo | Qué significa | En `clientes.csv` | Codificación |
+|---|---|---|---|
+| **Ordinal** | Las categorías tienen un orden con sentido | `estudios` (primaria < secundaria < fp < grado < máster) | Un número por categoría, **respetando el orden** |
+| **Nominal** | Son solo etiquetas, sin orden | `provincia` | **One-hot**: una columna 0/1 por categoría |
+| **Binaria** | Una nominal con solo dos valores | `sexo` | Basta con 0 y 1 |
+
+### Binarias y ordinales: un número por categoría
+
+Con dos categorías no hay orden que inventar: una vale 0 y la otra 1. Lo más directo es un diccionario con `map`:
+
+```python
+df["sexo_num"] = df["sexo"].map({"H": 0, "M": 1})
+```
+
+Ojo con un detalle de `map`: lo que no encuentra en el diccionario lo convierte en `NaN`. Si en los datos hubiera un `" M"` con un espacio, esa fila quedaría vacía sin ningún aviso. Por eso, después de codificar, comprueba siempre `isna().sum()`. (`replace` hace lo contrario: lo que no encuentra lo deja como estaba, y la columna queda mezclando números y textos.)
+
+En una variable ordinal, el número tiene que seguir el orden. Puedes escribir el diccionario a mano o usar `OrdinalEncoder` de scikit-learn **diciéndole el orden** con `categories`. Si no se lo dices, ordena las categorías **alfabéticamente**, y con `estudios` sale un disparate:
+
+<PythonCell client:visible datasets={["saa/clientes.csv"]} codigo={`import pandas as pd
+from sklearn.preprocessing import OrdinalEncoder
+
+df = pd.read_csv("clientes.csv")
+niveles = ["primaria", "secundaria", "fp", "grado", "máster"]
+muestra = pd.DataFrame({"estudios": niveles})
+
+# Sin decirle el orden: lo decide el alfabeto
+alfabetico = OrdinalEncoder().fit(df[["estudios"]])
+print("Orden que ha elegido:", list(alfabetico.categories_[0]))
+
+# Diciéndole el orden (una lista por cada columna, de ahí los dobles corchetes)
+con_orden = OrdinalEncoder(categories=[niveles]).fit(df[["estudios"]])
+
+muestra["alfabético"] = alfabetico.transform(muestra[["estudios"]])[:, 0]
+muestra["con categories"] = con_orden.transform(muestra[["estudios"]])[:, 0]
+print(muestra)
+
+# map deja NaN donde no encuentra la clave: aquí, por escribir "master" sin tilde
+mal_escrito = {"primaria": 0, "secundaria": 1, "fp": 2, "grado": 3, "master": 4}
+print("NaN tras el map mal escrito:", df["estudios"].map(mal_escrito).isna().sum())`} />
+
+Con el orden alfabético, `primaria` vale 3 y `máster` 2: para el modelo, quien tiene primaria ha estudiado *más* que quien tiene un máster. Con `categories=[niveles]` sale lo que queremos, de 0 a 4. Y el diccionario con `"master"` sin tilde deja 60 filas en `NaN`: todas las de máster.
+
+Aun con el orden bien puesto, la codificación ordinal hace una suposición: que **los saltos son iguales**. De primaria a secundaria hay un paso de 1, igual que de grado a máster. Para un árbol de decisión da igual (solo le importa el orden), pero para un modelo lineal o uno basado en distancias es una suposición más. Si no la crees razonable, puedes tratar la variable como nominal.
+
+#### ¿Y `LabelEncoder`?
+
+`LabelEncoder` también convierte categorías en 0, 1, 2…, siempre por orden alfabético. Pero está pensado **solo para la variable objetivo** `y`: trabaja con una columna (no con una tabla) y no deja elegir el orden. Para las columnas de `X` se usan `OrdinalEncoder` o `OneHotEncoder`. Además, los clasificadores de scikit-learn aceptan etiquetas de texto en `y` directamente (`"sí"`/`"no"`), así que muchas veces ni siquiera hace falta.
+
+<ExerciseBlock tema="saa/03-preparacion-de-datos" id="ordinal-estudios" />
+
+### Nominales: one-hot
+
+Para `provincia` no hay orden posible. La solución es la **codificación one-hot**: una columna por categoría, con un 1 en la de la provincia del cliente y 0 en las demás. Así ninguna provincia es «mayor» que otra ni está «entre» otras dos.
+
+| provincia | provincia_Alicante | provincia_Barcelona | provincia_Castellón | provincia_Madrid | provincia_Valencia |
+|---|---|---|---|---|---|
+| Barcelona | 0 | 1 | 0 | 0 | 0 |
+| Alicante | 1 | 0 | 0 | 0 | 0 |
+| Valencia | 0 | 0 | 0 | 0 | 1 |
+
+Hay dos formas de hacerlo:
+
+- **`pd.get_dummies(df, columns=["provincia"])`** (Pandas): sustituye la columna por las cinco nuevas. En Pandas moderno las columnas salen como `True`/`False`; con `dtype=int` salen como 0/1. Para el modelo es lo mismo.
+- **`OneHotEncoder`** (scikit-learn): hace lo mismo, pero **recuerda** las categorías que vio al ajustarse (`fit`). Eso importa con datos nuevos.
+
+<PythonCell client:visible datasets={["saa/clientes.csv"]} codigo={`import pandas as pd
+from sklearn.preprocessing import OneHotEncoder
+
+df = pd.read_csv("clientes.csv")
+print(pd.get_dummies(df["provincia"], dtype=int).head(3))
+
+# drop_first quita la primera columna (Alicante): pasa a ser la de referencia
+print("Con drop_first:", list(pd.get_dummies(df["provincia"], drop_first=True).columns))
+
+# One-hot de todas las columnas de texto: de 8 columnas pasamos a 17
+print("Columnas:", df.shape[1], "→", pd.get_dummies(df).shape[1])
+
+# get_dummies no recuerda nada: con datos nuevos sin Castellón salen otras columnas
+nuevos = pd.DataFrame({"provincia": ["Madrid", "Valencia", "Murcia"]})
+print("get_dummies con datos nuevos:", list(pd.get_dummies(nuevos["provincia"]).columns))
+
+# OneHotEncoder aprende las categorías en fit y las respeta al transformar
+ohe = OneHotEncoder(handle_unknown="ignore", sparse_output=False).fit(df[["provincia"]])
+print(ohe.get_feature_names_out())
+print(ohe.transform(nuevos))`} />
+
+Fíjate en tres cosas:
+
+- **`drop_first=True` deja cuatro columnas.** La quinta sobra: si un cliente no es de Barcelona, Castellón, Madrid ni Valencia, es de Alicante. Las cinco columnas suman siempre 1, y en una regresión lineal sin regularizar eso hace que los coeficientes no estén bien definidos (es la llamada *trampa de las variables ficticias*). Quitar una lo resuelve: la provincia quitada es la **referencia**, y el coeficiente de cada una de las otras se lee como «la diferencia con Alicante». Para la mayoría de los demás modelos se pueden dejar las cinco.
+- **Las columnas se multiplican.** Cada variable con $k$ categorías se convierte en $k$ columnas (o $k-1$). Con cinco provincias no pasa nada; con el código postal (miles de valores) tendrías miles de columnas casi vacías. En esos casos se agrupan las categorías poco frecuentes en una de «otras» (`OneHotEncoder` tiene `min_frequency` y `max_categories` para eso) o se busca otra representación.
+- **Los datos nuevos son el problema de `get_dummies`.** Con los tres clientes nuevos salen tres columnas en lugar de cinco, y una de ellas es para Murcia, que el modelo nunca vio: no encajan con las columnas con las que se entrenó. `OneHotEncoder` siempre devuelve las mismas cinco, y con `handle_unknown="ignore"` la provincia desconocida queda como una fila de ceros (sin esa opción, da un error). Por eso, en cuanto hay entrenamiento y test, se usa `OneHotEncoder`.
+
+<ExerciseBlock tema="saa/03-preparacion-de-datos" id="one-hot-provincia" />
+
+<Aside type="caution" title="Codificar como ordinal lo que no tiene orden">
+En los apuntes se aplica `OrdinalEncoder` (sin `categories`) a varias columnas a la vez, entre ellas el país de origen y el estado civil, que no tienen ningún orden. Funciona, en el sentido de que no da error y el modelo entrena. Pero cada país recibe un número según su posición en el alfabeto, y un modelo lineal o uno basado en distancias tratará ese número como una cantidad. Con árboles de decisión el daño es menor, porque solo cortan por umbrales, aunque necesitan más cortes para separar categorías que el alfabeto ha dejado lejos. La regla segura: **ordinal solo si hay orden**; si no, one-hot.
+</Aside>
+
+### Errores típicos
+
+- **Dejar el orden alfabético.** `OrdinalEncoder()` sin `categories`, `LabelEncoder` y `.astype("category").cat.codes` ordenan por el alfabeto, que casi nunca es el orden que quieres.
+- **Dar números a una variable nominal.** Provincia = 1, 2, 3… inventa un orden y unas distancias que no existen.
+- **Usar `LabelEncoder` en las columnas de `X`.** Es para la `y`.
+- **No comprobar los `NaN` después de un `map`.** Una tilde, una mayúscula o un espacio de más dejan filas vacías sin avisar.
+- **Hacer `get_dummies` por separado en entrenamiento y en test.** Si falta alguna categoría en uno de los dos, las columnas no coinciden. Usa `OneHotEncoder`, ajustado con el entrenamiento.
+
+## Valores ausentes
+
+Un `NaN` es un hueco: no sabemos cuánto gana ese cliente. La mayoría de los modelos de scikit-learn (regresión lineal y logística, KNN, SVM, K-means) **dan un error** si reciben un `NaN`: «Input X contains NaN». Algunos, como los árboles de decisión en las versiones recientes, saben repartir los huecos por su cuenta, pero son la excepción. Hay que decidir qué hacer con ellos, y cada opción tiene un precio.
+
+### Opción 1: eliminar
+
+Lo más sencillo es quitar las filas con algún hueco (`df.dropna()`) o, si una columna está casi vacía, quitar la columna entera (`df.drop(columns="col")`).
+
+El precio se paga en datos, y suele ser mayor de lo que parece. En `clientes.csv`, ninguna columna tiene más de un 8 % de huecos, pero **están en filas distintas**: `dropna()` se lleva 71 filas, el **14 %** del dataset. Con diez columnas con un 5 % de huecos cada una, repartidos al azar, perderías en torno al 40 %.
+
+Y hay un precio más sutil: si los huecos no caen al azar, eliminar filas **sesga** los datos. Si los clientes con ingresos más altos son los que menos los declaran, al quitar sus filas el dataset parecerá más pobre de lo que es.
+
+Eliminar tiene sentido cuando las filas afectadas son pocas, o cuando una columna está tan vacía que no aporta nada (con un 70 u 80 % de huecos, rellenarla sería inventarse casi toda la columna).
+
+### Opción 2: rellenar con un valor (imputar)
+
+**Imputar** es rellenar cada hueco con una estimación razonable. La más común es un único valor para toda la columna:
+
+| Estrategia | Cuándo | En `clientes.csv` |
+|---|---|---|
+| **Media** | Variables numéricas sin valores extremos | `edad`: 41,9 |
+| **Mediana** | Numéricas con atípicos o asimétricas: es mucho más **robusta** | `ingresos`: 29 010 € (la media, 31 266 €, está inflada por los atípicos) |
+| **Moda** (el valor más frecuente) | Categóricas, o numéricas con un valor dominante | `horas_semana`: 40 |
+| **Una constante** | Cuando el hueco significa algo concreto | `"desconocido"` en una categórica |
+
+En Pandas se hace con `fillna`:
+
+```python
+df["ingresos"] = df["ingresos"].fillna(df["ingresos"].median())
+```
+
+<Aside type="caution" title="fillna con inplace=True ya no funciona sobre una columna">
+En muchos apuntes verás `df["ingresos"].fillna(valor, inplace=True)`. **En Pandas 3 esa línea no modifica `df`**: `df["ingresos"]` es una copia, se rellena la copia y se tira (solo sale un aviso, `ChainedAssignmentError`). Lo mismo pasa con `df.edad.loc[...] = ...`. Escribe siempre la asignación completa: `df["col"] = df["col"].fillna(valor)`, o usa `df.loc[filas, "col"] = valores`.
+</Aside>
+
+En scikit-learn, el equivalente es **`SimpleImputer`**, con `strategy="mean"`, `"median"`, `"most_frequent"` o `"constant"`. Funciona como todos los transformadores: en `fit` **aprende** el valor de relleno de cada columna (lo guarda en `statistics_`) y en `transform` lo aplica. Eso permite aprenderlo con unos datos (el entrenamiento) y aplicarlo a otros (el test), que es justo lo que hay que hacer, como verás en la [última sección](#separar-entrenamiento-y-test).
+
+<PythonCell client:visible datasets={["saa/clientes.csv"]} codigo={`import pandas as pd
+from sklearn.impute import SimpleImputer
+
+df = pd.read_csv("clientes.csv")
+num = ["edad", "ingresos", "horas_semana"]
+
+sin_huecos = df.dropna()
+perdidas = len(df) - len(sin_huecos)
+print(f"dropna(): quedan {len(sin_huecos)} de {len(df)} filas ({perdidas / len(df):.1%} perdidas)")
+print(f"ingresos: media {df['ingresos'].mean():.0f} €, mediana {df['ingresos'].median():.0f} €")
+
+# Aquí lo ajustamos con todo el dataset para verlo; en un proyecto real, solo con el entrenamiento
+imp = SimpleImputer(strategy="median")
+imp.fit(df[num])
+print("Valores de relleno aprendidos:", {c: float(v) for c, v in zip(num, imp.statistics_)})
+
+relleno = df.copy()
+relleno[num] = imp.transform(df[num])
+print("Huecos después de imputar:", relleno[num].isna().sum().sum())
+
+# El precio: 40 edades iguales a la mediana estrechan la distribución
+print(f"Desviación típica de edad: {df['edad'].std():.2f} antes, {relleno['edad'].std():.2f} después")
+print("Clientes con 42 años:", (df["edad"] == 42).sum(), "antes,", (relleno["edad"] == 42).sum(), "después")`} />
+
+Imputar con un solo valor también tiene un precio: crea un **pico artificial** (de 11 clientes con 42 años pasamos a 51) y **reduce la variabilidad**: la desviación típica de la edad baja de 13,2 a 12,6. Además, debilita la relación de esa columna con las demás, porque el valor de relleno es el mismo para un cliente joven que para uno jubilado.
+
+Dos trucos útiles:
+
+- **Guardar que faltaba.** A veces el hueco en sí es información (quien no declara sus ingresos quizá se comporta distinto). Con `SimpleImputer(add_indicator=True)` se añade una columna 0/1 que dice qué filas estaban vacías.
+- **No rellenar con 0 por costumbre.** Un 0 solo es correcto si el hueco significa 0. En `horas_semana`, un 0 diría «no trabaja», que es una afirmación sobre el cliente, no un «no lo sé».
+
+### Opción 3: aprovechar las otras columnas
+
+Un valor único ignora todo lo que sabemos del cliente. Un primer paso es rellenar con la mediana **de su grupo**. Si un cliente con máster no declara sus ingresos, la mediana de los clientes con máster (37 870 €) es mejor estimación que la de todos (29 010 €); para uno con primaria, la de su grupo es 25 785 €.
+
+```python
+mediana_grupo = df.groupby("estudios")["ingresos"].transform("median")
+df["ingresos"] = df["ingresos"].fillna(mediana_grupo)
+```
+
+`transform("median")` devuelve, para cada fila, la mediana de su grupo, con el mismo índice que `df`, así que `fillna` coloca cada valor en su sitio. (Con entrenamiento y test, las medianas de los grupos se calculan solo con el entrenamiento, como cualquier otro valor de relleno.)
+
+Yendo más lejos: si los ingresos, las horas de trabajo o los estudios tienen relación con la edad, podemos **entrenar un modelo que prediga la edad** a partir de esas columnas y usarlo para rellenar:
+
+1. Las filas que **tienen** edad son el entrenamiento: `X` = las otras columnas, `y` = la edad.
+2. Las filas **sin** edad son las que hay que predecir.
+3. Se ponen las predicciones en los huecos.
+
+Antes de fiarnos, conviene medir si vale la pena: apartamos algunas filas con edad conocida, hacemos como que no la sabemos y comparamos el error de rellenar con la mediana y con el modelo. La celda usa un **bosque aleatorio** (`RandomForestRegressor`), un modelo que combina las predicciones de muchos árboles de decisión (los árboles los verás en el tema 6, *Aprendizaje supervisado*):
+
+<PythonCell client:visible datasets={["saa/clientes.csv"]} codigo={`import pandas as pd
+from sklearn.ensemble import RandomForestRegressor
+from sklearn.model_selection import train_test_split
+
+df = pd.read_csv("clientes.csv")
+df["estudios_num"] = df["estudios"].map({"primaria": 0, "secundaria": 1, "fp": 2, "grado": 3, "máster": 4})
+pistas = ["ingresos", "horas_semana", "estudios_num"]
+
+# Filas con la edad (y las pistas) conocidas: con ellas se entrena
+conocidas = df.dropna(subset=["edad"] + pistas)
+
+# 1) ¿Merece la pena? Apartamos un 30 % y comparamos con la mediana
+a, b = train_test_split(conocidas, test_size=0.3, random_state=0)
+bosque = RandomForestRegressor(n_estimators=100, min_samples_leaf=5, random_state=0)
+bosque.fit(a[pistas], a["edad"])
+error_mediana = (b["edad"] - a["edad"].median()).abs().mean()
+error_bosque = (b["edad"] - bosque.predict(b[pistas])).abs().mean()
+print(f"Error medio rellenando con la mediana: {error_mediana:.1f} años")
+print(f"Error medio rellenando con el bosque:  {error_bosque:.1f} años")
+
+# 2) Entrenamos con todas las conocidas y rellenamos las que faltan
+bosque.fit(conocidas[pistas], conocidas["edad"])
+faltan = df["edad"].isna() & df[pistas].notna().all(axis=1)
+df.loc[faltan, "edad"] = bosque.predict(df.loc[faltan, pistas]).round()
+print("Edades rellenadas:", faltan.sum())
+print("Siguen vacías (les falta también alguna pista):", df["edad"].isna().sum())`} />
+
+El modelo se equivoca de media en unos 8 años, frente a los 10,5 de la mediana: mejora, pero no hace milagros, porque las pistas solo explican una parte de la edad. Y fíjate en el detalle del final: los clientes a los que les faltan a la vez la edad y alguna pista no se pueden predecir así, y hay que rellenarlos de otra forma.
+
+scikit-learn trae imputadores que siguen esta idea: `KNNImputer` rellena con la media de los $k$ clientes más parecidos, e `IterativeImputer` (aún experimental) predice cada columna con huecos a partir de las demás.
+
+<ExerciseBlock tema="saa/03-preparacion-de-datos" id="imputar-mediana" />
+
+### Errores típicos
+
+- **Calcular el valor de relleno con todos los datos.** La mediana (o el modelo) se aprende **solo con el entrenamiento** y se aplica igual al test. Lo verás en la [última sección](#separar-entrenamiento-y-test).
+- **Rellenar con la media cuando hay atípicos.** La mediana es más segura.
+- **Rellenar con 0 por costumbre.** Solo si el hueco significa 0.
+- **`fillna(..., inplace=True)` sobre una columna.** En Pandas 3 no cambia el DataFrame.
+- **`df.fillna(valor)` sin elegir la columna.** Rellena **todas** las columnas con ese valor: la mediana de los ingresos acabaría también en las edades vacías.
+- **Olvidar que lo imputado es una estimación.** Un 42 rellenado no es la edad de ese cliente; con muchos huecos, los resultados son menos fiables de lo que parecen.
+
+## Discretizar en intervalos
+
+A veces el número exacto importa menos que el **tramo**: para una campaña no hace falta saber si un cliente tiene 33 o 34 años, basta con saber que está en la franja de 30 a 44. **Discretizar** es convertir una variable numérica en una categórica ordinal partiendo su rango en intervalos (en inglés, *bins*).
+
+¿Para qué sirve?
+
+- **Para leer y comunicar.** Una tabla por franjas de edad se entiende mejor que una nube de puntos.
+- **Para que un modelo lineal capte efectos que no son una recta.** Con la edad como número, una regresión supone que cada año más suma lo mismo. Con franjas, cada franja tiene su propio efecto (si después se codifican en one-hot).
+- **Para suavizar el ruido** y reducir el efecto de los valores extremos, que acaban en el último tramo sin más.
+
+El precio es que **se pierde información** dentro de cada tramo (18 y 29 años pasan a ser lo mismo) y los cortes son arbitrarios (29 y 30 años quedan en franjas distintas). Muchos modelos, como los árboles, buscan sus propios cortes y no lo necesitan.
+
+Pandas tiene dos funciones, que se diferencian en **quién elige los cortes**:
+
+| | `pd.cut` | `pd.qcut` |
+|---|---|---|
+| Los cortes | Los eliges tú (o $n$ tramos de la misma anchura) | Los cuantiles de los datos |
+| Cada tramo tiene… | La anchura que tú digas; cuántos datos caen, depende | Más o menos el **mismo número de datos** |
+| Úsalo cuando… | Los tramos tienen significado (mayoría de edad, jubilación) | Quieres grupos del mismo tamaño (cuartiles de renta) |
+
+<PythonCell client:visible datasets={["saa/clientes.csv"]} codigo={`import pandas as pd
+
+df = pd.read_csv("clientes.csv")
+
+# Cortes elegidos por nosotros; right=False → intervalos [18, 30), [30, 45)...
+franja = pd.cut(df["edad"], bins=[18, 30, 45, 65, 81], right=False,
+                labels=["18-29", "30-44", "45-64", "65+"])
+print(franja.value_counts(sort=False, dropna=False))
+print()
+
+# 4 tramos de la misma anchura: los atípicos se quedan con casi todo el rango
+print(pd.cut(df["ingresos"], bins=4).value_counts(sort=False))
+print()
+
+# 4 cuartiles: unos 119 clientes en cada tramo
+cuartil = pd.qcut(df["ingresos"], q=4, labels=["bajo", "medio-bajo", "medio-alto", "alto"])
+print(cuartil.value_counts(sort=False))
+print()
+
+# labels=False da directamente el número del tramo (0, 1, 2, 3)
+print(pd.qcut(df["ingresos"], q=4, labels=False).head().tolist())`} />
+
+Qué hay que ver:
+
+- **Los huecos siguen siendo huecos.** Las 40 edades que faltan aparecen como `NaN`: discretizar no los rellena.
+- **`cut` con tramos iguales y atípicos es un desastre.** El rango de ingresos va de 13 990 a 255 140 €, así que cada tramo mide unos 60 000 €: el primero se queda con 469 clientes y los otros tres con 6 entre todos.
+- **`qcut` reparte por igual** (119, 119, 118, 119). Sus cortes son los cuartiles: 25 085, 29 010 y 33 585 €.
+
+Los detalles que hacen fallar a `cut` y a `qcut`:
+
+- **Por defecto, los intervalos están cerrados por la derecha:** `(30, 45]` incluye el 45 pero no el 30. Con `bins=[18, 30, 45]`, un cliente de **18 años se queda fuera** y sale `NaN`, porque el primer intervalo es `(18, 30]`. Se arregla con `include_lowest=True` o, como en la celda, con `right=False`.
+- **Lo que cae fuera de todos los tramos es `NaN`.** Si el último corte es 80 y hay alguien de 85, se queda sin tramo.
+- **`qcut` falla si hay muchos valores repetidos.** En `horas_semana`, 191 clientes trabajan 40 horas, así que la mediana y el tercer cuartil coinciden y `pd.qcut(df["horas_semana"], 4)` da el error «Bin edges must be unique». Con `duplicates="drop"` se fusionan esos tramos (y salen menos de los pedidos).
+
+El resultado es una variable **ordinal**: puedes usar los números del tramo (`labels=False`) o pasarla a one-hot si no quieres suponer que los saltos entre tramos son iguales. En scikit-learn, `KBinsDiscretizer` hace lo mismo con `strategy="uniform"` (como `cut`) o `"quantile"` (como `qcut`), y, como cualquier transformador, aprende los cortes con `fit`.
+
+### Errores típicos
+
+- **Olvidar cómo se cierran los intervalos.** El valor justo en un corte cae en un tramo o en otro según `right`, y el mínimo puede quedarse fuera.
+- **Tramos de igual anchura con datos asimétricos.** Casi todo cae en un tramo. Mira los conteos con `value_counts()`.
+- **Discretizar por discretizar.** Si el modelo puede usar el número (un árbol, por ejemplo), partirlo solo le quita información.
+- **Calcular los cuantiles con todos los datos.** Los cortes de `qcut` se aprenden de los datos: como cualquier otra cosa que se aprende, solo con el entrenamiento.
+
+## Estandarizar y normalizar
+
+Dos clientes: Ana tiene 30 años y gana 25 000 €; Luis tiene 60 y gana 25 500 €. ¿Se parecen? En edad, nada: 30 años de diferencia. En ingresos, mucho: 500 € de diferencia en un sueldo anual es casi nada. Pero un algoritmo que mide distancias no sabe de unidades:
+
+$$
+d = \sqrt{30^2 + 500^2} \approx 500{,}9
+$$
+
+La distancia sale casi igual a la diferencia de ingresos: la edad apenas cuenta, solo porque se mide con números más pequeños. Es el problema que vimos con [K-means](/estudio-ia/saa/05-clustering/#los-límites-de-k-means), y también afecta al [descenso del gradiente](/estudio-ia/saa/02-regresion/#la-escala-de-los-datos-importa). La solución es **poner todas las columnas en una escala comparable**.
+
+### Estandarizar: z-score
+
+A cada valor se le resta la media de su columna y se divide por la desviación típica:
+
+$$
+z = \frac{x - \bar x}{\sigma}
+$$
+
+El resultado tiene **media 0 y desviación típica 1**, y se lee como «a cuántas desviaciones típicas de la media está este cliente». Con la edad ($\bar x \approx 42$, $\sigma \approx 13$), alguien de 55 años tiene $z \approx 1$. La forma de la distribución no cambia: solo se desplaza y cambia de escala. Y **no queda acotada**: un valor muy extremo sigue siendo extremo (nuestro cliente más rico tiene $z = 11{,}2$). Es lo que hace `StandardScaler`, y la operación que programaste a mano en el [tema 1](/estudio-ia/saa/01-introduccion/#operaciones-con-arrays).
+
+### Escalado min-max
+
+Lleva cada columna al intervalo $[0, 1]$: el mínimo pasa a 0 y el máximo a 1.
+
+$$
+x' = \frac{x - \min(x)}{\max(x) - \min(x)}
+$$
+
+Es útil cuando un algoritmo necesita valores acotados (por ejemplo, los píxeles de una imagen para una red neuronal). Su punto débil son los **atípicos**: como dependen del mínimo y del máximo, uno solo muy extremo aplasta a todos los demás. En `clientes.csv`, con el máximo en 255 140 €, el **90 % de los clientes** queda por debajo de 0,1 y la mediana está en 0,06. Es `MinMaxScaler`.
+
+### Escalado robusto
+
+Usa la mediana y el **rango intercuartílico** (IQR = Q3 − Q1, el ancho del 50 % central de los datos), que no se dejan arrastrar por los atípicos:
+
+$$
+x' = \frac{x - \text{mediana}(x)}{Q_3 - Q_1}
+$$
+
+Es `RobustScaler`. La mediana pasa a 0 y el 50 % central de los datos ocupa un tramo de anchura 1; los atípicos siguen lejos, pero sin estropear la escala del resto.
+
+<Aside type="caution" title="La fórmula del escalado robusto">
+En los apuntes, el escalado robusto aparece restando el **mínimo**. No es así: `RobustScaler` resta la **mediana** (y divide por el IQR). Restar el mínimo dejaría la escala a merced del valor más pequeño, que es justo lo que este escalador intenta evitar.
+</Aside>
+
+<PythonCell client:visible datasets={["saa/clientes.csv"]} codigo={`import pandas as pd
+import matplotlib.pyplot as plt
+from sklearn.preprocessing import StandardScaler, MinMaxScaler, RobustScaler
+
+df = pd.read_csv("clientes.csv")
+ingresos = df[["ingresos"]].dropna()
+
+fig, ejes = plt.subplots(1, 3, figsize=(12, 3))
+for eje, escalador in zip(ejes, [StandardScaler(), MinMaxScaler(), RobustScaler()]):
+    z = escalador.fit_transform(ingresos)[:, 0]
+    nombre = type(escalador).__name__
+    print(f"{nombre:15s} mín {z.min():7.2f}   mediana {pd.Series(z).median():6.2f}   máx {z.max():6.2f}")
+    eje.hist(z, bins=60)
+    eje.set_title(nombre)
+plt.tight_layout()
+plt.show()
+
+z = MinMaxScaler().fit_transform(ingresos)[:, 0]
+print(f"Con min-max, el {(z < 0.1).mean():.0%} de los clientes queda por debajo de 0,1")`} />
+
+Los tres histogramas tienen **exactamente la misma forma**: escalar no cambia la distribución, solo los números del eje. Lo que cambia es dónde queda el grueso de los clientes: con min-max, apretado contra el 0.
+
+### ¿Estandarizar o normalizar?
+
+Las palabras se usan con poco rigor. **Estandarizar** casi siempre significa el z-score. **Normalizar** a veces significa min-max, a veces cualquier escalado, y en scikit-learn `Normalizer` es **otra cosa**: escala cada **fila** (no cada columna) para que tenga longitud 1, algo útil con textos pero no para lo que buscamos aquí. Cuando leas «normalizar», mira qué fórmula hay detrás.
+
+Si dudas, `StandardScaler` es la opción por defecto razonable; `RobustScaler` si hay atípicos que no quieres quitar; `MinMaxScaler` si necesitas un rango fijo.
+
+### ¿Qué modelos lo necesitan?
+
+| Necesitan escalar | No lo necesitan |
+|---|---|
+| Los basados en distancias: **KNN, K-means, SVM** | **Árboles de decisión** y los modelos hechos de árboles (bosques aleatorios, *gradient boosting*) |
+| **PCA**, que busca las direcciones de mayor varianza (tema 4) | **Regresión lineal** sin regularizar: las predicciones no cambian, solo los coeficientes ([tema 2](/estudio-ia/saa/02-regresion/#regresión-lineal-múltiple)) |
+| Los que penalizan coeficientes grandes: **Ridge, Lasso, regresión logística** (que penaliza por defecto en scikit-learn) | |
+| Los que se entrenan con **descenso del gradiente**, incluidas las redes neuronales | |
+
+Un árbol pregunta cosas como «¿ingresos > 30 000?». Si divides todos los ingresos entre 1 000, la pregunta pasa a ser «¿ingresos > 30?» y separa a los mismos clientes: el árbol es igual. Por eso escalar no le cambia nada.
+
+### Errores típicos
+
+- **Ajustar el escalador con todos los datos.** Se ajusta con el entrenamiento y se aplica al test. Es la siguiente sección.
+- **Creer que estandarizar quita los atípicos o hace la distribución «normal».** Solo cambia la escala: la forma y los atípicos siguen ahí.
+- **Usar min-max con atípicos.** Casi todos los datos acaban en una franja diminuta.
+- **Confundir `Normalizer` con `MinMaxScaler`.** El primero trabaja por filas.
+- **Escalar sin necesidad y perder la interpretación.** Con un árbol no aporta nada, y «ingresos = 0,8» se entiende peor que «ingresos = 45 000 €».
+
+## Separar entrenamiento y test
+
+Si un profesor pone en el examen exactamente los ejercicios que hizo en clase, una nota alta no demuestra que sepas resolver problemas nuevos: puede que te hayas aprendido las soluciones. Con un modelo pasa lo mismo. Para saber si funciona con **clientes nuevos**, hay que evaluarlo con clientes que no ha visto al entrenar. Por eso los datos se dividen en **entrenamiento** y **test**, como ya hicimos en el [tema 2](/estudio-ia/saa/02-regresion/#entrenamiento-y-test). Aquí veremos los detalles que allí pasamos por alto.
+
+```python
+from sklearn.model_selection import train_test_split
+
+X = df.drop(columns=["id", "compra"])
+y = df["compra"]
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.25, random_state=0, stratify=y)
+```
+
+- **`test_size`**: la proporción que va a test. Lo habitual es entre un 20 y un 30 %.
+- **`random_state`**: la división es al azar; fijar la semilla hace que salga siempre la misma, para que tú y tus compañeros obtengáis los mismos resultados.
+- **`stratify=y`**: mantiene la **proporción de cada clase** en los dos trozos. En `clientes.csv` compra el 55 %. Sin estratificar, el test de 125 clientes sale con un 48 % de compradores con una semilla y con un 62 % con otra (probando las semillas de 0 a 9); estratificando, sale con un 55 % en los dos trozos. Con clases muy desequilibradas (un 2 % de fraudes, por ejemplo) es imprescindible: si no, el test podría quedarse casi sin casos de la clase rara.
+- **`id` fuera.** Es un número de cliente: no dice nada de él. Si se lo das al modelo, como mucho aprenderá casualidades.
+
+Con pocos datos, el resultado depende bastante de qué clientes caen en el test: con otra semilla, la nota del modelo puede subir o bajar varios puntos. Por eso, para comparar modelos con rigor se usa la **validación cruzada**, que repite la división varias veces.
+
+### La fuga de datos
+
+Esta es la regla más importante del tema: **todo lo que se aprende de los datos se aprende solo con el entrenamiento.** Eso incluye la media y la desviación típica del `StandardScaler`, la mediana del `SimpleImputer`, las categorías del `OneHotEncoder` y los cortes de `qcut`.
+
+El test hace el papel de los clientes que llegarán mañana. De ellos no sabremos nada de antemano: ni su media, ni su mediana. Si ajustas el escalador con todos los datos, la media de los clientes de test se mete en la transformación del entrenamiento: se ha **colado información del test** en el entrenamiento. A eso se le llama **fuga de datos** (*data leakage*), y su consecuencia es una evaluación **demasiado optimista**: el modelo parece mejor de lo que será con clientes nuevos.
+
+Con un escalador la diferencia suele ser pequeña, pero hay fugas enormes (por ejemplo, elegir las variables mirando cuáles se relacionan más con la `y` en todos los datos), y la única forma segura de evitarlas es seguir siempre la misma rutina:
+
+1. **Separar primero**, antes de ajustar nada.
+2. **`fit` solo con el entrenamiento**: `escalador.fit(X_train)` o `escalador.fit_transform(X_train)`.
+3. **`transform` en el test**, con lo aprendido del entrenamiento: `escalador.transform(X_test)`. **Nunca** `fit` ni `fit_transform` con el test.
+
+<ExerciseBlock tema="saa/03-preparacion-de-datos" id="escalar-sin-fuga" />
+
+### La forma limpia: `Pipeline` y `ColumnTransformer`
+
+Hacer todos estos pasos a mano es largo y es fácil equivocarse en uno. scikit-learn tiene dos piezas para encadenarlos:
+
+- **`ColumnTransformer`** aplica una preparación distinta a cada grupo de columnas: imputar y escalar las numéricas, `OrdinalEncoder` a `estudios`, `OneHotEncoder` a `sexo` y `provincia`. Y lo junta todo en una sola tabla.
+- **`Pipeline`** encadena pasos: la preparación y, al final, el modelo. Se comporta como un modelo más: `fit` ajusta cada paso **con los datos que recibe** (el entrenamiento) y `predict` o `score` aplican a los datos nuevos lo ya aprendido, sin volver a ajustar nada.
+
+<PythonCell client:visible datasets={["saa/clientes.csv"]} codigo={`import pandas as pd
+from sklearn.model_selection import train_test_split
+from sklearn.compose import ColumnTransformer
+from sklearn.pipeline import Pipeline, make_pipeline
+from sklearn.impute import SimpleImputer
+from sklearn.preprocessing import StandardScaler, OrdinalEncoder, OneHotEncoder
+from sklearn.linear_model import LogisticRegression
+
+df = pd.read_csv("clientes.csv")
+X = df.drop(columns=["id", "compra"])
+y = df["compra"]
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.25, random_state=0, stratify=y)
+
+niveles = ["primaria", "secundaria", "fp", "grado", "máster"]
+preparacion = ColumnTransformer([
+    ("num", make_pipeline(SimpleImputer(strategy="median"), StandardScaler()), ["edad", "ingresos", "horas_semana"]),
+    ("ord", OrdinalEncoder(categories=[niveles]), ["estudios"]),
+    ("nom", OneHotEncoder(handle_unknown="ignore"), ["sexo", "provincia"]),
+])
+modelo = Pipeline([("prep", preparacion), ("clf", LogisticRegression())])
+
+modelo.fit(X_train, y_train)   # cada paso aprende SOLO del entrenamiento
+print(f"Exactitud en test: {modelo.score(X_test, y_test):.3f}")
+print(f"Predecir siempre «compra»: {y_test.mean():.3f}")
+
+# Lo que ha aprendido el imputador: las medianas del entrenamiento
+imputador = modelo.named_steps["prep"].named_transformers_["num"].named_steps["simpleimputer"]
+print("Medianas aprendidas:", imputador.statistics_)
+print("Columnas que recibe el modelo:", list(modelo.named_steps["prep"].get_feature_names_out()))`} />
+
+El modelo acierta con el 67 % de los clientes de test, frente al 55 % de decir siempre que sí. Lo importante aquí no es la cifra, sino que:
+
+- **No hay fuga**: el imputador, el escalador y los codificadores se han ajustado solo con `X_train`, aunque no lo hayamos escrito paso a paso.
+- **El test entra crudo**, con sus huecos y sus textos, y el *pipeline* le aplica la misma preparación que al entrenamiento.
+- **Con clientes nuevos, igual**: `modelo.predict(nuevos)` con un DataFrame con las mismas columnas. Una provincia desconocida no rompe nada, gracias a `handle_unknown="ignore"`.
+- **Cuando hagas validación cruzada** o busques los mejores hiperparámetros, le pasas el *pipeline* entero, y la preparación se rehace bien dentro de cada división.
+
+### Errores típicos
+
+- **Preparar antes de separar.** Imputar, escalar o elegir variables con todos los datos y separar después es la fuga más común.
+- **`fit_transform` con el test.** El test se transforma con lo aprendido del entrenamiento: solo `transform`.
+- **Evaluar en el test una y otra vez** mientras pruebas modelos y ajustes. Acabas eligiendo lo que mejor le va a *ese* test, y deja de ser una medida limpia. Para elegir se usa una parte de validación (o validación cruzada) y el test se reserva para el final.
+- **No estratificar con clases desequilibradas.** El test puede quedarse sin casos de la clase rara.
+- **Dejar columnas como `id`** entre las variables del modelo.
+
+<QuizBlock tema="saa/03-preparacion-de-datos" />
+
+<Fuentes />
