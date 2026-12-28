@@ -35,9 +35,9 @@ Ids de asignatura: `saa`, `mia`, `sbd`, `bda`, `pia-a`, `pia-b`. El id de un tem
 
 ## Cómo añadir un tema
 
-1. **Lee la fuente** en `Asignaturas/<Asignatura>/Temario/` (en los notebooks, extrae solo el texto y el código; salta las imágenes en base64).
+1. **Lee la fuente** en `Asignaturas/<Asignatura>/Temario/`. Extrae el texto con `python3 -I scripts/extraer-fuente.py "<fichero>"` (un `.ipynb` da solo markdown y código, sin salidas ni imágenes en base64; un `.pdf` pasa por `pdftotext -layout`).
 2. **Crea el MDX** copiando la estructura de `saa/05-clustering.mdx`:
-   - Frontmatter: `title: "N. Título"`, `description`, `tema: <asignatura>/<NN-slug>`, `sidebar.order: N`, `conceptos` (de 5 a 8) y `fuentes` (nombres de fichero, sin enlace).
+   - Frontmatter: `title: "N. Título"`, `description`, `tema: <asignatura>/<NN-slug>`, `sidebar.order: N`, `conceptos` (de 3 a 8) y `fuentes` (nombres de fichero, sin enlace).
    - `<ConceptList />` al principio; **una sección `##` por concepto**; `<QuizBlock tema="..." />` y `<Fuentes />` al final.
    - En cada concepto: intuición → definición o fórmula (KaTeX con `$...$` / `$$...$$`) → ejemplo → errores típicos y límites.
    - `PythonCell` y visualizadores solo donde ayuden a entender algo.
@@ -92,7 +92,7 @@ Notas técnicas:
 npm run dev          # servidor de desarrollo (http://localhost:4321/estudio-ia/)
 npm run build        # build de producción en dist/
 npm test             # unit + integridad del contenido (rápido)
-npm run test:python  # runner de Python y coherencia de TODOS los ejercicios (Pyodide en Node)
+npm run test:python  # runner de Python, coherencia de TODOS los ejercicios y que TODAS las celdas `PythonCell` (tests/python/celdas.test.ts) se ejecuten sin error, sin stderr y en < 15 s (Pyodide en Node)
 npm run test:e2e     # build con páginas de prueba + Playwright (usa Chrome del sistema o CHROME_PATH)
 ```
 
