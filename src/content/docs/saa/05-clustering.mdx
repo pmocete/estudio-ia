@@ -1,36 +1,417 @@
 ---
 title: 5. Clustering
+description: Agrupar datos sin etiquetas. K-means, DBSCAN y clustering jerárquico, y cómo decidir cuántos grupos hay.
+tema: saa/05-clustering
 sidebar:
   order: 5
-tema: saa/05-clustering
 conceptos:
+  - { id: qué-es-el-clustering, nombre: Qué es el clustering }
   - { id: k-means, nombre: K-means }
+  - { id: los-límites-de-k-means, nombre: Los límites de K-means }
+  - { id: comparar-con-las-etiquetas-reales, nombre: Comparar con las etiquetas reales }
+  - { id: elegir-k-el-método-del-codo, nombre: 'Elegir k: el método del codo' }
+  - { id: elegir-k-el-coeficiente-de-silueta, nombre: 'Elegir k: la silueta' }
   - { id: dbscan, nombre: DBSCAN }
-  - { id: elección-de-k, nombre: Elección de k }
+  - { id: clustering-jerárquico, nombre: Clustering jerárquico }
+fuentes:
+  - '5. Aprendizaje no supervisado (Clustering).ipynb'
+  - 'Ejercicio Clustering - Cancer dataset.ipynb'
 ---
+
+import ConceptList from '../../../components/ConceptList.astro';
+import QuizBlock from '../../../components/QuizBlock.astro';
+import ExerciseBlock from '../../../components/ExerciseBlock.astro';
+import PythonCell from '../../../components/PythonCell';
+import KMeansViz from '../../../components/viz/KMeansViz';
+import Fuentes from '../../../components/Fuentes.astro';
+import { Aside } from '@astrojs/starlight/components';
+
+Hasta ahora cada fila de los datos venía con su respuesta: el precio de la casa, la especie de la flor… Aprendíamos a predecir esa respuesta. En este tema **no hay respuesta**. Solo tenemos los datos, y la pregunta es: *¿se pueden agrupar de forma natural?*
+
+<ConceptList />
+
+## ¿Qué es el clustering?
+
+El **clustering** (agrupamiento) consiste en repartir los datos en grupos, llamados *clusters*, de forma que los elementos de un mismo grupo se parezcan mucho entre sí y poco a los de otros grupos.
+
+Es la técnica estrella del **aprendizaje no supervisado**: nadie nos dice a qué grupo pertenece cada dato, ni siquiera cuántos grupos hay. El algoritmo tiene que descubrir la estructura que ya está escondida en los datos.
+
+| | Clasificación (supervisado) | Clustering (no supervisado) |
+|---|---|---|
+| ¿Hay etiquetas `y`? | Sí, para entrenar | No |
+| ¿Qué aprende? | A predecir la etiqueta de datos nuevos | Qué grupos existen en los datos |
+| ¿Cómo sé si va bien? | Comparando con las etiquetas reales | No hay "respuesta correcta": se juzga por la utilidad |
+
+Algunos usos reales:
+
+- **Segmentar clientes** de una tienda por ingresos y gasto, para hacer campañas distintas a cada grupo.
+- **Agrupar documentos** o noticias que hablan de lo mismo.
+- **Detectar anomalías**: lo que no encaja en ningún grupo es sospechoso (fraude, averías…).
+- **Comprimir imágenes**: agrupar los colores parecidos y quedarse con uno por grupo.
+
+¿Y qué significa "parecerse"? Casi siempre, **estar cerca**. Cada fila es un punto en un espacio de tantas dimensiones como columnas, y medimos la similitud con una distancia, normalmente la **euclídea**:
+
+$$
+d(\mathbf{x}, \mathbf{z}) = \sqrt{\sum_{j=1}^{p} (x_j - z_j)^2}
+$$
+
+Esta idea tan simple tiene una consecuencia importante que veremos enseguida: si una columna tiene números mucho más grandes que otra, dominará la distancia.
+
+Veremos tres familias de algoritmos, cada una con su propia idea de lo que es un grupo:
+
+- **Particionales** (K-means): un grupo es un conjunto de puntos alrededor de un centro.
+- **Basados en densidad** (DBSCAN): un grupo es una zona donde los puntos están apiñados.
+- **Jerárquicos**: los grupos se forman uniendo poco a poco los más parecidos, como un árbol genealógico.
 
 ## K-means
 
-Borrador.
+K-means es el algoritmo de clustering más usado. Tú le dices **cuántos grupos quieres** (el número $k$) y él busca $k$ puntos especiales, los **centroides**, de modo que cada dato pertenezca al grupo del centroide que tenga más cerca.
+
+El algoritmo es sorprendentemente sencillo:
+
+1. **Inicializar:** colocar $k$ centroides (por ejemplo, en $k$ puntos del dataset elegidos al azar).
+2. **Asignar:** cada punto se une al grupo de su centroide más cercano.
+3. **Mover:** cada centroide se desplaza a la **media** de los puntos de su grupo (de ahí el nombre: *k medias*).
+4. **Repetir** los pasos 2 y 3 hasta que ningún punto cambie de grupo. Eso es la **convergencia**. (En la práctica, scikit-learn también para cuando los centroides apenas se mueven —parámetro `tol`— o al llegar a `max_iter=300` iteraciones).
+
+Mira cómo funciona. Pulsa **Paso** varias veces y fíjate en cómo se alternan las dos fases:
 
 <KMeansViz client:visible />
 
+### Qué está minimizando
+
+K-means busca los centroides $\boldsymbol{\mu}_1, \dots, \boldsymbol{\mu}_k$ que hacen lo más pequeña posible la **inercia**, que es la suma de las distancias al cuadrado de cada punto a su centroide:
+
+$$
+\text{inercia} = \sum_{j=1}^{k} \; \sum_{\mathbf{x} \in C_j} \lVert \mathbf{x} - \boldsymbol{\mu}_j \rVert^2
+$$
+
+Cuanto menor es la inercia, más compactos son los grupos. Los dos pasos del algoritmo la reducen, o como mucho la dejan igual: asignar cada punto a su centroide más cercano no puede aumentarla, y la media es justo el punto que minimiza la suma de distancias al cuadrado de un grupo. Por eso **K-means siempre converge**, y lo hace en un número finito de pasos. (Fíjate en la pequeña gráfica de la inercia en el visualizador: nunca sube).
+
+Ojo: converger no significa encontrar la mejor solución posible. Lo vemos en la siguiente sección.
+
+### K-means en scikit-learn
+
+```python
+from sklearn.cluster import KMeans
+
+modelo = KMeans(n_clusters=3, n_init=10, random_state=0)
+etiquetas = modelo.fit_predict(X)   # grupo de cada fila: 0, 1 o 2
+
+modelo.cluster_centers_   # coordenadas de los centroides
+modelo.inertia_           # inercia de la solución final
+modelo.predict(X_nuevos)  # grupo de datos nuevos: el centroide más cercano
+```
+
+Por defecto, scikit-learn no elige los centroides iniciales totalmente al azar. Usa **k-means++**: el primero sí es aleatorio, pero los siguientes se eligen con más probabilidad cuanto más lejos estén de los ya elegidos. Así los centroides empiezan repartidos y se suele llegar a mejores soluciones.
+
+Ejecuta este código. Puedes cambiar `n_clusters` y volver a ejecutar:
+
+<PythonCell client:visible codigo={`from sklearn.datasets import make_blobs
+from sklearn.cluster import KMeans
+import matplotlib.pyplot as plt
+
+# 400 puntos sintéticos repartidos en 4 nubes
+X, _ = make_blobs(n_samples=400, centers=4, cluster_std=0.9, random_state=3)
+
+modelo = KMeans(n_clusters=4, n_init=10, random_state=0)
+etiquetas = modelo.fit_predict(X)
+
+plt.scatter(X[:, 0], X[:, 1], c=etiquetas, s=15, cmap="viridis")
+c = modelo.cluster_centers_
+plt.scatter(c[:, 0], c[:, 1], marker="X", s=250, c="red", edgecolor="white")
+plt.title(f"K-means con k={modelo.n_clusters} · inercia = {modelo.inertia_:.0f}")
+plt.show()`} />
+
+<ExerciseBlock tema="saa/05-clustering" id="kmeans-blobs" />
+
+## Los límites de K-means
+
+K-means es rápido y fácil de entender, pero hace **suposiciones** sobre los datos. Cuando no se cumplen, falla sin avisar. Conocer estos límites es lo que separa usarlo bien de usarlo a ciegas.
+
+**1. Puede quedarse en un mínimo local.** El resultado depende de dónde empiecen los centroides. Con una mala inicialización, el algoritmo converge a una solución peor: por ejemplo, dos centroides que se reparten un grupo mientras otros dos grupos quedan unidos. En el visualizador de arriba puedes provocarlo pulsando varias veces *Otros centroides iniciales*. La solución práctica es ejecutar el algoritmo varias veces con inicializaciones distintas y quedarse con la de menor inercia. Eso es lo que hace el parámetro `n_init`. Ojo: su valor por defecto es `"auto"`, que con k-means++ significa **una sola ejecución**. Si quieres varias, indícalo (`n_init=10`), como en los ejemplos de esta página.
+
+**2. Hay que decirle cuántos grupos buscar.** K-means no descubre $k$: lo recibe. Si le pides 4 grupos, te dará 4 aunque haya 2. Cómo elegir $k$ lo vemos más abajo.
+
+**3. Supone grupos "redondos" y de tamaño parecido.** Como cada punto va al centroide más cercano, la frontera entre dos grupos es siempre una línea recta, justo a medio camino entre sus centroides. Si los grupos son alargados, tienen forma de media luna o tienen tamaños muy distintos, K-means los corta mal:
+
+<PythonCell client:visible codigo={`import numpy as np
+from sklearn.datasets import make_blobs
+from sklearn.cluster import KMeans
+import matplotlib.pyplot as plt
+
+# Nubes alargadas: estiramos y giramos los datos con una matriz
+X, y = make_blobs(n_samples=600, centers=3, random_state=170)
+X = X @ np.array([[0.6, -0.64], [-0.41, 0.85]])
+
+etiquetas = KMeans(n_clusters=3, n_init=10, random_state=0).fit_predict(X)
+
+fig, (a, b) = plt.subplots(1, 2, figsize=(10, 4))
+a.scatter(X[:, 0], X[:, 1], c=y, s=10, cmap="viridis"); a.set_title("Grupos reales")
+b.scatter(X[:, 0], X[:, 1], c=etiquetas, s=10, cmap="viridis"); b.set_title("Lo que encuentra K-means")
+plt.show()`} />
+
+**4. Es sensible a la escala de las variables.** Imagina dos columnas: la edad (entre 18 y 90) y el salario (entre 15 000 y 90 000 €). Una diferencia de 1 000 € pesa en la distancia lo mismo que una diferencia de 1 000 años de edad. El clustering acabaría agrupando *solo* por salario. Por eso, antes de K-means (y de casi cualquier algoritmo basado en distancias), conviene **estandarizar** con `StandardScaler`, que deja cada columna con media 0 y desviación típica 1.
+
+**5. Los valores atípicos arrastran a los centroides.** Un centroide es una media, y la media se deja arrastrar por los valores extremos. Un solo punto muy lejano puede desplazar un centroide o incluso quedarse con un grupo para él solo.
+
+**6. Con muchas dimensiones, las distancias pierden significado.** Con cientos de columnas, todos los puntos acaban estando más o menos igual de lejos entre sí, y "el centroide más cercano" deja de significar mucho. A menudo funciona mejor **reducir primero la dimensionalidad** y agrupar después. PCA es la opción segura. t-SNE da proyecciones 2D espectaculares, pero úsalo con cuidado: deforma las distancias y las densidades (puede dibujar grupos que en realidad no existen) y no tiene `transform`, así que no sirve para proyectar datos nuevos.
+
+<ExerciseBlock tema="saa/05-clustering" id="escalar-cancer" />
+
+## Comparar con las etiquetas reales
+
+En un problema real de clustering no hay etiquetas: si las hubiera, usaríamos clasificación. Pero para **aprender** y comprobar si un algoritmo funciona, es muy útil usar datasets que sí las tienen (Iris, dígitos, cáncer de mama…) y ver si los grupos que salen se parecen a las clases reales.
+
+Hay una trampa. Los números de cluster son **arbitrarios**. K-means puede llamar "grupo 0" a los *Iris virginica* aunque en el dataset sean la clase 2. Si comparas directamente `accuracy_score(y, etiquetas)`, puedes obtener un resultado malísimo aunque los grupos sean perfectos.
+
+Hay dos formas de salvarlo:
+
+- **Emparejar por mayoría.** A cada cluster se le asigna la clase más frecuente entre sus puntos (la *moda*; en los apuntes se calcula con `scipy.stats.mode`, aquí con `np.bincount`) y luego se calcula la exactitud:
+
+  ```python
+  import numpy as np
+  from sklearn.metrics import accuracy_score
+
+  prediccion = np.zeros_like(etiquetas)
+  for c in np.unique(etiquetas):
+      en_c = etiquetas == c
+      prediccion[en_c] = np.bincount(y[en_c]).argmax()   # clase mayoritaria del cluster
+  accuracy_score(y, prediccion)
+  ```
+
+- **Usar una métrica que no dependa de los nombres**, como el **índice de Rand ajustado** (`adjusted_rand_score(y, etiquetas)`). Mide si los pares de puntos que van juntos en una agrupación también van juntos en la otra. Vale 1 si las agrupaciones coinciden exactamente (aunque los números sean otros) y alrededor de 0 si se parecen lo mismo que dos agrupaciones al azar.
+
+Una **matriz de confusión** entre clases reales y clusters también es muy reveladora: enseña qué clases se mezclan entre sí.
+
+Pruébalo con el dataset de **dígitos escritos a mano** (imágenes de 8×8 píxeles, es decir, 64 columnas). K-means no ve ninguna etiqueta y aun así encuentra grupos que se parecen mucho a los dígitos. Como cada centroide es una media de imágenes, se puede dibujar: es el "dígito promedio" de su grupo.
+
+<PythonCell client:visible codigo={`import numpy as np
+from sklearn.datasets import load_digits
+from sklearn.cluster import KMeans
+from sklearn.metrics import accuracy_score, confusion_matrix
+import matplotlib.pyplot as plt
+
+digitos = load_digits()
+X, y = digitos.data, digitos.target          # 1797 imágenes, 64 píxeles cada una
+
+etiquetas = KMeans(n_clusters=10, n_init=10, random_state=0).fit_predict(X)
+
+# Emparejar cada cluster con su dígito mayoritario
+prediccion = np.zeros_like(etiquetas)
+for c in range(10):
+    prediccion[etiquetas == c] = np.bincount(y[etiquetas == c]).argmax()
+print("Exactitud sin haber usado ninguna etiqueta:", round(accuracy_score(y, prediccion), 3))
+
+modelo = KMeans(n_clusters=10, n_init=10, random_state=0).fit(X)
+fig, ejes = plt.subplots(1, 10, figsize=(10, 1.4))
+for eje, centro in zip(ejes, modelo.cluster_centers_):
+    eje.imshow(centro.reshape(8, 8), cmap="binary"); eje.axis("off")
+plt.suptitle("Los 10 centroides vistos como imágenes")
+plt.show()
+
+print(confusion_matrix(y, prediccion))   # filas: dígito real · columnas: dígito asignado`} />
+
+Mira la matriz de confusión: los errores se concentran en unos pocos pares de dígitos que se escriben parecido. En los apuntes se prueba además a reducir dimensiones antes de agrupar (con PCA o t-SNE) y se compara el acierto.
+
+## Elegir k: el método del codo
+
+¿Cuántos grupos hay? Una primera idea sería probar varios $k$ y quedarnos con el de menor inercia… pero no funciona: **la inercia siempre baja al aumentar $k$**. Con tantos grupos como puntos, cada punto es su propio centroide y la inercia vale 0. Y eso no sirve de nada.
+
+El **método del codo** se fija en *cuánto* baja. Al principio, añadir un grupo reduce mucho la inercia, porque separa grupos que estaban mezclados. A partir de cierto $k$, añadir más grupos solo parte en trozos grupos que ya estaban bien, y la inercia apenas baja. Ese punto donde la curva se dobla, el **codo**, es un buen candidato para $k$.
+
+<PythonCell client:visible codigo={`from sklearn.datasets import make_blobs
+from sklearn.cluster import KMeans
+import matplotlib.pyplot as plt
+
+X, _ = make_blobs(n_samples=300, centers=3, random_state=1)
+
+ks = range(1, 9)
+inercias = [KMeans(n_clusters=k, n_init=10, random_state=0).fit(X).inertia_ for k in ks]
+for k, i in zip(ks, inercias):
+    print(f"k={k}: inercia={i:8.0f}")
+
+plt.plot(list(ks), inercias, "o-")
+plt.xlabel("k (número de clusters)"); plt.ylabel("inercia")
+plt.title("Método del codo")
+plt.show()`} />
+
+En el ejemplo, la inercia cae en picado hasta $k=3$ y después la curva se aplana: el codo está en 3.
+
+Su punto débil es que **el codo no siempre es nítido**. Con datos reales la curva suele bajar suave, sin ningún codo claro, y la elección se vuelve subjetiva. Por eso conviene contrastarlo con la silueta.
+
+## Elegir k: el coeficiente de silueta
+
+La **silueta** responde, para cada punto, a esta pregunta: *¿está mejor en su grupo que en el grupo vecino?*
+
+Para un punto $i$:
+
+- $a(i)$ es la **distancia media de $i$ a los demás puntos de su propio cluster**. Mide lo bien integrado que está: cuanto más pequeña, mejor.
+- $b(i)$ es la **distancia media de $i$ a los puntos del cluster vecino más cercano**. Mide lo lejos que queda la alternativa: cuanto más grande, mejor.
+
+$$
+s(i) = \frac{b(i) - a(i)}{\max\big(a(i),\, b(i)\big)}
+$$
+
+El resultado siempre está entre $-1$ y $1$:
+
+| Valor de $s(i)$ | Qué significa |
+|---|---|
+| Cerca de **1** | El punto está mucho más cerca de su grupo que del vecino. Bien asignado. |
+| Cerca de **0** | Está en la frontera entre dos grupos. |
+| **Negativo** | Está más cerca del grupo vecino que del suyo: probablemente mal asignado. |
+
+La **silueta media** (`silhouette_score`) resume todo el clustering en un número. Para elegir $k$, se calcula para varios valores y **se elige el $k$ con la silueta más alta**. A diferencia de la inercia, la silueta no mejora sola al aumentar $k$: partir un grupo bueno en dos acerca los puntos al grupo vecino y baja $b(i)$.
+
+<Aside type="note" title="Una versión simplificada">
+En algunos apuntes verás la silueta explicada con distancias a los *centroides* en vez de distancias medias a los *puntos*. Es una aproximación más rápida de calcular. La definición original, que es la que usa `silhouette_score` de scikit-learn, es la de las distancias medias a los puntos.
+</Aside>
+
+La media esconde detalles. El **gráfico de silueta** dibuja la silueta de *cada punto*, ordenada y agrupada por cluster (`silhouette_samples`). Así se ve si algún grupo está peor que los demás: un grupo con muchos puntos por debajo de la media, o con siluetas negativas, está mal formado. También se ve si los grupos tienen tamaños muy distintos (el grosor de cada "cuchillo").
+
+<PythonCell client:visible codigo={`import numpy as np
+from sklearn.datasets import make_blobs
+from sklearn.cluster import KMeans
+from sklearn.metrics import silhouette_samples, silhouette_score
+import matplotlib.pyplot as plt
+
+X, _ = make_blobs(n_samples=400, centers=3, cluster_std=1.2, random_state=7)
+
+k = 3   # prueba 2, 3, 4 y 5
+etiquetas = KMeans(n_clusters=k, n_init=10, random_state=0).fit_predict(X)
+s = silhouette_samples(X, etiquetas)      # una silueta por punto
+media = silhouette_score(X, etiquetas)
+
+fig, (a, b) = plt.subplots(1, 2, figsize=(11, 4))
+y0 = 0
+for c in range(k):
+    sc = np.sort(s[etiquetas == c])
+    a.fill_betweenx(np.arange(y0, y0 + len(sc)), 0, sc, alpha=0.8)
+    y0 += len(sc) + 10
+a.axvline(media, color="red", linestyle="--", label=f"media = {media:.3f}")
+a.set_xlabel("silueta de cada punto"); a.set_yticks([]); a.legend(); a.set_title(f"Gráfico de silueta, k={k}")
+b.scatter(X[:, 0], X[:, 1], c=etiquetas, s=10, cmap="viridis"); b.set_title("Agrupación")
+plt.show()`} />
+
+Fuera del navegador, la librería **Yellowbrick** dibuja estos gráficos (y el del codo) con una sola línea: `SilhouetteVisualizer` y `KElbowVisualizer`.
+
+La silueta tiene un límite importante: premia los grupos **compactos y redondos**. Con grupos de forma rara (como las medias lunas de la sección siguiente) puede preferir una agrupación que a simple vista es peor.
+
+<ExerciseBlock tema="saa/05-clustering" id="silueta-elegir-k" />
+
 ## DBSCAN
 
-Borrador.
+**DBSCAN** (*Density-Based Spatial Clustering of Applications with Noise*) cambia la definición de grupo. Para DBSCAN, un grupo no es "lo que está alrededor de un centro", sino **una región donde los puntos están muy juntos**, separada de otras regiones por zonas vacías.
 
-## Elección de k
+Tiene dos parámetros:
 
-Borrador.
+- **`eps` (ε):** el radio del vecindario. Dos puntos son vecinos si están a una distancia menor o igual que `eps`.
+- **`min_samples`:** cuántos puntos hacen falta en un vecindario para considerarlo denso. En scikit-learn el propio punto cuenta.
 
-import QuizBlock from '../../../components/QuizBlock.astro';
+Con ellos, cada punto recibe uno de estos tres papeles:
+
+- **Núcleo:** tiene al menos `min_samples` puntos en su vecindario. Está en el corazón de un grupo.
+- **Frontera:** no es núcleo, pero está en el vecindario de algún punto núcleo. Pertenece al grupo, en su borde.
+- **Ruido:** ni es núcleo ni está cerca de ninguno. No pertenece a ningún grupo, y scikit-learn le pone la etiqueta **`-1`**.
+
+El algoritmo toma un punto núcleo, le añade todos sus vecinos y repite el proceso con los vecinos que también sean núcleo. El grupo se va extendiendo por la zona densa hasta llegar a sus bordes. Después pasa a otro punto núcleo que todavía no tenga grupo.
+
+Las ventajas sobre K-means son claras:
+
+- **No hay que decir cuántos grupos hay.** Salen solos de la densidad.
+- **Encuentra grupos de cualquier forma**: medias lunas, anillos, formas alargadas…
+- **Detecta el ruido** en vez de meter a la fuerza cada punto atípico en algún grupo.
+
+Compáralos con dos anillos, uno dentro del otro:
+
+<PythonCell client:visible codigo={`from sklearn.datasets import make_circles
+from sklearn.preprocessing import StandardScaler
+from sklearn.cluster import KMeans, DBSCAN
+import matplotlib.pyplot as plt
+
+X, y = make_circles(n_samples=400, factor=0.45, noise=0.05, random_state=0)
+X = StandardScaler().fit_transform(X)
+
+km = KMeans(n_clusters=2, n_init=10, random_state=0).fit_predict(X)
+db = DBSCAN(eps=0.3, min_samples=5).fit_predict(X)   # prueba eps=0.1 o eps=0.2
+
+fig, (a, b) = plt.subplots(1, 2, figsize=(10, 4))
+a.scatter(X[:, 0], X[:, 1], c=km, s=12, cmap="viridis"); a.set_title("K-means (k=2)")
+b.scatter(X[:, 0], X[:, 1], c=db, s=12, cmap="viridis"); b.set_title(f"DBSCAN · ruido: {(db == -1).sum()} puntos")
+plt.show()`} />
+
+También tiene sus inconvenientes:
+
+- **Elegir `eps` es delicado.** Si es muy pequeño, casi todo acaba siendo ruido o salen decenas de grupos diminutos. Si es muy grande, todo se funde en un único grupo. Como `eps` es una distancia, **depende de la escala**, así que estandariza antes.
+- **Le cuestan los grupos de densidades muy distintas.** Un solo `eps` no sirve a la vez para un grupo muy apretado y otro muy disperso.
+- **No tiene `predict`.** No sabe asignar puntos nuevos a los grupos que ya ha encontrado. (En los apuntes se programa una función que lo hace a mano.)
+
+<ExerciseBlock tema="saa/05-clustering" id="dbscan-lunas" />
+
+## Clustering jerárquico
+
+El clustering jerárquico no da una única agrupación, sino una **jerarquía completa** de agrupaciones, desde "cada punto es su propio grupo" hasta "todos en un único grupo". Hay dos estrategias:
+
+- **Aglomerativa (de abajo arriba):** empieza con cada punto en su propio grupo y en cada paso **une los dos grupos más cercanos**, hasta que solo queda uno. Es la más usada.
+- **Divisiva (de arriba abajo):** empieza con todos juntos y va partiendo los grupos.
+
+¿Qué significa que dos *grupos* estén cerca? Depende del **criterio de enlace** (*linkage*):
+
+| Enlace | Distancia entre dos grupos | Comportamiento |
+|---|---|---|
+| **Simple** (*single*) | La de sus dos puntos **más cercanos** | Sigue formas alargadas, pero tiende a "encadenar" grupos a través de puntos sueltos |
+| **Completo** (*complete*) | La de sus dos puntos **más lejanos** | Grupos compactos |
+| **Promedio** (*average*) | La media de todas las distancias entre sus puntos | Término medio |
+| **Ward** | Cuánto aumentaría la varianza dentro de los grupos al unirlos | Grupos compactos y de tamaño parecido; es la opción por defecto en scikit-learn |
+
+Además del enlace, se elige la distancia entre puntos: euclídea (la habitual), Manhattan, etc. Con Ward **solo se puede usar la euclídea**: si quieres probar Manhattan, cambia también el enlace (`linkage="average"`, por ejemplo).
+
+### El dendrograma
+
+El proceso se dibuja como un árbol llamado **dendrograma**. Cada unión es una línea horizontal, y **la altura a la que se unen dos ramas es la distancia entre esos grupos en el momento de unirlos**, medida según el criterio de enlace. Con enlace simple es literalmente la distancia entre los dos puntos más cercanos; con Ward es el "coste" de la unión (cuánto crece la varianza), no una distancia que puedas medir con una regla.
+
+Para obtener una agrupación concreta, se **corta el árbol con una línea horizontal**. El número de ramas que corta la línea es el número de clusters. Un buen sitio para cortar es donde hay **un gran salto vertical** sin uniones: indica que hay que recorrer mucha distancia para juntar esos grupos, así que están bien separados.
+
+<PythonCell client:visible codigo={`import numpy as np
+from scipy.cluster.hierarchy import linkage, dendrogram
+import matplotlib.pyplot as plt
+
+rng = np.random.default_rng(1)
+# 12 puntos en tres zonas
+X = np.vstack([rng.normal(c, 0.6, size=(4, 2)) for c in [(0, 0), (5, 1), (2, 6)]])
+
+enlaces = linkage(X, method="ward")   # prueba "single", "complete" o "average"
+
+fig, (a, b) = plt.subplots(1, 2, figsize=(11, 4))
+a.scatter(X[:, 0], X[:, 1])
+for i, (x, y) in enumerate(X, start=1):
+    a.annotate(str(i), (x, y), textcoords="offset points", xytext=(4, 4))
+a.set_title("Puntos")
+dendrogram(enlaces, labels=list(range(1, 13)), ax=b)
+b.set_title("Dendrograma (altura = distancia de unión)")
+plt.show()`} />
+
+En scikit-learn, cuando ya sabes cuántos grupos quieres:
+
+```python
+from sklearn.cluster import AgglomerativeClustering
+etiquetas = AgglomerativeClustering(n_clusters=5, linkage="ward").fit_predict(X)
+```
+
+Su gran ventaja es que **no hay que fijar $k$ antes de empezar**: miras el dendrograma y decides. Su gran inconveniente es el **coste**: necesita las distancias entre todos los pares de puntos, así que con decenas de miles de filas se vuelve muy lento y gasta mucha memoria.
+
+## ¿Cuál uso?
+
+| | K-means | DBSCAN | Jerárquico |
+|---|---|---|---|
+| ¿Hay que fijar el número de grupos? | Sí ($k$) | No (pero sí `eps` y `min_samples`) | No: se decide cortando el dendrograma |
+| Forma de los grupos | Redondos, de tamaño parecido | Cualquiera | Según el enlace |
+| Ruido y atípicos | Los mete en algún grupo | Los detecta (`-1`) | Los mete en algún grupo |
+| Datasets grandes | Muy rápido | Rápido | Lento |
+| Asignar datos nuevos | `predict` | No | No |
+
+No hay un algoritmo ganador: **depende de cómo sean tus datos**. Por eso lo primero es siempre mirarlos: dibújalos (o reduce dimensiones y dibújalos), estandariza, y prueba más de un algoritmo.
 
 <QuizBlock tema="saa/05-clustering" />
 
-import PythonCell from '../../../components/PythonCell';
-import KMeansViz from '../../../components/viz/KMeansViz';
-import ExerciseBlock from '../../../components/ExerciseBlock.astro';
-
-<PythonCell client:visible codigo={`print("hola")`} />
-
-<ExerciseBlock tema="saa/05-clustering" id="kmeans-blobs" />
+<Fuentes />

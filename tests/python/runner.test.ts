@@ -51,6 +51,13 @@ describe('ejecutar', { timeout: 180_000 }, () => {
     expect(r.error).toContain('NameError');
   });
 
+  it('plt.show() muestra la figura sin avisos en stderr', async () => {
+    const r = await ejecutar(py, { codigo: 'import matplotlib.pyplot as plt\nplt.plot([1, 2])\nplt.show()' }, sinArchivos);
+    expect(r.ok).toBe(true);
+    expect(r.imagenes).toHaveLength(1);
+    expect(r.stderr).toBe('');
+  });
+
   it('devuelve las figuras de matplotlib como PNG', async () => {
     const r = await ejecutar(py, { codigo: 'import matplotlib.pyplot as plt\nplt.plot([1, 2])\nplt.figure()\nplt.plot([3, 1])' }, sinArchivos);
     expect(r.ok).toBe(true);
@@ -76,6 +83,12 @@ describe('ejecutar', { timeout: 180_000 }, () => {
   it('carga scikit-learn a partir de los imports', async () => {
     const r = await ejecutar(py, { codigo: 'from sklearn.cluster import KMeans\nprint(KMeans(n_clusters=2).n_clusters)' }, sinArchivos);
     expect(r).toMatchObject({ ok: true, stdout: '2\n' });
+  });
+
+  it('no muestra avisos internos de Pyodide al usar KMeans', async () => {
+    const r = await ejecutar(py, { codigo: 'from sklearn.cluster import KMeans\nimport numpy as np\nKMeans(n_clusters=2, n_init=10).fit(np.array([[0.0], [1.0], [5.0], [6.0]]))' }, sinArchivos);
+    expect(r.ok).toBe(true);
+    expect(r.stderr).toBe('');
   });
 
   it('separa stderr de stdout', async () => {

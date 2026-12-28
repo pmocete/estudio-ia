@@ -1,0 +1,15 @@
+---
+const fuentes: string[] = Astro.locals.starlightRoute?.entry?.data?.fuentes ?? [];
+---
+{fuentes.length > 0 && (
+  <aside class="ei-fuentes not-content" aria-label="Fuentes">
+    <p class="ei-eyebrow">Basado en el material de clase</p>
+    <ul>{fuentes.map((f) => <li>{f}</li>)}</ul>
+    <p class="ei-fuentes__nota">Explicaciones, ejemplos y ejercicios redactados de nuevo para esta web. El material original no se publica.</p>
+  </aside>
+)}
+<style>
+  .ei-fuentes { margin-top: 3rem; padding-top: 1.2rem; border-top: 1px solid var(--ei-border); font-size: 0.85rem; color: var(--sl-color-gray-3); }
+  .ei-fuentes ul { margin: 0.4rem 0; padding-left: 1.1rem; font-family: var(--sl-font-mono); font-size: 0.8rem; }
+  .ei-fuentes__nota { margin: 0.4rem 0 0; }
+</style>

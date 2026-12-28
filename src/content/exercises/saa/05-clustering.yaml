@@ -4,15 +4,18 @@ ejercicios:
     concepto: k-means
     titulo: Tu primer K-means
     enunciado: |
-      Agrupa los puntos de `X` en **3 clusters** con `KMeans` y guarda las etiquetas en `etiquetas`.
+      `X` contiene 300 puntos repartidos en 3 nubes. Crea un modelo `KMeans` que busque **3 clusters**
+      (usa `n_init=10` y `random_state=0`), entrénalo y guarda en `etiquetas` el grupo de cada punto.
+
+      Pista: `fit_predict` entrena y devuelve las etiquetas en un solo paso.
     inicial: |
       from sklearn.datasets import make_blobs
       from sklearn.cluster import KMeans
 
       X, _ = make_blobs(n_samples=300, centers=3, random_state=0)
 
-      modelo = ...  # crea el KMeans
-      etiquetas = ...
+      modelo = ...      # crea el KMeans
+      etiquetas = ...   # entrena y obtén el grupo de cada punto
     solucion: |
       from sklearn.datasets import make_blobs
       from sklearn.cluster import KMeans
@@ -21,9 +24,167 @@ ejercicios:
 
       modelo = KMeans(n_clusters=3, n_init=10, random_state=0)
       etiquetas = modelo.fit_predict(X)
+
+      print(etiquetas[:10])
     comprobaciones: |
       import numpy as np
-      assert not isinstance(modelo, type(...)), "Todavía no has creado el modelo: sustituye los `...`."
-      assert isinstance(modelo, KMeans), "`modelo` debería ser un KMeans."
-      assert modelo.n_clusters == 3, "Pide 3 clusters con n_clusters=3."
-      assert len(np.unique(etiquetas)) == 3, "Deberías obtener 3 etiquetas distintas."
+      assert modelo is not ..., "Todavía no has creado el modelo: sustituye el primer `...`."
+      assert isinstance(modelo, KMeans), "`modelo` debería ser un `KMeans(...)`."
+      assert modelo.n_clusters == 3, "Pide 3 clusters con `n_clusters=3`."
+      assert etiquetas is not ..., "Falta calcular `etiquetas`."
+      assert hasattr(modelo, "cluster_centers_"), "El modelo no está entrenado: usa `modelo.fit_predict(X)`."
+      assert len(etiquetas) == len(X), "`etiquetas` debe tener una etiqueta por cada fila de `X`."
+      assert len(np.unique(etiquetas)) == 3, "Deberías obtener exactamente 3 grupos distintos."
+
+  - id: escalar-cancer
+    concepto: los-límites-de-k-means
+    titulo: Escalar antes de agrupar
+    enunciado: |
+      El dataset de cáncer de mama tiene 30 medidas de cada tumor en escalas muy distintas:
+      algunas columnas valen décimas y otras, miles. Sin escalar, K-means con `k=2` acierta
+      el diagnóstico en un **85 %** de los casos (emparejando cada cluster con su clase mayoritaria).
+
+      1. Estandariza `X` con `StandardScaler` y guarda el resultado en `X_std`.
+      2. Aplica `KMeans(n_clusters=2, n_init=10, random_state=0)` sobre `X_std` y guarda las etiquetas en `etiquetas`.
+
+      La función `exactitud_por_mayoria` ya está hecha. Comprueba cuánto mejora el resultado.
+    inicial: |
+      import numpy as np
+      from sklearn.datasets import load_breast_cancer
+      from sklearn.preprocessing import StandardScaler
+      from sklearn.cluster import KMeans
+
+      X, y = load_breast_cancer(return_X_y=True)
+
+      def exactitud_por_mayoria(y, etiquetas):
+          """Asigna a cada cluster su clase más frecuente y mide el acierto."""
+          prediccion = np.zeros_like(etiquetas)
+          for c in np.unique(etiquetas):
+              en_c = etiquetas == c
+              prediccion[en_c] = np.bincount(y[en_c]).argmax()
+          return (prediccion == y).mean()
+
+      X_std = ...       # 1. estandariza
+      etiquetas = ...   # 2. K-means con 2 clusters sobre X_std
+
+      # Cuando lo tengas, añade:  print("Exactitud:", exactitud_por_mayoria(y, etiquetas))
+    solucion: |
+      import numpy as np
+      from sklearn.datasets import load_breast_cancer
+      from sklearn.preprocessing import StandardScaler
+      from sklearn.cluster import KMeans
+
+      X, y = load_breast_cancer(return_X_y=True)
+
+      def exactitud_por_mayoria(y, etiquetas):
+          """Asigna a cada cluster su clase más frecuente y mide el acierto."""
+          prediccion = np.zeros_like(etiquetas)
+          for c in np.unique(etiquetas):
+              en_c = etiquetas == c
+              prediccion[en_c] = np.bincount(y[en_c]).argmax()
+          return (prediccion == y).mean()
+
+      X_std = StandardScaler().fit_transform(X)
+      etiquetas = KMeans(n_clusters=2, n_init=10, random_state=0).fit_predict(X_std)
+
+      print("Exactitud:", exactitud_por_mayoria(y, etiquetas))
+    comprobaciones: |
+      import numpy as np
+      assert X_std is not ..., "Falta calcular `X_std` con `StandardScaler().fit_transform(X)`."
+      X_std = np.asarray(X_std)
+      assert X_std.shape == X.shape, "`X_std` debe tener la misma forma que `X`."
+      assert np.allclose(X_std.mean(axis=0), 0, atol=1e-6) and np.allclose(X_std.std(axis=0), 1, atol=1e-6), "Cada columna de `X_std` debería tener media 0 y desviación 1: ¿has usado `StandardScaler`?"
+      assert etiquetas is not ..., "Falta calcular `etiquetas` con K-means sobre `X_std`."
+      assert len(np.unique(etiquetas)) == 2, "K-means debería formar 2 grupos (`n_clusters=2`)."
+      exactitud = exactitud_por_mayoria(y, np.asarray(etiquetas))
+      assert exactitud > 0.88, f"La exactitud es {exactitud:.3f}. Con los datos escalados debería superar 0.88: ¿has agrupado `X_std` y no `X`?"
+
+  - id: silueta-elegir-k
+    concepto: elegir-k-el-coeficiente-de-silueta
+    titulo: Elegir k con la silueta
+    enunciado: |
+      Para cada `k` entre 2 y 6, agrupa `X` con `KMeans(n_clusters=k, n_init=10, random_state=0)`
+      y calcula su silueta media con `silhouette_score`. Guarda los resultados en el diccionario
+      `siluetas` (clave: `k`, valor: silueta) y en `mejor_k` el `k` con la silueta **más alta**.
+    inicial: |
+      from sklearn.datasets import make_blobs
+      from sklearn.cluster import KMeans
+      from sklearn.metrics import silhouette_score
+
+      X, _ = make_blobs(n_samples=500, centers=4, cluster_std=1, random_state=42)
+
+      siluetas = {}
+      for k in range(2, 7):
+          ...   # agrupa con k clusters y guarda siluetas[k]
+
+      mejor_k = ...
+      print(siluetas, "→ mejor k:", mejor_k)
+    solucion: |
+      from sklearn.datasets import make_blobs
+      from sklearn.cluster import KMeans
+      from sklearn.metrics import silhouette_score
+
+      X, _ = make_blobs(n_samples=500, centers=4, cluster_std=1, random_state=42)
+
+      siluetas = {}
+      for k in range(2, 7):
+          etiquetas = KMeans(n_clusters=k, n_init=10, random_state=0).fit_predict(X)
+          siluetas[k] = silhouette_score(X, etiquetas)
+
+      mejor_k = max(siluetas, key=siluetas.get)
+      print(siluetas, "→ mejor k:", mejor_k)
+    comprobaciones: |
+      assert isinstance(siluetas, dict) and sorted(siluetas) == [2, 3, 4, 5, 6], "`siluetas` debe tener una entrada para cada k de 2 a 6."
+      assert all(-1 <= v <= 1 for v in siluetas.values()), "Una silueta siempre está entre -1 y 1: ¿has usado `silhouette_score(X, etiquetas)`?"
+      assert abs(siluetas[4] - 0.791) < 0.01, f"La silueta para k=4 debería ser ≈ 0.791 y es {siluetas[4]:.3f}. Revisa los parámetros de KMeans."
+      assert mejor_k is not ..., "Falta elegir `mejor_k`."
+      assert mejor_k == max(siluetas, key=siluetas.get), "`mejor_k` debe ser el k con la silueta más alta."
+
+  - id: dbscan-lunas
+    concepto: dbscan
+    titulo: Ajusta eps en DBSCAN
+    enunciado: |
+      Con `eps=0.1`, DBSCAN rompe las dos medias lunas en decenas de grupos diminutos y marca
+      como ruido más de la mitad de los puntos. Busca un valor de `eps` con el que DBSCAN
+      encuentre **exactamente 2 clusters** que coincidan con las lunas reales
+      (índice de Rand ajustado mayor que 0.95).
+
+      Pista: ejecuta varias veces cambiando `eps` y mira cuántos grupos y cuánto ruido salen.
+    inicial: |
+      from sklearn.datasets import make_moons
+      from sklearn.preprocessing import StandardScaler
+      from sklearn.cluster import DBSCAN
+      from sklearn.metrics import adjusted_rand_score
+
+      X, y = make_moons(n_samples=300, noise=0.06, random_state=0)
+      X = StandardScaler().fit_transform(X)
+
+      eps = 0.1   # ← cambia este valor
+      etiquetas = DBSCAN(eps=eps, min_samples=5).fit_predict(X)
+
+      n_clusters = len(set(etiquetas) - {-1})
+      print("clusters:", n_clusters, "| ruido:", (etiquetas == -1).sum(),
+            "| ARI:", round(adjusted_rand_score(y, etiquetas), 3))
+    solucion: |
+      from sklearn.datasets import make_moons
+      from sklearn.preprocessing import StandardScaler
+      from sklearn.cluster import DBSCAN
+      from sklearn.metrics import adjusted_rand_score
+
+      X, y = make_moons(n_samples=300, noise=0.06, random_state=0)
+      X = StandardScaler().fit_transform(X)
+
+      eps = 0.3
+      etiquetas = DBSCAN(eps=eps, min_samples=5).fit_predict(X)
+
+      n_clusters = len(set(etiquetas) - {-1})
+      print("clusters:", n_clusters, "| ruido:", (etiquetas == -1).sum(),
+            "| ARI:", round(adjusted_rand_score(y, etiquetas), 3))
+    comprobaciones: |
+      if n_clusters == 1:
+          pista = "Baja `eps`: con un radio tan grande las dos lunas se funden en una."
+      else:
+          pista = "Sube `eps`: con un radio tan pequeño casi nada es denso y los puntos quedan sueltos o en grupos diminutos."
+      assert n_clusters == 2, f"DBSCAN ha encontrado {n_clusters} clusters y queremos 2. " + pista
+      ari = adjusted_rand_score(y, etiquetas)
+      assert ari > 0.95, f"Hay 2 clusters pero no coinciden bien con las lunas (ARI = {ari:.3f}). Prueba un `eps` algo distinto."

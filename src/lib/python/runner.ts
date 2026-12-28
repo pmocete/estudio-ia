@@ -21,7 +21,12 @@ export interface ResultadoPython {
  * distingue errores del código de fallos de las comprobaciones y recoge las figuras.
  */
 const DRIVER = `
-import sys, io, json, base64, traceback, contextlib
+import sys, io, json, base64, traceback, contextlib, warnings
+
+# Avisos internos de Pyodide/threadpoolctl que no tienen nada que ver con el código del alumno
+warnings.filterwarnings('ignore', message='.*JsProxy.*')
+# plt.show() no puede abrir ventanas en el navegador: las figuras se recogen al terminar
+warnings.filterwarnings('ignore', message='.*FigureCanvasAgg is non-interactive.*')
 
 def _ei_tb(exc):
     tb = exc.__traceback__
