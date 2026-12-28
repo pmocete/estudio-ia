@@ -3,6 +3,7 @@
 import PythonCell from '../../components/PythonCell';
 import GradienteViz from '../../components/viz/GradienteViz';
 import PCAViz from '../../components/viz/PCAViz';
+import SobreajusteViz from '../../components/viz/SobreajusteViz';
 import '../../styles/theme.css';
 
 export function getStaticPaths() {
@@ -19,6 +20,7 @@ export function getStaticPaths() {
       <>
         <GradienteViz client:load />
         <PCAViz client:load />
+        <SobreajusteViz client:load />
       </>
     )}
   </body>

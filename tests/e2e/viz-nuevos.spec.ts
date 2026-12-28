@@ -92,3 +92,57 @@ test.describe('visualizador de PCA', () => {
     expect(desborda).toBe(false);
   });
 });
+
+test.describe('visualizador del sobreajuste', () => {
+  const diag = (page: import('@playwright/test').Page) => page.locator('[data-viz="sobreajuste"] [data-diagnostico]');
+
+  test('grado 1 → Subajuste; grado 4 → Buen ajuste; grado 14 → Sobreajuste, sin NaN', async ({ page }) => {
+    await page.goto(PAGINA);
+    await esperarIsla(page, '[data-viz="sobreajuste"]');
+    const viz = page.locator('[data-viz="sobreajuste"]');
+    const grado = viz.getByLabel('Grado del polinomio');
+    await expect(diag(page)).toContainText('Subajuste');
+    await grado.fill('4');
+    await expect(diag(page)).toContainText('Buen ajuste');
+    await expect(grado).toHaveAttribute('aria-valuetext', 'grado 4');
+    await grado.fill('14');
+    await expect(diag(page)).toContainText('Sobreajuste');
+    await expect(viz.locator('[data-error-train]')).toHaveText('0');
+    for (const g of ['15', '9', '1']) {
+      await grado.fill(g);
+      const texto = (await viz.textContent()) ?? '';
+      expect(texto).not.toContain('NaN');
+      expect(texto).not.toContain('Infinity');
+    }
+  });
+
+  test('grado 15 avisa de que hay tantos coeficientes como puntos', async ({ page }) => {
+    await page.goto(PAGINA);
+    await esperarIsla(page, '[data-viz="sobreajuste"]');
+    const viz = page.locator('[data-viz="sobreajuste"]');
+    await expect(viz.locator('[data-nota]')).toHaveCount(0);
+    await viz.getByLabel('Grado del polinomio').fill('15');
+    await expect(viz.locator('[data-nota]')).toContainText('infinitas curvas');
+  });
+
+  test('la casilla Función real dibuja la curva real y hay 15 puntos de entrenamiento y 60 de test', async ({ page }) => {
+    await page.goto(PAGINA);
+    await esperarIsla(page, '[data-viz="sobreajuste"]');
+    const viz = page.locator('[data-viz="sobreajuste"]');
+    await expect(viz.locator('[data-train]')).toHaveCount(15);
+    await expect(viz.locator('[data-test]')).toHaveCount(60);
+    await expect(viz.locator('[data-real]')).toHaveCount(0);
+    await viz.getByLabel('Función real').check();
+    await expect(viz.locator('[data-real]')).toHaveCount(1);
+  });
+
+  test('cabe en móvil (375 px) sin desbordar', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 800 });
+    await page.goto(PAGINA);
+    await esperarIsla(page, '[data-viz="sobreajuste"]');
+    const caja = await page.locator('[data-viz="sobreajuste"]').boundingBox();
+    expect(caja!.width).toBeLessThanOrEqual(375);
+    const desborda = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+    expect(desborda).toBe(false);
+  });
+});

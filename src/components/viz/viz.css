@@ -81,3 +81,17 @@
 .ei-viz__barra-valor { font-family: var(--sl-font-mono); text-align: right; color: var(--sl-color-white); }
 .ei-viz__check { display: flex; align-items: center; gap: 0.5rem; grid-column: 1 / -1; font-size: 0.85rem; color: var(--sl-color-gray-2); }
 .ei-viz__check input { accent-color: var(--sl-color-accent); width: 1.1rem; height: 1.1rem; }
+
+/* Sobreajuste */
+.ei-viz__paneles--sobre { grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); align-items: start; }
+.ei-viz__ajuste { fill: none; stroke: var(--ei-c4); stroke-width: 0.9; stroke-linejoin: round; stroke-linecap: round; }
+.ei-viz__real { fill: none; stroke: var(--sl-color-gray-3); stroke-width: 0.5; stroke-dasharray: 1.6 1.2; }
+.ei-viz__ptrain { fill: var(--ei-c1); stroke: var(--ei-surface); stroke-width: 0.3; }
+.ei-viz__ptest { fill: none; stroke: var(--ei-c2); stroke-width: 0.5; }
+.ei-viz__rejilla { stroke: var(--ei-border); stroke-width: 0.2; }
+.ei-viz__marca { stroke: var(--sl-color-gray-3); stroke-width: 0.5; stroke-dasharray: 1 1; }
+.ei-viz__lin-train { fill: none; stroke: var(--ei-c1); stroke-width: 0.8; stroke-linejoin: round; }
+.ei-viz__lin-test { fill: none; stroke: var(--ei-c2); stroke-width: 0.8; stroke-linejoin: round; }
+.ei-viz__mk-train { fill: var(--ei-c1); }
+.ei-viz__mk-test { fill: var(--ei-surface); stroke: var(--ei-c2); stroke-width: 0.6; }
+.ei-viz__eje--izq { text-anchor: start; }
