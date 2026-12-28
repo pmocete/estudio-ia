@@ -28,7 +28,7 @@ import GradienteViz from '../../../components/viz/GradienteViz';
 import Fuentes from '../../../components/Fuentes.astro';
 import { Aside } from '@astrojs/starlight/components';
 
-En el [tema 1](/estudio-ia/saa/01-introduccion/#tipos-de-aprendizaje) vimos que la **regresión** es el aprendizaje supervisado en el que la respuesta es un **número**: el precio de un piso, la nota de un examen, cuánto avanzará una enfermedad. Es un tema clave, porque casi todas las ideas que aparecen aquí (un modelo con parámetros, una función que mide cuánto se equivoca, un algoritmo que la va reduciendo, entrenamiento y test) se repiten en todos los modelos que veremos después, redes neuronales incluidas.
+En el [tema 1](/estudio-ia/saa/01-introduccion/#tipos-de-aprendizaje) vimos que la **regresión** es el aprendizaje supervisado en el que la respuesta es un **número**: el precio de un piso, la nota de un examen, cuánto avanzará una enfermedad. Es un tema clave, porque muchas de las ideas que aparecen aquí (un modelo con parámetros, una función que mide cuánto se equivoca, un algoritmo que la va reduciendo, la separación en entrenamiento y test) reaparecen en los modelos supervisados de los temas siguientes, y son también la base de cómo se entrenan las redes neuronales.
 
 <ConceptList />
 
@@ -174,7 +174,7 @@ En los apuntes aparece también el RSE: ojo, es la **raíz** de $\frac{\text{RSS
 
 ## Descenso del gradiente
 
-Con una variable hay fórmula directa, pero muchos modelos no la tienen (la regresión logística de este mismo tema, las redes neuronales). Para ellos se usa un método iterativo que es la base de casi todo el aprendizaje automático: el **descenso del gradiente**.
+Con una variable hay fórmula directa, pero muchos modelos no la tienen (la regresión logística de este mismo tema, las redes neuronales). Para ellos se usa un método iterativo con el que se entrenan muchísimos modelos, redes neuronales incluidas: el **descenso del gradiente**.
 
 Imagina el coste $J(w, b)$ como un paisaje: cada punto del suelo es una pareja $(w, b)$ y la altura es el coste de esa recta. Para la regresión lineal ese paisaje es un **cuenco**, y queremos llegar al fondo. Estás en algún punto de la ladera, con niebla: no ves el fondo, pero sí notas hacia dónde baja el terreno bajo tus pies. La estrategia es **dar un paso cuesta abajo, volver a mirar la pendiente y repetir**.
 
@@ -228,7 +228,7 @@ Con esos mismos datos, el coste tras los tres primeros pasos es:
 
 Si $\alpha$ es muy pequeña, el descenso es seguro pero lentísimo. Si es demasiado grande, cada paso salta al otro lado del cuenco y más alto que antes: el coste crece sin parar hasta dar `inf` o `nan`. Lo mejor está en medio, y hay que buscarlo probando.
 
-Pruébalo en el visualizador. El primer panel muestra los datos y la recta actual (la discontinua es la solución exacta); el segundo, el coste en cada iteración; el tercero, el paisaje de $J(w, b)$ visto desde arriba, donde **el color más intenso es menos coste** y la ✕ marca el mínimo. Con la variante *Batch*:
+Pruébalo en el visualizador. El primer panel muestra los datos y la recta actual (la discontinua es la solución exacta); el segundo, el coste en cada iteración; el tercero, el paisaje de $J(w, b)$ visto desde arriba, donde **el color más intenso es menos coste** y la ✕ marca el mínimo. Con la variante *Batch*, y pulsando **↻ Reiniciar** entre una prueba y otra (cambiar $\alpha$ no devuelve el punto a la salida; cambiar la variante, sí):
 
 - Con $\alpha = 0{,}01$, pulsa **Animar**: el punto avanza muy despacio por el mapa.
 - Con $\alpha = 1$ o $1{,}5$ llega al mínimo en unas decenas de pasos. Con $1{,}5$ fíjate en que la trayectoria va en zigzag: cada paso cruza el valle de un lado a otro.
@@ -258,7 +258,7 @@ Como el coste de la regresión lineal es un cuenco con un solo mínimo, el desce
 
 ### La escala de los datos importa
 
-En el código de los apuntes, con $x$ entre 25 y 70, cualquier tasa por encima de unas 4 diezmilésimas diverge, y por eso usan una diminuta: 0,00001. Con ella, tras sus 1000 iteraciones la pendiente casi ha llegado a su valor óptimo, pero $b$ apenas se ha movido de 0. El motivo está en la derivada respecto a $w$, que multiplica cada error por $x_i$: si $x$ vale decenas, esa derivada es decenas de veces mayor que la de $b$. Una $\alpha$ lo bastante pequeña para que $w$ no se dispare hace que $b$ avance a paso de tortuga. La solución es **estandarizar** las columnas antes de entrenar (restar la media y dividir por la desviación típica, como en el [tema 1](/estudio-ia/saa/01-introduccion/#operaciones-con-arrays)), y entonces valen tasas del orden de 0,01 a 1.
+En el código de los apuntes, con $x$ entre 25 y 70, cualquier tasa por encima de unas 4 diezmilésimas diverge, y por eso usan una diminuta: 0,00001. Con ella, tras sus 1000 iteraciones $b$ apenas se ha movido de 0. El motivo está en la derivada respecto a $w$, que multiplica cada error por $x_i$: si $x$ vale decenas, esa derivada es decenas de veces mayor que la de $b$. Una $\alpha$ lo bastante pequeña para que $w$ no se dispare hace que $b$ avance a paso de tortuga. Y la pendiente engaña: parece haber convergido, pero no a su valor óptimo, sino a la pendiente de la **mejor recta que pasa por el origen**. Como $b$ sigue atascado en 0, $w$ se ha inclinado de más para compensarlo. El resultado es una recta razonable a la vista, pero no la de mínimos cuadrados. La solución es **estandarizar** las columnas antes de entrenar (restar la media y dividir por la desviación típica, como en el [tema 1](/estudio-ia/saa/01-introduccion/#operaciones-con-arrays)), y entonces valen tasas del orden de 0,01 a 1.
 
 Ahora prográmalo tú:
 
@@ -378,7 +378,7 @@ Los apuntes entrenan «por minilotes» llamando a `partial_fit` con 10 filas al 
 ### Errores típicos
 
 - **Confundir el `alpha` de `SGDRegressor` con la tasa de aprendizaje.** Es la regularización; la tasa es `eta0`.
-- **No escalar los datos.** Con descenso del gradiente, en cualquiera de sus variantes, escalar no es opcional.
+- **No escalar los datos.** Con descenso del gradiente, en cualquiera de sus variantes, hay que escalar salvo que las columnas ya estén en escalas pequeñas y parecidas (como la $x$ entre 0 y 2 del ejercicio o la de la celda anterior). Con columnas en decenas o cientos, como los metros de un piso, el descenso es lentísimo o diverge.
 - **Esperar exactamente los mismos coeficientes que `LinearRegression`.** El estocástico da una aproximación (y `SGDRegressor` además regulariza un poco por defecto). Se parecen, pero no son idénticos.
 - **Confundir pasos con épocas.** 10 épocas de estocástico con 1000 datos son 10 000 pasos.
 - **No barajar.** Si los datos están ordenados (por ejemplo, de menor a mayor precio), los primeros pasos solo ven pisos baratos y el modelo se tuerce. `SGDRegressor` baraja en cada época por defecto (`shuffle=True`).
@@ -616,7 +616,7 @@ $p$ es la probabilidad de la clase 1. Algunos valores: $\sigma(0) = 0{,}5$; $\si
 
 ### El umbral
 
-Para decidir una clase hay que cortar en algún sitio. Lo habitual es un **umbral de 0,5**: si $p \geq 0{,}5$, clase 1; si no, clase 0. Como $\sigma(z) = 0{,}5$ justo cuando $z = 0$, eso equivale a mirar el signo de $w\,x + b$. La **frontera de decisión** es donde $w\,x + b = 0$: un punto con una variable, una recta con dos, un plano con tres. Por eso la regresión logística es un **clasificador lineal**.
+Para decidir una clase hay que cortar en algún sitio. Lo habitual es un **umbral de 0,5**: si $p > 0{,}5$, clase 1; si no, clase 0 (scikit-learn lo hace así: en el empate exacto, $p = 0{,}5$, elige la clase 0). Como $\sigma(z) = 0{,}5$ justo cuando $z = 0$, eso equivale a mirar el signo de $w\,x + b$: clase 1 si $z > 0$. La **frontera de decisión** es donde $w\,x + b = 0$: un punto con una variable, una recta con dos, un plano con tres. Por eso la regresión logística es un **clasificador lineal**.
 
 El umbral no tiene por qué ser 0,5. En un cribado médico puede convenir bajarlo (dar la alarma con $p \geq 0{,}2$) para que se escapen menos casos, a cambio de más falsas alarmas. Cómo elegirlo lo verás en el tema 7, *Métricas*.
 

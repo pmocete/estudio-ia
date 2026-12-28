@@ -165,7 +165,7 @@
       "tipo": "unica",
       "enunciado": "Una `LogisticRegression` entrenada con `load_breast_cancer` (clase 0 = maligno, clase 1 = benigno) devuelve `predict_proba` = `[[0.3, 0.7]]` para un tumor. ¿Qué hace `predict` con el umbral por defecto?",
       "opciones": [
-        "Predice benigno (clase 1), porque la probabilidad de la clase 1 es 0,7 ≥ 0,5",
+        "Predice benigno (clase 1), porque la probabilidad de la clase 1 es 0,7 > 0,5",
         "Predice maligno, porque es la primera columna",
         "Predice maligno con una probabilidad del 70 %",
         "No predice nada: con probabilidades distintas de 0 y 1 la clase queda indeterminada"

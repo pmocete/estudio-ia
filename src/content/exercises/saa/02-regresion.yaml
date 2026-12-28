@@ -65,8 +65,13 @@ ejercicios:
       assert not _cerca(_dw, np.mean(-y * x**2)), "En `dw` multiplicas el error por `x**2`. La derivada de (w·x + b − y)² respecto a `w` saca **un** factor `x`, no dos: `dw = np.mean(error * x)`."
       assert not (_cerca(_dw, -_cw) or _cerca(_db, -_cb)), "Tus derivadas tienen el signo cambiado. Con `error = y_pred - y`, son `np.mean(error * x)` y `np.mean(error)`, sin signo menos (si calculas el error como `y - y_pred`, el signo menos sí hace falta)."
       assert not _cerca(_dw, _db), "`dw` y `db` valen lo mismo: ¿usas la misma fórmula para las dos? La de `w` multiplica cada error por su `x` (`np.mean(error * x)`); la de `b`, no (`np.mean(error)`)."
+      _w0, _b0 = _w1 + alfa * _dw, _b1 + alfa * _db
+      if not (np.isclose(_w0, 0, atol=1e-9) and np.isclose(_b0, 0, atol=1e-9)):
+          _e0 = _w0 * x + _b0 - y
+          assert not (_cerca(_dw, np.mean(_e0 * x)) and _cerca(_db, np.mean(_e0))), f"Has cambiado el punto de partida (empiezas en w = {_w0:.3f}, b = {_b0:.3f}). El algoritmo funcionaría igual, pero las comprobaciones revisan el primer paso desde **w = b = 0**: deja `w, b = 0.0, 0.0`."
+      assert not (_cerca(_dw, _cw) and _cerca(_db, np.mean(_w1 * x - y))), "`dw` está bien, pero calculas `db` con la `w` **ya actualizada**. Las dos derivadas se calculan con los valores del paso anterior: primero `dw` y `db` (con el mismo `error`) y después actualiza `w` y `b`."
       _k = _dw / _cw
-      assert _k > 0 and _cerca(_db, _k * _cb), f"Con w = b = 0, tu `dw` vale {_dw:.4f} y tu `db` {_db:.4f}, pero deberían valer {_cw:.4f} y {_cb:.4f}. Revisa las fórmulas: `dw = np.mean(error * x)` y `db = np.mean(error)`."
+      assert _k > 0 and _cerca(_db, _k * _cb), f"Con w = b = 0, tu `dw` vale {_dw:.4f} y tu `db` {_db:.4f}, pero deberían valer {_cw:.4f} y {_cb:.4f} (partiendo de w = b = 0, como en el código inicial). Revisa las fórmulas: `dw = np.mean(error * x)` y `db = np.mean(error)`."
       assert not (_w1 == 0 and _b1 == 0), "Las derivadas están bien, pero `w` y `b` no cambian: cambia las líneas de actualización por `w = w - alfa * dw` y `b = b - alfa * db`."
       assert not (_cerca(_w1, alfa * _dw) or _cerca(_b1, alfa * _db)), "Las derivadas están bien, pero en la actualización **sumas** el paso: así subes la cuesta. Es `w = w - alfa * dw` y `b = b - alfa * db`."
       assert _cerca(_w1, -alfa * _dw) and _cerca(_b1, -alfa * _db), f"Las derivadas están bien, pero tras el primer paso `w` vale {_w1:.4f} y `b` {_b1:.4f}, y deberían valer {-alfa * _dw:.4f} y {-alfa * _db:.4f}. La actualización es `w = w - alfa * dw` y `b = b - alfa * db`."
@@ -231,8 +236,10 @@ ejercicios:
       1. Separa `X` e `y` en entrenamiento y test con `train_test_split`, usando `test_size=0.25` y `random_state=0`.
       2. Entrena una `LinearRegression` con los datos de entrenamiento y guárdala en `modelo`.
       3. Guarda en `r2_test` su R² sobre los datos de **test**.
-      4. Mira `modelo.coef_`: ¿qué columna tiene el coeficiente más grande? (Estas columnas ya vienen estandarizadas
-         en `load_diabetes`, así que sí se pueden comparar).
+      4. Mira `modelo.coef_`: ¿qué columna tiene el coeficiente más grande? En `load_diabetes` todas las columnas vienen
+         centradas (media 0) y divididas por la misma cantidad, de modo que todas tienen la **misma** desviación típica,
+         pequeña (unos 0,048, no 1 como con `StandardScaler`). Por eso los coeficientes salen tan grandes, y por eso sí se
+         pueden comparar entre sí.
     inicial: |
       import pandas as pd
       from sklearn.datasets import load_diabetes
@@ -266,8 +273,11 @@ ejercicios:
       import numpy as np
       from sklearn.linear_model import LinearRegression
       assert X_train is not ... and X_test is not ..., "Separa los datos con `train_test_split(X, y, test_size=0.25, random_state=0)`, que devuelve cuatro cosas en este orden: `X_train, X_test, y_train, y_test`."
+      from sklearn.model_selection import train_test_split as _tts
       assert len(X_test) == 111, f"`X_test` tiene {len(X_test)} filas y debería tener 111 (el 25 % de 442, redondeado hacia arriba). Usa `test_size=0.25`."
-      assert list(X_test.index[:3]) == [362, 249, 271], "El reparto no es el esperado: usa `random_state=0` en `train_test_split`, y pásale `X` e `y` en ese orden."
+      _Xte = _tts(X, y, test_size=0.25, random_state=0)[1]
+      assert np.shape(X_test) == np.shape(_Xte), f"`X_test` tiene forma {np.shape(X_test)} y debería tener {np.shape(_Xte)}: pasa a `train_test_split` la `X` de las tres columnas, y después `y`."
+      assert np.allclose(np.asarray(X_test, dtype=float), np.asarray(_Xte, dtype=float)), "El reparto no es el esperado: usa `random_state=0` en `train_test_split`, y pásale `X` e `y` en ese orden."
       assert isinstance(modelo, LinearRegression) and hasattr(modelo, "coef_"), "`modelo` debe ser una `LinearRegression` **entrenada**: `LinearRegression().fit(X_train, y_train)`."
       assert r2_test is not ..., "Falta calcular `r2_test` con `modelo.score(X_test, y_test)`."
       _ok = 0.3219716169604413
@@ -326,7 +336,10 @@ ejercicios:
       from sklearn.preprocessing import StandardScaler
       from sklearn.linear_model import LogisticRegression
       assert modelo is not ..., "Crea `modelo` con `make_pipeline(StandardScaler(), LogisticRegression())` y entrénalo con `modelo.fit(X_train, y_train)`."
-      assert not isinstance(modelo, LogisticRegression), "`modelo` es una `LogisticRegression` sola. Sin estandarizar, el optimizador no llega a converger con sus 100 iteraciones por defecto (de ahí el `ConvergenceWarning`). Mete un `StandardScaler` delante con `make_pipeline`."
+      if isinstance(modelo, LogisticRegression):
+          _Xa = np.asarray(X_train, dtype=float)
+          assert not (np.allclose(_Xa.mean(axis=0), 0, atol=0.2) and np.allclose(_Xa.std(axis=0), 1, atol=0.2)), "Has estandarizado `X_train` a mano y has entrenado una `LogisticRegression` sola. Funciona, pero el ejercicio pide el escalador **dentro** del modelo: `make_pipeline(StandardScaler(), LogisticRegression())` con los datos originales. Así el escalador se ajusta solo con el entrenamiento y viaja con el modelo: para predecir un tumor nuevo basta `modelo.predict(...)` con las medidas tal cual, sin acordarse de escalarlo antes."
+          assert False, "`modelo` es una `LogisticRegression` sola, sin estandarizar: el optimizador no llega a converger con sus 100 iteraciones por defecto (de ahí el `ConvergenceWarning`). Mete un `StandardScaler` delante con `make_pipeline(StandardScaler(), LogisticRegression())`."
       assert isinstance(modelo, Pipeline), "`modelo` debe ser un pipeline: `make_pipeline(StandardScaler(), LogisticRegression())`."
       _pasos = [type(p) for _, p in modelo.steps]
       assert StandardScaler in _pasos and isinstance(modelo.steps[-1][1], LogisticRegression), "El pipeline tiene que llevar un `StandardScaler` y terminar en una `LogisticRegression`."
