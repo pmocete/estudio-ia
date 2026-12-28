@@ -95,3 +95,27 @@
 .ei-viz__mk-train { fill: var(--ei-c1); }
 .ei-viz__mk-test { fill: var(--ei-surface); stroke: var(--ei-c2); stroke-width: 0.6; }
 .ei-viz__eje--izq { text-anchor: start; }
+
+/* KNN */
+.ei-viz__paneles--knn { grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); align-items: start; }
+.ei-viz__svg--clic { cursor: crosshair; }
+.ei-viz__mapa { stroke: none; }
+.ei-viz__mapa--0 { fill: var(--ei-c0); opacity: 0.22; }
+.ei-viz__mapa--1 { fill: var(--ei-c1); opacity: 0.22; }
+.ei-viz__knn-train { stroke: var(--ei-surface); stroke-width: 0.3; }
+.ei-viz__knn-train--0 { fill: var(--ei-c0); }
+.ei-viz__knn-train--1 { fill: var(--ei-c1); }
+.ei-viz__knn-test { fill: none; stroke-width: 0.5; }
+.ei-viz__knn-test--0 { stroke: var(--ei-c0); }
+.ei-viz__knn-test--1 { stroke: var(--ei-c1); }
+.ei-viz__consulta { fill: var(--sl-color-white); stroke: var(--ei-surface); stroke-width: 0.5; }
+.ei-viz__anillo { fill: none; stroke: var(--sl-color-white); stroke-width: 0.5; }
+.ei-viz__lin-vecino { stroke: var(--sl-color-gray-2); stroke-width: 0.3; }
+.ei-viz__radio { fill: none; stroke: var(--sl-color-gray-2); stroke-width: 0.35; stroke-dasharray: 1.2 1; }
+.ei-viz__lin-knn-train { fill: none; stroke: var(--ei-c2); stroke-width: 0.8; stroke-linejoin: round; }
+.ei-viz__lin-knn-test { fill: none; stroke: var(--ei-c4); stroke-width: 0.8; stroke-linejoin: round; }
+.ei-viz__mk-knn-train { fill: var(--ei-c2); }
+.ei-viz__mk-knn-test { fill: var(--ei-surface); stroke: var(--ei-c4); stroke-width: 0.6; }
+.ei-viz__datos--knn { flex-wrap: wrap; }
+.ei-viz__aviso--neutro { color: var(--sl-color-gray-2); }
+.ei-viz__aviso--neutro b { color: var(--sl-color-white); }

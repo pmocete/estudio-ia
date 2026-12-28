@@ -163,3 +163,64 @@ test.describe('visualizador del sobreajuste', () => {
     expect(desborda).toBe(false);
   });
 });
+
+test.describe('visualizador de KNN', () => {
+  const sel = '[data-viz="knn"]';
+
+  test('con k=1 la exactitud en entrenamiento es 100 % y la frontera es más irregular que con k=51', async ({ page }) => {
+    await page.goto(PAGINA);
+    await esperarIsla(page, sel);
+    const viz = page.locator(sel);
+    const k = viz.getByLabel('Vecinos (k)');
+    await expect(k).toHaveAttribute('aria-valuetext', '1 vecino');
+    await expect(viz.locator('[data-exactitud="entrenamiento"]')).toHaveText('100 %');
+    const c1 = Number((await viz.locator('[data-cambios]').textContent())!.replace(/\./g, ''));
+    await k.fill('25');
+    await expect(k).toHaveAttribute('aria-valuetext', '51 vecinos');
+    await expect(viz.locator('[data-k]')).toHaveText('51');
+    const c51 = Number((await viz.locator('[data-cambios]').textContent())!.replace(/\./g, ''));
+    expect(c51).toBeLessThan(c1);
+    await expect(viz.locator('[data-exactitud="test"]')).toHaveText(/^\d+(,\d)? %$/);
+  });
+
+  test('un clic en el plano da tantos vecinos como k y predice una clase', async ({ page }) => {
+    await page.goto(PAGINA);
+    await esperarIsla(page, sel);
+    const viz = page.locator(sel);
+    await expect(viz.locator('[data-vecino]')).toHaveCount(0);
+    await viz.locator('svg').first().click({ position: { x: 150, y: 120 } });
+    await expect(viz.locator('[data-vecino]')).toHaveCount(1);
+    await viz.getByLabel('Vecinos (k)').fill('3'); // k = 7
+    await expect(viz.locator('[data-vecino]')).toHaveCount(7);
+    await expect(viz.locator('[data-consulta]')).toHaveCount(1);
+    await expect(viz.locator('[data-consulta-texto]')).toContainText(/Predicción: (verde azulado|naranja)/);
+    await viz.getByRole('button', { name: 'Quitar punto' }).click();
+    await expect(viz.locator('[data-vecino]')).toHaveCount(0);
+    await viz.getByRole('button', { name: 'Punto de ejemplo' }).click();
+    await expect(viz.locator('[data-vecino]')).toHaveCount(7);
+  });
+
+  test('sin ruido, con ruido máximo y k extremos no aparece NaN ni Infinity', async ({ page }) => {
+    await page.goto(PAGINA);
+    await esperarIsla(page, sel);
+    const viz = page.locator(sel);
+    await viz.getByRole('button', { name: 'Punto de ejemplo' }).click();
+    for (const r of ['0', '0.25']) for (const k of ['0', '25']) {
+      await viz.getByLabel('Ruido').fill(r);
+      await viz.getByLabel('Vecinos (k)').fill(k);
+      const texto = (await viz.textContent()) ?? '';
+      expect(texto).not.toContain('NaN');
+      expect(texto).not.toContain('Infinity');
+    }
+  });
+
+  test('cabe en móvil (375 px) sin desbordar', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 800 });
+    await page.goto(PAGINA);
+    await esperarIsla(page, sel);
+    const caja = await page.locator(sel).boundingBox();
+    expect(caja!.width).toBeLessThanOrEqual(375);
+    const desborda = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+    expect(desborda).toBe(false);
+  });
+});
