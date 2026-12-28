@@ -10,8 +10,9 @@ ejercicios:
       1. `dw` y `db`: las dos derivadas parciales de J, calculadas con **todos** los datos (son medias, no sumas).
       2. Las dos líneas de actualización: cada parámetro da un paso de tamaño `alfa` **en contra** de su derivada.
 
-      Si lo haces bien, tras las 1000 iteraciones `w` y `b` coincidirán (hasta la segunda cifra decimal) con los de
-      `LinearRegression`, que calcula la solución exacta sin iterar.
+      No borres la línea de `historial`: guarda cada paso para que las comprobaciones puedan decirte en qué fórmula
+      está el fallo. Si lo haces bien, tras las 1000 iteraciones `w` y `b` coincidirán (hasta la segunda cifra decimal)
+      con los de `LinearRegression`, que calcula la solución exacta sin iterar.
     inicial: |
       import numpy as np
 
@@ -21,6 +22,7 @@ ejercicios:
 
       w, b = 0.0, 0.0
       alfa = 0.1
+      historial = []
       for epoca in range(1000):
           y_pred = w * x + b
           error = y_pred - y
@@ -28,6 +30,7 @@ ejercicios:
           db = 0.0     # 1. derivada de J respecto a b
           w = w        # 2. actualiza w
           b = b        # 2. actualiza b
+          historial.append((dw, db, w, b))   # no borres esta línea
     solucion: |
       import numpy as np
 
@@ -37,6 +40,7 @@ ejercicios:
 
       w, b = 0.0, 0.0
       alfa = 0.1
+      historial = []
       for epoca in range(1000):
           y_pred = w * x + b
           error = y_pred - y
@@ -44,18 +48,31 @@ ejercicios:
           db = np.mean(error)
           w = w - alfa * dw
           b = b - alfa * db
+          historial.append((dw, db, w, b))   # no borres esta línea
 
       print(f"w = {w:.4f}   b = {b:.4f}")
     comprobaciones: |
       import numpy as np
       from sklearn.linear_model import LinearRegression
+      assert isinstance(historial, list) and len(historial) == 1000, "`historial` debe tener una entrada por iteración (1000). No borres la línea `historial.append((dw, db, w, b))` ni cambies el número de iteraciones."
+      _dw, _db, _w1, _b1 = (float(v) for v in historial[0])
+      # Primer paso: con w = b = 0 el error es −y, así que las derivadas correctas son estas
+      _cw, _cb = np.mean(-y * x), np.mean(-y)
+      _cerca = lambda a, c: np.isclose(a, c, rtol=1e-6, atol=1e-9)
+      assert not (_dw == 0 and _db == 0), "`dw` y `db` siguen valiendo 0: rellena las dos derivadas, `np.mean(error * x)` para `w` y `np.mean(error)` para `b`."
+      assert not (_cerca(_dw, _cb) and _cerca(_db, _cw)), "Has intercambiado las derivadas: la de `w` es la que multiplica cada error por su `x` (`dw = np.mean(error * x)`) y la de `b` es la media del error sin más (`db = np.mean(error)`)."
+      assert not (_cerca(_dw, len(x) * _cw) or _cerca(_db, len(x) * _cb)), "Tus derivadas son **sumas**, no medias: salen 50 veces más grandes y con `alfa = 0.1` el descenso diverge. Usa `np.mean(...)` (o divide la suma entre `len(x)`)."
+      assert not _cerca(_dw, np.mean(-y * x**2)), "En `dw` multiplicas el error por `x**2`. La derivada de (w·x + b − y)² respecto a `w` saca **un** factor `x`, no dos: `dw = np.mean(error * x)`."
+      assert not (_cerca(_dw, -_cw) or _cerca(_db, -_cb)), "Tus derivadas tienen el signo cambiado. Con `error = y_pred - y`, son `np.mean(error * x)` y `np.mean(error)`, sin signo menos (si calculas el error como `y - y_pred`, el signo menos sí hace falta)."
+      assert not _cerca(_dw, _db), "`dw` y `db` valen lo mismo: ¿usas la misma fórmula para las dos? La de `w` multiplica cada error por su `x` (`np.mean(error * x)`); la de `b`, no (`np.mean(error)`)."
+      _k = _dw / _cw
+      assert _k > 0 and _cerca(_db, _k * _cb), f"Con w = b = 0, tu `dw` vale {_dw:.4f} y tu `db` {_db:.4f}, pero deberían valer {_cw:.4f} y {_cb:.4f}. Revisa las fórmulas: `dw = np.mean(error * x)` y `db = np.mean(error)`."
+      assert not (_w1 == 0 and _b1 == 0), "Las derivadas están bien, pero `w` y `b` no cambian: cambia las líneas de actualización por `w = w - alfa * dw` y `b = b - alfa * db`."
+      assert not (_cerca(_w1, alfa * _dw) or _cerca(_b1, alfa * _db)), "Las derivadas están bien, pero en la actualización **sumas** el paso: así subes la cuesta. Es `w = w - alfa * dw` y `b = b - alfa * db`."
+      assert _cerca(_w1, -alfa * _dw) and _cerca(_b1, -alfa * _db), f"Las derivadas están bien, pero tras el primer paso `w` vale {_w1:.4f} y `b` {_b1:.4f}, y deberían valer {-alfa * _dw:.4f} y {-alfa * _db:.4f}. La actualización es `w = w - alfa * dw` y `b = b - alfa * db`."
       _ref = LinearRegression().fit(x.reshape(-1, 1), y)
       _w, _b = _ref.coef_[0], _ref.intercept_
-      assert np.isfinite(w) and np.isfinite(b) and abs(w) < 1e6 and abs(b) < 1e6, "`w` y `b` se han disparado (o son `nan`): el descenso diverge. Comprueba que **restas** `alfa * dw` (si lo sumas, subes la cuesta) y que `dw` y `db` son **medias** (`np.mean`), no sumas: con una suma el gradiente es 50 veces mayor y el paso se pasa de largo."
-      assert not (w == 0 and b == 0), "`w` y `b` siguen valiendo 0: rellena `dw` y `db` y cambia las dos líneas de actualización por `w = w - alfa * dw` y su equivalente para `b`."
-      if abs(w - _w) >= 1e-2 or abs(b - _b) >= 1e-2:
-          assert not np.isclose(w, b), f"Has llegado a w = {w:.3f} y b = {b:.3f}, iguales: ¿usas la misma derivada para los dos? La de `w` multiplica cada error por su `x` (`np.mean(error * x)`); la de `b`, no (`np.mean(error)`)."
-          assert False, f"Has llegado a w = {w:.3f} y b = {b:.3f}, pero la solución exacta es w = {_w:.3f} y b = {_b:.3f}. Revisa las derivadas: ∂J/∂w = media de error·x y ∂J/∂b = media de error. Y deja las 1000 iteraciones."
+      assert np.isfinite(w) and np.isfinite(b) and abs(w - _w) < 1e-2 and abs(b - _b) < 1e-2, f"El primer paso está bien, pero al final has llegado a w = {w:.3f} y b = {b:.3f}, y la solución exacta es w = {_w:.3f} y b = {_b:.3f}. ¿Has cambiado `alfa` o el número de iteraciones?"
 
   - id: r2-a-mano
     concepto: el-coeficiente-de-determinación
