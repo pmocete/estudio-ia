@@ -39,7 +39,11 @@ export function vecinos(entrenamiento: Etiquetado[], punto: P, k: number): Etiqu
     .map((o) => o.q);
 }
 
-/** Clase por mayoría entre los k vecinos; en empate, la del vecino más cercano. Sin datos: 0. */
+/**
+ * Clase por mayoría entre los k vecinos; en empate, la del vecino más cercano. Sin datos: 0.
+ * Ojo: scikit-learn (KNeighborsClassifier) resuelve los empates de votos eligiendo la clase de menor etiqueta,
+ * no la del más cercano; aquí se sigue la regla del plan. Con k impar y dos clases no hay empates.
+ */
 export function predecir(entrenamiento: Etiquetado[], punto: P, k: number): 0 | 1 {
   const v = vecinos(entrenamiento, punto, k);
   if (v.length === 0) return 0;

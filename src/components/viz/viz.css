@@ -108,8 +108,12 @@
 .ei-viz__knn-test { fill: none; stroke-width: 0.5; }
 .ei-viz__knn-test--0 { stroke: var(--ei-c0); }
 .ei-viz__knn-test--1 { stroke: var(--ei-c1); }
-.ei-viz__consulta { fill: var(--sl-color-white); stroke: var(--ei-surface); stroke-width: 0.5; }
-.ei-viz__anillo { fill: none; stroke: var(--sl-color-white); stroke-width: 0.5; }
+.ei-viz__consulta { fill: #fff; stroke: #000; stroke-width: 0.8; }
+.ei-viz__anillo circle { fill: none; }
+.ei-viz__anillo-borde { stroke: #000; stroke-width: 1.3; }
+.ei-viz__anillo-luz { stroke: #fff; stroke-width: 0.6; }
+.ei-viz__clases { display: flex; flex-wrap: wrap; gap: 0.4rem 1.2rem; margin: 0.4rem 0 0; padding: 0; list-style: none; font-size: 0.82rem; color: var(--sl-color-gray-2); }
+.ei-viz__clases li { display: flex; align-items: center; gap: 0.4rem; }
 .ei-viz__lin-vecino { stroke: var(--sl-color-gray-2); stroke-width: 0.3; }
 .ei-viz__radio { fill: none; stroke: var(--sl-color-gray-2); stroke-width: 0.35; stroke-dasharray: 1.2 1; }
 .ei-viz__lin-knn-train { fill: none; stroke: var(--ei-c2); stroke-width: 0.8; stroke-linejoin: round; }

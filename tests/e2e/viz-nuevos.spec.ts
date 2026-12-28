@@ -211,7 +211,20 @@ test.describe('visualizador de KNN', () => {
       const texto = (await viz.textContent()) ?? '';
       expect(texto).not.toContain('NaN');
       expect(texto).not.toContain('Infinity');
+      const malos = await viz.evaluate((el) =>
+        [...el.querySelectorAll('svg *')].flatMap((n) => ['cx', 'cy', 'r', 'x', 'y', 'x1', 'x2', 'y1', 'y2', 'width', 'height', 'points', 'd', 'transform'].map((at) => n.getAttribute(at)).filter((val) => val && /NaN|Infinity/.test(val))));
+      expect(malos).toEqual([]);
     }
+  });
+
+  test('la leyenda nombra las dos clases y con k=1 no se repite la comparación', async ({ page }) => {
+    await page.goto(PAGINA);
+    await esperarIsla(page, sel);
+    const viz = page.locator(sel);
+    await expect(viz.getByLabel('Leyenda de clases')).toContainText('cuadrados');
+    await expect(viz.locator('.ei-viz__fase')).not.toContainText('tendría');
+    await viz.getByLabel('Vecinos (k)').fill('1');
+    await expect(viz.locator('.ei-viz__fase')).toContainText('con k = 1 tendría');
   });
 
   test('cabe en móvil (375 px) sin desbordar', async ({ page }) => {

@@ -22,6 +22,15 @@ const num = formatearNumero;
 const pct = (f: number | null) => (f === null ? '—' : `${num(f * 100, 1)} %`);
 const NOMBRE = ['verde azulado', 'naranja'] as const;
 
+/** Marca de un punto: clase 0 = círculo, clase 1 = cuadrado (además del color). */
+function Marca({ dato, tipo, clase, x, y }: { dato: string; tipo: 'train' | 'test'; clase: 0 | 1; x: number; y: number }) {
+  const c = `ei-viz__knn-${tipo} ei-viz__knn-${tipo}--${clase}`;
+  const attr = { [dato]: true };
+  return clase === 0
+    ? <circle {...attr} class={c} cx={x} cy={y} r={tipo === 'train' ? 1.5 : 1.4} />
+    : <rect {...attr} class={c} x={x - 1.4} y={y - 1.4} width="2.8" height="2.8" />;
+}
+
 export default function KnnViz() {
   const uid = useId();
   const [ik, setIk] = useState(0);
@@ -38,6 +47,7 @@ export default function KnnViz() {
     () => KS.map((kk) => ({ k: kk, train: exactitud(train, train, kk), test: exactitud(train, test, kk) })),
     [train, test],
   );
+  const accK1 = errores[0].train;
   const accTrain = errores[ik].train;
   const accTest = errores[ik].test;
   const linea = (campo: 'train' | 'test') =>
@@ -62,7 +72,7 @@ export default function KnnViz() {
       <div class="ei-viz__cab">
         <p class="ei-eyebrow">Visualizador · Vecinos más próximos (KNN)</p>
         <p class="ei-viz__fase" role="status">
-          Con <b>k = {num(k, 0)}</b> {k === 1 ? 'vecino' : 'vecinos'}: exactitud <b>{pct(accTrain)}</b> en entrenamiento y <b>{pct(accTest)}</b> en test. La frontera tiene <b>{num(cambios, 0)}</b> cambios de clase entre celdas vecinas (con k = 1 tendría {num(cambiosK1, 0)}).
+          Con <b>k = {num(k, 0)}</b> {k === 1 ? 'vecino' : 'vecinos'}: exactitud <b>{pct(accTrain)}</b> en entrenamiento y <b>{pct(accTest)}</b> en test. La frontera tiene <b>{num(cambios, 0)}</b> cambios de clase entre celdas vecinas{k !== 1 && <> (con k = 1 tendría {num(cambiosK1, 0)})</>}.
         </p>
       </div>
 
@@ -79,14 +89,16 @@ export default function KnnViz() {
               {consulta && vec.map((v, i) => (
                 <line key={i} data-vecino class="ei-viz__lin-vecino" x1={px(consulta[0])} y1={py(consulta[1])} x2={px(v.p[0])} y2={py(v.p[1])} />
               ))}
-              {test.map((t, i) => <circle key={`t${i}`} data-test class={`ei-viz__knn-test ei-viz__knn-test--${t.clase}`} cx={px(t.p[0])} cy={py(t.p[1])} r="1.4" />)}
-              {train.map((t, i) => <circle key={`e${i}`} data-train class={`ei-viz__knn-train ei-viz__knn-train--${t.clase}`} cx={px(t.p[0])} cy={py(t.p[1])} r="1.5" />)}
-              {consulta && vec.map((v, i) => <circle key={`a${i}`} class="ei-viz__anillo" cx={px(v.p[0])} cy={py(v.p[1])} r="2.5" />)}
+              {test.map((t, i) => <Marca key={`t${i}`} dato="data-test" tipo="test" clase={t.clase} x={px(t.p[0])} y={py(t.p[1])} />)}
+              {train.map((t, i) => <Marca key={`e${i}`} dato="data-train" tipo="train" clase={t.clase} x={px(t.p[0])} y={py(t.p[1])} />)}
+              {consulta && vec.map((v, i) => (
+                <g key={`a${i}`} class="ei-viz__anillo"><circle class="ei-viz__anillo-borde" cx={px(v.p[0])} cy={py(v.p[1])} r="2.6" /><circle class="ei-viz__anillo-luz" cx={px(v.p[0])} cy={py(v.p[1])} r="2.6" /></g>
+              ))}
               {consulta && <rect data-consulta class="ei-viz__consulta" x={px(consulta[0]) - 2} y={py(consulta[1]) - 2} width="4" height="4" transform={`rotate(45 ${px(consulta[0])} ${py(consulta[1])})`} />}
             </g>
           </svg>
           <figcaption class="ei-viz__leyenda">
-            Puntos rellenos: los {N_TRAIN} de entrenamiento, con los que KNN decide; puntos huecos: los {N_TEST} de test, que no usa. Las dos clases son verde azulado y naranja. El fondo, en cuadrícula de {RES}×{RES}, pinta cada celda del color de la clase que KNN predeciría ahí: el borde entre colores es la frontera. Haz clic en el plano para marcar un punto nuevo (rombo blanco): se dibujan líneas hasta sus k vecinos más próximos (con un anillo blanco), la circunferencia pasa por el más lejano de ellos, y su clase será la que gane entre esos k.
+            Puntos rellenos: los {N_TRAIN} de entrenamiento, con los que KNN decide; puntos huecos: los {N_TEST} de test, que no usa. Las dos clases se distinguen por color y por forma: círculos verde azulado y cuadrados naranjas. El fondo, en cuadrícula de {RES}×{RES}, pinta cada celda del color de la clase que KNN predeciría ahí: el borde entre colores es la frontera. Haz clic en el plano para marcar un punto nuevo (rombo blanco con borde negro): se dibujan líneas hasta sus k vecinos más próximos (cada uno con un anillo blanco de borde negro), la circunferencia pasa por el más lejano de ellos, y su clase será la que gane entre esos k.
           </figcaption>
         </figure>
 
@@ -111,6 +123,10 @@ export default function KnnViz() {
         </figure>
       </div>
 
+      <ul class="ei-viz__clases" aria-label="Leyenda de clases">
+        <li><svg viewBox="-3 -3 6 6" width="14" height="14" aria-hidden="true"><circle class="ei-viz__knn-train ei-viz__knn-train--0" r="2" /></svg> Clase verde azulado (círculos)</li>
+        <li><svg viewBox="-3 -3 6 6" width="14" height="14" aria-hidden="true"><rect class="ei-viz__knn-train ei-viz__knn-train--1" x="-2" y="-2" width="4" height="4" /></svg> Clase naranja (cuadrados)</li>
+      </ul>
       <div class="ei-viz__datos ei-viz__datos--knn">
         <div><span class="ei-eyebrow">Exactitud en entrenamiento</span><b data-exactitud="entrenamiento">{pct(accTrain)}</b></div>
         <div><span class="ei-eyebrow">Exactitud en test</span><b data-exactitud="test">{pct(accTest)}</b></div>
@@ -120,7 +136,7 @@ export default function KnnViz() {
       <p class="ei-viz__aviso ei-viz__aviso--neutro" data-consulta-texto role="status">
         {consulta === null || clasePred === null
           ? 'Aún no has marcado ningún punto: haz clic en el plano o pulsa «Punto de ejemplo».'
-          : <>Punto marcado en ({num(consulta[0], 2)}; {num(consulta[1], 2)}): de sus {num(vec.length, 0)} {vec.length === 1 ? 'vecino' : 'vecinos'}, {num(votos[0], 0)} son verde azulado y {num(votos[1], 0)} naranjas. Predicción: <b data-prediccion={clasePred}>{NOMBRE[clasePred]}</b>.{votos[0] === votos[1] && ' Hay empate, así que gana la clase del vecino más cercano.'}</>}
+          : <>Punto marcado en ({num(consulta[0], 2)}; {num(consulta[1], 2)}): de sus {num(vec.length, 0)} {vec.length === 1 ? 'vecino' : 'vecinos'}, {num(votos[0], 0)} son verde azulado y {num(votos[1], 0)} naranjas. Predicción: <b data-prediccion={clasePred}>{NOMBRE[clasePred]}</b>.</>}
       </p>
 
       <div class="ei-viz__controles">
@@ -138,7 +154,9 @@ export default function KnnViz() {
         </div>
       </div>
       <p class="ei-viz__pie">
-        KNN no aprende ningún parámetro: para clasificar un punto busca los k más cercanos del entrenamiento y vota (si hay empate, manda el más cercano). Con k = 1 cada punto de entrenamiento se acierta a sí mismo, pero la frontera sigue hasta el último ruido; al subir k se suaviza, hasta que con k grande el modelo se vuelve demasiado simple. Mira dónde el error en test es menor.
+        KNN no aprende ningún parámetro: para clasificar un punto busca los k más cercanos del entrenamiento y vota. Aquí k es siempre impar y hay dos clases, así que nunca hay empate (con k par o con más de dos clases sí podría haberlo: esta librería lo resuelve dando la clase del vecino más cercano, mientras que scikit-learn elegiría la de menor etiqueta). {accK1 === 1
+          ? 'Con k = 1 cada punto de entrenamiento se acierta a sí mismo, pero la frontera sigue hasta el último ruido; '
+          : 'Con k = 1 no todos los puntos de entrenamiento se aciertan: con este ruido hay puntos de clases distintas que coinciden en el mismo sitio, y la frontera sigue hasta el último ruido; '}al subir k se suaviza, hasta que con k grande el modelo se vuelve demasiado simple. Mira dónde el error en test es menor.
       </p>
     </figure>
   );
