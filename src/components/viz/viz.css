@@ -136,7 +136,8 @@
 .ei-viz__roc-area { fill: var(--ei-c4); opacity: 0.15; stroke: none; }
 .ei-viz__roc-diag { stroke: var(--sl-color-gray-3); stroke-width: 0.5; stroke-dasharray: 1.6 1.2; }
 .ei-viz__roc-punto { fill: #fff; stroke: #000; stroke-width: 0.8; }
-.ei-viz__matriz { border-collapse: collapse; margin: 0.8rem 0 0; font-size: 0.82rem; width: 100%; max-width: 32rem; }
+/* separate (no collapse): con collapse, el borde continuo de 3 px de los aciertos tapaba el discontinuo de los errores en los lados compartidos */
+.ei-viz__matriz { border-collapse: separate; border-spacing: 4px; margin: 0.8rem 0 0; font-size: 0.82rem; width: 100%; max-width: 32rem; }
 .ei-viz__matriz caption { text-align: left; color: var(--sl-color-gray-2); margin-bottom: 0.3rem; }
 .ei-viz__matriz th, .ei-viz__matriz td { border: 1px solid var(--sl-color-gray-5); padding: 0.4rem 0.5rem; text-align: center; }
 .ei-viz__matriz th { color: var(--sl-color-gray-2); font-weight: 600; }

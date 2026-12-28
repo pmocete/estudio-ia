@@ -618,7 +618,7 @@ $p$ es la probabilidad de la clase 1. Algunos valores: $\sigma(0) = 0{,}5$; $\si
 
 Para decidir una clase hay que cortar en algún sitio. Lo habitual es un **umbral de 0,5**: si $p > 0{,}5$, clase 1; si no, clase 0 (scikit-learn lo hace así: en el empate exacto, $p = 0{,}5$, elige la clase 0). Como $\sigma(z) = 0{,}5$ justo cuando $z = 0$, eso equivale a mirar el signo de $w\,x + b$: clase 1 si $z > 0$. La **frontera de decisión** es donde $w\,x + b = 0$: un punto con una variable, una recta con dos, un plano con tres. Por eso la regresión logística es un **clasificador lineal**.
 
-El umbral no tiene por qué ser 0,5. En un cribado médico puede convenir bajarlo (dar la alarma con $p \geq 0{,}2$) para que se escapen menos casos, a cambio de más falsas alarmas. Cómo elegirlo lo verás en el tema 7, *Métricas*.
+El umbral no tiene por qué ser 0,5. En un cribado médico puede convenir bajarlo (dar la alarma con $p \geq 0{,}2$) para que se escapen menos casos, a cambio de más falsas alarmas. Cómo elegirlo lo verás en el [tema 7, *Métricas*](/estudio-ia/saa/07-metricas/#curva-roc-y-auc).
 
 La celda entrena una regresión logística con datos inventados de horas de estudio y aprobados, dibuja la sigmoide que ha aprendido y comprueba a mano una de sus probabilidades:
 
@@ -685,7 +685,7 @@ Con el error al cuadrado, equivocarse con un 0,1 o con un 0,01 cuesta casi lo mi
 - Se evalúa con métricas de clasificación, como la **exactitud** (`accuracy_score`, la proporción de aciertos), no con $R^2$.
 
 <Aside type="caution" title="R² en un clasificador">
-En los apuntes se calcula `r2_score` sobre las clases predichas por la regresión logística, y después la exactitud. El $R^2$ trata las etiquetas 0 y 1 como números y no tiene una interpretación clara en clasificación. Para un clasificador, quédate con la exactitud (y con las métricas del tema 7).
+En los apuntes se calcula `r2_score` sobre las clases predichas por la regresión logística, y después la exactitud. El $R^2$ trata las etiquetas 0 y 1 como números y no tiene una interpretación clara en clasificación. Para un clasificador, quédate con la exactitud (y con las métricas del [tema 7](/estudio-ia/saa/07-metricas/#precisión-sensibilidad-y-especificidad)).
 </Aside>
 
 <ExerciseBlock tema="saa/02-regresion" id="logistica-cancer" />
@@ -694,7 +694,7 @@ En los apuntes se calcula `r2_score` sobre las clases predichas por la regresió
 
 - **Pensar que es un modelo de regresión.** Predice clases (con sus probabilidades), no un número continuo.
 - **Elegir mal la columna de `predict_proba`.** La columna $j$ es la clase `modelo.classes_[j]`. En `load_breast_cancer` la clase 0 es *maligno*, así que `predict_proba(X)[:, 1]` es la probabilidad de **benigno**.
-- **Medirla con $R^2$ o con MSE.** Para clasificación, exactitud y las métricas del tema 7.
+- **Medirla con $R^2$ o con MSE.** Para clasificación, exactitud y las métricas del [tema 7](/estudio-ia/saa/07-metricas/#precisión-sensibilidad-y-especificidad).
 - **No escalar** y tapar el `ConvergenceWarning` subiendo `max_iter`.
 - **Tomar el umbral de 0,5 como una ley.** Es una elección, y a veces no es la mejor.
 - **Leer los coeficientes como cambios de probabilidad.** Un coeficiente $w$ dice cuánto sube la **puntuación** $z$ por unidad de $x$. Cómo cambia la probabilidad depende de dónde estés en la sigmoide: en el centro cambia rápido, en los extremos casi nada.

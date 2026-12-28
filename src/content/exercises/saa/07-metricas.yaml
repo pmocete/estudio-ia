@@ -1,0 +1,488 @@
+tema: saa/07-metricas
+ejercicios:
+  - id: matriz-a-mano
+    concepto: la-matriz-de-confusión
+    titulo: La matriz de confusión, contando a mano
+    enunciado: |
+      Un filtro de spam inventado ya ha hecho sus predicciones sobre 150 correos de test: `y_test` tiene la clase real
+      y `y_pred` la predicha, con **1 = spam** (la clase positiva) y 0 = correo normal.
+
+      1. Cuenta con NumPy las cuatro casillas y guárdalas en `vp`, `fp`, `vn` y `fn`. Cada una es un número entero.
+         Pista: `(y_test == 1) & (y_pred == 1)` es un array de `True`/`False` con un `True` por cada spam que el filtro
+         marca como spam; `np.sum(...)` cuenta los `True`.
+      2. Guarda en `matriz` un array de 2×2 con esos números **en la disposición de scikit-learn** (filas = clase real,
+         columnas = clase predicha, la clase 0 primero).
+
+      Compara con `confusion_matrix(y_test, y_pred)` y con su `.ravel()`. ¿En qué orden salen los cuatro números?
+    inicial: |
+      import numpy as np
+      from sklearn.datasets import make_classification
+      from sklearn.model_selection import train_test_split
+      from sklearn.linear_model import LogisticRegression
+      from sklearn.metrics import confusion_matrix
+
+      # Correos inventados: 1 = spam (positivo), 0 = normal
+      X, y = make_classification(n_samples=500, n_features=6, n_informative=3, weights=[0.7],
+                                 flip_y=0.05, random_state=7)
+      X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, stratify=y, random_state=0)
+      y_pred = LogisticRegression().fit(X_train, y_train).predict(X_test)
+
+      vp = ...   # spam que el filtro marca como spam
+      fp = ...
+      vn = ...
+      fn = ...
+      matriz = ...   # 2×2, como la de confusion_matrix
+
+      # Cuando lo tengas, compara:
+      # print(confusion_matrix(y_test, y_pred))
+    solucion: |
+      import numpy as np
+      from sklearn.datasets import make_classification
+      from sklearn.model_selection import train_test_split
+      from sklearn.linear_model import LogisticRegression
+      from sklearn.metrics import confusion_matrix
+
+      # Correos inventados: 1 = spam (positivo), 0 = normal
+      X, y = make_classification(n_samples=500, n_features=6, n_informative=3, weights=[0.7],
+                                 flip_y=0.05, random_state=7)
+      X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, stratify=y, random_state=0)
+      y_pred = LogisticRegression().fit(X_train, y_train).predict(X_test)
+
+      vp = np.sum((y_test == 1) & (y_pred == 1))   # spam marcado como spam
+      fp = np.sum((y_test == 0) & (y_pred == 1))   # correo normal marcado como spam (falsa alarma)
+      vn = np.sum((y_test == 0) & (y_pred == 0))   # correo normal que llega a la bandeja
+      fn = np.sum((y_test == 1) & (y_pred == 0))   # spam que se cuela
+      matriz = np.array([[vn, fp],
+                         [fn, vp]])
+
+      print(matriz)
+      print(confusion_matrix(y_test, y_pred))
+      print("ravel():", confusion_matrix(y_test, y_pred).ravel(), "→ tn, fp, fn, tp")
+    comprobaciones: |
+      import numpy as np
+      from sklearn.datasets import make_classification as _mc
+      from sklearn.model_selection import train_test_split as _tts
+      from sklearn.linear_model import LogisticRegression as _LR
+      # Referencias con datos nuevos, aunque el alumno haya sobrescrito y_test o y_pred
+      _X, _y = _mc(n_samples=500, n_features=6, n_informative=3, weights=[0.7], flip_y=0.05, random_state=7)
+      _Xtr, _Xte, _ytr, _yte = _tts(_X, _y, test_size=0.3, stratify=_y, random_state=0)
+      _p = _LR().fit(_Xtr, _ytr).predict(_Xte)
+      _r = {"vp": int(np.sum((_yte == 1) & (_p == 1))), "fp": int(np.sum((_yte == 0) & (_p == 1))),
+            "vn": int(np.sum((_yte == 0) & (_p == 0))), "fn": int(np.sum((_yte == 1) & (_p == 0)))}
+      _n = len(_yte)
+      _def = {"vp": "correos de spam (`y_test == 1`) que el filtro marca como spam (`y_pred == 1`)",
+              "fp": "correos normales (`y_test == 0`) que el filtro marca como spam (`y_pred == 1`): las falsas alarmas",
+              "vn": "correos normales (`y_test == 0`) que el filtro deja pasar (`y_pred == 0`)",
+              "fn": "correos de spam (`y_test == 1`) que el filtro deja pasar (`y_pred == 0`): el spam que se cuela"}
+      def _cuenta(nombre, v):
+          assert v is not ..., f"Rellena `{nombre}`: cuenta los {_def[nombre]}, con `np.sum(...)`."
+          assert not isinstance(v, (str, bytes)), f"`{nombre}` es un texto, {v!r}, no un número: guarda directamente lo que devuelve `np.sum(...)`."
+          if np.size(v) > 1:
+              assert False, f"`{nombre}` es un array de {np.size(v)} valores. Falta contarlos: `np.sum((y_test == ...) & (y_pred == ...))` devuelve un solo número."
+          try:
+              f = float(np.ravel(v)[0])
+          except (TypeError, ValueError):
+              assert False, f"`{nombre}` tiene que ser un número entero (un recuento), y es `{v!r}`."
+          assert f == int(f), f"`{nombre}` vale {f}, que no es un número entero. Es un recuento: cuántos correos caen en esa casilla, no una proporción."
+          return int(f)
+      _v = {k: _cuenta(k, globals().get(k, ...)) for k in ["vp", "fp", "vn", "fn"]}
+      if _v != _r:
+          assert not (_v["fp"] == _r["fn"] and _v["fn"] == _r["fp"] and _r["fp"] != _r["fn"]), f"Has intercambiado `fp` y `fn`. Un **falso positivo** es un correo normal (real 0) que el filtro marca como spam (predicho 1); un **falso negativo**, un spam (real 1) que se cuela (predicho 0). La segunda letra dice qué **predijo** el modelo. (Si has usado `confusion_matrix(y_pred, y_test)`, van al revés: primero los valores reales.)"
+          assert not (_v["vp"] == _r["vn"] and _v["vn"] == _r["vp"]), "Has intercambiado `vp` y `vn`. ¿Has desempaquetado `.ravel()` como `vp, fp, fn, vn`? El orden de scikit-learn es `tn, fp, fn, tp`: el primero es el de la casilla real 0, predicho 0."
+          for _k in ["vp", "fp", "vn", "fn"]:
+              if _v[_k] == _r[_k]:
+                  continue
+              assert not (_k in ("vp", "fp") and _v[_k] == _r["vp"] + _r["fp"]), f"`{_k}` = {_v[_k]} es el número de correos que el filtro marca como spam (`y_pred == 1`), sin mirar la clase real. `{_k}` son solo los {_def[_k]}."
+              assert not (_k in ("vp", "fn") and _v[_k] == _r["vp"] + _r["fn"]), f"`{_k}` = {_v[_k]} es el número de correos de spam (`y_test == 1`), sin mirar la predicción. `{_k}` son solo los {_def[_k]}."
+              assert not (_k in ("vn", "fp") and _v[_k] == _r["vn"] + _r["fp"]), f"`{_k}` = {_v[_k]} es el número de correos normales (`y_test == 0`), sin mirar la predicción. `{_k}` son solo los {_def[_k]}."
+              assert not (_k in ("vn", "fn") and _v[_k] == _r["vn"] + _r["fn"]), f"`{_k}` = {_v[_k]} es el número de correos que el filtro deja pasar (`y_pred == 0`), sin mirar la clase real. `{_k}` son solo los {_def[_k]}."
+          assert sum(_v.values()) == _n, f"Tus cuatro casillas suman {sum(_v.values())} y deberían sumar {_n}, el número de correos de test: cada correo cae en exactamente una."
+          _k = next(k for k in ["vp", "fp", "vn", "fn"] if _v[k] != _r[k])
+          assert False, f"`{_k}` vale {_v[_k]} y debería valer {_r[_k]}: son los {_def[_k]}. Combina las dos condiciones con `&`."
+      assert matriz is not ..., "Las cuatro casillas están bien. Ahora guarda en `matriz` un array 2×2 con la disposición de scikit-learn: `np.array([[vn, fp], [fn, vp]])`."
+      try:
+          _m = np.asarray(matriz, dtype=float)
+      except (TypeError, ValueError):
+          assert False, "`matriz` tiene que contener solo números, los cuatro recuentos: `np.array([[vn, fp], [fn, vp]])`."
+      assert _m.size == 4, f"`matriz` tiene {_m.size} valores y debería tener 4, uno por casilla: `np.array([[vn, fp], [fn, vp]])`."
+      assert _m.shape == (2, 2), f"`matriz` tiene forma {_m.shape}: es una lista plana. Ponla en dos filas: `np.array([[vn, fp], [fn, vp]])`."
+      _ok = np.array([[_r["vn"], _r["fp"]], [_r["fn"], _r["vp"]]], dtype=float)
+      if not np.array_equal(_m, _ok):
+          assert not np.array_equal(_m, _ok.T), "`matriz` está **traspuesta**: tienes la clase predicha en las filas. En scikit-learn las filas son la clase real y las columnas la predicha: `[[vn, fp], [fn, vp]]`. (Si has usado `confusion_matrix`, el orden es `(y_test, y_pred)`.)"
+          assert not np.array_equal(_m, _ok[::-1, ::-1]) and not np.array_equal(_m, _ok[::-1, ::-1].T), "Has puesto la clase positiva (spam, la 1) primero, como en muchos libros. scikit-learn ordena las clases de menor a mayor: la primera fila y la primera columna son la clase 0. Es `[[vn, fp], [fn, vp]]`."
+          assert False, f"`matriz` es {_m.astype(int).tolist()} y debería ser {_ok.astype(int).tolist()}: la fila 0 es la del correo normal real (`[vn, fp]`) y la fila 1 la del spam real (`[fn, vp]`)."
+
+  - id: recall-malignos
+    concepto: precisión-sensibilidad-y-especificidad
+    titulo: Precisión y sensibilidad de los tumores malignos
+    enunciado: |
+      Un modelo ya entrenado clasifica los tumores de test del cáncer de mama (otra división distinta de la de las
+      celdas). Recuerda que en `load_breast_cancer` **0 = maligno** y 1 = benigno, y que lo que interesa son los malignos.
+
+      1. Guarda en `precision_malignos` la precisión de la clase maligno: de los tumores que el modelo da por malignos,
+         ¿qué proporción lo es?
+      2. Guarda en `sensibilidad_malignos` su sensibilidad: de los malignos reales, ¿qué proporción detecta?
+      3. Guarda en `malignos_escapados` cuántos tumores malignos da el modelo por benignos (un número entero).
+
+      Deja las proporciones entre 0 y 1, sin redondear. Prueba también `precision_score(y_test, y_pred)` sin más
+      argumentos: ¿de qué clase son esas métricas?
+    inicial: |
+      import numpy as np
+      from sklearn.datasets import load_breast_cancer
+      from sklearn.model_selection import train_test_split
+      from sklearn.preprocessing import StandardScaler
+      from sklearn.pipeline import make_pipeline
+      from sklearn.linear_model import LogisticRegression
+      from sklearn.metrics import precision_score, recall_score, confusion_matrix
+
+      X, y = load_breast_cancer(return_X_y=True)        # 0 = maligno, 1 = benigno
+      X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, stratify=y, random_state=0)
+      modelo = make_pipeline(StandardScaler(), LogisticRegression()).fit(X_train, y_train)
+      y_pred = modelo.predict(X_test)
+
+      precision_malignos = ...
+      sensibilidad_malignos = ...
+      malignos_escapados = ...
+    solucion: |
+      import numpy as np
+      from sklearn.datasets import load_breast_cancer
+      from sklearn.model_selection import train_test_split
+      from sklearn.preprocessing import StandardScaler
+      from sklearn.pipeline import make_pipeline
+      from sklearn.linear_model import LogisticRegression
+      from sklearn.metrics import precision_score, recall_score, confusion_matrix
+
+      X, y = load_breast_cancer(return_X_y=True)        # 0 = maligno, 1 = benigno
+      X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, stratify=y, random_state=0)
+      modelo = make_pipeline(StandardScaler(), LogisticRegression()).fit(X_train, y_train)
+      y_pred = modelo.predict(X_test)
+
+      precision_malignos = precision_score(y_test, y_pred, pos_label=0)
+      sensibilidad_malignos = recall_score(y_test, y_pred, pos_label=0)
+      malignos_escapados = np.sum((y_test == 0) & (y_pred == 1))   # maligno real, predicho benigno
+
+      print(f"Malignos: precisión = {precision_malignos:.4f}   sensibilidad = {sensibilidad_malignos:.4f}")
+      print(f"Malignos que se escapan: {malignos_escapados} de {np.sum(y_test == 0)}")
+      print(f"Sin pos_label (benignos): precisión = {precision_score(y_test, y_pred):.4f}   sensibilidad = {recall_score(y_test, y_pred):.4f}")
+    comprobaciones: |
+      import numpy as np
+      from sklearn.datasets import load_breast_cancer as _lbc
+      from sklearn.model_selection import train_test_split as _tts
+      from sklearn.preprocessing import StandardScaler as _SS
+      from sklearn.pipeline import make_pipeline as _mp
+      from sklearn.linear_model import LogisticRegression as _LR
+      # Referencias con datos y modelo nuevos, aunque el alumno haya cambiado y_test, y_pred o modelo
+      _X, _y = _lbc(return_X_y=True)
+      _Xtr, _Xte, _ytr, _yte = _tts(_X, _y, test_size=0.3, stratify=_y, random_state=0)
+      _mod = _mp(_SS(), _LR()).fit(_Xtr, _ytr)
+      def _metr(yr, yp):
+          yr, yp = np.asarray(yr), np.asarray(yp)
+          r = {}
+          for c in (0, 1):
+              vp = np.sum((yr == c) & (yp == c)); fp = np.sum((yr != c) & (yp == c)); fn = np.sum((yr == c) & (yp != c))
+              r[c] = (vp / (vp + fp), vp / (vp + fn))
+          return r
+      _te = _metr(_yte, _mod.predict(_Xte))
+      _tr = _metr(_ytr, _mod.predict(_Xtr))
+      _pm, _rm = _te[0]
+      _pb, _rb = _te[1]
+      _acc = float(np.mean(_mod.predict(_Xte) == _yte))
+      _pmac, _rmac = (_pm + _pb) / 2, (_rm + _rb) / 2
+      _w = np.bincount(_yte) / len(_yte)
+      _pw = _w[0] * _pm + _w[1] * _pb
+      def _num(nombre, v, pista):
+          assert v is not ..., f"Rellena `{nombre}`: {pista}"
+          assert not isinstance(v, (str, bytes)), f"`{nombre}` es un texto, {v!r}, no un número: guarda directamente lo que devuelve la función, sin comillas ni `format`."
+          assert np.size(v) == 1, f"`{nombre}` tiene {np.size(v)} valores: ¿has usado `average=None`? Se pide un solo número, el de la clase maligno."
+          try:
+              return float(np.ravel(v)[0])
+          except (TypeError, ValueError):
+              assert False, f"`{nombre}` tiene que ser un número entre 0 y 1, y es `{v!r}`."
+      _igual = lambda a, b: bool(np.isclose(a, b, rtol=1e-7, atol=1e-9))
+      def _redondeado(a, b):
+          return any(_igual(a, round(b, k)) for k in range(1, 5)) and not _igual(a, b)
+      def _revisar(nombre, v, ok, que, otra, otra_nombre, otra_benigno, mismo_benigno):
+          if _igual(v, ok):
+              return
+          assert not _igual(v, ok * 100), f"`{nombre}` está en porcentaje ({v:.2f}). Déjala como proporción, entre 0 y 1."
+          assert not _igual(v, mismo_benigno), f"`{nombre}` = {v:.4f} es la {que} de los tumores **benignos**: sin `pos_label`, scikit-learn calcula la métrica de la clase 1. Añade `pos_label=0`."
+          assert not _igual(v, otra), f"`{nombre}` = {v:.4f} es la **{otra_nombre}** de los malignos, no su {que}. O has cruzado las funciones, o has pasado los argumentos al revés: primero los reales, `(y_test, y_pred, pos_label=0)`. Al invertir el orden, precisión y sensibilidad se intercambian."
+          assert not _igual(v, otra_benigno), f"`{nombre}` = {v:.4f} es la {otra_nombre} de los **benignos**: tienes a la vez los argumentos al revés y la clase equivocada. Es `(y_test, y_pred, pos_label=0)`."
+          assert not _igual(v, _acc), f"`{nombre}` = {v:.4f} es la **exactitud** (aciertos de las dos clases entre el total). Se pide la {que} de los malignos."
+          assert not (_igual(v, _pmac) or _igual(v, _rmac) or _igual(v, _pw)), f"`{nombre}` = {v:.4f} es un promedio de las dos clases (`average='macro'` o `'weighted'`). Se pide solo la de maligno: `pos_label=0` con el `average='binary'` por defecto."
+          assert not (_igual(v, _tr[0][0]) or _igual(v, _tr[0][1])), f"`{nombre}` está calculada con los datos de **entrenamiento**. Se pide en test: `y_test` y `modelo.predict(X_test)`."
+          assert not _redondeado(v, ok), f"`{nombre}` vale {v}: la has redondeado. Guarda el valor sin redondear (redondea solo al imprimir, con `:.4f`)."
+          assert False, f"`{nombre}` vale {v:.4f} y la {que} de los malignos en test es {ok:.4f}. Usa `y_test`, `y_pred = modelo.predict(X_test)` y `pos_label=0`."
+      _p = _num("precision_malignos", precision_malignos, "`precision_score(y_test, y_pred, pos_label=0)`.")
+      _revisar("precision_malignos", _p, _pm, "precisión", _rm, "sensibilidad", _rb, _pb)
+      _s = _num("sensibilidad_malignos", sensibilidad_malignos, "`recall_score(y_test, y_pred, pos_label=0)`.")
+      if _igual(_s, _rb):
+          assert False, f"`sensibilidad_malignos` = {_s:.4f} es la sensibilidad de los **benignos**, que es lo mismo que la **especificidad** de los malignos: sin `pos_label`, `recall_score` mide la clase 1. Añade `pos_label=0`."
+      _revisar("sensibilidad_malignos", _s, _rm, "sensibilidad", _pm, "precisión", _pb, _rb)
+      _vp0 = int(np.sum((_yte == 0) & (_mod.predict(_Xte) == 0)))
+      _fn0 = int(np.sum((_yte == 0) & (_mod.predict(_Xte) == 1)))
+      _fp0 = int(np.sum((_yte == 1) & (_mod.predict(_Xte) == 0)))
+      _n0 = int(np.sum(_yte == 0))
+      _e = malignos_escapados
+      assert _e is not ..., "Las proporciones están bien. Rellena `malignos_escapados`: los tumores con `y_test == 0` (maligno real) y `y_pred == 1` (predicho benigno)."
+      assert not isinstance(_e, (str, bytes)), f"`malignos_escapados` es un texto, {_e!r}, no un número."
+      assert np.size(_e) == 1, f"`malignos_escapados` es un array de {np.size(_e)} valores: falta contarlos con `np.sum(...)`."
+      _e = float(np.ravel(_e)[0])
+      if _e != _fn0:
+          assert not (0 < _e < 1 and _igual(_e, 1 - _rm)), "`malignos_escapados` es la **proporción** de malignos que se escapan (1 − sensibilidad). Se pide el **número** de tumores."
+          assert _e != _fp0, f"{int(_e)} son los tumores **benignos** que el modelo marca como malignos (falsas alarmas). ¿Has tomado el `fn` de `.ravel()`? Ahí el positivo es la clase 1 (benigno), así que su `fn` es «benigno real, predicho maligno». Los malignos que se escapan son `y_test == 0` y `y_pred == 1`, lo que `ravel()` llama `fp`."
+          assert _e != _vp0, f"{int(_e)} son los malignos que el modelo **detecta**. Se piden los que se le escapan: maligno real (`y_test == 0`) predicho benigno (`y_pred == 1`)."
+          assert _e != _n0, f"{int(_e)} es el número total de malignos en el test. Se piden solo los que el modelo da por benignos."
+          assert False, f"`malignos_escapados` vale {_e:g} y debería ser {_fn0}: cuenta los tumores con `y_test == 0` y `y_pred == 1`."
+
+  - id: umbral-recall
+    concepto: curva-roc-y-auc
+    titulo: Un umbral para que no se escapen los malignos
+    enunciado: |
+      Con el modelo del ejercicio anterior, la sensibilidad para los malignos es 0,953: con el umbral por defecto se
+      escapan 3 de los 64 malignos del test. Queremos una sensibilidad de **al menos 0,98** y, entre los umbrales que la
+      consiguen, el que tenga **más precisión** (el que dé menos falsas alarmas).
+
+      1. Guarda en `p_maligno` la probabilidad de maligno de cada tumor de test. `modelo.predict_proba(X_test)` tiene una
+         columna por clase, en el orden de `modelo.classes_`.
+      2. Con `precision_recall_curve(y_test, p_maligno, pos_label=0)` obtienes tres arrays: precisión, sensibilidad y
+         umbrales. Ojo: los dos primeros tienen un elemento más que `umbrales` (el último no corresponde a ningún umbral).
+         Entre los umbrales con sensibilidad ≥ 0,98, guarda en `umbral` el de mayor precisión.
+      3. Predice maligno (clase **0**) cuando `p_maligno >= umbral` y benigno (1) en otro caso, y guarda en
+         `precision_umbral` y `sensibilidad_umbral` la precisión y la sensibilidad de los malignos con esas predicciones.
+
+      Aquí elegimos el umbral con el test para ver el efecto; en un trabajo real lo elegirías con datos de validación.
+    inicial: |
+      import numpy as np
+      from sklearn.datasets import load_breast_cancer
+      from sklearn.model_selection import train_test_split
+      from sklearn.preprocessing import StandardScaler
+      from sklearn.pipeline import make_pipeline
+      from sklearn.linear_model import LogisticRegression
+      from sklearn.metrics import precision_recall_curve, precision_score, recall_score
+
+      X, y = load_breast_cancer(return_X_y=True)        # 0 = maligno, 1 = benigno
+      X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, stratify=y, random_state=0)
+      modelo = make_pipeline(StandardScaler(), LogisticRegression()).fit(X_train, y_train)
+      print("modelo.classes_ =", modelo.classes_)
+
+      p_maligno = ...      # 1.
+      # 2. precision, sensibilidad, umbrales = precision_recall_curve(...)
+      umbral = ...
+      # 3. predicciones con ese umbral: 0 si p_maligno >= umbral, 1 si no
+      precision_umbral = ...
+      sensibilidad_umbral = ...
+    solucion: |
+      import numpy as np
+      from sklearn.datasets import load_breast_cancer
+      from sklearn.model_selection import train_test_split
+      from sklearn.preprocessing import StandardScaler
+      from sklearn.pipeline import make_pipeline
+      from sklearn.linear_model import LogisticRegression
+      from sklearn.metrics import precision_recall_curve, precision_score, recall_score
+
+      X, y = load_breast_cancer(return_X_y=True)        # 0 = maligno, 1 = benigno
+      X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, stratify=y, random_state=0)
+      modelo = make_pipeline(StandardScaler(), LogisticRegression()).fit(X_train, y_train)
+      print("modelo.classes_ =", modelo.classes_)
+
+      p_maligno = modelo.predict_proba(X_test)[:, 0]      # columna 0 = clase 0 = maligno
+      precision, sensibilidad, umbrales = precision_recall_curve(y_test, p_maligno, pos_label=0)
+      validos = np.where(sensibilidad[:-1] >= 0.98)[0]    # posiciones de los umbrales que cumplen
+      mejor = validos[np.argmax(precision[validos])]
+      umbral = umbrales[mejor]
+
+      y_pred_umbral = np.where(p_maligno >= umbral, 0, 1)
+      precision_umbral = precision_score(y_test, y_pred_umbral, pos_label=0)
+      sensibilidad_umbral = recall_score(y_test, y_pred_umbral, pos_label=0)
+      print(f"umbral = {umbral:.4f}   precisión = {precision_umbral:.4f}   sensibilidad = {sensibilidad_umbral:.4f}")
+      print(f"Malignos que se escapan: {np.sum((y_test == 0) & (y_pred_umbral == 1))}   falsas alarmas: {np.sum((y_test == 1) & (y_pred_umbral == 0))}")
+    comprobaciones: |
+      import numpy as np
+      from sklearn.datasets import load_breast_cancer as _lbc
+      from sklearn.model_selection import train_test_split as _tts
+      from sklearn.preprocessing import StandardScaler as _SS
+      from sklearn.pipeline import make_pipeline as _mp
+      from sklearn.linear_model import LogisticRegression as _LR
+      _X, _y = _lbc(return_X_y=True)
+      _Xtr, _Xte, _ytr, _yte = _tts(_X, _y, test_size=0.3, stratify=_y, random_state=0)
+      _mod = _mp(_SS(), _LR()).fit(_Xtr, _ytr)
+      _pr = _mod.predict_proba(_Xte)[:, 0]
+      def _met(pred_mal):   # pred_mal: True = predicho maligno
+          vp = np.sum(pred_mal & (_yte == 0)); fp = np.sum(pred_mal & (_yte == 1)); fn = np.sum(~pred_mal & (_yte == 0))
+          return (vp / (vp + fp) if vp + fp > 0 else None), vp / (vp + fn)
+      _cands = np.unique(_pr)
+      _res = [(u,) + _met(_pr >= u) for u in _cands]
+      _val = [r for r in _res if r[2] >= 0.98]
+      _pbest = max(r[1] for r in _val)
+      _ubest = max(r[0] for r in _val if r[1] == _pbest)
+      _ptodo = max(r[0] for r in _res if r[2] == 1.0)   # umbral más alto con sensibilidad 1
+      _p05, _r05 = _met(_pr >= 0.5)
+      _igual = lambda a, b: bool(np.isclose(a, b, rtol=1e-7, atol=1e-9))
+      # 1. p_maligno
+      assert p_maligno is not ..., "Rellena `p_maligno`: la columna de `modelo.predict_proba(X_test)` que corresponde a maligno (la clase 0)."
+      assert not isinstance(p_maligno, (str, bytes)), "`p_maligno` tiene que ser un array de probabilidades, no un texto."
+      try:
+          _v = np.asarray(p_maligno, dtype=float)
+      except (TypeError, ValueError):
+          assert False, "`p_maligno` tiene que ser un array de números: `modelo.predict_proba(X_test)[:, 0]`."
+      assert not (_v.ndim == 2 and _v.shape[1] == 2), "`p_maligno` es la matriz entera de `predict_proba`, con una columna por clase. Quédate con la de maligno: `[:, 0]`."
+      _v = _v.ravel()
+      assert len(_v) != len(_ytr), "`p_maligno` tiene una probabilidad por tumor de **entrenamiento**. Se pide en test: `modelo.predict_proba(X_test)`."
+      assert len(_v) == len(_yte), f"`p_maligno` tiene {len(_v)} valores y debería tener {len(_yte)}, uno por tumor de test."
+      assert not set(np.unique(_v)) <= {0.0, 1.0}, "`p_maligno` solo tiene ceros y unos: son las **clases** de `predict`, no probabilidades. Con clases no se puede mover el umbral; usa `modelo.predict_proba(X_test)`."
+      if not np.allclose(np.sort(_v), np.sort(_pr)):
+          assert not np.allclose(np.sort(_v), np.sort(1 - _pr)), "`p_maligno` es la probabilidad de **benigno**: la columna 1 de `predict_proba` es la clase `modelo.classes_[1]`, que es 1 = benigno. La de maligno es la columna 0: `[:, 0]`."
+          _df = _mod.decision_function(_Xte)
+          assert not (np.allclose(np.sort(_v), np.sort(_df)) or np.allclose(np.sort(_v), np.sort(-_df))), "`p_maligno` sale de `decision_function`, que no es una probabilidad (no va de 0 a 1) y mide la clase 1. Usa `modelo.predict_proba(X_test)[:, 0]`."
+          assert False, "`p_maligno` no coincide con `modelo.predict_proba(X_test)[:, 0]` del modelo del enunciado. ¿Has cambiado la división o el modelo?"
+      # 2. umbral
+      assert umbral is not ..., "`p_maligno` está bien. Ahora busca `umbral` con `precision_recall_curve(y_test, p_maligno, pos_label=0)`."
+      assert not isinstance(umbral, (str, bytes)), f"`umbral` es un texto, {umbral!r}, no un número."
+      assert np.size(umbral) == 1, f"`umbral` tiene {np.size(umbral)} valores. Se pide uno solo: el de mayor precisión entre los que dan sensibilidad ≥ 0,98."
+      try:
+          _u = float(np.ravel(umbral)[0])
+      except (TypeError, ValueError):
+          assert False, f"`umbral` tiene que ser un número entre 0 y 1, y es `{umbral!r}`."
+      assert 0 <= _u <= 1, f"`umbral` vale {_u:g}, y una probabilidad va de 0 a 1. ¿Has guardado la **posición** del umbral en el array en vez del umbral? Usa `umbrales[posicion]`."
+      _pu, _ru = _met(_pr >= _u)
+      from sklearn.metrics import precision_recall_curve as _prc
+      _P1, _R1, _T1 = _prc(_yte, _pr)   # el error de no pasar pos_label=0: la curva mide la clase 1
+      _c1 = np.where(_R1[:-1] >= 0.98)[0]
+      _u_sin_pos = _T1[_c1[np.argmax(_P1[_c1])]] if len(_c1) else None
+      _sin_pos = _u_sin_pos is not None and _igual(_u, _u_sin_pos) and not (_ru >= 0.98 and _pu is not None and _pu >= _pbest - 1e-12)
+      assert not _sin_pos, "Falta `pos_label=0` en `precision_recall_curve`. Sin él, la curva toma como positiva la clase 1 (benigno) aunque le pases `p_maligno`, y la precisión y la sensibilidad que te da no son las de los malignos: `precision_recall_curve(y_test, p_maligno, pos_label=0)`."
+      if _ru < 0.98:
+          assert not _igual(_u, 0.5), f"0,5 es el umbral por defecto: con él la sensibilidad es {_r05:.3f} y se escapan malignos. Hay que bajarlo."
+          assert not any(_igual(_u, round(_ubest, k)) for k in range(1, 5)), f"`umbral` = {_u:g} es el umbral correcto **redondeado**. Al redondear hacia arriba deja fuera a un tumor maligno con probabilidad {_ubest:.6f}, y la sensibilidad cae a {_ru:.3f}. Guarda el valor exacto de `umbrales`."
+          assert False, f"Con `umbral` = {_u:.4f} la sensibilidad para los malignos es {_ru:.3f}, menos de 0,98. Entre los umbrales de `precision_recall_curve`, quédate solo con los que tienen sensibilidad ≥ 0,98 (recuerda: `sensibilidad[:-1]` va emparejado con `umbrales`)."
+      if _pu < _pbest - 1e-12:
+          assert not (_met(_pr >= _u) == _met(_pr >= _ptodo)), f"Con `umbral` = {_u:.4f} no se escapa **ningún** maligno (sensibilidad 1), pero la precisión es {_pu:.3f}. Se pide sensibilidad ≥ 0,98, no 1: hay un umbral más alto que lo cumple con menos falsas alarmas."
+          assert not _u <= _pr.min(), f"Con `umbral` = {_u:g} todos los tumores se predicen malignos: sensibilidad 1, pero precisión {_pu:.3f}. Busca el de mayor precisión entre los que dan sensibilidad ≥ 0,98."
+          assert False, f"Con `umbral` = {_u:.4f} la sensibilidad es {_ru:.3f} (cumple), pero la precisión es {_pu:.3f} y hay un umbral que cumple con precisión {_pbest:.3f}. Busca el de mayor precisión entre todos los que dan sensibilidad ≥ 0,98, no el primero que encuentres."
+      # 3. métricas con ese umbral
+      for _nom, _val_al, _ok, _otra, _que, _otra_que in [("precision_umbral", precision_umbral, _pu, _ru, "precisión", "sensibilidad"),
+                                                          ("sensibilidad_umbral", sensibilidad_umbral, _ru, _pu, "sensibilidad", "precisión")]:
+          assert _val_al is not ..., f"El umbral está bien. Rellena `{_nom}`: predice `np.where(p_maligno >= umbral, 0, 1)` y calcula la {_que} con `pos_label=0`."
+          assert not isinstance(_val_al, (str, bytes)), f"`{_nom}` es un texto, {_val_al!r}, no un número."
+          assert np.size(_val_al) == 1, f"`{_nom}` tiene {np.size(_val_al)} valores; se pide un solo número."
+          _a = float(np.ravel(_val_al)[0])
+          if _igual(_a, _ok):
+              continue
+          assert not _igual(_a, _ok * 100), f"`{_nom}` está en porcentaje. Déjala entre 0 y 1."
+          assert not any(_igual(_a, round(_ok, k)) for k in range(1, 5)), f"`{_nom}` está redondeada. Guarda el valor sin redondear."
+          assert not _igual(_a, _otra), f"`{_nom}` = {_a:.4f} es la **{_otra_que}**, no la {_que}. ¿Has cruzado las funciones o el orden de los argumentos? Es `(y_test, y_pred_umbral, pos_label=0)`."
+          assert not (_igual(_a, _p05) or _igual(_a, _r05)), f"`{_nom}` = {_a:.4f} es la {_que} con el umbral por defecto (0,5), la de `modelo.predict`. Usa las predicciones con tu umbral: `np.where(p_maligno >= umbral, 0, 1)`."
+          _benigno = np.where(_pr >= _u, 0, 1)
+          _vpb = np.sum((_benigno == 1) & (_yte == 1)); _fpb = np.sum((_benigno == 1) & (_yte == 0)); _fnb = np.sum((_benigno == 0) & (_yte == 1))
+          _mb = [_vpb / (_vpb + _fpb), _vpb / (_vpb + _fnb)]
+          assert not any(_igual(_a, m) for m in _mb), f"`{_nom}` = {_a:.4f} es una métrica de los **benignos**: falta `pos_label=0`."
+          _inv = np.where(_pr >= _u, 1, 0)
+          _vpi = np.sum((_inv == 0) & (_yte == 0)); _fpi = np.sum((_inv == 0) & (_yte == 1)); _fni = np.sum((_inv == 1) & (_yte == 0))
+          _mi = [_vpi / (_vpi + _fpi) if _vpi + _fpi else -1, _vpi / (_vpi + _fni) if _vpi + _fni else -1]
+          assert not any(_igual(_a, m) for m in _mi), f"Has dado la clase 1 a los tumores con `p_maligno >= umbral`, pero maligno es la clase **0**: `np.where(p_maligno >= umbral, 0, 1)`."
+          assert False, f"`{_nom}` vale {_a:.4f} y con tu umbral la {_que} de los malignos es {_ok:.4f}. Predice con `np.where(p_maligno >= umbral, 0, 1)` y usa `pos_label=0`."
+
+  - id: metricas-regresion
+    concepto: métricas-de-regresión
+    titulo: MAE, MSE y RMSE con los datos de diabetes
+    enunciado: |
+      Una regresión lineal predice la progresión de la diabetes un año después (un número entre 25 y 346) a partir de
+      10 medidas de cada paciente. Calcula en **test**:
+
+      1. `mae`, el error absoluto medio.
+      2. `mse`, el error cuadrático medio.
+      3. `rmse`, la raíz del MSE.
+      4. `mae_referencia`: el MAE en test de un `DummyRegressor()` entrenado con `X_train, y_train` (predice siempre la
+         media del **entrenamiento**). Es la referencia: ¿cuánto mejora el modelo a no saber nada?
+
+      Deja los valores sin redondear. ¿En qué unidades está cada uno? ¿Por qué el RMSE sale mayor que el MAE?
+    inicial: |
+      import numpy as np
+      from sklearn.datasets import load_diabetes
+      from sklearn.model_selection import train_test_split
+      from sklearn.linear_model import LinearRegression
+      from sklearn.dummy import DummyRegressor
+      from sklearn.metrics import mean_absolute_error, mean_squared_error, root_mean_squared_error
+
+      X, y = load_diabetes(return_X_y=True)
+      X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.25, random_state=1)
+      modelo = LinearRegression().fit(X_train, y_train)
+
+      mae = ...
+      mse = ...
+      rmse = ...
+      mae_referencia = ...
+    solucion: |
+      import numpy as np
+      from sklearn.datasets import load_diabetes
+      from sklearn.model_selection import train_test_split
+      from sklearn.linear_model import LinearRegression
+      from sklearn.dummy import DummyRegressor
+      from sklearn.metrics import mean_absolute_error, mean_squared_error, root_mean_squared_error
+
+      X, y = load_diabetes(return_X_y=True)
+      X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.25, random_state=1)
+      modelo = LinearRegression().fit(X_train, y_train)
+
+      y_pred = modelo.predict(X_test)
+      mae = mean_absolute_error(y_test, y_pred)
+      mse = mean_squared_error(y_test, y_pred)
+      rmse = root_mean_squared_error(y_test, y_pred)
+      referencia = DummyRegressor().fit(X_train, y_train)
+      mae_referencia = mean_absolute_error(y_test, referencia.predict(X_test))
+
+      print(f"MAE = {mae:.2f}   MSE = {mse:.1f}   RMSE = {rmse:.2f}")
+      print(f"MAE de predecir la media: {mae_referencia:.2f}")
+    comprobaciones: |
+      import numpy as np
+      from sklearn.datasets import load_diabetes as _ld
+      from sklearn.model_selection import train_test_split as _tts
+      from sklearn.linear_model import LinearRegression as _LiR
+      _X, _y = _ld(return_X_y=True)
+      _Xtr, _Xte, _ytr, _yte = _tts(_X, _y, test_size=0.25, random_state=1)
+      _m = _LiR().fit(_Xtr, _ytr)
+      _e, _etr = _yte - _m.predict(_Xte), _ytr - _m.predict(_Xtr)
+      _MAE, _MSE = float(np.mean(np.abs(_e))), float(np.mean(_e ** 2))
+      _RMSE = _MSE ** 0.5
+      _MAEtr, _MSEtr = float(np.mean(np.abs(_etr))), float(np.mean(_etr ** 2))
+      _REF = float(np.mean(np.abs(_yte - _ytr.mean())))
+      _REFte = float(np.mean(np.abs(_yte - _yte.mean())))
+      _REFmed = float(np.mean(np.abs(_yte - np.median(_ytr))))
+      _REFrmse = float(np.mean((_yte - _ytr.mean()) ** 2)) ** 0.5
+      _R2 = 1 - np.sum(_e ** 2) / np.sum((_yte - _yte.mean()) ** 2)
+      _igual = lambda a, b: bool(np.isclose(a, b, rtol=1e-7, atol=1e-9))
+      def _num(nombre, v, pista):
+          assert v is not ..., f"Rellena `{nombre}`: {pista}"
+          assert not isinstance(v, (str, bytes)), f"`{nombre}` es un texto, {v!r}, no un número: guarda directamente lo que devuelve la función."
+          assert np.size(v) == 1, f"`{nombre}` tiene {np.size(v)} valores: ¿has guardado los errores de cada paciente? Falta hacer la media."
+          try:
+              return float(np.ravel(v)[0])
+          except (TypeError, ValueError):
+              assert False, f"`{nombre}` tiene que ser un número, y es `{v!r}`."
+      _nombres = {"mae": ("el MAE", _MAE, _MAEtr), "mse": ("el MSE", _MSE, _MSEtr), "rmse": ("el RMSE", _RMSE, _MSEtr ** 0.5)}
+      _otros = {"el MAE": _MAE, "el MSE": _MSE, "el RMSE": _RMSE, "la raíz del MAE": _MAE ** 0.5, "el cuadrado del MAE": _MAE ** 2, "el R²": _R2}
+      _pistas = {"mae": "`mean_absolute_error(y_test, modelo.predict(X_test))`.", "mse": "`mean_squared_error(y_test, modelo.predict(X_test))`.",
+                 "rmse": "`root_mean_squared_error(y_test, modelo.predict(X_test))` (o la raíz del MSE)."}
+      for _k in ["mae", "mse", "rmse"]:
+          _txt, _ok, _tr = _nombres[_k]
+          _v = _num(_k, globals().get(_k, ...), _pistas[_k])
+          if _igual(_v, _ok):
+              continue
+          assert not any(_igual(_v, round(_ok, d)) for d in range(0, 5)), f"`{_k}` vale {_v}: lo has redondeado. Guarda el valor sin redondear (redondea solo al imprimir)."
+          assert not _igual(_v, _tr), f"`{_k}` es {_txt} en **entrenamiento**. Se pide en test: `y_test` y `modelo.predict(X_test)`."
+          if _k == "rmse":
+              assert not _igual(_v, _MSE), "`rmse` es igual al MSE: falta la raíz cuadrada. `root_mean_squared_error(...)` o `np.sqrt(mse)`."
+              assert not _igual(_v, _MAE ** 0.5), "`rmse` es la raíz del **MAE**. El RMSE es la raíz del MSE: `np.sqrt(mse)`."
+              assert not _igual(_v, _MAE), "`rmse` es igual al MAE. El RMSE es la raíz del error **cuadrático** medio: `np.sqrt(mse)`."
+          for _n, _x in _otros.items():
+              assert not _igual(_v, _x), f"`{_k}` vale {_v:.4f}, que es {_n}, no {_txt}. Revisa qué función usas para cada variable."
+          assert False, f"`{_k}` vale {_v:.4f} y {_txt} en test es {_ok:.4f}. Usa {_pistas[_k]}"
+      _v = _num("mae_referencia", mae_referencia, "el MAE en test de `DummyRegressor().fit(X_train, y_train)`.")
+      if not _igual(_v, _REF):
+          assert not any(_igual(_v, round(_REF, d)) for d in range(0, 5)), "`mae_referencia` está redondeado. Guarda el valor sin redondear."
+          assert not _igual(_v, _REFte), "`mae_referencia` usa la media del **test**. La referencia solo puede saber lo que sabe el modelo, el entrenamiento: `DummyRegressor().fit(X_train, y_train)` predice la media de `y_train`."
+          assert not _igual(_v, _REFmed), "`mae_referencia` predice la **mediana**. Se pide el `DummyRegressor()` por defecto, que predice la media."
+          assert not _igual(_v, _REFrmse), "`mae_referencia` es el **RMSE** de la referencia. Se pide su MAE: `mean_absolute_error(y_test, referencia.predict(X_test))`."
+          assert not _igual(_v, _MAE), "`mae_referencia` es el MAE de la regresión lineal. Se pide el de un `DummyRegressor()` entrenado con `X_train, y_train`."
+          assert False, f"`mae_referencia` vale {_v:.4f} y el MAE en test de predecir siempre la media de `y_train` es {_REF:.4f}."

@@ -1,0 +1,624 @@
+---
+title: 7. Métricas
+description: Cómo medir si un modelo funciona. La exactitud y sus trampas, la matriz de confusión, precisión, sensibilidad y especificidad, F1 y sus promedios, las curvas ROC y precisión-recall, y las métricas de regresión y de clustering.
+tema: saa/07-metricas
+sidebar:
+  order: 7
+conceptos:
+  - { id: exactitud-y-sus-trampas, nombre: Exactitud y sus trampas }
+  - { id: la-matriz-de-confusión, nombre: La matriz de confusión }
+  - { id: precisión-sensibilidad-y-especificidad, nombre: 'Precisión, sensibilidad y especificidad' }
+  - { id: f1-y-promedios-micro-y-macro, nombre: F1 y promedios micro y macro }
+  - { id: curva-roc-y-auc, nombre: Curva ROC y AUC }
+  - { id: métricas-de-regresión, nombre: Métricas de regresión }
+  - { id: métricas-de-clustering, nombre: Métricas de clustering }
+fuentes:
+  - '7. Métricas.ipynb'
+  - '7. Ejercicio métricas.ipynb'
+---
+
+import ConceptList from '../../../components/ConceptList.astro';
+import QuizBlock from '../../../components/QuizBlock.astro';
+import ExerciseBlock from '../../../components/ExerciseBlock.astro';
+import PythonCell from '../../../components/PythonCell';
+import UmbralViz from '../../../components/viz/UmbralViz';
+import Fuentes from '../../../components/Fuentes.astro';
+import { Aside } from '@astrojs/starlight/components';
+
+Ya sabes entrenar muchos modelos. La pregunta de este tema es otra: **¿cómo sé si un modelo es bueno?** Y, sobre todo, ¿bueno para qué? Un detector de cáncer que se deja tumores sin avisar y un filtro de spam que manda a la carpeta de spam el correo de tu jefe cometen errores muy distintos, y un solo número puede esconderlos. Elegir la métrica es decidir qué errores te importan.
+
+<Aside type="note" title="Métrica no es lo mismo que función de coste">
+La **función de coste** es lo que el algoritmo minimiza **mientras aprende** (el MSE de la regresión lineal o el log-loss de la logística del [tema 2](/estudio-ia/saa/02-regresion/#la-función-de-coste)). Tiene que ser cómoda de optimizar: suave, derivable. La **métrica** es lo que **tú** usas para juzgar el modelo ya entrenado, con datos que no ha visto, y se elige según el problema. A veces coinciden (el MSE sirve para las dos cosas), pero muchas métricas, como la exactitud, no se pueden optimizar directamente: cambian a saltos.
+</Aside>
+
+<ConceptList />
+
+## Exactitud y sus trampas
+
+Un banco quiere detectar transacciones fraudulentas. De cada 100, una es fraude. Un becario entrega un "modelo" que responde siempre *no es fraude*. Acierta en 99 de cada 100 transacciones: **un 99 % de exactitud**. Y no sirve para nada, porque no detecta ni un fraude.
+
+La **exactitud** (*accuracy*) es la proporción de aciertos:
+
+$$
+\text{exactitud} = \frac{\text{predicciones correctas}}{\text{total de predicciones}}
+$$
+
+Es la métrica más intuitiva y la que devuelve `modelo.score` en cualquier clasificador. Pero cuando las clases están **desequilibradas** (muchos más casos de una que de otra) engaña: el modelo puede conseguir una nota altísima ignorando la clase pequeña, que suele ser justo la que interesa (el fraude, la enfermedad, la avería).
+
+### La referencia: un modelo tonto
+
+Antes de celebrar una exactitud, compárala con la de un modelo que **no mira los datos**. `DummyClassifier(strategy="most_frequent")` predice siempre la clase más frecuente del entrenamiento. Si tu modelo no lo supera con claridad, no ha aprendido nada útil.
+
+La celda crea 5000 transacciones inventadas con un 1 % de fraudes y compara tres modelos:
+
+<PythonCell client:visible codigo={`import numpy as np
+from sklearn.datasets import make_classification
+from sklearn.model_selection import train_test_split
+from sklearn.dummy import DummyClassifier
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import accuracy_score
+
+# 5000 transacciones inventadas: solo el 1 % son fraude (clase 1)
+X, y = make_classification(n_samples=5000, n_features=8, n_informative=4, weights=[0.99],
+                           flip_y=0, class_sep=1.5, random_state=3)
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, stratify=y, random_state=0)
+print(f"Fraudes en test: {y_test.sum()} de {len(y_test)}\\n")
+
+modelos = {
+    "Dummy (siempre la clase mayoritaria)": DummyClassifier(strategy="most_frequent"),
+    "Regresión logística": LogisticRegression(),
+    "Regresión logística con class_weight='balanced'": LogisticRegression(class_weight="balanced"),
+}
+for nombre, modelo in modelos.items():
+    pred = modelo.fit(X_train, y_train).predict(X_test)
+    detectados = np.sum((pred == 1) & (y_test == 1))   # fraudes reales que el modelo marca
+    alarmas = np.sum(pred == 1)                         # todo lo que el modelo marca como fraude
+    print(nombre)
+    print(f"   exactitud = {accuracy_score(y_test, pred):.3f}   fraudes detectados: {detectados} de {y_test.sum()}   alarmas: {alarmas}")`} />
+
+| Modelo | Exactitud | Fraudes detectados (de 15) | Alarmas |
+|---|---|---|---|
+| Dummy | 0,990 | 0 | 0 |
+| Regresión logística | 0,992 | 5 | 7 |
+| Regresión logística con `class_weight="balanced"` | 0,917 | 15 | 139 |
+
+El *dummy* saca un 99 % sin detectar nada. La regresión logística normal apenas lo mejora: como el fraude es tan raro, le sale a cuenta decir casi siempre que no, y se le escapan 10 de los 15 fraudes. Con `class_weight="balanced"` (que da más peso en el entrenamiento a los errores en la clase rara) los detecta **todos**, a cambio de 124 falsas alarmas, y su exactitud **baja** al 91,7 %. ¿Cuál es mejor? Depende de lo que cueste revisar una alarma frente a lo que cuesta un fraude que se escapa. La exactitud no puede responder a eso: hace falta mirar **qué tipo de error** comete cada modelo, que es lo que hace la matriz de confusión.
+
+### Errores típicos
+
+- **Fiarse de una exactitud alta con clases desequilibradas.** Calcula siempre la del `DummyClassifier`: es el suelo que hay que superar.
+- **No estratificar** al separar entrenamiento y test. Con un 1 % de fraudes, un test sin estratificar puede quedarse con muy pocos casos de la clase rara, y la nota depende de la suerte. Usa `stratify=y` ([tema 3](/estudio-ia/saa/03-preparacion-de-datos/#separar-entrenamiento-y-test)).
+- **Confundir exactitud con precisión.** En castellano se parecen, pero son métricas distintas: *accuracy* es exactitud; *precision* es precisión, y se verá dos secciones más abajo.
+- **Comparar exactitudes de problemas distintos.** Un 90 % es muy bueno con 10 clases equilibradas (el azar da un 10 %) y malísimo si una clase es el 95 % de los datos.
+
+## La matriz de confusión
+
+La exactitud junta todos los aciertos en un número. La **matriz de confusión** los separa: cuenta, para cada clase real, cuántas veces el modelo predijo cada clase. Así se ve **dónde** se equivoca.
+
+En un problema binario hay una clase **positiva** (la que buscas: el fraude, la enfermedad, el spam; "positivo" no significa "bueno") y una **negativa**. Cada predicción cae en una de cuatro casillas:
+
+| | Predicho negativo (0) | Predicho positivo (1) |
+|---|---|---|
+| **Real negativo (0)** | **VN**, verdadero negativo | **FP**, falso positivo (falsa alarma) |
+| **Real positivo (1)** | **FN**, falso negativo (se escapa) | **VP**, verdadero positivo |
+
+- La primera letra dice si el modelo **acertó** (verdadero) o **falló** (falso).
+- La segunda, qué **predijo** el modelo (positivo o negativo).
+
+Un falso negativo es un caso positivo que el modelo dio por negativo: el fraude que pasa, el tumor que no se detecta. En inglés son TN, FP, FN y TP.
+
+Esta es la disposición de **scikit-learn**:
+
+- **Filas = clase real, columnas = clase predicha.** `confusion_matrix(y_real, y_pred)`, en ese orden.
+- Las clases van **ordenadas** (0 antes que 1, o por orden alfabético si son textos), salvo que digas otro orden con `labels=`. Con `labels=[1, 0]` la clase 1 pasa a la primera fila y la primera columna.
+- En binario, `confusion_matrix(y_real, y_pred).ravel()` devuelve los cuatro números en el orden `tn, fp, fn, tp`, tomando como positiva **la segunda clase** del orden (la 1).
+
+Muchos libros dibujan la matriz con el positivo arriba a la izquierda, y algunos ponen lo predicho en las filas. No te fíes de la posición: lee los rótulos.
+
+Para dibujarla, `ConfusionMatrixDisplay.from_predictions(y_real, y_pred)`, o `ConfusionMatrixDisplay.from_estimator(modelo, X_test, y_test)`, que predice por ti. Con `normalize="true"` cada fila se divide por su total y se ve la proporción de cada clase real que acaba en cada columna. La celda la calcula para el dataset de cáncer de mama:
+
+<PythonCell client:visible codigo={`import numpy as np
+import matplotlib.pyplot as plt
+from sklearn.datasets import load_breast_cancer
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler
+from sklearn.pipeline import make_pipeline
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import confusion_matrix, ConfusionMatrixDisplay
+
+datos = load_breast_cancer()
+X, y = datos.data, datos.target
+print("Clases:", datos.target_names.tolist(), "→ 0 = maligno, 1 = benigno")
+print("Tumores de cada clase:", np.bincount(y))
+
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.25, stratify=y, random_state=1)
+modelo = make_pipeline(StandardScaler(), LogisticRegression()).fit(X_train, y_train)
+y_pred = modelo.predict(X_test)
+
+print("\\nconfusion_matrix(y_test, y_pred)   filas: real · columnas: predicho · orden 0, 1")
+print(confusion_matrix(y_test, y_pred))
+print("\\nCon labels=[1, 0] se invierte el orden de filas y columnas:")
+print(confusion_matrix(y_test, y_pred, labels=[1, 0]))
+tn, fp, fn, tp = confusion_matrix(y_test, y_pred).ravel()
+print(f"\\nravel() → tn={tn}, fp={fp}, fn={fn}, tp={tp}   (positiva = clase 1 = benigno)")
+
+ConfusionMatrixDisplay.from_predictions(y_test, y_pred, display_labels=["maligno (0)", "benigno (1)"], cmap="Blues")
+plt.xlabel("Clase predicha"); plt.ylabel("Clase real")
+plt.show()`} />
+
+<Aside type="caution" title="En load_breast_cancer, la clase 0 es «maligno»">
+El dataset de cáncer de mama codifica **0 = maligno** y **1 = benigno** (mira `datos.target_names`). scikit-learn toma la clase 1 como positiva, así que en la salida de `ravel()` los "positivos" son los tumores **benignos**. Fíjate en lo que eso significa:
+
+- `fp = 3` son tumores **malignos** que el modelo dio por benignos: el error grave, el que se escapa.
+- `fn = 2` son tumores benignos que el modelo marcó como malignos: falsas alarmas.
+
+Los nombres de las casillas dependen de qué clase llames positiva. Si lo que buscas son los malignos, esos 3 son tus **falsos negativos**. Para que las métricas se calculen sobre los malignos hay que decirlo con `pos_label=0`, como verás en la sección siguiente.
+</Aside>
+
+Con más de dos clases la matriz es de $K \times K$: la diagonal son los aciertos y cada casilla fuera de ella dice qué clase se confunde con cuál. En el [tema 5](/estudio-ia/saa/05-clustering/#comparar-con-las-etiquetas-reales) la usaste para ver qué dígitos se mezclaban.
+
+<ExerciseBlock tema="saa/07-metricas" id="matriz-a-mano" />
+
+### Errores típicos
+
+- **Pasar los argumentos al revés.** `confusion_matrix(y_pred, y_real)` devuelve la matriz **traspuesta**: los FP y los FN se intercambian y no da ningún error.
+- **Suponer que el positivo va arriba.** En scikit-learn la primera fila es la clase más pequeña (la 0), salvo que pases `labels=`.
+- **Hacer `tn, fp, fn, tp = ...ravel()` con más de dos clases.** Con 3 clases hay 9 números y la línea falla. Y aunque haya dos clases, si no son 0 y 1, el positivo es la segunda en orden.
+- **Olvidar cuál es la clase positiva** del dataset (el caso del cáncer de mama).
+
+## Precisión, sensibilidad y especificidad
+
+Con las cuatro casillas se pueden hacer dos preguntas muy distintas sobre los positivos:
+
+- **Cuando el modelo da la alarma, ¿cuántas veces tiene razón?** Es la **precisión**. Se calcula sobre la **columna** de los predichos positivos.
+- **De todos los positivos reales, ¿cuántos detecta?** Es la **sensibilidad** (en inglés, *recall*; también **TPR**, *true positive rate*). Se calcula sobre la **fila** de los positivos reales.
+
+$$
+\text{precisión} = \frac{VP}{VP + FP}
+\qquad
+\text{sensibilidad} = \text{recall} = \text{TPR} = \frac{VP}{VP + FN}
+$$
+
+Y otras dos sobre los negativos:
+
+$$
+\text{especificidad} = \text{TNR} = \frac{VN}{VN + FP}
+\qquad
+\text{FPR} = \frac{FP}{FP + VN} = 1 - \text{especificidad}
+$$
+
+| Métrica | Pregunta que responde | Sube cuando hay menos… |
+|---|---|---|
+| Precisión | De lo que marco como positivo, ¿cuánto lo es? | Falsos positivos |
+| Sensibilidad (recall, TPR) | De los positivos reales, ¿cuántos encuentro? | Falsos negativos |
+| Especificidad (TNR) | De los negativos reales, ¿cuántos reconozco como tales? | Falsos positivos |
+| FPR | De los negativos reales, ¿a cuántos doy una falsa alarma? | (baja cuando hay menos falsos positivos) |
+
+Con el modelo de la celda anterior y **maligno como positivo**: hay 53 malignos en el test; el modelo detecta 50 y se le escapan 3, y da 2 falsas alarmas entre los 90 benignos.
+
+- Precisión $= 50 / (50 + 2) = 0{,}9615$: de cada 100 tumores que marca como malignos, unos 96 lo son.
+- Sensibilidad $= 50 / (50 + 3) = 0{,}9434$: detecta el 94 % de los malignos.
+- Especificidad $= 88 / (88 + 2) = 0{,}9778$, y FPR $= 2/90 = 0{,}0222$.
+
+### ¿Cuál importa más?
+
+Depende de qué error sea peor:
+
+- **Cribado médico:** un falso negativo es un enfermo que se va a casa sin tratamiento; un falso positivo, una prueba más. Importa la **sensibilidad**: que no se escape nadie, aunque haya falsas alarmas.
+- **Filtro de spam** (spam = positivo): un falso positivo es un correo importante en la carpeta de spam; un falso negativo, un anuncio en la bandeja de entrada. Importa la **precisión**: que lo que se manda a spam lo sea de verdad.
+
+Las dos tiran en sentidos opuestos. Un modelo que marca **todo** como positivo tiene sensibilidad 1 y una precisión pésima; uno que solo marca el caso del que está segurísimo puede tener precisión 1 y detectar uno de cada cien. Por eso **nunca** se da una sin la otra. Cómo se mueve ese equilibrio con el umbral lo verás en la [curva ROC](#curva-roc-y-auc).
+
+La precisión tiene además una propiedad que sorprende: **depende de lo raros que sean los positivos**. Una prueba con sensibilidad 0,99 y especificidad 0,95 aplicada a 10 000 personas, de las que solo 100 están enfermas, detecta a 99 enfermos, pero da 495 falsas alarmas entre los 9900 sanos. Su precisión es $99 / (99 + 495) = 0{,}167$: **5 de cada 6 positivos son falsos**, con una prueba que parecía excelente. La sensibilidad y la especificidad no cambian con la proporción de enfermos; la precisión, sí.
+
+### En scikit-learn
+
+```python
+from sklearn.metrics import precision_score, recall_score
+
+precision_score(y_test, y_pred)               # precisión de la clase 1
+recall_score(y_test, y_pred)                  # sensibilidad de la clase 1
+recall_score(y_test, y_pred, pos_label=0)     # en binario: especificidad (la sensibilidad de la clase 0)
+```
+
+- **Primero los valores reales**, después los predichos. Si los cambias de orden, la precisión y la sensibilidad se intercambian.
+- Por defecto `average="binary"` y **`pos_label=1`**: la métrica se calcula para la clase 1. No hay `specificity_score`, pero la especificidad de una clase es la sensibilidad de la otra.
+- Si el modelo no predice **ningún** positivo, la precisión es $0/0$. scikit-learn devuelve 0 y lanza un `UndefinedMetricWarning` (`zero_division="warn"`, el valor por defecto). Si es algo que esperas, dilo tú: `zero_division=0` (cuenta como 0, sin aviso) o `zero_division=np.nan` (la deja sin definir).
+
+La celda calcula las métricas del cáncer de mama con los dos `pos_label`:
+
+<PythonCell client:visible codigo={`from sklearn.datasets import load_breast_cancer
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler
+from sklearn.pipeline import make_pipeline
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import precision_score, recall_score
+
+X, y = load_breast_cancer(return_X_y=True)        # 0 = maligno, 1 = benigno
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.25, stratify=y, random_state=1)
+y_pred = make_pipeline(StandardScaler(), LogisticRegression()).fit(X_train, y_train).predict(X_test)
+
+print("Por defecto (pos_label=1): son las métricas de BENIGNO")
+print(f"   precisión = {precision_score(y_test, y_pred):.4f}   sensibilidad = {recall_score(y_test, y_pred):.4f}")
+print("Con pos_label=0: son las métricas de MALIGNO, las que interesan")
+print(f"   precisión = {precision_score(y_test, y_pred, pos_label=0):.4f}   sensibilidad = {recall_score(y_test, y_pred, pos_label=0):.4f}")
+
+# Lo mismo a mano, con maligno (0) como positivo
+vp = ((y_test == 0) & (y_pred == 0)).sum()   # malignos detectados
+fn = ((y_test == 0) & (y_pred == 1)).sum()   # malignos que se escapan
+fp = ((y_test == 1) & (y_pred == 0)).sum()   # falsas alarmas
+vn = ((y_test == 1) & (y_pred == 1)).sum()   # benignos bien clasificados
+print(f"\\nVP = {vp}   FN = {fn}   FP = {fp}   VN = {vn}")
+print(f"precisión = {vp / (vp + fp):.4f}   sensibilidad = {vp / (vp + fn):.4f}")
+print(f"especificidad = {vn / (vn + fp):.4f}   FPR = {fp / (fp + vn):.4f}")
+print(f"Especificidad de maligno = sensibilidad de benigno: {recall_score(y_test, y_pred, pos_label=1):.4f}")`} />
+
+Las métricas por defecto (0,9670 y 0,9778) parecen mejores, pero hablan de los benignos. Si un informe dice "sensibilidad del 97,8 %" sobre este dataset sin `pos_label=0`, está midiendo lo bien que reconoce los tumores **benignos**: para los malignos es la especificidad.
+
+<ExerciseBlock tema="saa/07-metricas" id="recall-malignos" />
+
+### Errores típicos
+
+- **Olvidar `pos_label`** cuando la clase que te interesa no es la 1.
+- **Cambiar el orden de los argumentos.** `precision_score(y_pred, y_test)` devuelve la sensibilidad, y al revés.
+- **Presumir de precisión sin dar la sensibilidad** (o al revés). Las dos juntas, siempre.
+- **Llamar "precisión" a la exactitud.** Son métricas distintas.
+- **Confundir especificidad y sensibilidad.** La sensibilidad mira los positivos reales; la especificidad, los negativos reales.
+- **Tapar el `UndefinedMetricWarning` sin pensar.** Te está diciendo que una métrica es $0/0$: casi siempre, que el modelo no predice nunca alguna clase (o que en los datos no hay casos de ella). Usa `zero_division` cuando lo hayas entendido.
+
+## F1 y promedios micro y macro
+
+A veces importan las dos, la precisión y la sensibilidad, y se quiere un solo número para comparar modelos. La media aritmética no sirve: un modelo con precisión 1 y sensibilidad 0,1 (detecta uno de cada diez positivos) tendría un 0,55. El **F1** usa la **media armónica**, que se hunde si cualquiera de las dos es baja:
+
+$$
+F_1 = \frac{2}{\frac{1}{P} + \frac{1}{R}} = 2\,\frac{P \cdot R}{P + R} = \frac{2\,VP}{2\,VP + FP + FN}
+$$
+
+Con $P = 1$ y $R = 0{,}1$, $F_1 = 0{,}18$. Solo es alto si las dos lo son. La última forma muestra que el F1 no usa los verdaderos negativos: por eso es útil con clases desequilibradas, donde los VN son tantos que inflan la exactitud.
+
+El F1 pesa igual las dos. El **F-beta** (`fbeta_score`) generaliza: $F_\beta = (1+\beta^2)\,\frac{P \cdot R}{\beta^2 P + R}$; con $\beta = 2$ la sensibilidad cuenta más (cribados), con $\beta = 0{,}5$ cuenta más la precisión.
+
+### `classification_report`
+
+Da de una vez la precisión, la sensibilidad y el F1 **de cada clase**, tomándola como positiva:
+
+<PythonCell client:visible codigo={`from sklearn.datasets import load_breast_cancer
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler
+from sklearn.pipeline import make_pipeline
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import classification_report, f1_score, fbeta_score
+
+X, y = load_breast_cancer(return_X_y=True)        # 0 = maligno, 1 = benigno
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.25, stratify=y, random_state=1)
+y_pred = make_pipeline(StandardScaler(), LogisticRegression()).fit(X_train, y_train).predict(X_test)
+
+print(classification_report(y_test, y_pred, target_names=["maligno", "benigno"], digits=3))
+print(f"F1 de maligno:   {f1_score(y_test, y_pred, pos_label=0):.3f}")
+print(f"F2 de maligno:   {fbeta_score(y_test, y_pred, beta=2, pos_label=0):.3f}   (la sensibilidad pesa más)")
+print(f"F0,5 de maligno: {fbeta_score(y_test, y_pred, beta=0.5, pos_label=0):.3f}   (la precisión pesa más)")`} />
+
+Cómo se lee:
+
+- Cada fila es una clase tratada como positiva. La fila `maligno` son las métricas con `pos_label=0` (0,962 y 0,943, las de la sección anterior), y la fila `benigno`, las de `pos_label=1`.
+- **`support`** es el número de casos **reales** de cada clase en el test (53 y 90), no los predichos.
+- `accuracy` es la exactitud. `macro avg` y `weighted avg` son dos formas de promediar las filas, que se explican a continuación.
+
+### Más de dos clases: macro, weighted y micro
+
+Con $K$ clases se calcula la precisión, la sensibilidad y el F1 de cada una contra todas las demás, y luego hay que resumirlas. Hay tres formas (el parámetro `average`):
+
+- **macro**: la media simple de las $K$ clases. **Cada clase pesa lo mismo**, tenga 1000 casos o 10.
+- **weighted**: la media ponderada por el `support` de cada clase. Cada clase pesa según cuántos casos tiene.
+- **micro**: primero **suma** los VP, FP y FN de todas las clases y después aplica la fórmula. Cada **caso** pesa lo mismo. Cuando cada caso tiene una sola clase, todo error es a la vez un FP (para la clase predicha) y un FN (para la real), así que la precisión, la sensibilidad y el F1 micro son iguales entre sí y **coinciden con la exactitud**.
+
+Un ejemplo con 100 casos de tres clases, A (60), B (30) y C (10):
+
+| Real ↓ / Predicho → | A | B | C | Precisión | Sensibilidad | F1 |
+|---|---|---|---|---|---|---|
+| **A** | 54 | 4 | 2 | 54/64 = 0,844 | 54/60 = 0,900 | 0,871 |
+| **B** | 6 | 21 | 3 | 21/27 = 0,778 | 21/30 = 0,700 | 0,737 |
+| **C** | 4 | 2 | 4 | 4/9 = 0,444 | 4/10 = 0,400 | 0,421 |
+
+La precisión de cada clase sale de su **columna** y la sensibilidad, de su **fila**.
+
+| Promedio | Sensibilidad | F1 |
+|---|---|---|
+| macro | (0,9 + 0,7 + 0,4) / 3 = 0,667 | (0,871 + 0,737 + 0,421) / 3 = 0,676 |
+| weighted | 0,6 · 0,9 + 0,3 · 0,7 + 0,1 · 0,4 = 0,790 | 0,786 |
+| micro | (54 + 21 + 4) / 100 = 0,790 | 0,790 |
+
+La clase C va mal (F1 de 0,421), pero como solo tiene 10 casos, el weighted y el micro apenas lo notan (0,79). El **macro** sí lo nota (0,676): es el que conviene mirar si **todas las clases importan por igual**, sobre todo la pequeña. El weighted y el micro responden a "¿qué tal le va con un caso cualquiera?". (Fíjate en que la sensibilidad weighted coincide con la exactitud: siempre pasa.)
+
+La celda entrena dos árboles con los datos de vinos (3 clases). El de profundidad 1 solo puede hacer una pregunta, así que tiene dos hojas y **nunca predice la tercera clase**:
+
+<PythonCell client:visible codigo={`from sklearn.datasets import load_wine
+from sklearn.model_selection import train_test_split
+from sklearn.tree import DecisionTreeClassifier
+from sklearn.metrics import classification_report, confusion_matrix, f1_score
+
+X, y = load_wine(return_X_y=True)                 # 178 vinos de 3 clases: 0, 1 y 2
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, stratify=y, random_state=0)
+
+for profundidad in [1, 2]:
+    pred = DecisionTreeClassifier(max_depth=profundidad, random_state=0).fit(X_train, y_train).predict(X_test)
+    print(f"===== Árbol de profundidad {profundidad} =====")
+    print(confusion_matrix(y_test, pred))
+    # zero_division=0: si una clase no se predice nunca, su precisión (0/0) cuenta como 0, sin aviso
+    print(classification_report(y_test, pred, digits=3, zero_division=0))
+    for media in ["macro", "weighted", "micro"]:
+        print(f"F1 {media:8s} = {f1_score(y_test, pred, average=media, zero_division=0):.3f}")
+    print()`} />
+
+Con profundidad 1, la clase 2 tiene F1 = 0 (sus 15 vinos se reparten entre las otras dos). El F1 micro es 0,667 (la exactitud), el weighted 0,561 y el macro 0,520: el macro es el que más castiga haber ignorado una clase entera. Con profundidad 2 los tres promedios quedan casi iguales (0,852, 0,851 y 0,852), porque las clases tienen tamaños parecidos y a ninguna le va mucho peor que a las otras.
+
+<Aside type="caution" title="Micro y macro en los apuntes">
+En los apuntes, la descripción del promedio **micro** ("promediar los resultados de cada clase") es en realidad la del **macro**; el micro suma primero los recuentos de todas las clases. Además, el tercer valor de `precision_recall_fscore_support` es el **F1**, no la exactitud. Y la regla "macro si hay desequilibrio, micro si no" es una simplificación: el macro sirve cuando te importan todas las clases por igual; el micro, cuando te importa cada caso por igual. Con clases equilibradas, salen parecidos.
+</Aside>
+
+### Errores típicos
+
+- **Usar la media aritmética** de precisión y sensibilidad en vez del F1.
+- **Pensar que `f1_score(y, pred)` en binario es una media de las dos clases.** Con `average="binary"` (por defecto) es solo el F1 de la clase `pos_label`. Para promediar las dos, `average="macro"`.
+- **Leer `support` como predicciones.** Son los casos reales de cada clase.
+- **Pasar `average="binary"` con más de dos clases.** Da error: hay que elegir `"macro"`, `"weighted"` o `"micro"`.
+- **Quedarse con el micro (o con el weighted) cuando importa la clase pequeña.** Los dos se parecen a la exactitud y esconden a la minoría.
+
+## Curva ROC y AUC
+
+Casi todos los clasificadores no deciden directamente: dan una **puntuación** y la comparan con un **umbral**. La regresión logística, por ejemplo, calcula la probabilidad de la clase 1 y por defecto predice 1 si pasa de 0,5 ([tema 2](/estudio-ia/saa/02-regresion/#el-umbral)). Pero 0,5 no tiene nada de especial: cada umbral da otra matriz de confusión.
+
+- **Bajar el umbral** marca más casos como positivos: suben los VP (más sensibilidad) y también los FP (más FPR; la precisión suele bajar).
+- **Subirlo** hace lo contrario.
+
+En scikit-learn hay dos formas de obtener las puntuaciones:
+
+- **`predict_proba(X)`** da una columna por clase, en el orden de `modelo.classes_`. La probabilidad de la clase 1 es `predict_proba(X)[:, 1]`.
+- **`decision_function(X)`** da una puntuación sin límites (en la regresión logística, la $z$ antes de la sigmoide; en una SVM, la distancia con signo a la frontera). El umbral equivalente a 0,5 es 0. Una `SVC` solo tiene `predict_proba` si se crea con `probability=True`.
+
+Para aplicar otro umbral, compara tú: `(modelo.predict_proba(X)[:, 1] >= 0.3).astype(int)`.
+
+Prueba el visualizador. Es un modelo inventado que da puntuaciones entre 0 y 1 a 200 casos, 100 de cada clase; las barras son cuántos casos de cada clase reciben cada puntuación:
+
+<UmbralViz client:visible />
+
+Prueba esto:
+
+1. **Con el umbral en 0,5** (y la separación en 0,6, como empieza), el modelo detecta 97 de los 100 positivos y da 6 falsas alarmas: sensibilidad 97 %, FPR 6 %.
+2. **Baja el umbral a 0,3.** Ya no se escapa ningún positivo (sensibilidad 100 %), pero los falsos positivos suben a 46 y la precisión cae al 68,5 %. El rombo de la curva ROC se mueve hacia la derecha.
+3. **Súbelo a 0,7.** Ninguna falsa alarma (precisión 100 %), pero solo detecta 56 positivos. Fíjate en que la **curva no cambia** al mover el umbral: solo se mueve el punto.
+4. **Lleva el umbral a 1.** El modelo no predice ningún positivo: la precisión queda sin definir («—») y el F1 vale 0.
+5. **Mueve la separación.** Con 0 las dos clases reciben las mismas puntuaciones y la curva se pega a la diagonal (AUC 0,522 en esta muestra); con 0,3 el AUC es 0,881; con 1, en esta muestra las clases ya no se solapan y el AUC llega a 1.
+
+### La curva ROC
+
+La **curva ROC** dibuja, para **todos los umbrales posibles**, la sensibilidad (TPR) frente a la tasa de falsos positivos (FPR):
+
+- Con un umbral altísimo nadie es positivo: el punto $(0, 0)$.
+- Con un umbral bajísimo todos son positivos: el punto $(1, 1)$.
+- La esquina **$(0, 1)$** es el modelo perfecto: todos los positivos sin ninguna falsa alarma.
+- La **diagonal** es lo que hace un modelo que puntúa al azar: marca la misma proporción de positivos que de negativos.
+
+`roc_curve(y_real, puntuaciones)` devuelve tres arrays, **en este orden**: `fpr, tpr, umbrales`. El primer umbral es infinito (el punto $(0, 0)$).
+
+### El AUC
+
+El **AUC** (*area under the curve*) es el área bajo la curva ROC: un solo número que resume el modelo **para todos los umbrales a la vez**. Vale 1 para un modelo perfecto y 0,5 para uno que puntúa al azar.
+
+Tiene una lectura muy clara: **el AUC es la probabilidad de que, si eliges al azar un positivo y un negativo, el modelo dé más puntuación al positivo** (los empates cuentan la mitad). Por eso:
+
+- Solo depende del **orden** de las puntuaciones, no de sus valores: da lo mismo con `predict_proba` que con `decision_function`.
+- Un AUC **menor que 0,5** significa que el modelo ordena al revés. Invirtiendo su decisión, sería mejor que el azar.
+- `roc_auc_score(y_real, puntuaciones)` necesita **puntuaciones**. Si le pasas las clases de `predict`, solo hay dos valores y la "curva" tiene un único punto intermedio, el del umbral por defecto: sale otro número, que no resume todos los umbrales.
+
+La celda lo comprueba contando pares en unos datos desequilibrados (un 5 % de positivos), y de paso muestra lo que pasa con varios umbrales:
+
+<PythonCell client:visible codigo={`import numpy as np
+from sklearn.datasets import make_classification
+from sklearn.model_selection import train_test_split
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import roc_auc_score
+
+X, y = make_classification(n_samples=4000, n_features=10, n_informative=5, weights=[0.95],
+                           class_sep=1.0, flip_y=0.01, random_state=2)
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, stratify=y, random_state=0)
+modelo = LogisticRegression().fit(X_train, y_train)
+p = modelo.predict_proba(X_test)[:, 1]            # probabilidad de la clase 1
+
+print("umbral   positivos predichos   precisión   sensibilidad   FPR")
+for u in [0.5, 0.3, 0.2, 0.1, 0.05]:
+    pred = (p >= u).astype(int)
+    vp = np.sum((pred == 1) & (y_test == 1)); fp = np.sum((pred == 1) & (y_test == 0))
+    fn = np.sum((pred == 0) & (y_test == 1)); vn = np.sum((pred == 0) & (y_test == 0))
+    print(f"{u:6.2f}   {pred.sum():19d}   {vp / (vp + fp):9.3f}   {vp / (vp + fn):12.3f}   {fp / (fp + vn):.3f}")
+
+# El AUC como probabilidad de ordenar bien un par (positivo, negativo)
+pos, neg = p[y_test == 1], p[y_test == 0]
+bien = (pos[:, None] > neg[None, :]).mean() + 0.5 * (pos[:, None] == neg[None, :]).mean()
+print(f"\\nPares bien ordenados: {bien:.4f}   ({len(pos)} positivos × {len(neg)} negativos = {len(pos) * len(neg)} pares)")
+print(f"roc_auc_score con predict_proba:     {roc_auc_score(y_test, p):.4f}")
+print(f"roc_auc_score con decision_function: {roc_auc_score(y_test, modelo.decision_function(X_test)):.4f}")
+print(f"roc_auc_score con predict (MAL):     {roc_auc_score(y_test, modelo.predict(X_test)):.4f}")`} />
+
+Con el umbral por defecto, 0,5, el modelo solo marca 15 casos y detecta el 10,6 % de los positivos (7 de 66). Bajándolo a 0,1 detecta el 68,2 %, pero solo uno de cada cuatro avisos es cierto (precisión 0,247). Contar los pares bien ordenados da exactamente el AUC, 0,8972, y con `decision_function` sale el mismo número. Con `predict` sale 0,5495, que es la media de la sensibilidad y la especificidad con el umbral 0,5: la nota de un solo umbral, no un resumen de todos.
+
+### Con clases desequilibradas: la curva precisión-recall
+
+Con muchos más negativos que positivos, la curva ROC puede ser demasiado optimista. El FPR divide los falsos positivos entre **todos** los negativos: 100 falsas alarmas entre 10 000 negativos son un FPR de solo 0,01, y la curva casi no lo nota. Pero si solo hay 50 positivos, esas 100 falsas alarmas hunden la **precisión**.
+
+La **curva precisión-recall** dibuja la precisión frente a la sensibilidad para todos los umbrales (`precision_recall_curve`), y se resume con la **precisión media** (`average_precision_score`, AP). Su referencia no es 0,5: un modelo al azar tiene una precisión igual a la proporción de positivos (0,055 en la celda). La celda compara dos modelos con las dos curvas:
+
+<PythonCell client:visible codigo={`import matplotlib.pyplot as plt
+from sklearn.datasets import make_classification
+from sklearn.model_selection import train_test_split
+from sklearn.linear_model import LogisticRegression
+from sklearn.neighbors import KNeighborsClassifier
+from sklearn.metrics import roc_curve, roc_auc_score, precision_recall_curve, average_precision_score
+
+# Los mismos datos: un 5 % de positivos
+X, y = make_classification(n_samples=4000, n_features=10, n_informative=5, weights=[0.95],
+                           class_sep=1.0, flip_y=0.01, random_state=2)
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, stratify=y, random_state=0)
+print(f"Positivos en test: {y_test.sum()} de {len(y_test)} ({y_test.mean():.3f})\\n")
+
+modelos = {"Regresión logística": LogisticRegression(), "KNN (k = 25)": KNeighborsClassifier(n_neighbors=25)}
+fig, (roc, pr) = plt.subplots(1, 2, figsize=(11, 4.5))
+for nombre, modelo in modelos.items():
+    p = modelo.fit(X_train, y_train).predict_proba(X_test)[:, 1]
+    fpr, tpr, _ = roc_curve(y_test, p)                     # ojo al orden: fpr, tpr, umbrales
+    precision, recall, _ = precision_recall_curve(y_test, p)
+    auc, ap = roc_auc_score(y_test, p), average_precision_score(y_test, p)
+    print(f"{nombre:20s} ROC-AUC = {auc:.3f}   AP = {ap:.3f}")
+    roc.plot(fpr, tpr, label=f"{nombre} (AUC = {auc:.3f})")
+    pr.plot(recall, precision, label=f"{nombre} (AP = {ap:.3f})")
+
+roc.plot([0, 1], [0, 1], "k--", label="azar (AUC = 0.5)")
+roc.set_xlabel("FPR (1 − especificidad)"); roc.set_ylabel("TPR (sensibilidad)"); roc.set_title("Curva ROC")
+roc.legend(loc="lower right")
+pr.axhline(y_test.mean(), color="k", ls="--", label=f"azar (precisión = {y_test.mean():.3f})")
+pr.set_xlabel("sensibilidad (recall)"); pr.set_ylabel("precisión"); pr.set_title("Curva precisión-recall")
+pr.legend(loc="upper right")
+plt.show()`} />
+
+Las dos curvas ROC se parecen (AUC de 0,897 y 0,912) y las dos parecen buenas. La curva precisión-recall cuenta otra historia: la AP de la regresión logística es 0,317 y la de KNN, 0,662, más del doble. Para detectar al menos la mitad de los positivos, la mejor precisión que consigue la regresión logística es 0,297 (3 de cada 10 alarmas son ciertas) y la de KNN, 0,786. Con un 5 % de positivos, la curva ROC apenas distingue a los dos modelos; la de precisión-recall, sí.
+
+### Elegir el umbral
+
+La curva da todos los umbrales; elegir uno es decidir cuánto vale cada error:
+
+- **Que no se escape ningún positivo:** el umbral más alto con sensibilidad 1 (o la que te exijan, como 0,98).
+- **Ninguna falsa alarma:** el umbral más bajo con FPR 0.
+- **Equilibrar las dos:** una opción habitual es el umbral que maximiza $\text{TPR} - \text{FPR}$ (el *índice de Youden*): `umbrales[np.argmax(tpr - fpr)]`. Otra, el que maximiza el F1.
+
+Y una regla que vale para todo lo anterior: el umbral es un **hiperparámetro**, así que se elige con datos de **validación**, no con el test ([tema 6](/estudio-ia/saa/06-aprendizaje-supervisado/#entrenamiento-validación-y-test)). Si lo eliges mirando el test, la sensibilidad que mides en ese test sale optimista.
+
+Con más de dos clases, `roc_auc_score(y, modelo.predict_proba(X), multi_class="ovr")` calcula un AUC por clase (cada una contra las demás) y los promedia.
+
+<ExerciseBlock tema="saa/07-metricas" id="umbral-recall" />
+
+### Errores típicos
+
+- **Calcular el AUC con `predict`.** Necesita puntuaciones: `predict_proba(X)[:, 1]` o `decision_function(X)`.
+- **Elegir mal la columna de `predict_proba`.** La columna $j$ es la clase `modelo.classes_[j]`. En el cáncer de mama, la probabilidad de maligno es la columna 0.
+- **Desempaquetar `roc_curve` en otro orden.** Devuelve `fpr, tpr, umbrales`. Escribir `tpr, fpr, umbrales = roc_curve(...)` no da error, pero la curva sale reflejada.
+- **Elegir el umbral con el test** y presentar después las métricas de ese test.
+- **Fiarse de un ROC-AUC alto con clases muy desequilibradas.** Mira también la curva precisión-recall.
+- **Creer que cambiar el umbral cambia el AUC.** El AUC resume todos los umbrales; cambiar el umbral solo mueve el punto sobre la curva.
+
+## Métricas de regresión
+
+En regresión no hay aciertos ni fallos: cada predicción se equivoca **un poco** o **mucho**. Las métricas resumen el tamaño de los errores $y_i - \hat y_i$. Las conoces del [tema 2](/estudio-ia/saa/02-regresion/#la-función-de-coste), donde se usaban como función de coste:
+
+| Métrica | Fórmula | Unidades | Con un error muy grande |
+|---|---|---|---|
+| **MAE**, error absoluto medio | $\frac{1}{n}\sum \lvert y_i - \hat y_i \rvert$ | Las de $y$ | Cuenta lo que mide: es **robusta** |
+| **MSE**, error cuadrático medio | $\frac{1}{n}\sum (y_i - \hat y_i)^2$ | Las de $y$ al cuadrado | Se dispara: el error se eleva al cuadrado |
+| **RMSE** | $\sqrt{\text{MSE}}$ | Las de $y$ | Pesa mucho más que en el MAE |
+| **$R^2$** | $1 - \frac{\sum (y_i - \hat y_i)^2}{\sum (y_i - \bar y)^2}$ | Sin unidades | Baja (puede ser negativo) |
+
+El MAE y el RMSE están en las unidades de $y$ y se leen como "el modelo se equivoca en unos tantos euros". El RMSE siempre es mayor o igual que el MAE, y la diferencia crece cuando hay unos pocos errores muy grandes. El $R^2$ compara el modelo con predecir siempre la media ([tema 2](/estudio-ia/saa/02-regresion/#el-coeficiente-de-determinación)): 1 es perfecto, 0 no mejora a la media, y en test puede ser negativo. (Los apuntes lo escriben con otra fórmula y dicen que va de 0 a 1: eso solo vale en el entrenamiento de una regresión lineal, como se explica en el tema 2. La que usa `r2_score` es la de la tabla.)
+
+La celda calcula las cuatro con las predicciones de 10 precios de pisos, y después añade un solo piso que el modelo valora muy mal:
+
+<PythonCell client:visible codigo={`import numpy as np
+from sklearn.metrics import mean_absolute_error, mean_squared_error, root_mean_squared_error, r2_score
+
+# Precio real y predicho de 10 pisos, en miles de euros
+real = np.array([150, 200, 180, 320, 250, 210, 175, 290, 230, 260])
+pred = np.array([160, 190, 185, 300, 255, 220, 170, 300, 225, 250])
+
+def informe(titulo, r, p):
+    print(f"{titulo}  MAE = {mean_absolute_error(r, p):5.1f}   MSE = {mean_squared_error(r, p):7.1f}   "
+          f"RMSE = {root_mean_squared_error(r, p):5.1f}   R² = {r2_score(r, p):.3f}")
+
+informe("10 pisos:           ", real, pred)
+# Una casa de lujo de 900 mil que el modelo valora en 400 mil: un solo error de 500
+informe("10 pisos + 1 atípico:", np.append(real, 900), np.append(pred, 400))`} />
+
+Sin el atípico, los errores son de 5 o 10 mil euros: MAE = 9, RMSE = 10. Con él, el MAE pasa a 53,6 (×6) y el RMSE a 151,1 (×15): un solo error grande domina el RMSE. Ninguna de las dos es "la buena": el MAE dice cuánto se equivoca el modelo en un caso típico; el RMSE castiga más los errores grandes, y es la que conviene si un error de 500 es mucho peor que cincuenta de 10.
+
+En scikit-learn todas reciben `(y_real, y_pred)`. El MAE, el MSE y el RMSE dan igual en cualquier orden; el $R^2$, no. Para el RMSE está `root_mean_squared_error` (desde la versión 1.4). El antiguo `mean_squared_error(..., squared=False)` ya no existe: en scikit-learn 1.8 da un `TypeError`.
+
+<ExerciseBlock tema="saa/07-metricas" id="metricas-regresion" />
+
+### Errores típicos
+
+- **Leer el MSE como un error en euros.** Está en euros². Para hablar en euros, el RMSE.
+- **Comparar el MSE (o el MAE) de problemas distintos.** Dependen de las unidades de $y$. Sin unidades, el $R^2$.
+- **Dar un MAE sin referencia.** Un MAE de 40 no dice nada solo: compáralo con el de predecir la media del entrenamiento (`DummyRegressor`).
+- **Usar estas métricas en clasificación** (o la exactitud en regresión).
+
+## Métricas de clustering
+
+En clustering no hay una respuesta correcta que comparar ([tema 5](/estudio-ia/saa/05-clustering/#qué-es-el-clustering)). Hay dos situaciones:
+
+### Con etiquetas reales
+
+Si el dataset trae las clases (para aprender o para comprobar un algoritmo), se puede comparar la agrupación con ellas. Como los números de cluster son arbitrarios, la exactitud no sirve ([tema 5](/estudio-ia/saa/05-clustering/#comparar-con-las-etiquetas-reales)); estas métricas no dependen de cómo se llamen los grupos:
+
+| Métrica | Vale 1 cuando… | Función |
+|---|---|---|
+| **Homogeneidad** | Cada cluster contiene casos de **una sola clase** | `homogeneity_score` |
+| **Completitud** | Todos los casos de una clase están en **un solo cluster** | `completeness_score` |
+| **V-measure** | Las dos a la vez: es su media armónica | `v_measure_score` |
+| **NMI** (información mutua normalizada) | Las agrupaciones coinciden | `normalized_mutual_info_score` |
+| **ARI** (índice de Rand ajustado) | Las agrupaciones coinciden | `adjusted_rand_score` |
+
+- La homogeneidad y la completitud tiran en sentidos opuestos, como la precisión y la sensibilidad. Partir una clase en dos grupos no estropea la homogeneidad (cada grupo sigue teniendo una sola clase) pero baja la completitud; juntarlo todo en un grupo da completitud 1 y homogeneidad 0. Con **un grupo por punto**, la homogeneidad es 1.
+- La **NMI**, con la normalización por defecto, es **exactamente** la V-measure.
+- El **ARI** cuenta pares de puntos que van juntos en una agrupación y en la otra, **corregido por el azar**: vale alrededor de 0 para una agrupación al azar y puede ser negativo.
+- Todas reciben `(etiquetas_reales, grupos)`. En la homogeneidad y la completitud el orden importa: si lo cambias, se intercambian entre sí.
+
+### Sin etiquetas
+
+Es lo normal. Entonces solo se puede medir la forma de los grupos: lo juntos que están y lo separados que quedan unos de otros. La más usada es la **silueta** (`silhouette_score(X, grupos)`), que viste a fondo en el [tema 5](/estudio-ia/saa/05-clustering/#elegir-k-el-coeficiente-de-silueta): va de −1 a 1 y premia los grupos compactos y bien separados.
+
+La celda prueba las métricas con ejemplos mínimos y después con K-means sobre tres grupos, eligiendo bien y mal el número de clusters:
+
+<PythonCell client:visible codigo={`from sklearn.datasets import make_blobs
+from sklearn.cluster import KMeans
+from sklearn.metrics import (homogeneity_score, completeness_score, v_measure_score,
+                             adjusted_rand_score, normalized_mutual_info_score, silhouette_score)
+
+reales = [0, 0, 1, 1]
+casos = {"los mismos grupos con otros números": [1, 1, 0, 0],
+         "la clase 1 partida en dos": [0, 0, 1, 2],
+         "todo en un solo grupo": [0, 0, 0, 0]}
+for nombre, grupos in casos.items():
+    print(f"{nombre:36s} homog. = {homogeneity_score(reales, grupos):.2f}   complet. = {completeness_score(reales, grupos):.2f}"
+          f"   V = {v_measure_score(reales, grupos):.2f}   ARI = {adjusted_rand_score(reales, grupos):.2f}")
+
+X, clases = make_blobs(n_samples=600, centers=3, cluster_std=1.0, random_state=4)
+print("\\nk   homog.   complet.   V-measure   NMI     ARI     silueta")
+for k in [2, 3, 4, 6]:
+    g = KMeans(n_clusters=k, n_init=10, random_state=0).fit_predict(X)
+    print(f"{k}   {homogeneity_score(clases, g):.3f}    {completeness_score(clases, g):.3f}      {v_measure_score(clases, g):.3f}"
+          f"       {normalized_mutual_info_score(clases, g):.3f}   {adjusted_rand_score(clases, g):.3f}   {silhouette_score(X, g):.3f}")`} />
+
+- Cambiar los números de los grupos no cambia nada: todo vale 1.
+- Partir una clase en dos mantiene la homogeneidad en 1 y baja la completitud a 0,67. Juntarlo todo da completitud 1, homogeneidad 0 y ARI 0.
+- Con K-means, el $k$ correcto (3) gana en la V-measure, la NMI y el ARI. Con $k = 2$ la completitud es 1 (ninguna clase se parte), pero la homogeneidad cae a 0,579 porque dos clases comparten grupo. Con $k = 4$ y $k = 6$ es la completitud la que cae (0,715 y 0,558), porque alguna clase queda repartida entre varios grupos. La NMI coincide con la V-measure en todas las filas.
+- La **silueta**, que no ve las etiquetas, prefiere $k = 2$ (0,761 frente a 0,613): dos de los tres grupos están cerca y, juntos, forman un grupo compacto y muy separado del tercero. Es un buen recordatorio de que la silueta mide la forma de los grupos, no si coinciden con las clases.
+
+### Errores típicos
+
+- **Usar la exactitud con los números de cluster.** Dependen de cómo los numere el algoritmo.
+- **Mirar solo la homogeneidad.** Con muchos grupos pequeños se acerca a 1 sin que la agrupación sea buena. Mírala junto a la completitud (o la V-measure).
+- **Creer que con etiquetas reales se puede elegir el modelo en un problema real.** Si tuvieras las etiquetas, harías clasificación. Estas métricas sirven para aprender y comprobar algoritmos.
+- **Fiarse de la silueta con grupos de forma rara.** Premia los grupos redondos.
+
+## Resumen: qué métrica uso
+
+| Problema | Empieza por | Y no olvides |
+|---|---|---|
+| Clasificación con clases equilibradas | Exactitud y matriz de confusión | La precisión y la sensibilidad de cada clase |
+| Clasificación desequilibrada | Precisión, sensibilidad y F1 de la clase rara; curva precisión-recall | Comparar con un `DummyClassifier` |
+| Un error es mucho peor que el otro | Sensibilidad (si los FN son graves) o precisión (si lo son los FP), y elegir el umbral | Elegirlo con validación |
+| Comparar modelos sin fijar umbral | ROC-AUC (o AP si hay desequilibrio) | Pasar puntuaciones, no clases |
+| Varias clases | `classification_report`; F1 macro si todas importan igual | El `support` de cada clase |
+| Regresión | MAE o RMSE (en unidades de $y$) y $R^2$ | Compararlo con predecir la media |
+| Clustering | Silueta; con etiquetas, ARI o V-measure | La homogeneidad sola engaña |
+
+<QuizBlock tema="saa/07-metricas" />
+
+<Fuentes />

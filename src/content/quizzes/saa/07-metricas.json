@@ -1,0 +1,183 @@
+{
+  "tema": "saa/07-metricas",
+  "preguntas": [
+    {
+      "id": "exactitud-modelo-tonto",
+      "concepto": "exactitud-y-sus-trampas",
+      "tipo": "numerica",
+      "enunciado": "De 1000 transacciones de test, 20 son fraude. Un modelo responde siempre «no es fraude». ¿Qué exactitud tiene? (Como proporción, entre 0 y 1.)",
+      "correcta": 0.98,
+      "tolerancia": 0.005,
+      "explicacion": "Acierta las 980 transacciones normales y falla los 20 fraudes: $980/1000 = 0{,}98$. Un **98 % sin detectar ni un fraude**. Es lo que obtiene un `DummyClassifier(strategy=\"most_frequent\")`, y por eso su exactitud es la referencia mínima con clases desequilibradas: si tu modelo no la supera claramente, no ha aprendido nada útil."
+    },
+    {
+      "id": "exactitud-97",
+      "concepto": "exactitud-y-sus-trampas",
+      "tipo": "unica",
+      "enunciado": "Una enfermedad afecta al 3 % de los pacientes. Tu modelo acierta el 97 % de los casos de test. ¿Qué puedes concluir?",
+      "opciones": [
+        "Que es un buen modelo: acierta casi siempre",
+        "Nada todavía: un modelo que diga siempre «sano» también acierta el 97 %. Hay que mirar cuántos enfermos detecta",
+        "Que tiene sobreajuste, porque la exactitud es demasiado alta",
+        "Que su sensibilidad también es del 97 %"
+      ],
+      "correcta": 1,
+      "explicacion": "Con clases desequilibradas, la exactitud la decide casi solo la clase grande. Diciendo siempre «sano» se acierta el 97 % y no se detecta ningún enfermo. Antes de opinar hay que ver la **matriz de confusión** o la **sensibilidad** para los enfermos, y compararlo con un `DummyClassifier`. La exactitud no dice nada de la sensibilidad, ni de si hay sobreajuste (eso se ve comparando con el entrenamiento)."
+    },
+    {
+      "id": "leer-matriz-fn",
+      "concepto": "la-matriz-de-confusión",
+      "tipo": "unica",
+      "enunciado": "`confusion_matrix(y_test, y_pred)` devuelve `[[50, 10], [5, 35]]`, con la clase 1 como positiva. ¿Cuántos **falsos negativos** hay?",
+      "opciones": [
+        "50",
+        "10",
+        "5",
+        "35"
+      ],
+      "correcta": 2,
+      "explicacion": "En scikit-learn las **filas son la clase real** y las **columnas la predicha**, con la clase 0 primero: `[[VN, FP], [FN, VP]]`. Un falso negativo es un positivo real (fila 1) que el modelo da por negativo (columna 0): **5**. El 10 son falsos positivos (negativos reales predichos como positivos). Por eso `.ravel()` devuelve `tn, fp, fn, tp` = 50, 10, 5, 35."
+    },
+    {
+      "id": "matriz-argumentos",
+      "concepto": "la-matriz-de-confusión",
+      "tipo": "vf",
+      "enunciado": "`confusion_matrix(y_pred, y_test)` devuelve la misma matriz que `confusion_matrix(y_test, y_pred)`.",
+      "correcta": false,
+      "explicacion": "Devuelve la **traspuesta**: las predicciones pasan a las filas. Los falsos positivos y los falsos negativos cambian de casilla, y no sale ningún error que te avise. El orden correcto es siempre primero los valores reales, después los predichos."
+    },
+    {
+      "id": "precision-de-matriz",
+      "concepto": "precisión-sensibilidad-y-especificidad",
+      "tipo": "numerica",
+      "enunciado": "Con la matriz `[[50, 10], [5, 35]]` (filas: real; columnas: predicho; clase 1 positiva), ¿cuál es la **precisión** de la clase 1? Da 3 decimales.",
+      "correcta": 0.778,
+      "tolerancia": 0.005,
+      "explicacion": "La precisión mira la **columna** de los predichos positivos: $VP / (VP + FP) = 35 / (35 + 10) = 0{,}778$. De cada 9 alarmas, 7 son ciertas. La sensibilidad mira la **fila** de los positivos reales: $35 / (35 + 5) = 0{,}875$. Y la especificidad, la fila de los negativos: $50 / (50 + 10) = 0{,}833$."
+    },
+    {
+      "id": "cribado-metrica",
+      "concepto": "precisión-sensibilidad-y-especificidad",
+      "tipo": "unica",
+      "enunciado": "Un hospital quiere un modelo de cribado de cáncer: los casos positivos pasarán a una prueba más precisa. ¿Qué métrica debe ser lo más alta posible?",
+      "opciones": [
+        "La precisión: que casi todos los positivos lo sean de verdad",
+        "La sensibilidad: que se escapen los menos enfermos posibles",
+        "La especificidad: que casi ningún sano dé positivo",
+        "La exactitud, porque resume todas las demás"
+      ],
+      "correcta": 1,
+      "explicacion": "El error grave es el **falso negativo**: un enfermo que se va a casa sin más pruebas. Una falsa alarma solo cuesta una prueba más. La métrica que cuenta los falsos negativos es la **sensibilidad** (recall), $VP / (VP + FN)$. En un filtro de spam pasa al revés: lo grave es el falso positivo (un correo importante en la carpeta de spam) y manda la precisión."
+    },
+    {
+      "id": "pos-label-cancer",
+      "concepto": "precisión-sensibilidad-y-especificidad",
+      "tipo": "multiple",
+      "enunciado": "En `load_breast_cancer`, 0 = maligno y 1 = benigno. ¿Qué afirmaciones son correctas?",
+      "opciones": [
+        "`precision_score(y_test, y_pred)` da la precisión de los tumores malignos",
+        "`recall_score(y_test, y_pred, pos_label=0)` da la sensibilidad para los malignos",
+        "`recall_score(y_test, y_pred)` (sin `pos_label`) es la especificidad para los malignos",
+        "`precision_score(y_pred, y_test, pos_label=0)` da la precisión de los malignos"
+      ],
+      "correcta": [
+        1,
+        2
+      ],
+      "explicacion": "Por defecto `pos_label=1`, así que sin indicarlo las métricas son las de **benigno**: la primera es falsa. La sensibilidad de benigno (los benignos reales bien reconocidos) es justo la **especificidad** de maligno, así que la tercera es cierta. La cuarta pasa los argumentos al revés: precisión y sensibilidad se intercambian y lo que devuelve es la **sensibilidad** de los malignos."
+    },
+    {
+      "id": "f1-calculo",
+      "concepto": "f1-y-promedios-micro-y-macro",
+      "tipo": "numerica",
+      "enunciado": "Un modelo tiene precisión 0,8 y sensibilidad 0,5. ¿Cuánto vale su F1? Da 3 decimales.",
+      "correcta": 0.615,
+      "tolerancia": 0.005,
+      "explicacion": "$F_1 = 2PR/(P+R) = 2 \\cdot 0{,}8 \\cdot 0{,}5 / 1{,}3 = 0{,}615$. La media aritmética daría 0,65: la media **armónica** queda más cerca de la más baja de las dos. Si una se hunde, el F1 se hunde con ella."
+    },
+    {
+      "id": "macro-clase-pequena",
+      "concepto": "f1-y-promedios-micro-y-macro",
+      "tipo": "unica",
+      "enunciado": "Un clasificador de 3 clases tiene F1 de 0,95, 0,93 y 0,20. La tercera clase solo tiene el 4 % de los casos. ¿Qué promedio del F1 deja ver mejor que esa clase va mal?",
+      "opciones": [
+        "`average='micro'`",
+        "`average='weighted'`",
+        "`average='macro'`",
+        "Los tres dan lo mismo"
+      ],
+      "correcta": 2,
+      "explicacion": "El **macro** hace la media simple de las tres clases: la clase pequeña pesa un tercio y lo baja mucho, a $(0{,}95 + 0{,}93 + 0{,}20)/3 \\approx 0{,}69$. El **weighted** la pondera por su 4 % y el **micro** suma los recuentos de todos los casos (en multiclase con una etiqueta por caso, coincide con la exactitud): los dos quedan cerca de los valores de las clases grandes y esconden a la minoría."
+    },
+    {
+      "id": "auc-significado",
+      "concepto": "curva-roc-y-auc",
+      "tipo": "unica",
+      "enunciado": "Un modelo tiene un ROC-AUC de 0,8. ¿Qué significa?",
+      "opciones": [
+        "Que acierta el 80 % de las predicciones",
+        "Que con el umbral 0,5 su sensibilidad es 0,8",
+        "Que si eliges al azar un positivo y un negativo, en el 80 % de los casos el positivo recibe más puntuación",
+        "Que el 80 % de sus alarmas son ciertas"
+      ],
+      "correcta": 2,
+      "explicacion": "El AUC resume **todos los umbrales a la vez** y es la probabilidad de que el modelo **ordene bien** un par (positivo, negativo) elegido al azar, contando los empates como medio acierto. No es la exactitud (opción 1), ni la sensibilidad de un umbral concreto (opción 2), ni la precisión (opción 4). Un 0,5 es lo que hace un modelo que puntúa al azar."
+    },
+    {
+      "id": "roc-errores",
+      "concepto": "curva-roc-y-auc",
+      "tipo": "multiple",
+      "enunciado": "Un modelo binario tiene `modelo.classes_ = [0, 1]` (la clase positiva es la 1) y `p = modelo.predict_proba(X)[:, 1]`. ¿Cuáles de estas líneas son **errores**?",
+      "opciones": [
+        "`roc_auc_score(y, modelo.predict(X))`",
+        "`fpr, tpr, u = roc_curve(y, p)`",
+        "`tpr, fpr, u = roc_curve(y, p)`",
+        "`roc_auc_score(y, modelo.decision_function(X))`"
+      ],
+      "correcta": [
+        0,
+        2
+      ],
+      "explicacion": "`roc_auc_score` necesita **puntuaciones**: con las clases de `predict` solo hay un umbral y sale otro número (la media de la sensibilidad y la especificidad con ese umbral). `roc_curve` devuelve **`fpr, tpr, umbrales`**, en ese orden: desempaquetarlo al revés no da error, pero dibuja la curva reflejada. Con `p` (la columna de la clase 1 de `predict_proba`) o con `decision_function` el AUC es el mismo, porque solo depende del orden de las puntuaciones."
+    },
+    {
+      "id": "auc-desequilibrio",
+      "concepto": "curva-roc-y-auc",
+      "tipo": "vf",
+      "enunciado": "Con un 1 % de positivos, un ROC-AUC de 0,95 garantiza que la mayoría de las alarmas del modelo serán ciertas.",
+      "correcta": false,
+      "explicacion": "La curva ROC usa el FPR, que divide los falsos positivos entre **todos** los negativos. Con 99 negativos por cada positivo, un FPR pequeño son muchísimas falsas alarmas comparadas con los pocos positivos, y la **precisión** puede ser baja aunque el AUC sea alto. Con clases muy desequilibradas hay que mirar la **curva precisión-recall** (y su AP, cuya referencia es la proporción de positivos, no 0,5)."
+    },
+    {
+      "id": "rmse-calculo",
+      "concepto": "métricas-de-regresión",
+      "tipo": "numerica",
+      "enunciado": "Los errores $y_i - \\hat y_i$ de 5 predicciones son 2, −2, 2, −2 y 12. El MAE es 4. ¿Cuánto vale el **RMSE**? Da 2 decimales.",
+      "correcta": 5.66,
+      "tolerancia": 0.01,
+      "explicacion": "$\\text{MSE} = (4 + 4 + 4 + 4 + 144)/5 = 32$ y $\\text{RMSE} = \\sqrt{32} = 5{,}66$. Un solo error grande (12) hace que el RMSE supere bastante al MAE (4): al elevar al cuadrado, los errores grandes pesan mucho más. Por eso el MAE es más **robusto** frente a los atípicos."
+    },
+    {
+      "id": "mse-unidades",
+      "concepto": "métricas-de-regresión",
+      "tipo": "vf",
+      "enunciado": "Un modelo de precios tiene un MSE de 400 (miles de €)². Eso significa que se equivoca en unos 400 mil euros por piso.",
+      "correcta": false,
+      "explicacion": "El MSE está en las unidades de $y$ **al cuadrado**. Para volver a euros hay que hacer la raíz: el RMSE es $\\sqrt{400} = 20$ mil euros. Si quieres hablar del error en euros, da el RMSE o el MAE."
+    },
+    {
+      "id": "homogeneidad-un-grupo-por-punto",
+      "concepto": "métricas-de-clustering",
+      "tipo": "unica",
+      "enunciado": "Hay 9 puntos de 3 clases y un algoritmo pone **cada punto en su propio grupo** (9 grupos). ¿Qué pasa con las métricas?",
+      "opciones": [
+        "Homogeneidad 1 y completitud baja: cada grupo tiene una sola clase, pero cada clase está repartida en 3 grupos",
+        "Homogeneidad baja y completitud 1",
+        "Las dos valen 1: no hay ningún punto mal agrupado",
+        "Las dos valen 0"
+      ],
+      "correcta": 0,
+      "explicacion": "La **homogeneidad** pregunta si cada grupo contiene una sola clase: con un punto por grupo, siempre sí (vale 1). La **completitud** pregunta si cada clase está en un solo grupo: aquí cada clase está partida en 3 (vale 0,5). Por eso la homogeneidad sola engaña, y se mira junto a la completitud, en la V-measure (su media armónica) o con el ARI."
+    }
+  ]
+}
