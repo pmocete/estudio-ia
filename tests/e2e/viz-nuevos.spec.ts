@@ -46,3 +46,49 @@ test.describe('visualizador del descenso del gradiente', () => {
     expect(desborda).toBe(false);
   });
 });
+
+test.describe('visualizador de PCA', () => {
+  const porcentaje = async (viz: import('@playwright/test').Locator, k: number) => {
+    const t = (await viz.locator(`[data-varianza="${k}"] b`).textContent()) ?? '';
+    return parseFloat(t.replace(' %', '').replace(',', '.'));
+  };
+
+  test('con el alargamiento al máximo PC1 explica más del 90 % y suma 100 %', async ({ page }) => {
+    await page.goto(PAGINA);
+    await esperarIsla(page, '[data-viz="pca"]');
+    const viz = page.locator('[data-viz="pca"]');
+    await viz.getByLabel('Alargamiento').fill('5');
+    await expect(viz.locator('[data-varianza="1"]')).toHaveAttribute('aria-valuetext', /^9\d/);
+    const [a, b] = [await porcentaje(viz, 1), await porcentaje(viz, 2)];
+    expect(a).toBeGreaterThan(90);
+    expect(a + b).toBeCloseTo(100, 0);
+    await viz.getByLabel('Alargamiento').fill('1');
+    await expect.poll(() => porcentaje(viz, 1)).toBeLessThan(a);
+    const texto = (await page.locator('[data-viz="pca"]').textContent()) ?? '';
+    expect(texto).not.toContain('NaN');
+    expect(texto).not.toContain('Infinity');
+  });
+
+  test('con la proyección activa hay un segmento por punto', async ({ page }) => {
+    await page.goto(PAGINA);
+    await esperarIsla(page, '[data-viz="pca"]');
+    const viz = page.locator('[data-viz="pca"]');
+    await expect(viz.locator('[data-proyeccion]')).toHaveCount(0);
+    await viz.getByLabel('Mostrar proyección sobre PC1').check();
+    const puntos = await viz.locator('svg circle.ei-viz__punto').count();
+    expect(puntos).toBeGreaterThan(10);
+    await expect(viz.locator('[data-proyeccion]')).toHaveCount(puntos);
+    await viz.getByLabel('Mostrar proyección sobre PC1').uncheck();
+    await expect(viz.locator('[data-proyeccion]')).toHaveCount(0);
+  });
+
+  test('cabe en móvil (375 px) sin desbordar', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 800 });
+    await page.goto(PAGINA);
+    await esperarIsla(page, '[data-viz="pca"]');
+    const caja = await page.locator('[data-viz="pca"]').boundingBox();
+    expect(caja!.width).toBeLessThanOrEqual(375);
+    const desborda = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+    expect(desborda).toBe(false);
+  });
+});

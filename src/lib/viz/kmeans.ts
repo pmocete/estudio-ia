@@ -15,7 +15,7 @@ export function rng(semilla: number): () => number {
 }
 
 /** Normal estándar a partir de dos uniformes (Box-Muller). */
-function normal(r: () => number): number {
+export function normal(r: () => number): number {
   const u = Math.max(r(), 1e-12);
   return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r());
 }

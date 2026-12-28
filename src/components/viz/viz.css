@@ -63,3 +63,21 @@
 .ei-viz__eje { fill: var(--sl-color-gray-3); font-size: 3.6px; text-anchor: middle; }
 .ei-viz__select { font: inherit; padding: 0.35rem 0.5rem; border-radius: var(--ei-radius-sm); border: 1px solid var(--ei-border); background: var(--ei-surface-2); color: var(--sl-color-white); width: 100%; }
 .ei-viz__aviso { margin: 0.6rem 0 0; font-size: 0.88rem; color: var(--ei-amarillo); }
+
+/* PCA */
+.ei-viz__paneles--pca { grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); align-items: start; }
+.ei-viz__pc line { stroke-width: 0.9; stroke-linecap: round; }
+.ei-viz__pc--1 line { stroke: var(--ei-c4); } .ei-viz__pc--1 polygon { fill: var(--ei-c4); }
+.ei-viz__pc--2 line { stroke: var(--ei-c1); } .ei-viz__pc--2 polygon { fill: var(--ei-c1); }
+.ei-viz__proy { stroke: var(--sl-color-gray-3); stroke-width: 0.25; opacity: 0.8; }
+.ei-viz__sombra { fill: var(--ei-c4); opacity: 0.9; }
+.ei-viz__media { fill: var(--ei-surface); stroke: var(--sl-color-white); stroke-width: 0.4; }
+.ei-viz__barras { gap: 0.6rem; }
+.ei-viz__barra { display: grid; grid-template-columns: 2.2rem 1fr 4.2rem; align-items: center; gap: 0.5rem; font-size: 0.85rem; color: var(--sl-color-gray-2); }
+.ei-viz__barra-pista { height: 0.8rem; border-radius: 0.4rem; background: var(--ei-surface-2); border: 1px solid var(--ei-border); overflow: hidden; }
+.ei-viz__barra-relleno { display: block; height: 100%; transition: width 0.2s var(--ei-ease); }
+.ei-viz__barra--1 .ei-viz__barra-relleno { background: var(--ei-c4); }
+.ei-viz__barra--2 .ei-viz__barra-relleno { background: var(--ei-c1); }
+.ei-viz__barra-valor { font-family: var(--sl-font-mono); text-align: right; color: var(--sl-color-white); }
+.ei-viz__check { display: flex; align-items: center; gap: 0.5rem; grid-column: 1 / -1; font-size: 0.85rem; color: var(--sl-color-gray-2); }
+.ei-viz__check input { accent-color: var(--sl-color-accent); width: 1.1rem; height: 1.1rem; }
