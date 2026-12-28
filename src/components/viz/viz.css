@@ -123,3 +123,25 @@
 .ei-viz__datos--knn { flex-wrap: wrap; }
 .ei-viz__aviso--neutro { color: var(--sl-color-gray-2); }
 .ei-viz__aviso--neutro b { color: var(--sl-color-white); }
+
+/* Umbral y ROC */
+.ei-viz__paneles--umbral { grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); align-items: start; }
+.ei-viz__barra-0 { fill: var(--ei-c0); }
+.ei-viz__barra-1 { stroke: var(--ei-c1); stroke-width: 0.35; }
+.ei-viz__raya-fondo { fill: var(--ei-surface); }
+.ei-viz__raya { stroke: var(--ei-c1); stroke-width: 0.9; }
+.ei-viz__base { stroke: var(--sl-color-gray-3); stroke-width: 0.3; }
+.ei-viz__umbral { stroke: var(--sl-color-white); stroke-width: 0.9; }
+.ei-viz__roc { fill: none; stroke: var(--ei-c4); stroke-width: 1; stroke-linejoin: round; }
+.ei-viz__roc-area { fill: var(--ei-c4); opacity: 0.15; stroke: none; }
+.ei-viz__roc-diag { stroke: var(--sl-color-gray-3); stroke-width: 0.5; stroke-dasharray: 1.6 1.2; }
+.ei-viz__roc-punto { fill: #fff; stroke: #000; stroke-width: 0.8; }
+.ei-viz__matriz { border-collapse: collapse; margin: 0.8rem 0 0; font-size: 0.82rem; width: 100%; max-width: 32rem; }
+.ei-viz__matriz caption { text-align: left; color: var(--sl-color-gray-2); margin-bottom: 0.3rem; }
+.ei-viz__matriz th, .ei-viz__matriz td { border: 1px solid var(--sl-color-gray-5); padding: 0.4rem 0.5rem; text-align: center; }
+.ei-viz__matriz th { color: var(--sl-color-gray-2); font-weight: 600; }
+.ei-viz__matriz td span { display: block; font-size: 0.74rem; color: var(--sl-color-gray-2); }
+.ei-viz__matriz td b { font-size: 1.1rem; color: var(--sl-color-white); }
+.ei-viz__celda--ok { background: color-mix(in srgb, var(--ei-c0) 18%, transparent); }
+.ei-viz__celda--mal { background: color-mix(in srgb, var(--ei-c1) 18%, transparent); }
+.ei-viz__datos--umbral { flex-wrap: wrap; }

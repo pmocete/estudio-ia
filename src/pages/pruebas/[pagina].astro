@@ -5,6 +5,7 @@ import GradienteViz from '../../components/viz/GradienteViz';
 import PCAViz from '../../components/viz/PCAViz';
 import SobreajusteViz from '../../components/viz/SobreajusteViz';
 import KnnViz from '../../components/viz/KnnViz';
+import UmbralViz from '../../components/viz/UmbralViz';
 import '../../styles/theme.css';
 
 export function getStaticPaths() {
@@ -23,6 +24,7 @@ export function getStaticPaths() {
         <PCAViz client:load />
         <SobreajusteViz client:load />
         <KnnViz client:load />
+        <UmbralViz client:load />
       </>
     )}
   </body>

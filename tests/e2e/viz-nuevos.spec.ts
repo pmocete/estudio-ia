@@ -237,3 +237,90 @@ test.describe('visualizador de KNN', () => {
     expect(desborda).toBe(false);
   });
 });
+
+test.describe('visualizador del umbral y la ROC', () => {
+  const sel = '[data-viz="umbral"]';
+
+  test('umbral 0 → sensibilidad 100 %; umbral 1 → precisión «—» con aviso', async ({ page }) => {
+    await page.goto(PAGINA);
+    await esperarIsla(page, sel);
+    const viz = page.locator(sel);
+    const u = viz.getByLabel('Umbral', { exact: true });
+    await expect(u).toHaveAttribute('aria-valuetext', 'umbral 0,5');
+    await u.fill('0');
+    await expect(viz.locator('[data-metrica="sensibilidad"]')).toHaveText('100 %');
+    await expect(viz.locator('[data-metrica="especificidad"]')).toHaveText('0 %');
+    await expect(viz.locator('[data-nota]')).toHaveCount(0);
+    await u.fill('1');
+    await expect(viz.locator('[data-metrica="precision"]')).toHaveText('—');
+    await expect(viz.locator('[data-metrica="f1"]')).toHaveText('0 %');
+    await expect(viz.locator('[data-nota]')).toContainText('no está definida');
+    await expect(viz.locator('[data-celda="vp"] b')).toHaveText('0');
+    await expect(viz.locator('[data-celda="fp"] b')).toHaveText('0');
+  });
+
+  test('la matriz suma 200 y coincide con las métricas; el punto ROC existe', async ({ page }) => {
+    await page.goto(PAGINA);
+    await esperarIsla(page, sel);
+    const viz = page.locator(sel);
+    await viz.getByLabel('Umbral', { exact: true }).fill('0.5');
+    let suma = 0;
+    const v: Record<string, number> = {};
+    for (const c of ['vp', 'fp', 'vn', 'fn']) {
+      v[c] = Number(await viz.locator(`[data-celda="${c}"] b`).textContent());
+      suma += v[c];
+    }
+    expect(suma).toBe(200);
+    const exactitud = ((v.vp + v.vn) / 200) * 100;
+    const txt = (await viz.locator('[data-metrica="exactitud"]').textContent())!.replace(' %', '').replace(',', '.');
+    expect(Math.abs(Number(txt) - exactitud)).toBeLessThan(0.06);
+    await expect(viz.locator('[data-punto-roc]')).toHaveCount(1);
+  });
+
+  test('separación máxima → AUC ≥ 0,99; separación 0 → AUC cerca de 0,5', async ({ page }) => {
+    await page.goto(PAGINA);
+    await esperarIsla(page, sel);
+    const viz = page.locator(sel);
+    const sep = viz.getByLabel('Separación entre clases');
+    await sep.fill('1');
+    const alto = Number((await viz.locator('[data-auc]').textContent())!.replace(',', '.'));
+    expect(alto).toBeGreaterThanOrEqual(0.99);
+    await sep.fill('0');
+    const bajo = Number((await viz.locator('[data-auc]').textContent())!.replace(',', '.'));
+    expect(Math.abs(bajo - 0.5)).toBeLessThan(0.1);
+  });
+
+  test('en los extremos no aparece NaN ni Infinity, ni en el texto ni en el SVG', async ({ page }) => {
+    await page.goto(PAGINA);
+    await esperarIsla(page, sel);
+    const viz = page.locator(sel);
+    for (const s of ['0', '1']) for (const u of ['0', '0.5', '1']) {
+      await viz.getByLabel('Separación entre clases').fill(s);
+      await viz.getByLabel('Umbral', { exact: true }).fill(u);
+      const texto = (await viz.textContent()) ?? '';
+      expect(texto).not.toContain('NaN');
+      expect(texto).not.toContain('Infinity');
+      const malos = await viz.evaluate((el) =>
+        [...el.querySelectorAll('svg *')].flatMap((n) => ['cx', 'cy', 'r', 'x', 'y', 'x1', 'x2', 'y1', 'y2', 'width', 'height', 'points', 'd', 'transform'].map((at) => n.getAttribute(at)).filter((val) => val && /NaN|Infinity/.test(val))));
+      expect(malos).toEqual([]);
+    }
+  });
+
+  test('la leyenda nombra las dos clases con color y patrón', async ({ page }) => {
+    await page.goto(PAGINA);
+    await esperarIsla(page, sel);
+    const ley = page.locator(sel).getByLabel('Leyenda de clases');
+    await expect(ley).toContainText('lisas');
+    await expect(ley).toContainText('rayadas');
+  });
+
+  test('cabe en móvil (375 px) sin desbordar', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 800 });
+    await page.goto(PAGINA);
+    await esperarIsla(page, sel);
+    const caja = await page.locator(sel).boundingBox();
+    expect(caja!.width).toBeLessThanOrEqual(375);
+    const desborda = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+    expect(desborda).toBe(false);
+  });
+});
