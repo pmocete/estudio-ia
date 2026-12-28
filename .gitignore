@@ -1,0 +1,11 @@
+# Material original de los profesores: NUNCA se publica
+*/Temario/
+Temario/
+
+node_modules/
+dist/
+.astro/
+test-results/
+playwright-report/
+.superpowers/
+.DS_Store
