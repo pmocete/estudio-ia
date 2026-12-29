@@ -51,7 +51,7 @@ Ids de asignatura: `saa`, `mia`, `sbd`, `bda`, `pia-a`, `pia-b`. El id de un tem
      { "…": "…", "tipo": "numerica", "correcta": 0.6, "tolerancia": 0.005 }
    ]}
    ```
-   Los enunciados, opciones y explicaciones admiten `código`, **negrita** y *cursiva*. La explicación tiene que enseñar, no solo decir "es la B".
+   Los enunciados, opciones y explicaciones admiten `código`, **negrita** y *cursiva*. También fórmulas en línea con `$...$` (KaTeX, renderizadas al generar la página): no uses `$$`, no rodees una fórmula con `**`, y un `$` de moneda va dentro de `código` o se escribe «€». Un test falla si una fórmula no se puede renderizar. La explicación tiene que enseñar, no solo decir "es la B".
 5. **Ejercicios** (`src/content/exercises/...yaml`): `{ tema, ejercicios: [{ id, concepto, titulo, enunciado (markdown), inicial, solucion, comprobaciones, paquetes?, datasets? }] }`.
    - `comprobaciones` es Python con `assert condición, "pista en castellano"`. Se ejecuta después del código del alumno, con sus mismas variables.
    - El código `inicial` **no debe lanzar errores** (usa `...` como hueco y no hagas `print` de variables sin rellenar). Tiene que fallar en las comprobaciones con una pista útil.

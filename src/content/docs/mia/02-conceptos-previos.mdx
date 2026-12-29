@@ -1,0 +1,495 @@
+---
+title: 2. Conceptos previos
+description: Grafos, árboles, colas, pilas y complejidad computacional, las herramientas que usan todos los algoritmos de búsqueda.
+tema: mia/02-conceptos-previos
+sidebar:
+  order: 2
+conceptos:
+  - { id: grafos, nombre: Grafos }
+  - { id: representar-un-grafo-matriz-y-lista-de-adyacencia, nombre: 'Matriz y lista de adyacencia' }
+  - { id: árboles, nombre: Árboles }
+  - { id: árboles-binarios-de-búsqueda, nombre: Árboles binarios de búsqueda }
+  - { id: listas-colas-y-pilas, nombre: 'Listas, colas y pilas' }
+  - { id: colas-de-prioridad, nombre: Colas de prioridad }
+  - { id: complejidad-computacional, nombre: Complejidad computacional }
+fuenteUrl: https://lawer.github.io/mia/apunts/1.-primer_trimestre/2.-Conceptes%20previs/conceptes_previs-es.html
+fuentes:
+  - '2. Conceptos previos (contenidos)'
+  - 'Ejercicios previos (cuaderno)'
+---
+
+import ConceptList from '../../../components/ConceptList.astro';
+import QuizBlock from '../../../components/QuizBlock.astro';
+import ExerciseBlock from '../../../components/ExerciseBlock.astro';
+import PythonCell from '../../../components/PythonCell';
+import Fuentes from '../../../components/Fuentes.astro';
+import { Aside } from '@astrojs/starlight/components';
+
+En el próximo tema un agente buscará la salida de un laberinto, la ruta más corta entre dos ciudades o la solución de un puzle. Todos esos algoritmos se construyen con las mismas piezas: un **grafo** que describe el problema, un **árbol** que va creciendo mientras se explora, una **cola** o una **pila** que decide qué se mira después y una forma de medir **cuánto cuesta** todo eso. Este tema repasa esas piezas, con la vista puesta en para qué las vamos a usar.
+
+<ConceptList />
+
+## Grafos
+
+Un **grafo** es un conjunto de **nodos** (o vértices) unidos por **aristas** (o arcos). Sirve para representar cualquier cosa hecha de *elementos* y *relaciones* entre ellos:
+
+| Dominio | Nodos | Aristas |
+|---|---|---|
+| Mapa de carreteras | Ciudades | Carreteras (con su longitud) |
+| Red social | Personas | "Sigue a" o "es amigo de" |
+| Internet | Routers | Cables y enlaces |
+| Proyecto | Tareas | "Hay que hacer A antes que B" |
+| Un puzle | Estados del tablero | Movimientos que pasan de un estado a otro |
+
+La última fila es la que más nos importa: en el tema 3 veremos que **resolver un problema es buscar un camino en un grafo de estados**.
+
+### El problema que lo empezó todo
+
+En el siglo XVIII, la ciudad de Königsberg tenía siete puentes que unían cuatro zonas: dos orillas, una isla y una península. Los vecinos se preguntaban si se podía dar un paseo cruzando **cada puente exactamente una vez**. En 1736 Leonhard Euler demostró que no, y para hacerlo se olvidó de las distancias y de la forma de las calles. Solo importaba **qué zona conecta con cuál**: un grafo con 4 nodos y 7 aristas.
+
+La clave es el **grado** de cada nodo, el número de aristas que tocan. Cada vez que el paseo pasa por una zona, entra por un puente y sale por otro: gasta dos. Por eso todas las zonas intermedias necesitan grado par, y solo la de salida y la de llegada pueden tenerlo impar:
+
+<PythonCell client:visible codigo={`# A = la isla; B y C = las dos orillas; D = la zona del este
+puentes = [("A","B"), ("A","B"), ("A","C"), ("A","C"), ("A","D"), ("B","D"), ("C","D")]
+
+grado = {}
+for u, v in puentes:
+    grado[u] = grado.get(u, 0) + 1
+    grado[v] = grado.get(v, 0) + 1
+print("Grado de cada zona:", grado)
+
+impares = [z for z, g in grado.items() if g % 2 == 1]
+print("Zonas con grado impar:", impares)
+if len(impares) == 0:
+    print("Hay un paseo que cruza cada puente una vez y vuelve al inicio")
+elif len(impares) == 2:
+    print("Hay un paseo que cruza cada puente una vez, empezando y acabando en", impares)
+else:
+    print(f"Con {len(impares)} zonas impares, el paseo es imposible")`} />
+
+Las cuatro zonas tienen grado impar (5, 3, 3 y 3), así que el paseo es imposible.
+
+<Aside type="note" title="Precisión sobre la condición de Euler">
+A veces se resume como "un grafo es euleriano si todos sus nodos tienen grado par". Esa es la condición para un **circuito** euleriano, el que vuelve al punto de partida. Para un **camino** que no tiene por qué volver basta con que haya **cero o dos** nodos de grado impar (y que el grafo sea conexo). Königsberg tiene cuatro, así que no tiene ni lo uno ni lo otro.
+</Aside>
+
+Un detalle curioso: la suma de los grados es siempre el **doble del número de aristas** (5+3+3+3 = 14 = 2·7), porque cada arista toca dos nodos. Por eso el número de nodos de grado impar siempre es par.
+
+### Tipos de grafo
+
+| Término | Significado | Ejemplo |
+|---|---|---|
+| **Dirigido** | Las aristas tienen sentido: A → B no implica B → A | "Sigue a" en una red social, calles de un solo sentido |
+| **No dirigido** | Cada arista vale en los dos sentidos | Amistad, carreteras de doble sentido |
+| **Ponderado** | Cada arista tiene un **peso** (distancia, tiempo, coste) | Mapa con kilómetros entre ciudades |
+| **Camino** | Secuencia de nodos unidos por aristas | Madrid → Zaragoza → Barcelona |
+| **Ciclo** | Camino que empieza y acaba en el mismo nodo | Una rotonda |
+| **Acíclico** | Sin ciclos | Un árbol genealógico |
+| **DAG** | Dirigido y acíclico (*directed acyclic graph*) | Dependencias entre tareas o paquetes de software |
+| **Conexo** | Hay un camino entre cualquier par de nodos | Una red de metro |
+| **Completo** | Cada par de nodos tiene una arista directa ($n(n-1)/2$ aristas) | Todos se conocen con todos |
+
+En un grafo dirigido, un **nodo fuente** solo tiene aristas que salen y un **nodo sumidero**, solo aristas que entran.
+
+Lo único que importa en un grafo son las **relaciones**: no la posición de los nodos en el dibujo ni la forma de las líneas. Dos dibujos muy distintos pueden ser el mismo grafo; se dice que son **isomorfos** si se pueden renombrar los nodos de uno para obtener exactamente las aristas del otro.
+
+Muchos problemas clásicos son problemas de grafos: encontrar un **camino** entre dos nodos (recorridos en anchura y profundidad), el **camino más corto** (Dijkstra, Bellman-Ford, Floyd-Warshall), ordenar tareas respetando dependencias (**ordenación topológica** de un DAG), conectar todos los nodos con el mínimo coste (**árbol de expansión mínima**: Prim, Kruskal), el **flujo máximo** (Ford-Fulkerson) o **colorear** un mapa sin que dos vecinos compartan color.
+
+## Representar un grafo: matriz y lista de adyacencia
+
+Para que un programa trabaje con un grafo hay que guardarlo en memoria. Hay dos formas habituales.
+
+**Matriz de adyacencia:** una tabla de $n \times n$ (con $n$ nodos) donde la casilla `[i][j]` vale 1 si hay arista de `i` a `j` y 0 si no. En un grafo ponderado se guarda el peso en vez del 1. Si el grafo es no dirigido, la matriz es **simétrica**.
+
+**Lista de adyacencia:** para cada nodo, la lista de sus vecinos. En Python, un diccionario de listas. Si es ponderado, cada vecino va con su peso: `"A": [("B", 7), ("C", 3)]`.
+
+<PythonCell client:visible codigo={`nodos = ["A", "B", "C", "D", "E"]
+aristas = [("A","B"), ("A","C"), ("B","C"), ("C","D"), ("D","E")]
+i = {n: k for k, n in enumerate(nodos)}   # nombre → número de fila
+
+# Matriz de adyacencia (no dirigido: se marca en los dos sentidos)
+matriz = [[0] * len(nodos) for _ in nodos]
+for u, v in aristas:
+    matriz[i[u]][i[v]] = 1
+    matriz[i[v]][i[u]] = 1
+print("Matriz de adyacencia:")
+print("   " + "  ".join(nodos))
+for n, fila in zip(nodos, matriz):
+    print(n, fila)
+
+# Lista de adyacencia
+lista = {n: [] for n in nodos}
+for u, v in aristas:
+    lista[u].append(v)
+    lista[v].append(u)
+print("\\nLista de adyacencia:", lista)
+
+print("\\n¿Hay arista C–E?  matriz:", matriz[i["C"]][i["E"]] == 1, "| lista:", "E" in lista["C"])
+print("Vecinos de C:     matriz:", [nodos[k] for k, x in enumerate(matriz[i["C"]]) if x], "| lista:", lista["C"])
+print("Grado de C:       matriz:", sum(matriz[i["C"]]), "| lista:", len(lista["C"]))`} />
+
+Las dos dan las mismas respuestas, pero no con el mismo esfuerzo. Con $n$ nodos y $m$ aristas (la notación $O$ se explica al final del tema; de momento, léela como "crece como"):
+
+| Operación | Matriz | Lista |
+|---|---|---|
+| Memoria | $O(n^2)$ | $O(n + m)$ |
+| ¿Hay arista entre u y v? | $O(1)$: mirar una casilla | $O(\text{grado}(u))$: recorrer los vecinos de u |
+| Vecinos de u | $O(n)$: recorrer toda la fila | $O(\text{grado}(u))$ |
+| Grado de u | $O(n)$ | $O(1)$ con `len` |
+| Añadir una arista | $O(1)$ | $O(1)$ |
+| Añadir un nodo | $O(n^2)$: hay que rehacer la matriz | $O(1)$ |
+
+¿Cuál elegir? Depende de cuántas aristas haya:
+
+- Un mapa de carreteras con 8000 municipios tiene unas pocas aristas por nodo: es un grafo **disperso**. La matriz tendría 64 millones de casillas casi todas a cero; la lista solo guarda lo que existe. **Lista**.
+- Un grafo pequeño en el que casi todos los nodos se conectan con casi todos (**denso**), y en el que preguntas muchas veces "¿están conectados?", va mejor con **matriz**.
+
+Los grafos de estados de la búsqueda son enormes y dispersos. Y a menudo **ni siquiera se guardan**: se generan los vecinos de un estado solo cuando hace falta (los movimientos posibles desde un tablero).
+
+<ExerciseBlock tema="mia/02-conceptos-previos" id="matriz-a-lista" />
+
+## Árboles
+
+Un **árbol** es un grafo no dirigido, **conexo** y **sin ciclos**. Dicho de otra forma: entre dos nodos cualesquiera hay **un camino y solo uno**. Consecuencia útil: un árbol con $n$ nodos tiene siempre $n - 1$ aristas.
+
+Casi siempre se trabaja con árboles **con raíz**, y entonces aparece un vocabulario de árbol genealógico:
+
+| Término | Significado |
+|---|---|
+| **Raíz** | El nodo de arriba, desde el que cuelga todo |
+| **Padre / hijo** | Un nodo y los que cuelgan directamente de él |
+| **Hoja** | Nodo sin hijos |
+| **Profundidad** de un nodo | Cuántas aristas lo separan de la raíz (la raíz tiene profundidad 0) |
+| **Altura** del árbol | La mayor profundidad de sus nodos; a veces se cuenta en niveles (aristas + 1), como en el código de más abajo |
+| **Factor de ramificación** | Cuántos hijos tiene cada nodo (o en promedio) |
+
+Se usan para todo lo que es jerárquico: carpetas y archivos, el índice de un libro, el análisis sintáctico de una frase o de un programa, los organigramas… y, sobre todo para nosotros, el **árbol de búsqueda**: la raíz es el estado inicial, los hijos de un nodo son los estados a los que se llega con un movimiento, y así sucesivamente.
+
+Ese árbol crece a una velocidad brutal. Si cada estado tiene $b$ sucesores (el factor de ramificación), a profundidad $d$ hay $b^d$ nodos:
+
+| $b$ | $d$ | Nodos a esa profundidad, $b^d$ |
+|---|---|---|
+| 2 | 10 | 1024 |
+| 3 | 10 | 59 049 |
+| 10 | 6 | 1 000 000 |
+| 35 (ajedrez, aprox.) | 4 | 1 500 625 |
+
+Cuatro movimientos en ajedrez (dos de cada jugador) ya son millón y medio de posiciones. Esta explosión es **el** problema central de la búsqueda, y la razón de que en los temas 3 a 5 busquemos maneras listas de no explorarlo todo.
+
+Tipos de árbol según el número de hijos:
+
+- **General**: cada nodo puede tener cualquier número de hijos.
+- **n-ario**: como mucho $n$ hijos.
+- **Binario**: como mucho dos hijos, el **izquierdo** y el **derecho**.
+
+En Python, lo más habitual es una clase `Nodo` con su valor y referencias a sus hijos (`izq` y `der` en un binario, o una lista `hijos` en uno general). Recorrer un árbol es natural con **recursión**, porque cada hijo es a su vez la raíz de un árbol más pequeño:
+
+<PythonCell client:visible codigo={`class Nodo:
+    def __init__(self, valor, hijos=None):
+        self.valor = valor
+        self.hijos = hijos or []
+
+#        1
+#      / | \\
+#     2  3  4
+#    / \\    \\
+#   5   6    7
+arbol = Nodo(1, [Nodo(2, [Nodo(5), Nodo(6)]), Nodo(3), Nodo(4, [Nodo(7)])])
+
+def contiene(nodo, valor):
+    if nodo.valor == valor:
+        return True
+    return any(contiene(h, valor) for h in nodo.hijos)
+
+def altura(nodo):
+    return 1 + max((altura(h) for h in nodo.hijos), default=0)
+
+def hojas(nodo):
+    if not nodo.hijos:
+        return [nodo.valor]
+    return [v for h in nodo.hijos for v in hojas(h)]
+
+print("¿Contiene el 6?", contiene(arbol, 6), "| ¿y el 9?", contiene(arbol, 9))
+print("Altura (en niveles):", altura(arbol))
+print("Hojas:", hojas(arbol))`} />
+
+`contiene`, `altura` y `hojas` recorren el árbol en **preorden**: primero el nodo y después sus hijos. Hay otros órdenes clásicos: **postorden** (primero los hijos y al final el nodo, útil para calcular algo que depende de los hijos, como la altura), **inorden** (solo en binarios: hijo izquierdo, nodo, hijo derecho) y **por niveles** (de arriba abajo, nivel a nivel, con una cola: lo verás enseguida).
+
+La recursión tiene un límite: Python corta a unas 1000 llamadas anidadas (`RecursionError`). En un árbol muy profundo hay que recorrerlo **sin recursión**, guardando los nodos pendientes en una pila o una cola explícitas. Es justo lo que hacen los algoritmos de búsqueda.
+
+Fíjate en que `contiene` puede tener que mirar **todos** los nodos: en un árbol cualquiera, el valor buscado puede estar en cualquier sitio. Para buscar rápido hace falta orden.
+
+## Árboles binarios de búsqueda
+
+Un **árbol binario de búsqueda** (ABB, o *BST* en inglés) es un árbol binario con una regla: en cada nodo, **todo lo que cuelga a la izquierda es menor** que su valor y **todo lo que cuelga a la derecha es mayor**.
+
+Esa regla permite buscar sin mirarlo todo. Para buscar un valor se empieza en la raíz: si es el que buscas, ya está; si el buscado es menor, se baja a la izquierda; si es mayor, a la derecha. **En cada paso se descarta un subárbol entero.** Insertar es lo mismo: bajar como si buscaras y colgar el nodo nuevo donde se acaba el camino.
+
+¿Cuánto cuesta? Tantos pasos como la **altura** del árbol, $O(h)$. Y aquí está la trampa: la altura depende del **orden** en que se insertaron los datos.
+
+<PythonCell client:visible codigo={`class Nodo:
+    def __init__(self, valor):
+        self.valor = valor
+        self.izq = None
+        self.der = None
+
+def insertar(raiz, valor):
+    if raiz is None:
+        return Nodo(valor)
+    if valor < raiz.valor:
+        raiz.izq = insertar(raiz.izq, valor)
+    elif valor > raiz.valor:
+        raiz.der = insertar(raiz.der, valor)
+    return raiz
+
+def altura(nodo):
+    if nodo is None:
+        return 0
+    return 1 + max(altura(nodo.izq), altura(nodo.der))
+
+def comparaciones(raiz, valor):
+    n, nodo = 0, raiz
+    while nodo is not None:
+        n += 1
+        if valor == nodo.valor:
+            return n
+        nodo = nodo.izq if valor < nodo.valor else nodo.der
+    return n
+
+equilibrado = None
+for v in [8, 4, 12, 2, 6, 10, 14, 1, 3, 5, 7, 9, 11, 13, 15]:
+    equilibrado = insertar(equilibrado, v)
+
+degenerado = None
+for v in range(1, 16):          # 1, 2, 3, ..., 15: ya ordenados
+    degenerado = insertar(degenerado, v)
+
+print("Los mismos 15 números, insertados en distinto orden:")
+print("  equilibrado → altura", altura(equilibrado), "| comparaciones para encontrar el 15:", comparaciones(equilibrado, 15))
+print("  en orden    → altura", altura(degenerado), "| comparaciones para encontrar el 15:", comparaciones(degenerado, 15))`} />
+
+Con los mismos 15 números, el árbol equilibrado tiene 4 niveles y el que se construyó con los datos ya ordenados tiene 15: cada nodo solo tiene hijo derecho, así que en realidad **es una lista**.
+
+- Si el árbol está **equilibrado**, $h \approx \log_2 n$ y buscar cuesta $O(\log n)$: un millón de datos se encuentran en unos 20 pasos.
+- En el **peor caso** (datos insertados en orden), $h = n$ y buscar cuesta $O(n)$, como recorrer una lista.
+
+Por eso existen los árboles **autoequilibrados** (AVL, rojo-negro), que reorganizan el árbol al insertar y borrar para garantizar $O(\log n)$.
+
+Un recorrido **inorden** de un ABB (izquierda, nodo, derecha) devuelve los valores **ordenados**: es una forma sencilla de comprobar que un árbol cumple la regla.
+
+**Borrar** es la operación delicada, porque no puede romper la regla de orden. Hay tres casos:
+
+1. El nodo es una **hoja**: se quita sin más.
+2. Tiene **un hijo**: el hijo ocupa su lugar.
+3. Tiene **dos hijos**: se sustituye su valor por el **sucesor** (el menor de su subárbol derecho, que se encuentra bajando siempre a la izquierda) y se borra ese sucesor, que como mucho tiene un hijo.
+
+<Aside type="caution" title="Error típico">
+Decir que un ABB "busca en $O(\log n)$" sin más. Solo es cierto si está **equilibrado**; si no, puede degenerar hasta $O(n)$. Y otra confusión frecuente: un árbol general no se convierte en un ABB "con la misma forma". Para tener un ABB hay que **reinsertar los valores** respetando la regla de orden, y el árbol resultante tendrá una estructura distinta. Lo que sí se puede es representar cualquier árbol general como un árbol **binario** (el hijo izquierdo apunta al primer hijo y el derecho al siguiente hermano), pero ese árbol binario no es de búsqueda.
+</Aside>
+
+<ExerciseBlock tema="mia/02-conceptos-previos" id="abb-insertar-buscar" />
+
+## Listas, colas y pilas
+
+### Vector frente a lista enlazada
+
+Una lista de Python es un **vector dinámico**: los elementos están seguidos en memoria. Eso hace que acceder a `lista[i]` sea instantáneo, pero insertar o borrar **al principio o en medio** obliga a desplazar todos los elementos que van detrás.
+
+Una **lista enlazada** guarda cada elemento en un nodo con una referencia al siguiente (y, si es doblemente enlazada, también al anterior). Los nodos pueden estar en cualquier lugar de la memoria. Insertar o borrar solo cambia un par de referencias, pero para llegar al elemento `i` hay que recorrer la lista desde el principio. El primer nodo se llama **cabeza** (*head*) y el último, **final** (*tail*).
+
+| Operación | Vector (`list`) | Lista enlazada |
+|---|---|---|
+| Acceder a la posición `i` | $O(1)$ | $O(n)$ |
+| Añadir al final | $O(1)$ *amortizado* | $O(1)$ si guardas la cola |
+| Insertar o borrar al principio | $O(n)$ | $O(1)$ |
+| Insertar o borrar en medio | $O(n)$ | $O(1)$ si ya tienes el nodo (y la lista es doblemente enlazada, o tienes el anterior); $O(n)$ si hay que buscarlo |
+
+"Amortizado" significa que casi siempre es instantáneo y, de vez en cuando, cuando el vector se llena, hay que copiarlo entero a uno más grande. Como el nuevo es **proporcionalmente** más grande (Python reserva un 12 % y pico de más; otros lenguajes, el doble), esas copias son cada vez más raras y, repartidas entre todas las inserciones, salen a $O(1)$ de media.
+
+Con estas dos estructuras se construyen las dos que más usaremos: la cola y la pila. En Python, las dos se hacen con `collections.deque` (una cola de doble extremo, implementada internamente como una lista doblemente enlazada de bloques), que añade y quita por **cualquiera de los dos extremos** en $O(1)$.
+
+### Cola (FIFO) y pila (LIFO)
+
+- **Cola** (*queue*): se añade por un extremo y se saca por el otro. El primero que entra es el primero que sale: **FIFO** (*first in, first out*). Como la cola del supermercado. Con `deque`: `append` y `popleft`.
+- **Pila** (*stack*): se añade y se saca por el mismo extremo. El último que entra es el primero que sale: **LIFO** (*last in, first out*). Como una pila de platos. Con `deque` o con una `list` normal: `append` y `pop`.
+
+<Aside type="caution" title="No uses list.pop(0) como cola">
+`lista.pop(0)` funciona, pero es $O(n)$: desplaza todos los elementos. Con miles de elementos se nota muchísimo. Para una cola, `deque.popleft()`.
+</Aside>
+
+¿Por qué importa tanto la diferencia? Porque **cambiar la cola por una pila cambia el orden en que se explora un grafo**. Este es el mismo algoritmo con las dos estructuras: saca un nodo pendiente, lo visita y apunta sus vecinos como pendientes.
+
+<PythonCell client:visible codigo={`from collections import deque
+
+#   A ── B ── D
+#   │    │
+#   C    E
+#    \\  /
+#     F
+grafo = {
+    "A": ["B", "C"],
+    "B": ["A", "D", "E"],
+    "C": ["A", "F"],
+    "D": ["B"],
+    "E": ["B", "F"],
+    "F": ["C", "E"],
+}
+
+def recorrer(grafo, inicio, como):
+    pendientes = deque([inicio])
+    visitados = []
+    while pendientes:
+        # La ÚNICA diferencia: por qué extremo se saca el siguiente
+        nodo = pendientes.popleft() if como == "cola" else pendientes.pop()
+        if nodo in visitados:
+            continue
+        visitados.append(nodo)
+        for vecino in grafo[nodo]:
+            if vecino not in visitados:
+                pendientes.append(vecino)
+    return visitados
+
+print("Con una COLA (FIFO):", recorrer(grafo, "A", "cola"))
+print("Con una PILA (LIFO):", recorrer(grafo, "A", "pila"))`} />
+
+- Con la **cola**, se visita A, luego sus vecinos B y C, luego los vecinos de estos (D, E, F): **por niveles**, como una mancha que se extiende. Es la **búsqueda en anchura** (BFS).
+- Con la **pila**, se visita A y después se sigue por el último vecino añadido, C, luego F, luego E… hasta el fondo antes de retroceder. Es la **búsqueda en profundidad** (DFS).
+
+Esta es exactamente la diferencia entre los dos primeros algoritmos del tema 3. La pila también está detrás de la **vuelta atrás** (*backtracking*) y de la propia recursión: cada llamada a una función se apila y se desapila al terminar.
+
+## Colas de prioridad
+
+A veces no queremos sacar el más antiguo ni el más reciente, sino **el más importante**: la tarea más urgente, el paciente más grave o, en búsqueda, el camino **más barato** hasta ahora. Para eso está la **cola de prioridad**: cada elemento lleva una prioridad y siempre se saca el de **mejor prioridad**, da igual cuándo entró.
+
+<Aside type="note" title="Una cola de prioridad no es FIFO">
+Aunque se llame "cola", no se saca por el extremo contrario al que se añade. El orden de salida lo decide **solo la prioridad**. (Si dos elementos empatan, cuál sale primero depende de la implementación.)
+</Aside>
+
+Se podría implementar con una lista ordenada, pero insertar en orden cuesta $O(n)$. La implementación habitual es un **montículo** (*heap*): un árbol binario casi completo en el que cada padre tiene mejor prioridad que sus hijos. El mejor siempre está en la raíz, e insertar o sacar cuesta solo $O(\log n)$, lo que tarda el elemento en subir o bajar por la altura del árbol. El montículo se guarda en una lista normal, sin nodos ni referencias.
+
+En Python se usa el **módulo** `heapq`, que tiene funciones para tratar una lista como un montículo de mínimos (sale primero el **menor**):
+
+<PythonCell client:visible codigo={`import heapq
+
+tareas = []    # una lista normal, que heapq mantiene como montículo
+heapq.heappush(tareas, (3, "copia de seguridad"))
+heapq.heappush(tareas, (1, "atender el teclado"))
+heapq.heappush(tareas, (5, "indexar ficheros"))
+heapq.heappush(tareas, (2, "reproducir audio"))
+
+print("La lista interna (un montículo, no está ordenada):", tareas)
+print("El más urgente, sin sacarlo:", tareas[0])
+
+while tareas:
+    prioridad, nombre = heapq.heappop(tareas)
+    print(f"Ejecuto (prioridad {prioridad}): {nombre}")`} />
+
+Fíjate en tres cosas:
+
+- La lista interna **no está ordenada** del todo; solo garantiza que el primero, `tareas[0]`, es el mínimo.
+- Se meten **tuplas** `(prioridad, dato)`: Python compara las tuplas por el primer elemento, y si empatan, por el segundo. Si el dato no se puede comparar (un objeto, un diccionario), un empate da `TypeError`. La solución habitual es meter un **contador** en medio: `(prioridad, n, dato)`, con `n` creciente, que además desempata por orden de llegada.
+- Como saca el **menor**, se usa "número bajo = más urgente". Si quieres que salga el mayor, mete la prioridad cambiada de signo.
+
+También existe `queue.PriorityQueue`, pensada para programas con varios hilos; por dentro usa `heapq`.
+
+Las colas de prioridad son el corazón de la **búsqueda de coste uniforme**, de **Dijkstra** y de **A\***: en cada paso se expande el camino pendiente con menor coste (o menor coste estimado). Con una cola FIFO normal no funcionarían.
+
+<ExerciseBlock tema="mia/02-conceptos-previos" id="planificador-prioridad" />
+
+## Complejidad computacional
+
+¿Cómo comparas dos algoritmos? Medir segundos depende del ordenador, del lenguaje y de lo que esté haciendo la máquina en ese momento. Lo que interesa es **cómo crece el trabajo cuando crece el tamaño de la entrada**, $n$:
+
+- **Complejidad temporal**: cuántas operaciones hace, en función de $n$.
+- **Complejidad espacial**: cuánta memoria necesita, en función de $n$.
+
+Un ejemplo. Buscar un número en una lista ordenada de $n$ elementos se puede hacer de dos formas:
+
+- **Búsqueda lineal**: mirar uno por uno. En el peor caso, $n$ comparaciones.
+- **Búsqueda binaria**: mirar el del medio; si el buscado es mayor, descartar la mitad izquierda; si es menor, la derecha. Repetir. Cada paso **parte por la mitad** lo que queda, así que hacen falta unos $\log_2 n$ pasos.
+
+<PythonCell client:visible codigo={`def pasos_lineal(lista, valor):
+    for pasos, x in enumerate(lista, start=1):
+        if x == valor:
+            return pasos
+    return len(lista)
+
+def pasos_binaria(lista, valor):
+    ini, fin, pasos = 0, len(lista) - 1, 0
+    while ini <= fin:
+        pasos += 1
+        medio = (ini + fin) // 2
+        if lista[medio] == valor:
+            return pasos
+        elif lista[medio] < valor:   # el buscado está a la derecha
+            ini = medio + 1
+        else:                        # el buscado está a la izquierda
+            fin = medio - 1
+    return pasos
+
+print(f"{'n':>10} {'lineal':>10} {'binaria':>8}")
+for n in [10, 1_000, 100_000, 1_000_000]:
+    lista = list(range(n))
+    print(f"{n:>10} {pasos_lineal(lista, n - 1):>10} {pasos_binaria(lista, n - 1):>8}")`} />
+
+Con un millón de elementos, 1 000 000 de comparaciones frente a 20. La diferencia no es de "un poco más rápido": es de otra **categoría**.
+
+### La notación O
+
+Para hablar de esas categorías se usa la **notación asintótica**:
+
+- $O(f(n))$, "O grande": **cota superior**. El algoritmo no crece más rápido que $f(n)$ (salvo una constante).
+- $\Omega(f(n))$, "omega": **cota inferior**. No crece más despacio que $f(n)$.
+- $\Theta(f(n))$, "theta": **cota ajustada**. Crece exactamente como $f(n)$: es $O$ y $\Omega$ a la vez.
+
+La más usada es $O$. Para calcularla:
+
+1. Cuenta cuántas veces se repite el trabajo en función de $n$: bucles y llamadas recursivas.
+2. Bucles **seguidos** se **suman**; bucles **anidados** se **multiplican** (un bucle de $n$ dentro de otro de $n$ da $n^2$).
+3. Quédate con el término que más crece y **quita las constantes**: $3n^2 + 5n + 100$ es $O(n^2)$.
+
+Los órdenes más habituales, del mejor al peor:
+
+| Orden | Nombre | Ejemplo | $n = 10$ | $n = 20$ | $n = 100$ |
+|---|---|---|---|---|---|
+| $O(1)$ | Constante | Acceder a `lista[i]`; a un diccionario (en promedio) | 1 | 1 | 1 |
+| $O(\log n)$ | Logarítmico | Búsqueda binaria, ABB equilibrado | 3,3 | 4,3 | 6,6 |
+| $O(n)$ | Lineal | Recorrer una lista | 10 | 20 | 100 |
+| $O(n \log n)$ | Casi lineal | Ordenar bien (mergesort, `sorted`) | 33 | 86 | 664 |
+| $O(n^2)$ | Cuadrático | Comparar todos con todos | 100 | 400 | 10 000 |
+| $O(2^n)$ | Exponencial | Probar todos los subconjuntos; las torres de Hanói | 1024 | ~10⁶ | ~10³⁰ |
+| $O(n!)$ | Factorial | Probar todos los órdenes (viajante por fuerza bruta) | ~3,6·10⁶ | ~2,4·10¹⁸ | ~9,3·10¹⁵⁷ |
+
+Las dos últimas filas son las que hacen imposibles muchos problemas de IA por fuerza bruta: con $n = 100$, $2^n \approx 1{,}3 \cdot 10^{30}$ operaciones ocuparían a un superordenador de los más rápidos (unos $10^{18}$ por segundo) durante unos 40 000 años, y $n! \approx 9{,}3 \cdot 10^{157}$ es más de lo que podría calcular cualquier ordenador en toda la edad del universo. El árbol de búsqueda del apartado de árboles, con sus $b^d$ nodos, es exponencial en la profundidad.
+
+<Aside type="caution" title="O no significa «peor caso»">
+Son dos cosas distintas que se mezclan mucho. El **caso** (mejor, peor, promedio) dice *qué entrada* miras; la **notación** ($O$, $\Omega$, $\Theta$) dice *qué cota* das sobre ella. Puedes decir "en el peor caso, la búsqueda en un ABB es $\Theta(n)$" y "en el mejor caso, $\Theta(1)$" (el valor está en la raíz). Cuando alguien dice solo "es $O(n)$" suele referirse al peor caso, pero conviene decirlo.
+</Aside>
+
+### Cambiar memoria por tiempo
+
+A veces se puede bajar la complejidad temporal gastando más memoria. El ejemplo clásico es Fibonacci: $F(n) = F(n-1) + F(n-2)$. La versión recursiva directa recalcula los mismos valores una y otra vez:
+
+<PythonCell client:visible codigo={`llamadas = 0
+
+def fib(n):
+    global llamadas
+    llamadas += 1
+    if n < 2:
+        return n
+    return fib(n - 1) + fib(n - 2)
+
+for n in [10, 20, 25]:
+    llamadas = 0
+    r = fib(n)
+    print(f"fib({n}) = {r} → {llamadas} llamadas")`} />
+
+Las llamadas se multiplican por algo más de 1,6 cada vez que $n$ sube en uno: es **exponencial**. Pero solo hay $n + 1$ valores distintos que calcular. Si se guarda cada resultado en un diccionario la primera vez y se consulta después, cada valor se calcula **una sola vez** y el coste pasa a ser **lineal**, a cambio de $O(n)$ de memoria. Esa técnica se llama **memoización**, y es la que vas a programar:
+
+<ExerciseBlock tema="mia/02-conceptos-previos" id="fibonacci-memo" />
+
+La misma idea aparece en la búsqueda: guardar los estados **ya visitados** para no volver a explorarlos gasta memoria, pero puede ahorrar muchísimo tiempo. Y al revés: algunos algoritmos de búsqueda se diseñan para gastar muy poca memoria a costa de repetir trabajo. Este equilibrio entre tiempo y espacio aparecerá en todos los temas de búsqueda.
+
+<QuizBlock tema="mia/02-conceptos-previos" />
+
+<Fuentes />

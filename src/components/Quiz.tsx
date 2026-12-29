@@ -2,13 +2,13 @@ import { useEffect, useMemo, useState } from 'preact/hooks';
 import type { Concepto, Pregunta } from '../lib/schemas';
 import { corregir, conceptosFlojos } from '../lib/quiz';
 import { cargarProgreso, guardarProgreso, podar, registrar, resumenTema } from '../lib/progress';
-import { inlineMd } from '../lib/inline';
 import './quiz.css';
 
 type Respuesta = number | number[] | boolean | string | undefined;
 
 interface Props {
   tema: string;
+  /** Con enunciado, opciones y explicación ya en HTML (ver `preguntaHtml`). */
   preguntas: Pregunta[];
   conceptos: Concepto[];
 }
@@ -97,7 +97,7 @@ export default function Quiz({ tema, preguntas, conceptos }: Props) {
                 <a class="ei-chip ei-q__concepto" href={`#${p.concepto}`}>{nombre[p.concepto] ?? p.concepto}</a>
                 {estado && <span class={`ei-q__veredicto ei-q__veredicto--${estado}`}>{estado === 'ok' ? '✓ Correcta' : '✗ Incorrecta'}</span>}
               </div>
-              <p class="ei-q__enunciado" dangerouslySetInnerHTML={{ __html: inlineMd(p.enunciado) }} />
+              <p class="ei-q__enunciado" dangerouslySetInnerHTML={{ __html: p.enunciado }} />
 
               {(p.tipo === 'unica' || p.tipo === 'multiple') && (
                 <div class="ei-q__opciones" role={p.tipo === 'unica' ? 'radiogroup' : 'group'}>
@@ -126,7 +126,7 @@ export default function Quiz({ tema, preguntas, conceptos }: Props) {
                           }}
                         />
                         <span class="ei-op__marca" aria-hidden="true" />
-                        <span dangerouslySetInnerHTML={{ __html: inlineMd(op) }} />
+                        <span dangerouslySetInnerHTML={{ __html: op }} />
                       </label>
                     );
                   })}
@@ -172,7 +172,7 @@ export default function Quiz({ tema, preguntas, conceptos }: Props) {
               {corregido && (
                 <div class="ei-q__explicacion" data-explicacion>
                   <strong>{aciertos[p.id] ? 'Por qué: ' : 'Explicación: '}</strong>
-                  <span dangerouslySetInnerHTML={{ __html: inlineMd(p.explicacion) }} />
+                  <span dangerouslySetInnerHTML={{ __html: p.explicacion }} />
                 </div>
               )}
             </li>

@@ -1,6 +1,7 @@
 ---
 import { getEntry, getCollection } from 'astro:content';
 import Quiz from './Quiz';
+import { preguntaHtml } from '../lib/inline-math';
 
 interface Props { tema: string }
 const { tema } = Astro.props;
@@ -11,4 +12,4 @@ const conceptos = doc?.data.conceptos ?? [];
 ---
 
 <h2 id="cuestionario">Cuestionario</h2>
-<Quiz client:visible tema={tema} preguntas={quiz.data.preguntas} conceptos={conceptos} />
+<Quiz client:visible tema={tema} preguntas={quiz.data.preguntas.map(preguntaHtml)} conceptos={conceptos} />

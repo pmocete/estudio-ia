@@ -1,0 +1,307 @@
+tema: mia/02-conceptos-previos
+ejercicios:
+  - id: matriz-a-lista
+    concepto: representar-un-grafo-matriz-y-lista-de-adyacencia
+    titulo: De matriz de adyacencia a lista de adyacencia
+    enunciado: |
+      Tienes un grafo **no dirigido** de seis estaciones de metro guardado como matriz de adyacencia: `matriz[i][j]` vale 1
+      si hay un tramo directo entre `nombres[i]` y `nombres[j]`.
+
+      1. Completa `a_lista(matriz, nombres)` para que devuelva la **lista de adyacencia** como diccionario:
+         a cada nombre le corresponde la lista de sus vecinos, **en el mismo orden que en `nombres`**.
+      2. Completa `grado(lista, estacion)`, que devuelve cuántos tramos salen de una estación.
+      3. Guarda en `mas_conectada` el nombre de la estación con mayor grado.
+
+      Pista: recorre cada fila con `enumerate` y quédate con las columnas que valen 1.
+    inicial: |
+      nombres = ["Centro", "Puerto", "Estadio", "Feria", "Campus", "Hospital"]
+      matriz = [
+          [0, 1, 1, 1, 0, 0],
+          [1, 0, 0, 1, 0, 0],
+          [1, 0, 0, 0, 1, 0],
+          [1, 1, 0, 0, 1, 1],
+          [0, 0, 1, 1, 0, 0],
+          [0, 0, 0, 1, 0, 0],
+      ]
+
+      def a_lista(matriz, nombres):
+          lista = {}
+          for i, fila in enumerate(matriz):
+              lista[nombres[i]] = ...   # vecinos de nombres[i]
+          return lista
+
+      def grado(lista, estacion):
+          return ...
+
+      lista = a_lista(matriz, nombres)
+      mas_conectada = ...
+      print(lista)
+    solucion: |
+      nombres = ["Centro", "Puerto", "Estadio", "Feria", "Campus", "Hospital"]
+      matriz = [
+          [0, 1, 1, 1, 0, 0],
+          [1, 0, 0, 1, 0, 0],
+          [1, 0, 0, 0, 1, 0],
+          [1, 1, 0, 0, 1, 1],
+          [0, 0, 1, 1, 0, 0],
+          [0, 0, 0, 1, 0, 0],
+      ]
+
+      def a_lista(matriz, nombres):
+          lista = {}
+          for i, fila in enumerate(matriz):
+              lista[nombres[i]] = [nombres[j] for j, x in enumerate(fila) if x == 1]
+          return lista
+
+      def grado(lista, estacion):
+          return len(lista[estacion])
+
+      lista = a_lista(matriz, nombres)
+      mas_conectada = max(lista, key=lambda e: grado(lista, e))
+      print(lista)
+      print("Más conectada:", mas_conectada, "con", grado(lista, mas_conectada), "tramos")   # Feria, 4
+    comprobaciones: |
+      _nombres = ["Centro", "Puerto", "Estadio", "Feria", "Campus", "Hospital"]
+      _m = [
+          [0, 1, 1, 1, 0, 0],
+          [1, 0, 0, 1, 0, 0],
+          [1, 0, 0, 0, 1, 0],
+          [1, 1, 0, 0, 1, 1],
+          [0, 0, 1, 1, 0, 0],
+          [0, 0, 0, 1, 0, 0],
+      ]
+      _esp = {n: [_nombres[j] for j, x in enumerate(f) if x == 1] for n, f in zip(_nombres, _m)}
+      _l = a_lista(_m, _nombres)
+      assert isinstance(_l, dict) and set(_l) == set(_nombres), "`a_lista` debe devolver un diccionario con una clave por estación."
+      for _n in _nombres:
+          assert isinstance(_l[_n], list), f"Los vecinos de «{_n}» deben ser una lista (ahora es {_l[_n]!r})."
+          assert _l[_n] == _esp[_n], f"Los vecinos de «{_n}» deberían ser {_esp[_n]} y son {_l[_n]}. Mira qué columnas de su fila valen 1."
+      _m2 = [[0, 1, 0], [1, 0, 1], [0, 1, 0]]
+      assert a_lista(_m2, ["x", "y", "z"]) == {"x": ["y"], "y": ["x", "z"], "z": ["y"]}, "`a_lista` tiene que funcionar con cualquier matriz, no solo con la del metro."
+      assert grado(_esp, "Feria") == 4 and grado(_esp, "Hospital") == 1, "`grado` es el número de vecinos: `len(lista[estacion])`."
+      assert mas_conectada == "Feria", "`mas_conectada` debe ser el nombre de la estación con más vecinos."
+
+  - id: abb-insertar-buscar
+    concepto: árboles-binarios-de-búsqueda
+    titulo: Insertar y buscar en un árbol binario de búsqueda
+    enunciado: |
+      Completa las dos funciones de un árbol binario de búsqueda (ABB). En cada nodo, todo lo que hay a la **izquierda** es
+      menor que su valor y todo lo que hay a la **derecha**, mayor.
+
+      1. `insertar(raiz, valor)`: si `raiz` es `None`, crea y devuelve un `Nodo(valor)`. Si no, baja por la izquierda o por
+         la derecha según el valor, **asigna** el resultado de la llamada recursiva a `raiz.izq` o `raiz.der`, y devuelve
+         `raiz`. Si el valor ya está, no hagas nada.
+      2. `buscar(raiz, valor)`: devuelve **el nodo** que contiene el valor, o `None` si no está. Hazlo **sin recursión**,
+         con un bucle `while` que baja desde la raíz.
+
+      Fíjate en que `buscar` no mira nunca los dos hijos: en cada paso descarta una rama entera.
+    inicial: |
+      class Nodo:
+          def __init__(self, valor):
+              self.valor = valor
+              self.izq = None
+              self.der = None
+
+      def insertar(raiz, valor):
+          if raiz is None:
+              return ...
+          if valor < raiz.valor:
+              ...
+          elif valor > raiz.valor:
+              ...
+          return raiz
+
+      def buscar(raiz, valor):
+          nodo = raiz
+          while nodo is not None:
+              if ...:            # ¿lo has encontrado?
+                  return nodo
+              nodo = ...         # baja a la izquierda o a la derecha
+          return None
+
+      # Cuando lo tengas, descomenta:
+      # raiz = None
+      # for v in [50, 30, 70, 20, 40, 60, 80]:
+      #     raiz = insertar(raiz, v)
+      # print(buscar(raiz, 60).valor, buscar(raiz, 65))
+    solucion: |
+      class Nodo:
+          def __init__(self, valor):
+              self.valor = valor
+              self.izq = None
+              self.der = None
+
+      def insertar(raiz, valor):
+          if raiz is None:
+              return Nodo(valor)
+          if valor < raiz.valor:
+              raiz.izq = insertar(raiz.izq, valor)
+          elif valor > raiz.valor:
+              raiz.der = insertar(raiz.der, valor)
+          return raiz
+
+      def buscar(raiz, valor):
+          nodo = raiz
+          while nodo is not None:
+              if valor == nodo.valor:
+                  return nodo
+              nodo = nodo.izq if valor < nodo.valor else nodo.der
+          return None
+
+      raiz = None
+      for v in [50, 30, 70, 20, 40, 60, 80]:
+          raiz = insertar(raiz, v)
+
+      print(raiz.valor, raiz.izq.valor, raiz.der.valor)   # 50 30 70
+      print(buscar(raiz, 60).valor, buscar(raiz, 65))      # 60 None
+    comprobaciones: |
+      def _enorden(n):
+          return [] if n is None else _enorden(n.izq) + [n.valor] + _enorden(n.der)
+      _r = insertar(None, 10)
+      assert isinstance(_r, Nodo) and _r.valor == 10, "Con `raiz = None`, `insertar` debe crear y devolver `Nodo(valor)`."
+      _r = None
+      for _v in [50, 30, 70, 20, 40, 60, 80, 40]:
+          _r = insertar(_r, _v)
+      assert isinstance(_r, Nodo) and _r.valor == 50, "`insertar` debe devolver la raíz (el 50), no el nodo nuevo."
+      assert _r.izq is not None and _r.izq.valor == 30 and _r.der is not None and _r.der.valor == 70, "El 30 debe quedar a la izquierda del 50 y el 70 a su derecha. ¿Asignas el resultado de la llamada recursiva a `raiz.izq` / `raiz.der`?"
+      assert _enorden(_r) == [20, 30, 40, 50, 60, 70, 80], "Recorrido en orden incorrecto: o se pierde algún valor o el 40 repetido se ha insertado dos veces."
+      _b = buscar(_r, 60)
+      assert isinstance(_b, Nodo) and _b.valor == 60, "`buscar(raiz, 60)` debe devolver el nodo que contiene el 60."
+      assert buscar(_r, 50) is _r, "Si el valor está en la raíz, `buscar` debe devolver la propia raíz."
+      assert buscar(_r, 65) is None and buscar(None, 3) is None, "Si el valor no está, `buscar` debe devolver `None`."
+      assert "buscar" not in buscar.__code__.co_names, "Haz `buscar` sin recursión: con el bucle `while` que baja por `nodo.izq` o `nodo.der`."
+
+  - id: planificador-prioridad
+    concepto: colas-de-prioridad
+    titulo: Un planificador de tareas con heapq
+    enunciado: |
+      Un sistema operativo de juguete recibe tareas con una prioridad (**1 = la más urgente**). Cada vez que la CPU queda
+      libre, ejecuta la tarea pendiente más urgente.
+
+      Completa `planificar(eventos)`. `eventos` es una lista que se procesa en orden; cada elemento es:
+
+      - `("llega", prioridad, nombre)`: entra una tarea nueva en la cola.
+      - `("cpu",)`: la CPU queda libre y ejecuta la tarea más urgente que haya en ese momento (si no hay ninguna, no pasa nada).
+
+      Devuelve la lista de nombres **en el orden en que se ejecutan**, y guarda en `pendientes` cuántas tareas quedan sin
+      ejecutar al final. Usa `heapq.heappush(cola, (prioridad, nombre))` y `heapq.heappop(cola)`.
+    inicial: |
+      import heapq
+
+      eventos = [
+          ("llega", 3, "backup"), ("llega", 1, "teclado"), ("cpu",),
+          ("llega", 2, "audio"), ("llega", 5, "indexar"), ("cpu",), ("cpu",),
+          ("llega", 1, "ratón"), ("llega", 4, "correo"), ("cpu",),
+      ]
+
+      def planificar(eventos):
+          cola = []
+          ejecutadas = []
+          for ev in eventos:
+              if ev[0] == "llega":
+                  ...
+              elif ev[0] == "cpu" and cola:
+                  ...
+          return ejecutadas, len(cola)
+
+      orden, pendientes = planificar(eventos)
+      print(orden, pendientes)
+    solucion: |
+      import heapq
+
+      eventos = [
+          ("llega", 3, "backup"), ("llega", 1, "teclado"), ("cpu",),
+          ("llega", 2, "audio"), ("llega", 5, "indexar"), ("cpu",), ("cpu",),
+          ("llega", 1, "ratón"), ("llega", 4, "correo"), ("cpu",),
+      ]
+
+      def planificar(eventos):
+          cola = []
+          ejecutadas = []
+          for ev in eventos:
+              if ev[0] == "llega":
+                  _, prioridad, nombre = ev
+                  heapq.heappush(cola, (prioridad, nombre))
+              elif ev[0] == "cpu" and cola:
+                  prioridad, nombre = heapq.heappop(cola)
+                  ejecutadas.append(nombre)
+          return ejecutadas, len(cola)
+
+      orden, pendientes = planificar(eventos)
+      print(orden, pendientes)   # ['teclado', 'audio', 'backup', 'ratón'] 2
+    comprobaciones: |
+      _ev = [
+          ("llega", 3, "backup"), ("llega", 1, "teclado"), ("cpu",),
+          ("llega", 2, "audio"), ("llega", 5, "indexar"), ("cpu",), ("cpu",),
+          ("llega", 1, "ratón"), ("llega", 4, "correo"), ("cpu",),
+      ]
+      _o, _p = planificar(_ev)
+      assert isinstance(_o, list) and len(_o) == 4, f"Hay 4 eventos «cpu» con tareas esperando: se deberían ejecutar 4 tareas, y tu planificador ejecuta {_o!r}."
+      assert _o[0] == "teclado", "La primera tarea en ejecutarse debe ser «teclado» (prioridad 1). ¿Metes `(prioridad, nombre)` en el montículo, con la prioridad primero?"
+      assert _o == ["teclado", "audio", "backup", "ratón"], f"Orden incorrecto: {_o}. Recuerda que solo compiten las tareas que ya han llegado cuando la CPU queda libre."
+      assert _p == 2, "Al final quedan 2 tareas pendientes: «indexar» y «correo»."
+      assert planificar([("cpu",), ("llega", 2, "a"), ("cpu",), ("cpu",)]) == (["a"], 0), "Si la CPU queda libre con la cola vacía, no debe pasar nada (ni romperse)."
+      assert orden == _o and pendientes == _p, "Guarda en `orden` y `pendientes` el resultado de `planificar(eventos)`."
+
+  - id: fibonacci-memo
+    concepto: complejidad-computacional
+    titulo: De exponencial a lineal con un diccionario
+    enunciado: |
+      La versión recursiva de Fibonacci repite muchísimo trabajo: para `fib(25)` hace 242 785 llamadas. Vas a cambiar
+      **memoria por tiempo**: guardar en un diccionario los resultados ya calculados.
+
+      Completa `fib_memo(n, memo)`:
+
+      1. Si `n` ya está en `memo`, devuelve `memo[n]` sin calcular nada.
+      2. Si no, calcúlalo como siempre (los casos base son `n < 2`), **guárdalo en `memo[n]`** y devuélvelo.
+
+      La función ya cuenta sus llamadas en `llamadas`. Para `fib_memo(25, {})`, ¿cuántas hace ahora?
+    inicial: |
+      llamadas = 0
+
+      def fib_memo(n, memo):
+          global llamadas
+          llamadas += 1
+          if n in memo:
+              return ...
+          if n < 2:
+              resultado = n
+          else:
+              resultado = ...
+          ...   # guarda el resultado en memo
+          return resultado
+
+      llamadas = 0
+      r = fib_memo(25, {})
+      print(r, llamadas)
+    solucion: |
+      llamadas = 0
+
+      def fib_memo(n, memo):
+          global llamadas
+          llamadas += 1
+          if n in memo:
+              return memo[n]
+          if n < 2:
+              resultado = n
+          else:
+              resultado = fib_memo(n - 1, memo) + fib_memo(n - 2, memo)
+          memo[n] = resultado
+          return resultado
+
+      llamadas = 0
+      r = fib_memo(25, {})
+      print(r, llamadas)   # 75025 49
+    comprobaciones: |
+      llamadas = 0
+      _r = fib_memo(10, {})
+      assert isinstance(_r, int), f"`fib_memo(10, {{}})` debe devolver un número entero, y devuelve {_r!r}."
+      assert _r == 55, f"`fib_memo(10, {{}})` debería valer 55 y vale {_r}. La fórmula es fib(n − 1) + fib(n − 2)."
+      _memo = {}
+      fib_memo(12, _memo)
+      assert _memo.get(12) == 144 and _memo.get(5) == 5, "Hay que guardar cada resultado en `memo[n]` antes de devolverlo."
+      llamadas = 0
+      assert fib_memo(25, {}) == 75025, "`fib_memo(25, {})` debería valer 75025."
+      assert llamadas <= 2 * 25, f"Con memoria, `fib_memo(25, {{}})` debería hacer como mucho unas 50 llamadas, y hace {llamadas}. ¿Devuelves `memo[n]` cuando ya está calculado?"
+      llamadas = 0
+      assert fib_memo(90, {}) == 2880067194370816120, "`fib_memo(90, {})` debería valer 2880067194370816120: con memoria es instantáneo."

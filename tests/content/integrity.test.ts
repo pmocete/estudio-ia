@@ -26,3 +26,23 @@ describe('integridad del contenido', () => {
     });
   }
 });
+
+import { inlineMdMath } from '../../src/lib/inline-math';
+
+describe('fórmulas de los cuestionarios', () => {
+  for (const t of temas) {
+    if (!t.quiz) continue;
+    it(`${t.tema}: todas las fórmulas $...$ se renderizan sin error y no quedan $ sueltos`, () => {
+      for (const p of t.quiz!.preguntas) {
+        const textos = [p.enunciado, p.explicacion, ...('opciones' in p ? p.opciones : [])];
+        for (const s of textos) {
+          const html = inlineMdMath(s);
+          expect(html, `${p.id}: ${s}`).not.toContain('katex-error');
+          // Fuera de las fórmulas y del código no debería quedar ningún $
+          const sinMath = html.replace(/<span class="katex">[\s\S]*?<\/annotation><\/semantics><\/math><\/span>/g, '').replace(/<code>[\s\S]*?<\/code>/g, '');
+          expect(sinMath.includes('$'), `${p.id}: queda un $ sin emparejar en «${s}»`).toBe(false);
+        }
+      }
+    });
+  }
+});

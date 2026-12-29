@@ -15,3 +15,20 @@ describe('inlineMd', () => {
     expect(inlineMd('`x<1`')).toBe('<code>x&lt;1</code>');
   });
 });
+
+import { inlineMdMath } from '../../src/lib/inline-math';
+
+describe('inlineMdMath', () => {
+  it('convierte $...$ con KaTeX y deja el resto como inlineMd', () => {
+    const h = inlineMdMath('vale $x^2$ y **no** más');
+    expect(h).toContain('class="katex"');
+    expect(h).toContain('<strong>no</strong>');
+    expect(h).not.toContain('$');
+  });
+  it('no toma como fórmula un $ dentro de código', () => {
+    expect(inlineMdMath('usa `a$b$c` ya')).toBe('usa <code>a$b$c</code> ya');
+  });
+  it('sin fórmulas da lo mismo que inlineMd', () => {
+    expect(inlineMdMath('a < b, cuesta 5 $')).toBe('a &lt; b, cuesta 5 $');
+  });
+});
