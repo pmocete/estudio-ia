@@ -170,3 +170,8 @@
 .ei-sim .ei-anidado .ei-tabla td { word-break: break-word; }
 .ei-sim .ei-anidado .ei-tabla td:first-child { white-space: normal; width: 45%; }
 .ei-sim .ei-anidado .ei-tabla td:nth-child(2) { white-space: nowrap; word-break: normal; }
+.ei-sim .ei-pila small { color: var(--muted); display: block; margin-bottom: 4px; }
+.ei-sim .ei-marco { border: 1.5px solid var(--line); border-radius: 8px; padding: 6px 10px; margin-bottom: 6px; background: var(--card); font-size: 13px; }
+.ei-sim .ei-marco b { display: block; margin-bottom: 2px; }
+.ei-sim .ei-marco--activo { border-color: var(--sig); }
+@media (max-width: 640px) { .ei-sim .ei-traza { max-height: none; } }

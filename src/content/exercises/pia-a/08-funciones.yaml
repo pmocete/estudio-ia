@@ -1,0 +1,149 @@
+tema: pia-a/08-funciones
+ejercicios:
+  - id: imc
+    concepto: return-frente-a-print
+    titulo: Una función que devuelve
+    enunciado: |
+      Completa la función `imc(peso, altura)` para que **devuelva** (con `return`, no con `print`) el índice
+      de masa corporal, `peso / altura ** 2`, redondeado a 1 decimal.
+
+      Después, úsala para guardar en `diferencia` cuánto más alto es el IMC de una persona de 70 kg y 1.75 m
+      que el de otra de 54 kg y 1.60 m (llamando dos veces a la función). Al restar decimales puede salir algo
+      como `1.7999999999999972`: es normal (lo viste en el tema 2).
+    inicial: |
+      def imc(peso, altura):
+          ...
+
+      diferencia = ...
+    solucion: |
+      def imc(peso, altura):
+          return round(peso / altura ** 2, 1)
+
+      diferencia = imc(70, 1.75) - imc(54, 1.60)
+      print(imc(70, 1.75), imc(54, 1.60), round(diferencia, 1))
+    comprobaciones: |
+      import math
+      assert callable(imc), "imc tiene que seguir siendo una función"
+      assert imc(70, 1.75) is not Ellipsis, "Falta escribir el cuerpo de la función"
+      assert imc(70, 1.75) is not None, "imc devuelve None: falta el return (o has usado print en vez de return)"
+      assert imc(70, 1.75) == 22.9, "imc(70, 1.75) tiene que devolver 22.9: round(peso / altura ** 2, 1)"
+      assert imc(54, 1.60) == 21.1, "imc(54, 1.60) tiene que devolver 21.1"
+      assert diferencia is not Ellipsis, "Falta calcular diferencia llamando a imc dos veces"
+      assert isinstance(diferencia, (int, float)) and math.isclose(diferencia, 1.8, abs_tol=1e-9), "diferencia = imc(70, 1.75) - imc(54, 1.60), que es 1.8 (aprox.)"
+
+  - id: escalar
+    concepto: parámetros-y-argumentos
+    titulo: Escalar sin estropear los datos
+    enunciado: |
+      Escribe `escalar(valores, maximo=1)`, que **devuelva una lista nueva** con cada valor dividido entre el
+      mayor de la lista y multiplicado por `maximo`. Así, por defecto, el mayor pasa a valer 1.
+
+      La función **no debe modificar** la lista que recibe.
+    inicial: |
+      def escalar(valores, maximo=1):
+          ...
+
+      # escalar([2, 5, 10, 4]) tiene que dar [0.2, 0.5, 1.0, 0.4]
+      # escalar([2, 5, 10, 4], maximo=100) tiene que dar [20.0, 50.0, 100.0, 40.0]
+    solucion: |
+      def escalar(valores, maximo=1):
+          mayor = max(valores)
+          return [v / mayor * maximo for v in valores]
+
+      datos = [2, 5, 10, 4]
+      print(escalar(datos))
+      print(escalar(datos, maximo=100))
+    comprobaciones: |
+      import math
+      _d = [2, 5, 10, 4]
+      _r = escalar(_d)
+      assert _r is not Ellipsis and _r is not None, "escalar tiene que devolver la lista con return"
+      assert _d == [2, 5, 10, 4], "escalar ha modificado la lista que recibe: construye una lista nueva (por ejemplo, con una comprensión)"
+      assert isinstance(_r, list) and len(_r) == 4, "escalar tiene que devolver una lista del mismo tamaño"
+      assert _r is not _d, "Devuelve una lista nueva, no la misma"
+      assert all(math.isclose(a, b) for a, b in zip(_r, [0.2, 0.5, 1.0, 0.4])), "escalar([2, 5, 10, 4]) tiene que dar [0.2, 0.5, 1.0, 0.4]: cada valor entre el mayor"
+      _r2 = escalar([2, 5, 10, 4], maximo=100)
+      assert all(math.isclose(a, b) for a, b in zip(_r2, [20, 50, 100, 40])), "Con maximo=100 tiene que dar [20, 50, 100, 40]: multiplica por maximo"
+      assert all(math.isclose(a, b) for a, b in zip(escalar([3, 6], 2), [1, 2])), "escalar([3, 6], 2) tiene que dar [1.0, 2.0]: el segundo argumento posicional es maximo"
+
+  - id: ordenar
+    concepto: funciones-como-valores
+    titulo: Ordenar modelos con key
+    enunciado: |
+      Cada tupla de `resultados` es `(modelo, exactitud, segundos de entrenamiento)`. Con `sorted`, `max` o
+      `min` y el parámetro `key` (con una `lambda`):
+
+      - `ranking`: los resultados ordenados de **mayor a menor exactitud**.
+      - `mas_rapido`: la tupla del modelo que **menos** tarda en entrenar.
+    inicial: |
+      resultados = [("knn", 0.91, 1.2), ("arbol", 0.88, 0.3), ("bosque", 0.94, 4.5), ("regresion", 0.91, 0.1)]
+
+      ranking = ...
+      mas_rapido = ...
+    solucion: |
+      resultados = [("knn", 0.91, 1.2), ("arbol", 0.88, 0.3), ("bosque", 0.94, 4.5), ("regresion", 0.91, 0.1)]
+
+      ranking = sorted(resultados, key=lambda r: r[1], reverse=True)
+      mas_rapido = min(resultados, key=lambda r: r[2])
+      print(ranking, mas_rapido)
+    comprobaciones: |
+      assert isinstance(ranking, list), "ranking tiene que ser una lista: sorted(resultados, key=..., reverse=True)"
+      assert ranking != sorted(resultados), "Has ordenado por el nombre (el primer elemento): usa key=lambda r: r[1]"
+      assert ranking[0] != ("arbol", 0.88, 0.3), "Está al revés: de mayor a menor exactitud necesita reverse=True"
+      assert len(ranking) == 4, "ranking tiene que tener los 4 resultados"
+      assert ranking[0] == ("bosque", 0.94, 4.5) and ranking[-1] == ("arbol", 0.88, 0.3), "De mayor a menor exactitud: empieza por bosque (0.94) y acaba por arbol (0.88)"
+      assert {ranking[1], ranking[2]} == {("knn", 0.91, 1.2), ("regresion", 0.91, 0.1)}, "En medio van knn y regresion, que empatan a 0.91"
+      assert resultados[0] == ("knn", 0.91, 1.2), "No modifiques resultados: sorted devuelve una lista nueva"
+      assert mas_rapido != ("bosque", 0.94, 4.5), "Esa es la más lenta: usa min, no max"
+      assert mas_rapido != ("arbol", 0.88, 0.3), "Estás comparando por el nombre o por la exactitud: key=lambda r: r[2] compara por el tiempo"
+      assert mas_rapido == ("regresion", 0.91, 0.1), "El más rápido es regresion (0.1 s): min(resultados, key=lambda r: r[2])"
+
+  - id: encaja
+    concepto: proyecto-el-ahorcado-inteligente
+    titulo: La pieza clave del ahorcado
+    enunciado: |
+      Escribe `encaja(palabra, patron, falladas)`, que devuelva `True` si `palabra` puede ser la solución y
+      `False` si no. `patron` tiene las letras descubiertas y `_` en las que faltan; `falladas` es un texto con
+      las letras que se han probado y no están.
+
+      Una palabra encaja si:
+
+      1. tiene la misma longitud que el patrón;
+      2. en cada posición descubierta tiene la misma letra que el patrón;
+      3. en las posiciones con `_` no tiene ninguna letra fallada **ni ninguna de las ya descubiertas** (si la
+         tuviera, se habría descubierto también ahí).
+    inicial: |
+      def encaja(palabra, patron, falladas):
+          ...
+
+      # encaja("datos", "_a___", "e") -> True
+      # encaja("capa", "_a_a", "")    -> True
+      # encaja("casa", "_a__", "")    -> False: la segunda a ya se habría descubierto
+    solucion: |
+      def encaja(palabra, patron, falladas):
+          if len(palabra) != len(patron):
+              return False
+          for letra, p in zip(palabra, patron):
+              if p != "_" and letra != p:
+                  return False
+              if p == "_" and (letra in patron or letra in falladas):
+                  return False
+          return True
+
+      print(encaja("datos", "_a___", "e"))
+      print(encaja("capa", "_a_a", ""))
+      print(encaja("casa", "_a__", ""))
+    comprobaciones: |
+      _r = encaja("datos", "_a___", "e")
+      assert _r is not Ellipsis and _r is not None, "encaja tiene que devolver True o False con return"
+      assert isinstance(_r, bool), "encaja tiene que devolver True o False (booleanos), no " + repr(_r)
+      assert encaja("datos", "_a___", "e") is True, "\"datos\" encaja con \"_a___\" y falladas \"e\""
+      assert encaja("modelo", "_o__", "") is False, "\"modelo\" es más larga que el patrón: compara len(palabra) y len(patron) (zip se para en el más corto)"
+      assert encaja("nodo", "____", "") is True and encaja("sesgo", "_____", "") is True, "Con el patrón vacío, una palabra con letras repetidas sí encaja: lo que no puede tener en los _ es una letra que ya esté en el patrón"
+      assert encaja("capa", "_a_a", "") is True, "\"capa\" encaja con \"_a_a\""
+      assert encaja("red", "_a___", "") is False, "\"red\" no tiene la longitud del patrón: compara len(palabra) y len(patron)"
+      assert encaja("datos", "_o___", "") is False, "\"datos\" no tiene una o en la segunda posición: compara cada letra descubierta"
+      assert encaja("datos", "_a___", "s") is False, "\"datos\" tiene una s, que está en falladas: debe dar False"
+      assert encaja("casa", "_a__", "") is False, "\"casa\" tiene otra a donde el patrón tiene _: si la tuviera, se habría descubierto. Comprueba letra in patron en las posiciones con _"
+      assert encaja("nodo", "_o_o", "e") is True, "\"nodo\" encaja con \"_o_o\" y falladas \"e\""
+      assert encaja("moda", "_o_o", "") is False, "\"moda\" termina en a, no en o"

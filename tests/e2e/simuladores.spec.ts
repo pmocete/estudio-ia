@@ -26,6 +26,7 @@ const PAGINAS: Record<string, number> = {
   '/estudio-ia/pia-a/05-bucles/': 4,
   '/estudio-ia/pia-a/06-listas-y-tuplas/': 4,
   '/estudio-ia/pia-a/07-diccionarios-y-json/': 4,
+  '/estudio-ia/pia-a/08-funciones/': 3,
 };
 
 for (const [url, n] of Object.entries(PAGINAS)) {
@@ -786,4 +787,29 @@ test('PIA·A 7: búsqueda, contar, anidados y JSON', async ({ page }) => {
   await expect(p.locator('[data-json]')).toContainText('\\u00e1');
   await p.getByRole('combobox', { name: 'ensure_ascii' }).selectOption('false');
   await expect(p.locator('[data-json]')).toContainText('pájaro');
+});
+
+test('PIA·A 8: pila de llamadas, argumentos y ahorcado', async ({ page }) => {
+  const url = '/estudio-ia/pia-a/08-funciones/';
+  const sim = async (i: number) => { const q = page.locator('[data-sim-tema="funciones"]').nth(i); await q.scrollIntoViewIfNeeded(); await expect(q).toHaveAttribute('data-sim-listo', ''); return q; };
+  let p = await panel(page, url, 'funciones', 0);
+  for (let i = 0; i < 3; i++) await p.getByRole('button', { name: 'Siguiente ▶' }).click();
+  await expect(p.locator('[data-marcos]')).toHaveAttribute('data-marcos', '2');
+  await expect(p.locator('[data-explica]')).toContainText('llama a area_print');
+  await p.getByRole('button', { name: 'Final »' }).click();
+  await expect(p.locator('[data-salida]')).toHaveText('12\na = None b = 12');
+  await p.getByRole('combobox', { name: 'Programa' }).selectOption('recursion');
+  for (let i = 0; i < 6; i++) await p.getByRole('button', { name: 'Siguiente ▶' }).click();
+  await expect(p.locator('[data-marcos]')).toHaveAttribute('data-marcos', '4');
+  p = await sim(1);
+  await expect(p.locator('[data-res]')).toContainText('valor por defecto');
+  await p.getByRole('combobox', { name: 'Llamada' }).selectOption({ label: 'entrenar()' });
+  await expect(p.locator('[data-res]')).toContainText("missing 1 required positional argument: 'datos'");
+  p = await sim(2);
+  await expect(p.locator('[data-letra]')).toHaveText('a');
+  await expect(p.locator('[data-media-frec]')).toHaveText('0.40');
+  await expect(p.locator('[data-media-fija]')).toHaveText('8.85');
+  await p.getByRole('button', { name: 'Jugar entera' }).click();
+  await expect(p.locator('[data-patron]')).toHaveText('s e s g o');
+  await expect(p.locator('[data-fallos]')).toHaveText('1');
 });

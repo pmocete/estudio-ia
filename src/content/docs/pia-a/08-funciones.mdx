@@ -1,0 +1,293 @@
+---
+title: '8. Funciones'
+description: Repartir un programa en tareas con nombre. Definir y llamar funciones, return frente a print, parámetros posicionales, nombrados y por defecto, ámbito de las variables, funciones como valores (key y lambda) y un proyecto, el ahorcado inteligente.
+tema: pia-a/08-funciones
+sidebar:
+  order: 8
+conceptos:
+  - { id: definir-y-llamar, nombre: Definir y llamar }
+  - { id: return-frente-a-print, nombre: return frente a print }
+  - { id: parámetros-y-argumentos, nombre: Parámetros y argumentos }
+  - { id: ámbito-de-las-variables, nombre: Ámbito de las variables }
+  - { id: funciones-como-valores, nombre: Funciones como valores }
+  - { id: proyecto-el-ahorcado-inteligente, nombre: 'Proyecto: el ahorcado inteligente' }
+fuentes:
+  - 'UD. Funciones. Modularidad y reutilización'
+  - 'Proyecto: «El ahorcado inteligente»'
+---
+
+import ConceptList from '../../../components/ConceptList.astro';
+import QuizBlock from '../../../components/QuizBlock.astro';
+import ExerciseBlock from '../../../components/ExerciseBlock.astro';
+import PythonCell from '../../../components/PythonCell';
+import Fuentes from '../../../components/Fuentes.astro';
+import Simuladores from '../../../components/Simuladores.astro';
+import { Aside } from '@astrojs/starlight/components';
+
+Un proyecto de IA de verdad no se escribe como una lista interminable de instrucciones: se reparte en tareas con nombre propio, como leer las imágenes, quitar las defectuosas, ajustar el modelo o medir cuánto acierta. Una **función** es un trozo de código con nombre que hace una tarea concreta: se escribe una vez y se usa tantas veces como haga falta. Así el código se lee mejor, se prueba por partes y, si hay un error, se arregla en un solo sitio.
+
+<ConceptList />
+
+## Definir y llamar
+
+```python
+def nombre(parametro1, parametro2):
+    """Qué hace la función (docstring)."""
+    instrucciones
+    return resultado
+```
+
+- `def` **define** la función: la crea y le da nombre, pero **no ejecuta** su cuerpo.
+- El cuerpo se ejecuta cada vez que se **llama**: `nombre(valor1, valor2)`.
+- Los **parámetros** son los nombres de la definición; los **argumentos**, los valores concretos que se pasan en cada llamada.
+- La primera línea del cuerpo puede ser un texto entre triples comillas, el **docstring**, que explica qué hace. Es lo que muestra `help()`.
+
+<PythonCell client:visible codigo={`def normalizar(x, minimo, maximo):
+    """Lleva x al intervalo [0, 1]."""
+    return (x - minimo) / (maximo - minimo)
+
+# Definir no ejecuta nada: solo crea la función. Se ejecuta al LLAMARLA.
+print(normalizar(15, 10, 30))
+print(normalizar(30, 10, 30))
+
+edades = [18, 25, 40, 62]
+print([normalizar(e, 18, 62) for e in edades])
+help(normalizar)`} />
+
+La función tiene que estar definida **antes de que se ejecute** la llamada: si llamas a `normalizar` antes de su `def`, da `NameError`. Dentro del cuerpo de una función sí se puede llamar a otra definida más abajo, siempre que la llamada se ejecute después de los dos `def`.
+
+Una función también puede no tener parámetros (`def cabecera():`): se llama igualmente con paréntesis, `cabecera()`. Sin ellos, `cabecera` es la función misma, no una llamada.
+
+<Aside type="note" title="Parámetro y argumento no son sinónimos">
+En algunos apuntes se escribe «parámetros (o argumentos)» como si fueran lo mismo. Conviene distinguirlos: el **parámetro** es el nombre que aparece en el `def`; el **argumento**, el valor concreto que se pasa al llamar. Los mensajes de error de Python usan esa distinción (`missing 1 required positional argument`).
+</Aside>
+
+## return frente a print
+
+Es la confusión más común con las funciones:
+
+- `print` **muestra** un valor en pantalla. El programa no puede hacer nada más con él.
+- `return` **devuelve** el valor a quien llamó: la llamada «se sustituye» por ese valor, que se puede guardar, sumar o pasar a otra función.
+- Una función sin `return` (o con un `return` vacío) devuelve **`None`**.
+- `return` **termina** la función en ese momento: lo que haya detrás no se ejecuta.
+
+<PythonCell client:visible codigo={`def area_print(base, altura):
+    print(base * altura)          # solo lo MUESTRA
+
+def area_return(base, altura):
+    return base * altura          # lo DEVUELVE al que llamó
+
+a = area_print(3, 4)              # imprime 12...
+b = area_return(3, 4)             # no imprime nada
+print("a =", a, "| b =", b)       # ...pero a vale None
+
+# return termina la función en ese momento
+def signo(x):
+    if x > 0:
+        return "positivo"
+    if x < 0:
+        return "negativo"
+    return "cero"
+print(signo(-3), signo(0))
+
+# Varios resultados: se devuelve una tupla y se desempaqueta
+def min_max(datos):
+    return min(datos), max(datos)
+bajo, alto = min_max([4, 9, 1, 7])
+print(bajo, alto)`} />
+
+En el simulador se ve qué pasa por dentro: cada llamada crea un **marco** con sus variables, y al volver el marco desaparece y queda solo el valor devuelto. Empieza con «print frente a return» y prueba después «Una función que llama a otra» y «Recursión».
+
+<Simuladores tema="funciones" solo={0} />
+
+Una función puede **llamarse a sí misma**: es la **recursión**. Cada llamada tiene su propio marco, con su propia `n`, y la pila crece hasta llegar al caso que no se llama más (el caso base). Lo verás de nuevo en los algoritmos de búsqueda en grafos.
+
+<Aside type="caution" title="Procedimiento no es «función sin return»">
+En algunos apuntes se distingue «procedimiento» (sin `return`) de «función» (con `return`), como en Pascal (en C tampoco existe esa distinción: son funciones que devuelven `void`). En Python todas son funciones: las que no tienen `return` devuelven `None`, y esa diferencia importa, porque `x = mi_funcion()` guarda `None` sin avisar. Para comprobar si una función funciona, lo normal es que **devuelva** el resultado y que sea quien la llama el que decida si lo imprime.
+</Aside>
+
+Si la función tiene que responder sí o no, puede devolver directamente la condición, que ya es un booleano: `return cpu > 80 or memoria > 32` en vez de un `if` con `return True` y `return False`.
+
+<ExerciseBlock tema="pia-a/08-funciones" id="imc" />
+
+## Parámetros y argumentos
+
+<PythonCell client:visible codigo={`def entrenar(datos, epocas=10, tasa=0.01, verbose=False):
+    return f"{len(datos)} datos, {epocas} épocas, tasa {tasa}, verbose={verbose}"
+
+d = [1, 2, 3]
+print(entrenar(d))                         # todos los valores por defecto
+print(entrenar(d, 50))                     # posicional: epocas = 50
+print(entrenar(d, tasa=0.1))               # nombrado: se salta epocas
+print(entrenar(d, verbose=True, epocas=5)) # los nombrados, en cualquier orden
+
+try:
+    entrenar()
+except TypeError as e:
+    print("TypeError:", e)`} />
+
+- **Posicionales**: se asignan por orden.
+- **Nombrados** (`tasa=0.1`): se asignan por nombre, en cualquier orden. Hacen la llamada más legible.
+- **Por defecto** (`epocas=10` en la definición): si no se pasa ese argumento, toma ese valor. Los parámetros con valor por defecto van al final.
+- En la llamada, los posicionales van **antes** que los nombrados.
+
+Así funcionan casi todas las bibliotecas de IA: `KNeighborsClassifier(n_neighbors=5)` o `train_test_split(X, y, test_size=0.2)` tienen decenas de parámetros con valores por defecto razonables, y tú solo nombras los que quieres cambiar.
+
+<Simuladores tema="funciones" solo={1} />
+
+### La trampa del valor por defecto mutable
+
+El valor por defecto se crea **una sola vez**, al definir la función, no en cada llamada. Si es una lista (o un diccionario) y la función la modifica, los cambios se acumulan entre llamadas:
+
+<PythonCell client:visible codigo={`# La trampa del valor por defecto mutable
+def anotar_mal(x, historial=[]):
+    historial.append(x)
+    return historial
+
+print(anotar_mal(1))
+print(anotar_mal(2))      # ¡sigue ahí el 1!: la lista se creó una vez, al definir
+
+def anotar_bien(x, historial=None):
+    if historial is None:
+        historial = []    # una lista nueva en cada llamada
+    historial.append(x)
+    return historial
+
+print(anotar_bien(1))
+print(anotar_bien(2))
+
+# Pasar una lista a una función: la función recibe el MISMO objeto
+def poner_a_cero(lista):
+    for i in range(len(lista)):
+        lista[i] = 0
+
+pesos = [0.3, -1.2, 0.8]
+poner_a_cero(pesos)
+print(pesos)`} />
+
+La solución es usar `None` como valor por defecto y crear la lista dentro. En la misma celda se ve otra consecuencia de las referencias: una función que recibe una lista recibe **el mismo objeto**, así que si lo modifica, el cambio se ve fuera.
+
+<ExerciseBlock tema="pia-a/08-funciones" id="escalar" />
+
+## Ámbito de las variables
+
+Las variables que se crean dentro de una función son **locales**: viven en su marco y desaparecen al terminar. Las que se crean fuera de cualquier función son **globales**.
+
+<PythonCell client:visible codigo={`umbral = 0.5                       # variable global
+
+def clasificar(p):
+    etiqueta = "sí" if p >= umbral else "no"    # puede LEER la global
+    return etiqueta
+
+print(clasificar(0.7))
+try:
+    print(etiqueta)                # las variables locales no existen fuera
+except NameError as e:
+    print("NameError:", e)
+
+def cambiar_umbral_mal():
+    umbral = 0.9                   # crea una variable LOCAL nueva; la global no cambia
+cambiar_umbral_mal()
+print(umbral)
+
+contador = 0
+def incrementar():
+    global contador                # ahora sí se refiere a la global
+    contador += 1
+incrementar(); incrementar()
+print(contador)`} />
+
+- Dentro de una función se puede **leer** una variable global.
+- Pero **asignarle** un valor dentro crea una variable local nueva con el mismo nombre; la global no cambia (en el simulador, elige «Variable local frente a global»).
+- `global nombre` permite **reasignar** la global desde dentro. Para modificar el contenido de una lista o un diccionario global (`append`, `d[k] = v`) no hace falta, porque no se reasigna el nombre. Úsalo poco: una función que solo depende de sus parámetros y solo comunica con `return` es mucho más fácil de entender y de probar.
+
+### Errores típicos
+
+- **Usar fuera una variable local**: `NameError`. Si necesitas el valor fuera, devuélvelo.
+- **`UnboundLocalError`**: si dentro de una función lees una variable y más abajo le asignas algo, Python decide que es local en toda la función, y la lectura falla porque todavía no tiene valor. Pasa, por ejemplo, con `contador += 1` sin `global`.
+
+## Funciones como valores
+
+En Python una función es un objeto como cualquier otro: se puede guardar en una variable, meter en una lista o **pasar a otra función**. Esto se usa constantemente con el parámetro `key` de `sorted`, `max` y `min`, que recibe una función que dice **por qué** comparar.
+
+<PythonCell client:visible codigo={`# Las funciones son valores: se pueden guardar, pasar y devolver
+def cuadrado(x):
+    return x ** 2
+
+f = cuadrado
+print(f(4), f.__name__)
+
+palabras = ["red", "neurona", "IA", "capa"]
+print(sorted(palabras, key=len))                 # ordenar por la longitud
+print(max(palabras, key=len))
+
+# lambda: una función pequeña sin nombre, en una línea
+alumnos = [("Ana", 7.5), ("Luis", 9.0), ("Eva", 6.25)]
+print(sorted(alumnos, key=lambda a: a[1], reverse=True))
+
+def aplicar(funcion, datos):
+    return [funcion(x) for x in datos]
+print(aplicar(cuadrado, [1, 2, 3]), aplicar(lambda x: -x, [1, 2, 3]))`} />
+
+`lambda x: expresión` crea una función pequeña sin nombre, para usarla en el momento. `lambda a: a[1]` equivale a una función que recibe `a` y devuelve `a[1]`. Si la función necesita más de una expresión, escribe un `def`.
+
+<ExerciseBlock tema="pia-a/08-funciones" id="ordenar" />
+
+## Proyecto: el ahorcado inteligente
+
+El ahorcado de siempre, pero esta vez **adivina el ordenador**: tú piensas una palabra de una lista y el programa va probando letras. La gracia está en no probarlas al azar, sino usar los datos: entre las palabras que todavía son posibles, ¿qué letra aparece en más? Esa es la letra con más probabilidad de estar en la palabra, la que menos riesgo de fallo tiene. (Un árbol de decisión, en cambio, busca la pregunta que mejor **divide** las posibilidades, aunque se acierte menos a la primera.)
+
+El programa se reparte en funciones pequeñas, cada una con una tarea:
+
+1. `encaja(palabra, patron, falladas)`: ¿puede ser esta palabra la solución, con lo que se sabe hasta ahora?
+2. `candidatas(patron, falladas)`: las palabras de la lista que encajan.
+3. `mejor_letra(cands, usadas)`: cuenta en cuántas candidatas aparece cada letra (con un diccionario, como en el tema 7) y devuelve la más repetida.
+
+<PythonCell client:visible codigo={`PALABRAS = ["datos", "modelo", "red", "capa", "peso", "sesgo", "clase", "lote", "error", "nodo",
+            "grafo", "tensor", "vector", "matriz", "media", "moda", "ruido", "señal", "cluster", "arbol"]
+
+def encaja(palabra, patron, falladas):
+    """¿Puede ser 'palabra' la solución, vistos el patrón (con _) y las letras falladas?"""
+    if len(palabra) != len(patron):
+        return False
+    for letra, p in zip(palabra, patron):
+        if p != "_" and letra != p:           # una letra descubierta que no coincide
+            return False
+        if p == "_" and (letra in patron or letra in falladas):
+            return False                       # esa letra ya se habría descubierto o ya falló
+    return True
+
+def candidatas(patron, falladas):
+    return [p for p in PALABRAS if encaja(p, patron, falladas)]
+
+def mejor_letra(cands, usadas):
+    """La letra que aparece en más candidatas (y que aún no se ha probado)."""
+    cuentas = {}
+    for palabra in cands:
+        for letra in sorted(set(palabra)):     # set: cada palabra cuenta una vez por letra
+            if letra not in usadas:
+                cuentas[letra] = cuentas.get(letra, 0) + 1
+    return max(cuentas, key=cuentas.get)
+
+patron, falladas = "_____", ""
+c = candidatas(patron, falladas)
+print(len(c), "candidatas:", c)
+print("La IA prueba:", mejor_letra(c, falladas))
+
+patron, falladas = "____", "a"                 # 4 letras y sabe que no hay a
+c = candidatas(patron, falladas)
+print(c, "-> prueba", mejor_letra(c, falladas))`} />
+
+Elige una palabra secreta y mira cómo juega el programa. Después cambia a la estrategia de «orden fijo», que prueba siempre las letras más frecuentes del castellano sin mirar las candidatas, y compara los fallos de media:
+
+<Simuladores tema="funciones" solo={2} />
+
+Cada función se puede probar por separado: si `encaja` está bien, `candidatas` también lo estará. Por eso merece la pena trocear: en el ejercicio final escribirás tú una de las piezas.
+
+<ExerciseBlock tema="pia-a/08-funciones" id="encaja" />
+
+## Cuestionario
+
+<QuizBlock tema="pia-a/08-funciones" />
+
+<Fuentes />
