@@ -1,0 +1,200 @@
+{
+  "tema": "mia/03-busqueda-en-espacios-de-estados",
+  "preguntas": [
+    {
+      "id": "piezas-formulacion",
+      "concepto": "problemas-de-búsqueda",
+      "tipo": "multiple",
+      "enunciado": "Formulas el problema de las jarras (4 y 3 litros, conseguir 2) para resolverlo con búsqueda. ¿Qué forma parte de una buena formulación? (Marca todas.)",
+      "opciones": [
+        "El estado es el par (litros en la grande, litros en la pequeña)",
+        "El estado incluye la lista de acciones hechas hasta ahora",
+        "Los sucesores de un estado son los que se obtienen llenando, vaciando o vertiendo una jarra",
+        "El test de meta comprueba si alguna jarra tiene 2 litros"
+      ],
+      "correcta": [
+        0,
+        2,
+        3
+      ],
+      "explicacion": "El estado debe tener **lo justo para decidir**. El historial no hace falta: desde (3, 3) puedes hacer lo mismo llegues como llegues. Meterlo en el estado multiplicaría el número de estados sin ganar nada. El camino lo reconstruye el algoritmo guardando el **padre** de cada estado."
+    },
+    {
+      "id": "estados-8puzle",
+      "concepto": "problemas-de-búsqueda",
+      "tipo": "numerica",
+      "enunciado": "El 8-puzle tiene $9! = 362\\,880$ formas de colocar las fichas y el hueco. ¿Cuántos tableros distintos se pueden alcanzar desde la posición resuelta?",
+      "correcta": 181440,
+      "tolerancia": 0,
+      "explicacion": "Solo la **mitad**: $9!/2 = 181\\,440$. Los movimientos conservan una paridad de la permutación de las fichas, así que el espacio se parte en dos mitades que no se comunican. Un tablero de la otra mitad (por ejemplo, la meta con el 7 y el 8 intercambiados) **no tiene solución**."
+    },
+    {
+      "id": "test-al-sacar",
+      "concepto": "búsqueda-de-coste-uniforme",
+      "tipo": "unica",
+      "enunciado": "En coste uniforme, ¿por qué el test de meta se hace al **sacar** un estado de la frontera y no al descubrirlo?",
+      "opciones": [
+        "Por eficiencia: así se generan menos nodos",
+        "Porque cuando la meta se descubre puede quedar en la frontera un camino más barato hacia ella sin terminar; cuando sale, ya no puede haberlo",
+        "Da igual: los dos dan el mismo resultado",
+        "Porque al descubrirla todavía no se conoce su padre"
+      ],
+      "correcta": 1,
+      "explicacion": "En Rumanía, Bucarest se descubre al expandir Fagaras con $g = 450$, pero el camino por Pitesti, de 418, aún no está terminado. Coste uniforme saca siempre el más barato, así que cuando saca la meta, **todo lo que queda cuesta lo mismo o más**: es óptima. En la anchura con costes iguales sí se puede comprobar al descubrir, y ahorra un nivel."
+    },
+    {
+      "id": "arbol-vs-grafo",
+      "concepto": "el-algoritmo-general",
+      "tipo": "vf",
+      "enunciado": "En la búsqueda **en grafo** se guarda un conjunto de estados ya explorados para no volver a expandirlos; eso evita ciclos a cambio de gastar memoria.",
+      "correcta": true,
+      "explicacion": "Sin él (búsqueda **en árbol**), la búsqueda puede ir de Arad a Sibiu y volver a Arad sin fin, o expandir el mismo estado muchas veces por caminos distintos. Con él, cada estado se expande como mucho una vez, pero hay que guardarlos todos."
+    },
+    {
+      "id": "anchura-optima",
+      "concepto": "búsqueda-en-anchura",
+      "tipo": "unica",
+      "enunciado": "La búsqueda en anchura de Arad a Bucarest devuelve Arad → Sibiu → Fagaras → Bucarest (450 km), aunque hay una ruta de 418 km. ¿Por qué?",
+      "opciones": [
+        "Porque tiene un error: la anchura siempre es óptima",
+        "Porque devuelve el camino con menos **acciones** (3 tramos), y solo es óptima si todas cuestan lo mismo",
+        "Porque usa una pila",
+        "Porque no usa conjunto de visitados"
+      ],
+      "correcta": 1,
+      "explicacion": "La anchura explora por niveles: la primera vez que llega a la meta es por el camino con **menos tramos**. La ruta de 418 km tiene 4. Para minimizar kilómetros hace falta **coste uniforme** (o A\\*), que ordena la frontera por el coste acumulado."
+    },
+    {
+      "id": "memoria-anchura",
+      "concepto": "búsqueda-en-anchura",
+      "tipo": "numerica",
+      "enunciado": "Con factor de ramificación $b = 10$ y 1 KB por estado, ¿cuántos **GB** ocupa solo el nivel de profundidad 7 del árbol de búsqueda? (1 GB = $10^6$ KB.)",
+      "correcta": 10,
+      "tolerancia": 0,
+      "explicacion": "A profundidad 7 hay $10^7$ estados. Multiplicados por 1 KB, son $10^7$ KB $= 10$ GB. Cada nivel más multiplica por 10. La anchura tiene que guardar entero el nivel que está explorando: **se queda sin memoria antes que sin tiempo**."
+    },
+    {
+      "id": "profundidad-memoria",
+      "concepto": "búsqueda-en-profundidad",
+      "tipo": "unica",
+      "enunciado": "¿Cuál es la gran ventaja de la búsqueda en profundidad frente a la anchura?",
+      "opciones": [
+        "Encuentra siempre la solución más corta",
+        "Gasta muy poca memoria, $O(bm)$: solo el camino actual y los hermanos pendientes",
+        "Es completa incluso en espacios infinitos",
+        "Expande siempre menos nodos"
+      ],
+      "correcta": 1,
+      "explicacion": "La pila solo crece con la **profundidad**, no con la anchura del árbol. A cambio, **no es óptima** (devuelve la primera solución que encuentra, que puede ser larguísima) y **no es completa** en espacios infinitos: puede bajar sin fin por una rama sin solución. (Eso, sin conjunto de visitados: si se guardan todos, la memoria crece como en anchura.)"
+    },
+    {
+      "id": "profundizacion-iterativa",
+      "concepto": "búsqueda-en-profundidad",
+      "tipo": "multiple",
+      "enunciado": "Sobre la **profundización iterativa** (profundidad limitada con límite 0, 1, 2…), ¿qué es cierto? (Marca todas.)",
+      "opciones": [
+        "Encuentra la solución con menos acciones, como la anchura",
+        "Gasta memoria $O(bd)$, como la profundidad",
+        "Repite tanto trabajo que es inutilizable en la práctica",
+        "Es el algoritmo no informado preferido cuando el espacio es grande y no se conoce la profundidad de la solución"
+      ],
+      "correcta": [
+        0,
+        1,
+        3
+      ],
+      "explicacion": "Repite los niveles de arriba en cada vuelta, pero en un árbol exponencial **casi todos los nodos están en el último nivel**: con $b = 10$ y $d = 5$ genera 123 450 nodos frente a 111 110 de la anchura, solo un 11 % más. A cambio, tiene la memoria de la profundidad y la completitud y optimalidad (con costes iguales) de la anchura."
+    },
+    {
+      "id": "ucs-frontera",
+      "concepto": "búsqueda-de-coste-uniforme",
+      "tipo": "unica",
+      "enunciado": "La frontera de coste uniforme contiene $(g{=}146,\\ \\text{Oradea})$, $(g{=}220,\\ \\text{Rimnicu Vilcea})$ y $(g{=}239,\\ \\text{Fagaras})$. ¿Cuál se expande a continuación?",
+      "opciones": [
+        "Fagaras, porque está más cerca de Bucarest",
+        "Oradea, porque tiene el menor coste acumulado",
+        "Rimnicu Vilcea, porque es la que se añadió primero",
+        "La que tenga más vecinos"
+      ],
+      "correcta": 1,
+      "explicacion": "Coste uniforme saca siempre el de **menor $g$**, lo más barato hasta ahora, aunque esté en dirección contraria a la meta. Por eso explora en todas direcciones: no sabe dónde está la meta. Elegir por cercanía a la meta sería la **voraz**; elegir por orden de llegada, la **anchura**."
+    },
+    {
+      "id": "probabilidad-log",
+      "concepto": "búsqueda-de-coste-uniforme",
+      "tipo": "unica",
+      "enunciado": "Cada pase entre jugadores tiene una probabilidad de éxito, y quieres la cadena de pases con **mayor probabilidad total** (el producto). ¿Cómo lo resuelves con coste uniforme?",
+      "opciones": [
+        "No se puede: coste uniforme solo minimiza sumas",
+        "Usando como coste de cada pase $-\\log p$: minimizar la suma de $-\\log p$ es maximizar el producto de las $p$",
+        "Usando como coste $p$ y maximizando",
+        "Usando como coste $1 - p$"
+      ],
+      "correcta": 1,
+      "explicacion": "El logaritmo convierte productos en sumas: $\\log(p_1 p_2 \\cdots) = \\log p_1 + \\log p_2 + \\cdots$. Como $0 < p \\le 1$, $-\\log p \\ge 0$: costes no negativos, que es lo que necesita coste uniforme. Minimizar $\\sum -\\log p_i$ equivale a maximizar $\\prod p_i$. En cambio, minimizar $\\sum (1 - p_i)$ no equivale a maximizar $\\prod p_i$."
+    },
+    {
+      "id": "admisible-def",
+      "concepto": "heurísticas",
+      "tipo": "unica",
+      "enunciado": "En una cuadrícula donde te puedes mover en las 8 direcciones (también en diagonal) y **todos** los movimientos cuestan 1, ¿es admisible la distancia Manhattan?",
+      "opciones": [
+        "Sí, la Manhattan siempre es admisible",
+        "No: una diagonal avanza una fila y una columna con un solo movimiento, así que la Manhattan puede sobreestimar",
+        "Sí, porque nunca es negativa",
+        "Solo si no hay muros"
+      ],
+      "correcta": 1,
+      "explicacion": "Para ir de (0, 0) a (3, 3) bastan 3 diagonales, pero la Manhattan dice 6: **sobreestima**, así que no es admisible y A\\* podría dar soluciones peores. Con 8 direcciones de coste 1, la heurística correcta es $\\max(|\\Delta f|, |\\Delta c|)$ (la distancia de Chebyshev)."
+    },
+    {
+      "id": "relajacion-dominancia",
+      "concepto": "heurísticas",
+      "tipo": "multiple",
+      "enunciado": "Sobre las heurísticas del 8-puzle $h_1$ (fichas descolocadas) y $h_2$ (suma de distancias Manhattan), ¿qué es cierto? (Marca todas.)",
+      "opciones": [
+        "Las dos son admisibles porque son costes óptimos de problemas relajados",
+        "$h_2(n) \\ge h_1(n)$ en todos los tableros",
+        "Como $h_2$ es mayor, puede sobreestimar",
+        "A\\* con $h_2$ suele expandir muchos menos nodos que con $h_1$"
+      ],
+      "correcta": [
+        0,
+        1,
+        3
+      ],
+      "explicacion": "$h_1$ es el coste si una ficha puede saltar a cualquier casilla; $h_2$, si puede ir a una casilla vecina aunque esté ocupada. Relajar no sube nunca el coste óptimo, así que las dos son admisibles. Cada ficha descolocada está al menos a distancia 1, luego $h_2 \\ge h_1$: $h_2$ **domina**. Ser mayor no la hace sobreestimar: sigue sin pasarse del coste real. En el tema, para un tablero de 22 movimientos, 8095 frente a 1181 nodos."
+    },
+    {
+      "id": "voraz-no-optima",
+      "concepto": "búsqueda-voraz",
+      "tipo": "vf",
+      "enunciado": "La búsqueda voraz, que ordena la frontera solo por $h(n)$, encuentra siempre la solución óptima si la heurística es admisible.",
+      "correcta": false,
+      "explicacion": "La voraz **no mira lo que ya ha costado** el camino, así que puede preferir un camino que *parece* acercarse pero sale caro. En Rumanía va por Fagaras (176 km en línea recta, menos que los 193 de Rimnicu Vilcea) y acaba en 450 km frente a los 418 óptimos. La admisibilidad garantiza la optimalidad de **A\\***, no de la voraz."
+    },
+    {
+      "id": "astar-f",
+      "concepto": "búsqueda-a",
+      "tipo": "numerica",
+      "enunciado": "Vas de Arad a Sibiu (140 km) y de Sibiu a Rimnicu Vilcea (80 km). La distancia en línea recta de Rimnicu Vilcea a Bucarest es 193 km. ¿Cuánto vale $f$ para Rimnicu Vilcea en A\\*?",
+      "correcta": 413,
+      "tolerancia": 0,
+      "explicacion": "$g = 140 + 80 = 220$ km recorridos y $h = 193$ estimados: $f = g + h = 413$. Es una estimación del coste **total** de la mejor ruta que pasa por Rimnicu Vilcea. A\\* compara esa cifra con la de Fagaras ($239 + 176 = 415$) y expande primero Rimnicu Vilcea."
+    },
+    {
+      "id": "astar-ponderado",
+      "concepto": "búsqueda-a",
+      "tipo": "unica",
+      "enunciado": "En A\\* ponderado, $f(n) = g(n) + w \\cdot h(n)$. ¿Qué pasa al subir $w$ por encima de 1?",
+      "opciones": [
+        "Encuentra soluciones mejores que A\\*",
+        "Suele expandir menos nodos, pero puede perder la optimalidad (la solución es como mucho $w$ veces la óptima)",
+        "Se convierte en coste uniforme",
+        "Nada: el peso no cambia el orden de la frontera"
+      ],
+      "correcta": 1,
+      "explicacion": "Con $w = 0$ es coste uniforme, con $w = 1$ es A\\*, y cuanto más sube $w$, más se parece a la **voraz**: va más directa hacia la meta, expande menos, pero puede devolver caminos más caros. En Rumanía, ya con $w = 1{,}2$ elige la ruta de 450 km. Con $h$ admisible, el coste nunca pasa de $w$ veces el óptimo."
+    }
+  ]
+}

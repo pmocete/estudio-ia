@@ -328,3 +328,66 @@ test.describe('visualizador del umbral y la ROC', () => {
     expect(await page.locator(sel).evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   });
 });
+
+test.describe('visualizador de búsqueda', () => {
+  test('Paso expande nodos; Hasta el final muestra el camino y su coste; Reiniciar vuelve a 0', async ({ page }) => {
+    await page.goto(PAGINA);
+    await esperarIsla(page, '[data-viz="busqueda"]');
+    const viz = page.locator('[data-viz="busqueda"]');
+    await expect(viz.locator('[data-expandidos]')).toHaveText('0');
+    await expect(viz.locator('[data-frontera]')).toHaveText('1');
+    await viz.getByRole('button', { name: 'Paso', exact: true }).click();
+    await viz.getByRole('button', { name: 'Paso', exact: true }).click();
+    await expect(viz.locator('[data-expandidos]')).toHaveText('2');
+    await viz.getByRole('button', { name: /Hasta el final/ }).click();
+    await expect(viz.locator('[data-terminado]')).toContainText('Meta encontrada');
+    await expect(viz.locator('[data-coste]')).toHaveText('25');
+    expect(await viz.locator('rect[data-estado="camino"]').count()).toBe(26);
+    await viz.getByRole('button', { name: /Reiniciar/ }).click();
+    await expect(viz.locator('[data-expandidos]')).toHaveText('0');
+  });
+
+  test('cambiar de algoritmo o de mapa tras llegar al final reinicia sin romperse', async ({ page }) => {
+    const errores: string[] = [];
+    page.on('pageerror', (e) => errores.push(e.message));
+    await page.goto(PAGINA);
+    await esperarIsla(page, '[data-viz="busqueda"]');
+    const viz = page.locator('[data-viz="busqueda"]');
+    await viz.getByRole('button', { name: /Hasta el final/ }).click();
+    await expect(viz.locator('[data-terminado]')).toBeVisible();
+    await viz.getByLabel('Algoritmo').selectOption('voraz');
+    await expect(viz.locator('[data-expandidos]')).toHaveText('0');
+    await viz.getByRole('button', { name: /Hasta el final/ }).click();
+    await viz.getByLabel('Mapa').selectOption('barro');
+    await expect(viz.locator('[data-expandidos]')).toHaveText('0');
+    await viz.getByRole('button', { name: 'Paso', exact: true }).click();
+    await expect(viz.locator('[data-expandidos]')).toHaveText('1');
+    expect(errores).toEqual([]);
+  });
+
+  test('en el barro, anchura sale más cara que A*, y la tabla compara los cinco', async ({ page }) => {
+    await page.goto(PAGINA);
+    await esperarIsla(page, '[data-viz="busqueda"]');
+    const viz = page.locator('[data-viz="busqueda"]');
+    await viz.getByLabel('Mapa').selectOption('barro');
+    await expect(viz.locator('[data-comparativa] tbody tr')).toHaveCount(5);
+    await expect(viz.locator('[data-alg="anchura"] td').nth(2)).toHaveText('45');
+    await expect(viz.locator('[data-alg="aestrella"] td').nth(2)).toHaveText('25');
+    await viz.getByLabel('Algoritmo').selectOption('aestrella');
+    await expect(viz.locator('[data-alg="aestrella"]')).toHaveAttribute('aria-current', 'true');
+    await viz.getByRole('button', { name: /Animar/ }).click();
+    await expect(viz.locator('[data-terminado]')).toBeVisible({ timeout: 15_000 });
+    await expect(viz.locator('[data-coste]')).toHaveText('25');
+    await expect(viz.getByRole('button', { name: /Animar/ })).toBeDisabled();
+  });
+
+  test('cabe en móvil (375 px) sin desbordar', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 800 });
+    await page.goto(PAGINA);
+    await esperarIsla(page, '[data-viz="busqueda"]');
+    const caja = await page.locator('[data-viz="busqueda"]').boundingBox();
+    expect(caja!.width).toBeLessThanOrEqual(375);
+    const desborda = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+    expect(desborda).toBe(false);
+  });
+});

@@ -1,0 +1,355 @@
+tema: mia/03-busqueda-en-espacios-de-estados
+ejercicios:
+  - id: escalera-anchura
+    concepto: búsqueda-en-anchura
+    titulo: Escalera de palabras con búsqueda en anchura
+    enunciado: |
+      En una **escalera de palabras** se pasa de una palabra a otra cambiando **una letra cada vez**, y cada paso tiene que
+      ser una palabra del diccionario: `gato → pato → paso → peso`. Queremos la escalera **más corta**.
+
+      `sucesores(palabra)` ya está hecha: devuelve las palabras del diccionario que se diferencian en una sola letra.
+
+      Completa `anchura(inicio, meta)` para que devuelva la escalera como **lista de palabras** (de `inicio` a `meta`,
+      ambas incluidas), o `None` si no hay. Usa una `deque` como frontera y un diccionario `padre` que, para cada palabra
+      descubierta, guarde de cuál viene (y que sirve también para no repetir palabras). Al sacar la meta, reconstruye el
+      camino siguiendo `padre` hacia atrás.
+
+      ¿Por qué la anchura garantiza aquí la escalera más corta?
+    inicial: |
+      from collections import deque
+
+      DICCIONARIO = {"gato", "pato", "paso", "peso", "pelo", "polo", "palo", "malo", "mato", "rato",
+                     "raso", "caso", "casa", "masa", "mesa", "pesa", "beso", "bese", "base", "cosa", "rosa"}
+
+      def sucesores(palabra):
+          return [p for p in DICCIONARIO
+                  if len(p) == len(palabra) and sum(a != b for a, b in zip(p, palabra)) == 1]
+
+      def anchura(inicio, meta):
+          frontera = deque([inicio])
+          padre = {inicio: None}
+          while frontera:
+              actual = frontera.popleft()   # FIFO: sale el primero que entró
+              if actual == meta:
+                  camino = []
+                  ...               # reconstruye el camino siguiendo padre
+                  return camino
+              for s in sucesores(actual):
+                  ...               # si s no se ha visto, apunta su padre y mételo en la cola
+          return None
+
+      escalera = anchura("gato", "mesa")
+      print(escalera)
+    solucion: |
+      from collections import deque
+
+      DICCIONARIO = {"gato", "pato", "paso", "peso", "pelo", "polo", "palo", "malo", "mato", "rato",
+                     "raso", "caso", "casa", "masa", "mesa", "pesa", "beso", "bese", "base", "cosa", "rosa"}
+
+      def sucesores(palabra):
+          return [p for p in DICCIONARIO
+                  if len(p) == len(palabra) and sum(a != b for a, b in zip(p, palabra)) == 1]
+
+      def anchura(inicio, meta):
+          frontera = deque([inicio])
+          padre = {inicio: None}
+          while frontera:
+              actual = frontera.popleft()
+              if actual == meta:
+                  camino = []
+                  while actual is not None:
+                      camino.append(actual)
+                      actual = padre[actual]
+                  return camino[::-1]
+              for s in sucesores(actual):
+                  if s not in padre:
+                      padre[s] = actual
+                      frontera.append(s)
+          return None
+
+      escalera = anchura("gato", "mesa")
+      print(escalera)   # 6 palabras: 5 cambios de letra
+    comprobaciones: |
+      _r = anchura("gato", "mesa")
+      assert isinstance(_r, list), f"`anchura` debe devolver una lista de palabras, y devuelve {_r!r}. ¿Metes en la cola los sucesores nuevos y reconstruyes el camino al llegar a la meta?"
+      assert _r, "La escalera está vacía: al llegar a la meta, reconstruye el camino siguiendo los padres hasta «gato»."
+      assert _r[0] == "gato" and _r[-1] == "mesa", "La escalera tiene que empezar en «gato» y acabar en «mesa» (¿le has dado la vuelta al reconstruirla?)."
+      for _a, _b in zip(_r, _r[1:]):
+          assert _b in DICCIONARIO and sum(x != y for x, y in zip(_a, _b)) == 1, f"Paso no válido: {_a} → {_b}."
+      assert len(_r) == 6, f"Tu escalera tiene {len(_r) - 1} cambios y la más corta tiene 5. ¿Marcas cada palabra en `padre` al descubrirla, para no meterla dos veces?"
+      assert anchura("gato", "gato") == ["gato"], "Si el inicio ya es la meta, la escalera es solo `[\"gato\"]`."
+      assert anchura("gato", "cosa") is not None and len(anchura("gato", "cosa")) == 6, "De «gato» a «cosa» hay una escalera de 5 cambios."
+      assert anchura("beso", "zzzz") is None, "Si la meta no se puede alcanzar, `anchura` debe devolver `None`."
+
+  - id: coste-uniforme-envios
+    concepto: búsqueda-de-coste-uniforme
+    titulo: La ruta más barata no es la de menos tramos
+    enunciado: |
+      Una empresa de envíos tiene estas rutas entre almacenes, con su coste en euros. Completa `coste_uniforme(grafo,
+      inicio, meta)` para que devuelva una tupla `(coste, ruta)` con la ruta **más barata**, o `(None, None)` si no hay.
+
+      - La frontera es un montículo con tuplas `(coste_acumulado, nodo)`: `heapq.heappush` y `heapq.heappop`.
+      - Al **sacar** un nodo: si ya estaba cerrado, se ignora; si es la meta, se termina (el test de meta va **al sacar**,
+        no al meter: si no, no sería óptimo).
+      - Al expandir, solo se mete un vecino si se llega a él **más barato** que antes (`mejor[v]`).
+
+      Compara tu resultado con la ruta de menos tramos: `A → D → F`.
+    inicial: |
+      import heapq
+
+      grafo = {
+          "A": [("B", 2), ("C", 5), ("D", 9)],
+          "B": [("C", 2), ("E", 4)],
+          "C": [("E", 1), ("D", 3)],
+          "D": [("F", 6)],
+          "E": [("F", 3)],
+          "F": [],
+      }
+
+      def coste_uniforme(grafo, inicio, meta):
+          frontera = [(0, inicio)]
+          mejor = {inicio: 0}
+          padre = {inicio: None}
+          cerrados = set()
+          while frontera:
+              g, n = heapq.heappop(frontera)   # saca el más barato
+              if n in cerrados:
+                  continue
+              cerrados.add(n)
+              if n == meta:
+                  ruta = [n]
+                  while padre[ruta[0]] is not None:
+                      ruta.insert(0, padre[ruta[0]])
+                  return g, ruta
+              for v, c in grafo[n]:
+                  ...                     # si g + c mejora mejor[v]: actualiza mejor y padre, y mételo
+          return None, None
+
+      print(coste_uniforme(grafo, "A", "F"))
+    solucion: |
+      import heapq
+
+      grafo = {
+          "A": [("B", 2), ("C", 5), ("D", 9)],
+          "B": [("C", 2), ("E", 4)],
+          "C": [("E", 1), ("D", 3)],
+          "D": [("F", 6)],
+          "E": [("F", 3)],
+          "F": [],
+      }
+
+      def coste_uniforme(grafo, inicio, meta):
+          frontera = [(0, inicio)]
+          mejor = {inicio: 0}
+          padre = {inicio: None}
+          cerrados = set()
+          while frontera:
+              g, n = heapq.heappop(frontera)
+              if n in cerrados:
+                  continue
+              cerrados.add(n)
+              if n == meta:
+                  ruta = [n]
+                  while padre[ruta[0]] is not None:
+                      ruta.insert(0, padre[ruta[0]])
+                  return g, ruta
+              for v, c in grafo[n]:
+                  if g + c < mejor.get(v, float("inf")):
+                      mejor[v] = g + c
+                      padre[v] = n
+                      heapq.heappush(frontera, (g + c, v))
+          return None, None
+
+      print(coste_uniforme(grafo, "A", "F"))   # (8, ['A', 'B', 'C', 'E', 'F']); A → D → F costaría 15
+    comprobaciones: |
+      _g = {
+          "A": [("B", 2), ("C", 5), ("D", 9)],
+          "B": [("C", 2), ("E", 4)],
+          "C": [("E", 1), ("D", 3)],
+          "D": [("F", 6)],
+          "E": [("F", 3)],
+          "F": [],
+      }
+      _r = coste_uniforme(_g, "A", "F")
+      assert isinstance(_r, tuple) and len(_r) == 2, f"`coste_uniforme` debe devolver una tupla `(coste, ruta)`, y devuelve {_r!r}."
+      assert _r[0] == 8, f"El coste mínimo de A a F es 8 y tu función da {_r[0]!r}. ¿Comparas con `mejor` antes de meter un vecino?"
+      assert _r[1] == ["A", "B", "C", "E", "F"], f"La ruta más barata es A → B → C → E → F, y la tuya es {_r[1]}."
+      assert coste_uniforme(_g, "A", "D") == (7, ["A", "B", "C", "D"]), "De A a D lo más barato es A → B → C → D (7), no el tramo directo de 9."
+      assert coste_uniforme(_g, "F", "A") == (None, None), "Si no hay ruta, devuelve `(None, None)`."
+      _trampa = {"S": [("M", 1), ("X", 5)], "M": [("X", 1)], "X": []}
+      assert coste_uniforme(_trampa, "S", "X") == (2, ["S", "M", "X"]), "El test de meta va al SACAR el nodo: X se descubre primero con coste 5, pero luego se encuentra un camino de coste 2."
+
+  - id: heuristica-manhattan
+    concepto: heurísticas
+    titulo: La distancia Manhattan del 8-puzle
+    enunciado: |
+      En el 8-puzle, un tablero es una tupla de 9 números leída por filas, con `0` para el hueco. La meta es
+      `(1, 2, 3, 4, 5, 6, 7, 8, 0)`.
+
+      Completa `manhattan(t)`: para cada ficha (no el hueco) suma cuántas **filas** y cuántas **columnas** la separan de su
+      casilla en la meta. La fila de la posición `i` es `i // 3` y la columna, `i % 3`; la posición de una ficha `x` en la
+      meta es `META.index(x)`.
+
+      Las comprobaciones verifican además que tu heurística es **admisible**: nunca da más que el número real de
+      movimientos que faltan (calculado con anchura en unos tableros de prueba).
+    inicial: |
+      META = (1, 2, 3, 4, 5, 6, 7, 8, 0)
+
+      def manhattan(t):
+          total = 0
+          for i, x in enumerate(t):
+              if x != 0:
+                  j = META.index(x)
+                  distancia = 0     # cámbialo: filas de diferencia + columnas de diferencia
+                  total += distancia
+          return total
+
+      print(manhattan((8, 1, 3, 4, 0, 2, 7, 6, 5)))
+    solucion: |
+      META = (1, 2, 3, 4, 5, 6, 7, 8, 0)
+
+      def manhattan(t):
+          total = 0
+          for i, x in enumerate(t):
+              if x != 0:
+                  j = META.index(x)
+                  total += abs(i // 3 - j // 3) + abs(i % 3 - j % 3)
+          return total
+
+      print(manhattan((8, 1, 3, 4, 0, 2, 7, 6, 5)))   # 10 (y la solución real tiene 14 movimientos)
+    comprobaciones: |
+      from collections import deque as _dq
+      _M = (1, 2, 3, 4, 5, 6, 7, 8, 0)
+      def _suc(t):
+          i = t.index(0)
+          f, c = divmod(i, 3)
+          for df, dc in [(-1, 0), (1, 0), (0, -1), (0, 1)]:
+              if 0 <= f + df < 3 and 0 <= c + dc < 3:
+                  j = (f + df) * 3 + c + dc
+                  l = list(t); l[i], l[j] = l[j], l[i]
+                  yield tuple(l)
+      _dist = {_M: 0}
+      _q = _dq([_M])
+      while _q and len(_dist) < 4000:
+          _t = _q.popleft()
+          for _s in _suc(_t):
+              if _s not in _dist:
+                  _dist[_s] = _dist[_t] + 1
+                  _q.append(_s)
+      _v = manhattan(_M)
+      assert isinstance(_v, int), f"`manhattan` debe devolver un número entero, y devuelve {_v!r}."
+      assert _v == 0, "En la meta, la distancia Manhattan es 0."
+      assert manhattan((1, 2, 3, 4, 5, 6, 7, 0, 8)) == 1, "Con el 8 a una casilla de su sitio, la distancia es 1."
+      assert manhattan((8, 1, 3, 4, 0, 2, 7, 6, 5)) == 10, f"Para (8, 1, 3, 4, 0, 2, 7, 6, 5) debería salir 10 y sale {manhattan((8, 1, 3, 4, 0, 2, 7, 6, 5))}. ¿Usas `abs` en las dos diferencias?"
+      assert manhattan((0, 8, 7, 6, 5, 4, 3, 2, 1)) == 20, "Para (0, 8, 7, 6, 5, 4, 3, 2, 1) debería salir 20. ¿Te saltas el hueco (el 0)?"
+      for _t, _d in _dist.items():
+          assert manhattan(_t) <= _d, f"No es admisible: para {_t} da {manhattan(_t)} y la solución real tiene {_d} movimientos."
+
+  - id: a-estrella-rumania
+    concepto: búsqueda-a
+    titulo: A* por Rumanía
+    enunciado: |
+      Implementa `a_estrella(inicio, meta)` sobre el mapa de Rumanía del tema, con la distancia en línea recta `h` como
+      heurística. Debe devolver `(ruta, coste, expandidos)`: la lista de ciudades, los kilómetros y **cuántos nodos ha
+      expandido** (sacado de la frontera y cerrado).
+
+      Es casi igual que coste uniforme: la única diferencia es la **prioridad** con la que se mete un nodo en el montículo,
+      que pasa de `g` a `f = g + h[ciudad]`. Mete tuplas `(f, g, ciudad)` para tener `g` a mano al sacarlo.
+
+      Coste uniforme expande 13 ciudades para ir de Arad a Bucarest. ¿Cuántas expande A*?
+    inicial: |
+      import heapq
+
+      carreteras = [
+          ("Arad", "Zerind", 75), ("Arad", "Sibiu", 140), ("Arad", "Timisoara", 118),
+          ("Zerind", "Oradea", 71), ("Oradea", "Sibiu", 151), ("Timisoara", "Lugoj", 111),
+          ("Lugoj", "Mehadia", 70), ("Mehadia", "Drobeta", 75), ("Drobeta", "Craiova", 120),
+          ("Craiova", "Rimnicu Vilcea", 146), ("Craiova", "Pitesti", 138), ("Rimnicu Vilcea", "Sibiu", 80),
+          ("Rimnicu Vilcea", "Pitesti", 97), ("Sibiu", "Fagaras", 99), ("Fagaras", "Bucarest", 211),
+          ("Pitesti", "Bucarest", 101), ("Bucarest", "Giurgiu", 90),
+      ]
+      mapa = {}
+      for a, b, km in carreteras:
+          mapa.setdefault(a, []).append((b, km))
+          mapa.setdefault(b, []).append((a, km))
+
+      h = {"Arad": 366, "Zerind": 374, "Oradea": 380, "Sibiu": 253, "Timisoara": 329, "Lugoj": 244,
+           "Mehadia": 241, "Drobeta": 242, "Craiova": 160, "Rimnicu Vilcea": 193, "Fagaras": 176,
+           "Pitesti": 100, "Bucarest": 0, "Giurgiu": 77}
+
+      def a_estrella(inicio, meta):
+          frontera = [(h[inicio], 0, inicio)]
+          mejor_g = {inicio: 0}
+          padre = {inicio: None}
+          cerrados = set()
+          while frontera:
+              f, g, n = heapq.heappop(frontera)
+              if n in cerrados:
+                  continue
+              cerrados.add(n)
+              if n == meta:
+                  ruta = [n]
+                  while padre[ruta[0]] is not None:
+                      ruta.insert(0, padre[ruta[0]])
+                  return ruta, g, len(cerrados)
+              for v, km in mapa[n]:
+                  ...   # calcula g del vecino; si mejora, actualiza y mete (f, g, v) en el montículo
+          return None, None, len(cerrados)
+
+      ruta, km, expandidos = a_estrella("Arad", "Bucarest")
+      print(ruta, km, expandidos)
+    solucion: |
+      import heapq
+
+      carreteras = [
+          ("Arad", "Zerind", 75), ("Arad", "Sibiu", 140), ("Arad", "Timisoara", 118),
+          ("Zerind", "Oradea", 71), ("Oradea", "Sibiu", 151), ("Timisoara", "Lugoj", 111),
+          ("Lugoj", "Mehadia", 70), ("Mehadia", "Drobeta", 75), ("Drobeta", "Craiova", 120),
+          ("Craiova", "Rimnicu Vilcea", 146), ("Craiova", "Pitesti", 138), ("Rimnicu Vilcea", "Sibiu", 80),
+          ("Rimnicu Vilcea", "Pitesti", 97), ("Sibiu", "Fagaras", 99), ("Fagaras", "Bucarest", 211),
+          ("Pitesti", "Bucarest", 101), ("Bucarest", "Giurgiu", 90),
+      ]
+      mapa = {}
+      for a, b, km in carreteras:
+          mapa.setdefault(a, []).append((b, km))
+          mapa.setdefault(b, []).append((a, km))
+
+      h = {"Arad": 366, "Zerind": 374, "Oradea": 380, "Sibiu": 253, "Timisoara": 329, "Lugoj": 244,
+           "Mehadia": 241, "Drobeta": 242, "Craiova": 160, "Rimnicu Vilcea": 193, "Fagaras": 176,
+           "Pitesti": 100, "Bucarest": 0, "Giurgiu": 77}
+
+      def a_estrella(inicio, meta):
+          frontera = [(h[inicio], 0, inicio)]
+          mejor_g = {inicio: 0}
+          padre = {inicio: None}
+          cerrados = set()
+          while frontera:
+              f, g, n = heapq.heappop(frontera)
+              if n in cerrados:
+                  continue
+              cerrados.add(n)
+              if n == meta:
+                  ruta = [n]
+                  while padre[ruta[0]] is not None:
+                      ruta.insert(0, padre[ruta[0]])
+                  return ruta, g, len(cerrados)
+              for v, km in mapa[n]:
+                  gv = g + km
+                  if v not in cerrados and gv < mejor_g.get(v, float("inf")):
+                      mejor_g[v] = gv
+                      padre[v] = n
+                      heapq.heappush(frontera, (gv + h[v], gv, v))
+          return None, None, len(cerrados)
+
+      ruta, km, expandidos = a_estrella("Arad", "Bucarest")
+      print(ruta, km, expandidos)   # 418 km expandiendo 6 ciudades (coste uniforme: 13)
+    comprobaciones: |
+      _r = a_estrella("Arad", "Bucarest")
+      assert isinstance(_r, tuple) and len(_r) == 3, "`a_estrella` debe devolver `(ruta, coste, expandidos)`."
+      _ruta, _km, _exp = _r
+      assert _ruta is not None, "No encuentra ruta de Arad a Bucarest: ¿metes los vecinos en el montículo?"
+      assert _km == 418, f"El coste óptimo es 418 km y sale {_km}. ¿La prioridad es g + h (y no solo h)?"
+      assert _ruta == ["Arad", "Sibiu", "Rimnicu Vilcea", "Pitesti", "Bucarest"], f"Ruta inesperada: {_ruta}."
+      assert _exp <= 7, f"A* debería expandir unas 6 ciudades; la tuya expande {_exp}. ¿Usas h en la prioridad?"
+      _r2 = a_estrella("Timisoara", "Bucarest")
+      assert _r2[1] == 536, f"De Timisoara a Bucarest el óptimo es 536 km y sale {_r2[1]}."

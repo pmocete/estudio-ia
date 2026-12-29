@@ -1,0 +1,571 @@
+---
+title: 3. Búsqueda en espacios de estados
+description: Cómo encuentra un agente la secuencia de acciones que lleva a su objetivo. Anchura, profundidad, coste uniforme, heurísticas, búsqueda voraz y A*.
+tema: mia/03-busqueda-en-espacios-de-estados
+sidebar:
+  order: 3
+conceptos:
+  - { id: problemas-de-búsqueda, nombre: Problemas de búsqueda }
+  - { id: el-algoritmo-general, nombre: El algoritmo general }
+  - { id: búsqueda-en-anchura, nombre: Búsqueda en anchura }
+  - { id: búsqueda-en-profundidad, nombre: Búsqueda en profundidad }
+  - { id: búsqueda-de-coste-uniforme, nombre: Búsqueda de coste uniforme }
+  - { id: heurísticas, nombre: Heurísticas }
+  - { id: búsqueda-voraz, nombre: Búsqueda voraz }
+  - { id: búsqueda-a, nombre: 'Búsqueda A*' }
+fuenteUrl: https://lawer.github.io/mia/apunts/1.-primer_trimestre/3.-B%C3%BAsqueda%20en%20espai%20d'estats/busqueda_espais_estats-es.html
+fuentes:
+  - '3. Búsqueda en espacios de estados (contenidos)'
+  - 'Ejercicios: jarras, laberinto, Sokoban, escalera de palabras, viajar por Rumanía'
+---
+
+import ConceptList from '../../../components/ConceptList.astro';
+import QuizBlock from '../../../components/QuizBlock.astro';
+import ExerciseBlock from '../../../components/ExerciseBlock.astro';
+import PythonCell from '../../../components/PythonCell';
+import BusquedaViz from '../../../components/viz/BusquedaViz';
+import Fuentes from '../../../components/Fuentes.astro';
+import { Aside } from '@astrojs/starlight/components';
+
+Un GPS que calcula una ruta, un robot que planifica cómo salir de una habitación, un programa que resuelve un sudoku: todos hacen lo mismo. Tienen una **situación de partida**, unas **acciones** posibles y un **objetivo**, y buscan la **secuencia de acciones** que lleva de una cosa a la otra. Es la técnica más general de la IA clásica, y la base de la planificación y de los juegos. Este tema usa todas las piezas del [tema 2](/estudio-ia/mia/02-conceptos-previos/): grafos, árboles, colas, pilas, colas de prioridad y complejidad.
+
+<ConceptList />
+
+## Problemas de búsqueda
+
+Para que un agente pueda buscar, primero hay que **formular** el problema. Una formulación tiene cinco piezas:
+
+| Pieza | Qué es | Viaje por Rumanía |
+|---|---|---|
+| **Estados** | Cada situación posible del mundo, descrita con lo justo para decidir | La ciudad en la que estás |
+| **Estado inicial** | Dónde empiezas | Arad |
+| **Acciones / sucesores** | Qué puedes hacer en cada estado y a qué estado lleva | Ir por carretera a una ciudad vecina |
+| **Coste** de cada acción | Lo que cuesta dar ese paso (siempre ≥ 0) | Los kilómetros de la carretera |
+| **Test de meta** | Cómo sabes que has llegado | ¿Estoy en Bucarest? |
+
+Una **solución** es una secuencia de acciones (un **plan**) que lleva del estado inicial a uno que cumple el test de meta. Una solución **óptima** es la de menor coste total.
+
+Los estados y las acciones forman un **grafo** dirigido: el **espacio de estados**. Buscar es encontrar un camino en ese grafo. La diferencia con el tema 2 es que aquí el grafo suele ser **enorme** y casi nunca se guarda entero: se van generando los sucesores de cada estado a medida que hacen falta.
+
+### Elegir bien el estado
+
+El estado tiene que tener **toda** la información necesaria para decidir y **nada más**. En el problema de las jarras, tienes una jarra de 4 litros y otra de 3, sin marcas, un grifo y un desagüe, y quieres conseguir exactamente 2 litros en alguna de ellas.
+
+- **Estado:** el par (litros en la grande, litros en la pequeña). La hora, el color de las jarras o cómo has llegado hasta ahí no importan.
+- **Acciones:** llenar una jarra, vaciarla o verter una en la otra hasta que la primera se vacíe o la segunda se llene.
+- **Estado inicial:** (0, 0). **Meta:** cualquier estado con un 2.
+
+Las cantidades siempre son enteras, porque solo sabemos medir "llena" o "vacía". Hay $5 \times 4 = 20$ pares posibles, pero no todos se alcanzan: desde (0, 0) solo se llega a 14 (nunca verás, por ejemplo, 1 litro en la grande y 2 en la pequeña). Y algunas acciones no cambian nada, como vaciar una jarra que ya está vacía: no tiene sentido generarlas como sucesores.
+
+<PythonCell client:visible codigo={`from collections import deque
+
+CAP = (4, 3)   # jarra grande de 4 litros, pequeña de 3
+
+def sucesores(estado):
+    g, p = estado
+    acciones = {
+        "llenar la grande":  (CAP[0], p),
+        "llenar la pequeña": (g, CAP[1]),
+        "vaciar la grande":  (0, p),
+        "vaciar la pequeña": (g, 0),
+        "grande → pequeña":  (g - min(g, CAP[1] - p), p + min(g, CAP[1] - p)),
+        "pequeña → grande":  (g + min(p, CAP[0] - g), p - min(p, CAP[0] - g)),
+    }
+    # Las acciones que no cambian nada no son sucesores
+    return [(accion, nuevo) for accion, nuevo in acciones.items() if nuevo != estado]
+
+def es_meta(estado):
+    return 2 in estado
+
+def anchura(inicial):
+    frontera = deque([inicial])
+    padre = {inicial: None}          # también sirve de conjunto de visitados
+    expandidos = 0
+    while frontera:
+        estado = frontera.popleft()
+        expandidos += 1
+        if es_meta(estado):
+            camino = []
+            while padre[estado] is not None:
+                anterior, accion = padre[estado]
+                camino.append((accion, estado))
+                estado = anterior
+            return camino[::-1], expandidos
+        for accion, nuevo in sucesores(estado):
+            if nuevo not in padre:
+                padre[nuevo] = (estado, accion)
+                frontera.append(nuevo)
+    return None, expandidos
+
+camino, expandidos = anchura((0, 0))
+print(f"Solución en {len(camino)} acciones (se han expandido {expandidos} estados):")
+for accion, estado in camino:
+    print(f"  {accion:18} → (grande={estado[0]}, pequeña={estado[1]})")`} />
+
+Lo único específico del problema son `sucesores` y `es_meta`. El algoritmo de búsqueda no sabe nada de jarras: **el mismo código resuelve cualquier problema** que se formule así. Esa es la gracia de la búsqueda.
+
+### El 8-puzle
+
+Un tablero de 3×3 con ocho fichas numeradas y un hueco. Una acción desliza una ficha vecina al hueco (o, lo que es lo mismo, mueve el hueco). Todas cuestan 1.
+
+- El hueco tiene **4 movimientos en el centro, 3 en un borde y 2 en una esquina**: de media, $24/9 \approx 2{,}7$ sucesores, y uno menos si no se permite deshacer el último movimiento.
+- Las colocaciones posibles de las fichas son $9! = 362\,880$, pero **solo la mitad**, 181 440, se pueden alcanzar desde un tablero dado: el resto tienen la paridad de las fichas cambiada y no tienen solución.
+- Un mismo problema tiene muchas soluciones; la óptima es la de menos movimientos. La más larga necesita 31.
+
+<Aside type="note" title="Cuando el mundo no colabora">
+Aquí suponemos un mundo **determinista** (cada acción tiene un resultado conocido), **observable** (sabes en qué estado estás) y **sin adversarios**. Si las acciones pueden salir de varias formas hacen falta métodos probabilísticos, y si hay un rival que también mueve, **búsqueda con adversario**: la veremos en el tema 5.
+</Aside>
+
+## El algoritmo general
+
+Todos los algoritmos de este tema son el **mismo esquema** con una pieza distinta. Se mantiene una **frontera**: los estados descubiertos que aún no se han explorado.
+
+1. Mete el estado inicial en la frontera.
+2. Mientras la frontera no esté vacía:
+   1. **Saca** un estado de la frontera. *Cuál* se saca es lo único que cambia entre algoritmos.
+   2. Si es meta, **termina**: reconstruye el camino siguiendo los padres hacia atrás.
+   3. Si no, **expándelo**: genera sus sucesores y mete en la frontera los que no se hayan visto, apuntando de qué estado vienen (su **padre**).
+3. Si la frontera se vacía, no hay solución.
+
+| Algoritmo | Qué se saca de la frontera | Estructura |
+|---|---|---|
+| Anchura | El más antiguo | Cola (FIFO) |
+| Profundidad | El más reciente | Pila (LIFO) |
+| Coste uniforme | El de menor coste acumulado $g(n)$ | Cola de prioridad |
+| Voraz | El que parece más cerca de la meta, $h(n)$ | Cola de prioridad |
+| A\* | El de menor $f(n) = g(n) + h(n)$ | Cola de prioridad |
+
+Si no se recuerdan los estados ya explorados, la búsqueda puede volver a ellos una y otra vez (de Arad a Sibiu y de Sibiu a Arad…). A eso se le llama **búsqueda en árbol**. Si se guarda un conjunto de **cerrados** (o *visitados*) para no repetirlos, es **búsqueda en grafo**: gasta memoria, pero evita ciclos y trabajo repetido. Todo el código de este tema es búsqueda en grafo.
+
+Pruébalo. Cambia de algoritmo y fíjate en la **forma** en que crece la zona explorada:
+
+<BusquedaViz client:visible />
+
+### Cómo se compara un algoritmo de búsqueda
+
+| Propiedad | Pregunta |
+|---|---|
+| **Completitud** | Si hay solución, ¿la encuentra siempre? |
+| **Optimalidad** | ¿La que encuentra es la de menor coste? |
+| **Complejidad temporal** | ¿Cuántos nodos genera o expande? |
+| **Complejidad espacial** | ¿Cuántos nodos tiene que guardar a la vez? |
+
+Las complejidades se expresan con tres números del problema:
+
+- $b$, el **factor de ramificación**: cuántos sucesores tiene cada estado (como máximo o en promedio).
+- $d$, la **profundidad de la solución más superficial**: cuántas acciones tiene.
+- $m$, la **profundidad máxima** del espacio de estados (puede ser infinita).
+
+## Búsqueda en anchura
+
+La **búsqueda en anchura** (*breadth-first search*, BFS) usa una **cola**: saca siempre el estado que lleva más tiempo esperando. Por eso explora **por niveles**: todos los estados a 1 acción del inicio, luego todos los que están a 2, luego a 3… como una mancha de tinta que se extiende.
+
+Consecuencia directa: la primera vez que llega a la meta, lo hace por el camino con **menos acciones**. Si todas las acciones cuestan lo mismo, ese es el camino óptimo. Si no, no tiene por qué:
+
+<PythonCell client:visible codigo={`from collections import deque
+
+carreteras = [
+    ("Arad", "Zerind", 75), ("Arad", "Sibiu", 140), ("Arad", "Timisoara", 118),
+    ("Zerind", "Oradea", 71), ("Oradea", "Sibiu", 151), ("Timisoara", "Lugoj", 111),
+    ("Lugoj", "Mehadia", 70), ("Mehadia", "Drobeta", 75), ("Drobeta", "Craiova", 120),
+    ("Craiova", "Rimnicu Vilcea", 146), ("Craiova", "Pitesti", 138), ("Rimnicu Vilcea", "Sibiu", 80),
+    ("Rimnicu Vilcea", "Pitesti", 97), ("Sibiu", "Fagaras", 99), ("Fagaras", "Bucarest", 211),
+    ("Pitesti", "Bucarest", 101), ("Bucarest", "Giurgiu", 90),
+]
+mapa = {}
+for a, b, km in carreteras:
+    mapa.setdefault(a, []).append((b, km))
+    mapa.setdefault(b, []).append((a, km))
+
+def anchura(inicio, meta):
+    frontera, padre, expandidos = deque([inicio]), {inicio: None}, []
+    while frontera:
+        n = frontera.popleft()
+        expandidos.append(n)
+        if n == meta:
+            ruta = [n]
+            while padre[ruta[0]] is not None:
+                ruta.insert(0, padre[ruta[0]])
+            return ruta, expandidos
+        for v, _ in mapa[n]:
+            if v not in padre:
+                padre[v] = n
+                frontera.append(v)
+
+ruta, expandidos = anchura("Arad", "Bucarest")
+km = sum(dict(mapa[a])[b] for a, b in zip(ruta, ruta[1:]))
+print("Ruta:", " → ".join(ruta))
+print(f"{len(ruta) - 1} tramos, {km} km")
+print(f"Expandidos ({len(expandidos)}):", ", ".join(expandidos))`} />
+
+La anchura encuentra Arad → Sibiu → Fagaras → Bucarest: **3 tramos, 450 km**. Existe una ruta de 4 tramos y solo 418 km, pero la anchura no mira los kilómetros: solo cuenta tramos.
+
+### Propiedades
+
+- **Completa**, si $b$ es finito: acaba recorriendo todos los niveles.
+- **Óptima solo si todas las acciones cuestan lo mismo.**
+- **Tiempo y memoria: $O(b^d)$.** Tiene que guardar a la vez todo un nivel del árbol, y los niveles crecen exponencialmente.
+
+La memoria es su gran problema. Con $b = 10$ y 1 KB por estado:
+
+| Profundidad $d$ | Estados en el último nivel | Memoria |
+|---|---|---|
+| 6 | $10^6$ | 1 GB |
+| 8 | $10^8$ | 100 GB |
+| 10 | $10^{10}$ | 10 TB |
+| 12 | $10^{12}$ | 1 PB |
+
+**Te quedas sin memoria mucho antes de quedarte sin tiempo.**
+
+<ExerciseBlock tema="mia/03-busqueda-en-espacios-de-estados" id="escalera-anchura" />
+
+## Búsqueda en profundidad
+
+La **búsqueda en profundidad** (*depth-first search*, DFS) usa una **pila**: saca siempre el estado descubierto más recientemente. Así se mete por una rama **hasta el fondo** y solo retrocede cuando se queda sin sucesores nuevos (en el visualizador, elige "Profundidad" y mira cómo serpentea).
+
+- **Memoria: $O(bm)$.** Solo guarda el camino actual y los hermanos pendientes de cada nivel. Es su gran ventaja. Eso sí, solo si no lleva un conjunto de visitados (los ciclos se evitan mirando el camino actual): si guarda todo lo visitado, como el visualizador, la memoria vuelve a crecer como en anchura.
+- **No es óptima**: devuelve la primera solución que se encuentra, que puede ser larguísima. En el visualizador da caminos de 49 pasos donde basta con 25.
+- **No es completa** si el espacio es infinito (o tiene ciclos y no se controlan): puede bajar para siempre por una rama sin solución. En un espacio finito, controlando los ciclos, sí acaba encontrando una solución si la hay, aunque pueda tardar $O(b^m)$.
+
+Conviene cuando hay **muchas soluciones** y cualquiera vale, cuando la memoria es el límite o cuando todas las soluciones están a la misma profundidad (como al rellenar un sudoku).
+
+### Profundidad limitada
+
+Para que no se pierda en ramas infinitas se le pone un **límite** $\ell$: no se expanden nodos a más de $\ell$ acciones del inicio. Si la solución más cercana está más abajo ($d > \ell$), no la encuentra; por eso conviene distinguir dos fracasos: "no hay solución" y "no hay solución **hasta este límite**" (se cortó alguna rama).
+
+### Profundización iterativa
+
+¿Y si no sabes qué límite poner? Prueba con $\ell = 0$, luego 1, luego 2… hasta que encuentre la solución. Parece un despilfarro repetir todo el trabajo en cada vuelta, pero no lo es: en un árbol exponencial, **casi todos los nodos están en el último nivel**, así que los niveles de arriba, aunque se repitan, cuestan poco. Con $b = 10$ y $d = 5$ se generan 123 450 nodos frente a 111 110 de la anchura: un 11 % más.
+
+A cambio, tiene **lo mejor de las dos**: es completa y óptima con costes iguales, como la anchura, y gasta solo $O(bd)$ de memoria, como la profundidad. Por eso es el método **no informado preferido** cuando el espacio es grande y no se sabe a qué profundidad está la solución.
+
+<PythonCell client:visible codigo={`from collections import deque
+
+META = (1, 2, 3, 4, 5, 6, 7, 8, 0)   # 0 = hueco
+
+def sucesores(t):
+    i = t.index(0)
+    f, c = divmod(i, 3)
+    for df, dc in [(-1, 0), (1, 0), (0, -1), (0, 1)]:
+        nf, nc = f + df, c + dc
+        if 0 <= nf < 3 and 0 <= nc < 3:
+            j = nf * 3 + nc
+            l = list(t)
+            l[i], l[j] = l[j], l[i]
+            yield tuple(l)
+
+def anchura(inicio):
+    frontera, vistos = deque([(inicio, 0)]), {inicio}
+    expandidos = 0
+    while frontera:
+        t, d = frontera.popleft()
+        expandidos += 1
+        if t == META:
+            return d, expandidos, len(vistos)
+        for s in sucesores(t):
+            if s not in vistos:
+                vistos.add(s)
+                frontera.append((s, d + 1))
+
+def limitada(camino, limite, cuenta):
+    t = camino[-1]
+    cuenta[0] += 1
+    if t == META:
+        return camino
+    if len(camino) - 1 == limite:
+        return None
+    for s in sucesores(t):
+        if s not in camino:          # evita ciclos dentro del camino actual
+            r = limitada(camino + [s], limite, cuenta)
+            if r:
+                return r
+    return None
+
+def profundizacion_iterativa(inicio):
+    cuenta = [0]
+    for limite in range(50):
+        r = limitada([inicio], limite, cuenta)
+        if r:
+            return len(r) - 1, cuenta[0], limite + 1
+
+inicio = (8, 1, 3, 4, 0, 2, 7, 6, 5)
+d, exp, mem = anchura(inicio)
+print(f"Anchura:                  {d} movimientos, {exp:>6} expansiones, {mem:>5} estados guardados")
+d, exp, mem = profundizacion_iterativa(inicio)
+print(f"Profundización iterativa: {d} movimientos, {exp:>6} expansiones, {mem:>5} estados guardados (el camino)")`} />
+
+Las dos encuentran la solución óptima de 14 movimientos. La profundización iterativa expande unas cuatro veces más (aquí no lleva un conjunto de visitados, así que también repite estados), pero guarda **15 estados** en vez de **9021**.
+
+## Búsqueda de coste uniforme
+
+Si las acciones cuestan distinto, hay que sacar de la frontera el estado al que se ha llegado **más barato**: el de menor **coste acumulado** $g(n)$. La frontera es una cola de prioridad ordenada por $g$. Es la **búsqueda de coste uniforme** (*uniform cost search*, UCS), y es en esencia el algoritmo de **Dijkstra** de caminos mínimos.
+
+Dos detalles que la hacen correcta:
+
+- **El test de meta se hace al sacar**, no al descubrir. Cuando la meta *entra* en la frontera, puede que haya otro camino más barato que todavía no se ha terminado de explorar. Cuando *sale*, ya es seguro que no lo hay: todo lo que queda en la frontera es igual de caro o más.
+- Un mismo estado puede entrar varias veces en la frontera, por caminos distintos. Se guarda el **mejor coste conocido** de cada estado y solo se vuelve a meter si el nuevo camino es más barato. Al sacarlo, si ya estaba cerrado, se ignora.
+
+<PythonCell client:visible codigo={`import heapq
+
+carreteras = [
+    ("Arad", "Zerind", 75), ("Arad", "Sibiu", 140), ("Arad", "Timisoara", 118),
+    ("Zerind", "Oradea", 71), ("Oradea", "Sibiu", 151), ("Timisoara", "Lugoj", 111),
+    ("Lugoj", "Mehadia", 70), ("Mehadia", "Drobeta", 75), ("Drobeta", "Craiova", 120),
+    ("Craiova", "Rimnicu Vilcea", 146), ("Craiova", "Pitesti", 138), ("Rimnicu Vilcea", "Sibiu", 80),
+    ("Rimnicu Vilcea", "Pitesti", 97), ("Sibiu", "Fagaras", 99), ("Fagaras", "Bucarest", 211),
+    ("Pitesti", "Bucarest", 101), ("Bucarest", "Giurgiu", 90),
+]
+mapa = {}
+for a, b, km in carreteras:
+    mapa.setdefault(a, []).append((b, km))
+    mapa.setdefault(b, []).append((a, km))
+
+def coste_uniforme(inicio, meta):
+    frontera = [(0, inicio)]
+    padre, mejor_g, cerrados = {inicio: None}, {inicio: 0}, set()
+    while frontera:
+        g, n = heapq.heappop(frontera)
+        if n in cerrados:
+            continue
+        cerrados.add(n)
+        print(f"  saco {n:15} g = {g}")
+        if n == meta:
+            ruta = [n]
+            while padre[ruta[0]] is not None:
+                ruta.insert(0, padre[ruta[0]])
+            return ruta, g, len(cerrados)
+        for v, km in mapa[n]:
+            if v not in cerrados and g + km < mejor_g.get(v, float("inf")):
+                mejor_g[v], padre[v] = g + km, n
+                heapq.heappush(frontera, (g + km, v))
+
+ruta, km, expandidos = coste_uniforme("Arad", "Bucarest")
+print("Ruta:", " → ".join(ruta), f"| {km} km | {expandidos} expandidos")`} />
+
+Fíjate en el orden: Bucarest **entra** en la frontera al expandir Fagaras, con $g = 450$, pero no **sale** hasta el final, cuando ya se ha descubierto el camino por Pitesti, de 418 km. Si se parara al descubrirla, devolvería la ruta de 450.
+
+Coste uniforme minimiza **sumas** de costes no negativos, pero con un truco sirve para más cosas. Si cada acción tiene una probabilidad de salir bien $p$ y buscas el camino **más probable** (el mayor producto de probabilidades), usa como coste $-\log p$: los logaritmos convierten productos en sumas, $-\log p \ge 0$ porque $p \le 1$, y minimizar $\sum -\log p_i$ es lo mismo que maximizar $\prod p_i$.
+
+### Propiedades
+
+- **Óptima**, y **completa** siempre que todas las acciones cuesten al menos un $\varepsilon > 0$ (con costes 0 podría dar vueltas en una zona gratis).
+- **Tiempo y memoria: $O(b^{1 + \lfloor C^*/\varepsilon \rfloor})$**, donde $C^*$ es el coste de la solución óptima y $\varepsilon$ el coste mínimo de una acción. Puede ser mucho peor que $O(b^d)$: si hay muchas acciones baratas, explora un montón de caminos cortos en coste aunque no lleven a ningún sitio.
+- Con todos los costes iguales, hace lo mismo que la anchura.
+
+Su debilidad es que **no tiene ni idea de dónde está la meta**: se expande igual en todas las direcciones. En la tabla del visualizador, en el mapa del muro, expande los mismos 218 nodos que la anchura.
+
+<ExerciseBlock tema="mia/03-busqueda-en-espacios-de-estados" id="coste-uniforme-envios" />
+
+## Heurísticas
+
+Una **heurística** $h(n)$ es una **estimación** de lo que falta desde el estado $n$ hasta la meta. No es el coste real (si lo supiéramos, no habría nada que buscar), pero permite dirigir la búsqueda hacia donde parece estar la solución. Las búsquedas que la usan se llaman **informadas**.
+
+Se diseña para cada problema:
+
+- **Rutas en un mapa:** la distancia en **línea recta** hasta la meta. Ninguna carretera puede ser más corta que la línea recta.
+- **Cuadrícula con movimientos en cruz:** la **distancia Manhattan**, $|f_1 - f_2| + |c_1 - c_2|$: las filas más las columnas que faltan.
+- **8-puzle:** el número de fichas descolocadas, o la suma de las distancias Manhattan de cada ficha a su casilla.
+
+### Admisible y consistente
+
+Una heurística es **admisible** si **nunca sobreestima** el coste real que falta, $h^*(n)$:
+
+$$
+h(n) \le h^*(n) \quad \text{para todo } n
+$$
+
+Es una heurística **optimista**. La línea recta es admisible: el viaje real por carretera nunca puede ser más corto. Además, $h(\text{meta}) = 0$.
+
+Una heurística es **consistente** (o monótona) si, para cada acción de $n$ a $n'$ con coste $c(n, n')$:
+
+$$
+h(n) \le c(n, n') + h(n')
+$$
+
+Es la desigualdad triangular: la estimación desde $n$ no puede ser mayor que dar un paso y estimar desde allí. Toda heurística consistente es admisible, pero no al revés (aunque la mayoría de las admisibles que se usan en la práctica también son consistentes). La diferencia importa para A\*, como veremos.
+
+### Cómo se inventa una heurística admisible: relajar el problema
+
+Truco general: **quita restricciones** al problema hasta que sea tan fácil que se pueda resolver de cabeza. El coste óptimo del problema relajado nunca es mayor que el del original (tienes más libertad), así que es una heurística admisible.
+
+Con el 8-puzle (una ficha se puede mover a una casilla **vecina** si esa casilla está **vacía**):
+
+| Relajación | Problema relajado | Su coste óptimo es… |
+|---|---|---|
+| Quita las dos condiciones: una ficha puede saltar a **cualquier casilla** | Cada ficha descolocada necesita un movimiento | $h_1$: el **número de fichas descolocadas** |
+| Quita solo "si está vacía": una ficha puede ir a una casilla **vecina**, aunque esté ocupada | Cada ficha recorre su camino más corto sin estorbarse | $h_2$: la **suma de distancias Manhattan** |
+
+### Una heurística mejor ahorra trabajo
+
+Si $h_1(n) \le h_2(n)$ en todos los estados y las dos son admisibles, se dice que $h_2$ **domina** a $h_1$: está más cerca del coste real, es **más informada**, y A\* con $h_2$ nunca expande más nodos (salvo empates). La Manhattan domina a las fichas descolocadas, porque cada ficha descolocada está como mínimo a distancia 1. La diferencia es enorme:
+
+<PythonCell client:visible codigo={`import heapq
+
+META = (1, 2, 3, 4, 5, 6, 7, 8, 0)   # 0 = hueco
+
+def sucesores(t):
+    i = t.index(0)
+    f, c = divmod(i, 3)
+    for df, dc in [(-1, 0), (1, 0), (0, -1), (0, 1)]:
+        nf, nc = f + df, c + dc
+        if 0 <= nf < 3 and 0 <= nc < 3:
+            j = nf * 3 + nc
+            l = list(t)
+            l[i], l[j] = l[j], l[i]
+            yield tuple(l)
+
+def descolocadas(t):
+    return sum(1 for i, x in enumerate(t) if x != 0 and x != META[i])
+
+def manhattan(t):
+    total = 0
+    for i, x in enumerate(t):
+        if x != 0:
+            j = META.index(x)
+            total += abs(i // 3 - j // 3) + abs(i % 3 - j % 3)
+    return total
+
+def a_estrella(inicio, h):
+    frontera = [(h(inicio), 0, inicio)]
+    mejor_g, cerrados = {inicio: 0}, set()
+    while frontera:
+        f, g, t = heapq.heappop(frontera)
+        if t in cerrados:
+            continue
+        cerrados.add(t)
+        if t == META:
+            return g, len(cerrados)
+        for s in sucesores(t):
+            if s not in cerrados and g + 1 < mejor_g.get(s, 99):
+                mejor_g[s] = g + 1
+                heapq.heappush(frontera, (g + 1 + h(s), g + 1, s))
+
+heuristicas = [("h = 0 (coste uniforme)", lambda t: 0), ("h1: fichas descolocadas", descolocadas), ("h2: Manhattan", manhattan)]
+for inicio in [(8, 1, 3, 4, 0, 2, 7, 6, 5), (2, 5, 1, 7, 4, 8, 0, 3, 6)]:
+    print("Tablero", inicio, "| h1 =", descolocadas(inicio), "| h2 =", manhattan(inicio))
+    for nombre, h in heuristicas:
+        pasos, expandidos = a_estrella(inicio, h)
+        print(f"   {nombre:24} → {pasos} movimientos, {expandidos:>6} estados expandidos")`} />
+
+Las tres encuentran la solución óptima (14 y 22 movimientos), pero para el tablero de 22, sin heurística se expanden 76 781 estados; con las fichas descolocadas, 8095; con Manhattan, **1181**: 65 veces menos que sin heurística.
+
+<Aside type="caution" title="Errores típicos">
+- Pensar que la heurística más alta siempre es mejor. Es mejor **mientras siga siendo admisible**. Si sobreestima, A\* puede devolver soluciones peores.
+- Usar la distancia en línea recta en una cuadrícula donde solo hay movimientos en cruz: es admisible, pero está menos informada que la Manhattan.
+- Usar la Manhattan si también se permiten diagonales que cuestan 1: entonces **sí sobreestima** (una diagonal avanza una fila y una columna en un solo paso).
+</Aside>
+
+<ExerciseBlock tema="mia/03-busqueda-en-espacios-de-estados" id="heuristica-manhattan" />
+
+## Búsqueda voraz
+
+La idea más directa para usar la heurística: sacar siempre de la frontera el estado que **parece más cerca de la meta**, el de menor $h(n)$, sin mirar lo que ha costado llegar hasta él. Es la **búsqueda voraz** (*greedy best-first search*).
+
+En Rumanía, desde Arad va a Sibiu (253 km en línea recta, la vecina más cercana a Bucarest), de allí a Fagaras (176) y de allí a Bucarest. **Solo expande 4 ciudades**, pero la ruta mide 450 km, no los 418 óptimos: Fagaras *parece* más cerca de Bucarest que Rimnicu Vilcea (193), pero la carretera desde Fagaras es mucho más larga.
+
+- **Muy rápida** cuando la heurística es buena. En el visualizador, en el mapa del muro, expande 41 nodos frente a los 218 de coste uniforme.
+- **No es óptima**: en el mapa del barro, va en línea recta hacia la meta y lo atraviesa (coste 45) en vez de rodearlo (coste 25).
+- **No es completa** en espacios infinitos: puede perseguir para siempre una dirección prometedora. En un espacio finito, con búsqueda en grafo, sí acaba.
+- En el peor caso, tiempo y memoria $O(b^m)$, aunque con una buena heurística suele ser muchísimo menos.
+
+## Búsqueda A*
+
+**A\*** (se lee "A estrella") combina las dos informaciones: lo que **ha costado** llegar y lo que **se estima** que falta.
+
+$$
+f(n) = g(n) + h(n)
+$$
+
+$f(n)$ es una estimación del coste **total** de la mejor solución que pasa por $n$. A\* saca siempre de la frontera el estado de menor $f$. Si $h = 0$, es coste uniforme; si se ignorara $g$, sería la voraz.
+
+En Rumanía, A\* expande Arad, Sibiu, Rimnicu Vilcea, Fagaras, Pitesti y Bucarest: **6 ciudades** (coste uniforme necesita 13) y encuentra la ruta óptima de 418 km. Fagaras se llega a expandir ($f = 239 + 176 = 415$), y desde allí Bucarest entra en la frontera con $f = 450$; pero antes de sacarla, Pitesti ($f = 317 + 100 = 417$) la vuelve a descubrir con $f = 418$, que sale primero.
+
+### Por qué es óptima
+
+Con una heurística **admisible**, la $f$ de cualquier estado del camino óptimo es como mucho $C^*$, el coste óptimo (porque $h$ no sobreestima). Y una meta alcanzada por un camino peor tiene $f = g > C^*$ (en la meta, $h = 0$). Así que, antes de sacar esa meta mala, A\* siempre saca antes todo el camino bueno y la meta buena. Visto de otra forma: con $h$ consistente, A\* expande los estados en **orden creciente de $f$**, como curvas de nivel que se van abriendo desde el inicio, más estiradas hacia la meta cuanto mejor es la heurística.
+
+<Aside type="note" title="¿Admisible o consistente?">
+Con búsqueda **en árbol** basta con que $h$ sea admisible. Con búsqueda **en grafo**, si se cierra un estado y nunca se reabre (como en todo el código de este tema), hace falta que $h$ sea **consistente**: si no, se podría cerrar un estado por un camino caro y descartar después el barato. Con una heurística solo admisible hay que permitir **reabrir** estados cerrados cuando se encuentra un camino mejor. La línea recta y la Manhattan son consistentes.
+</Aside>
+
+### Propiedades y límites
+
+- **Completa y óptima** con costes ≥ $\varepsilon > 0$ y heurística admisible (consistente, en grafo).
+- **Óptimamente eficiente**: con la misma heurística consistente, ningún otro algoritmo óptimo de este tipo garantiza expandir menos nodos.
+- **Pero sigue siendo exponencial** en el peor caso, y guarda todo lo que genera. En problemas grandes, A\* se queda **sin memoria** antes que sin tiempo.
+
+Por eso existen variantes:
+
+- **IDA\*** (A\* con profundización iterativa): como la profundización iterativa, pero el límite no es la profundidad sino $f$. En cada vuelta, el nuevo límite es la menor $f$ que se pasó del anterior. Memoria lineal, sigue siendo óptima con $h$ admisible; a cambio, repite trabajo.
+- **A\* ponderado**: $f(n) = g(n) + w \cdot h(n)$ con $w > 1$. Da más peso a la heurística: expande menos, pero puede perder la optimalidad. Si $h$ es admisible, garantiza, eso sí, una solución como mucho $w$ veces más cara que la óptima.
+- **A\* *anytime***: lanza A\* ponderado con pesos decrecientes ($w = 8, 4, 2, 1$…). Da enseguida una solución aceptable y la va mejorando mientras haya tiempo.
+
+<PythonCell client:visible codigo={`import heapq
+
+carreteras = [
+    ("Arad", "Zerind", 75), ("Arad", "Sibiu", 140), ("Arad", "Timisoara", 118),
+    ("Zerind", "Oradea", 71), ("Oradea", "Sibiu", 151), ("Timisoara", "Lugoj", 111),
+    ("Lugoj", "Mehadia", 70), ("Mehadia", "Drobeta", 75), ("Drobeta", "Craiova", 120),
+    ("Craiova", "Rimnicu Vilcea", 146), ("Craiova", "Pitesti", 138), ("Rimnicu Vilcea", "Sibiu", 80),
+    ("Rimnicu Vilcea", "Pitesti", 97), ("Sibiu", "Fagaras", 99), ("Fagaras", "Bucarest", 211),
+    ("Pitesti", "Bucarest", 101), ("Bucarest", "Giurgiu", 90),
+]
+mapa = {}
+for a, b, km in carreteras:
+    mapa.setdefault(a, []).append((b, km))
+    mapa.setdefault(b, []).append((a, km))
+
+# Distancia en línea recta hasta Bucarest
+h = {"Arad": 366, "Zerind": 374, "Oradea": 380, "Sibiu": 253, "Timisoara": 329, "Lugoj": 244,
+     "Mehadia": 241, "Drobeta": 242, "Craiova": 160, "Rimnicu Vilcea": 193, "Fagaras": 176,
+     "Pitesti": 100, "Bucarest": 0, "Giurgiu": 77}
+
+def mejor_primero(inicio, meta, prioridad):
+    """Un solo algoritmo; cambia la prioridad con la que se ordena la frontera."""
+    frontera = [(prioridad(0, inicio), 0, inicio)]
+    padre, mejor_g, cerrados = {inicio: None}, {inicio: 0}, []
+    while frontera:
+        _, g, n = heapq.heappop(frontera)
+        if n in cerrados:
+            continue
+        cerrados.append(n)
+        if n == meta:
+            ruta = [n]
+            while padre[ruta[0]] is not None:
+                ruta.insert(0, padre[ruta[0]])
+            return ruta, g, cerrados
+        for v, km in mapa[n]:
+            if v not in cerrados and g + km < mejor_g.get(v, float("inf")):
+                mejor_g[v], padre[v] = g + km, n
+                heapq.heappush(frontera, (prioridad(g + km, v), g + km, v))
+
+variantes = [
+    ("Coste uniforme  f = g", lambda g, n: g),
+    ("Voraz           f = h", lambda g, n: h[n]),
+    ("A*              f = g + h", lambda g, n: g + h[n]),
+    ("A* ponderado    f = g + 1,1·h", lambda g, n: g + 1.1 * h[n]),
+    ("A* ponderado    f = g + 1,2·h", lambda g, n: g + 1.2 * h[n]),
+]
+for nombre, prioridad in variantes:
+    ruta, km, cerrados = mejor_primero("Arad", "Bucarest", prioridad)
+    print(f"{nombre:30} {km} km, {len(cerrados):>2} expandidos: {' → '.join(ruta)}")`} />
+
+En un mapa tan pequeño el efecto del peso es brusco: con $w = 1{,}1$ todavía encuentra los 418 km, pero con $w = 1{,}2$ ya prefiere Fagaras a Rimnicu Vilcea y se comporta como la voraz (450 km). El cambio está en $w \approx 1{,}12$, cuando $220 + 193w$ supera a $239 + 176w$. En problemas grandes, el ahorro de nodos al subir un poco $w$ puede ser enorme a cambio de soluciones solo un poco peores.
+
+<ExerciseBlock tema="mia/03-busqueda-en-espacios-de-estados" id="a-estrella-rumania" />
+
+### Resumen de los algoritmos
+
+| Algoritmo | Frontera | ¿Completo? | ¿Óptimo? | Tiempo | Memoria |
+|---|---|---|---|---|---|
+| Anchura | Cola | Sí (si $b$ es finito) | Solo con costes iguales | $O(b^d)$ | $O(b^d)$ |
+| Profundidad | Pila | No en espacios infinitos | No | $O(b^m)$ | $O(bm)$ |
+| Profundidad limitada | Pila | Solo si $\ell \ge d$ | No | $O(b^\ell)$ | $O(b\ell)$ |
+| Profundización iterativa | Pila | Sí | Solo con costes iguales | $O(b^d)$ | $O(bd)$ |
+| Coste uniforme | Prioridad $g$ | Sí (costes $\ge \varepsilon > 0$) | Sí | $O(b^{1+\lfloor C^*/\varepsilon \rfloor})$ | Igual |
+| Voraz | Prioridad $h$ | No en espacios infinitos | No | $O(b^m)$ peor caso | Igual |
+| A\* | Prioridad $g + h$ | Sí (costes $\ge \varepsilon > 0$) | Sí, con $h$ admisible (consistente, en grafo) | Exponencial en el peor caso | Igual |
+
+<QuizBlock tema="mia/03-busqueda-en-espacios-de-estados" />
+
+<Fuentes />
