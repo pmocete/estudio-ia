@@ -1,0 +1,142 @@
+{
+  "tema": "pia-a/05-bucles",
+  "preguntas": [
+    {
+      "id": "for-vueltas",
+      "concepto": "el-bucle-for",
+      "tipo": "numerica",
+      "enunciado": "¿Cuántas veces se ejecuta el `print`?\n\n```python\nfor letra in \"datos\":\n    print(letra)\n```",
+      "correcta": 5,
+      "tolerancia": 0,
+      "explicacion": "Un texto es una secuencia de caracteres: el `for` da una vuelta por cada letra de \"datos\", es decir, 5."
+    },
+    {
+      "id": "acumulador-dentro",
+      "concepto": "el-bucle-for",
+      "tipo": "unica",
+      "enunciado": "¿Qué imprime esto?\n\n```python\nfor x in [4, 6, 10]:\n    total = 0\n    total += x\nprint(total)\n```",
+      "opciones": ["20", "10", "0", "Da error"],
+      "correcta": 1,
+      "explicacion": "`total = 0` está dentro del bucle, así que se reinicia en cada vuelta: al final solo tiene el último elemento, 10. El acumulador tiene que inicializarse **antes** del `for`."
+    },
+    {
+      "id": "range-basico",
+      "concepto": "range",
+      "tipo": "unica",
+      "enunciado": "¿Qué números genera `range(3, 8)`?",
+      "opciones": ["3, 4, 5, 6, 7, 8", "3, 4, 5, 6, 7", "0, 1, …, 7", "4, 5, 6, 7, 8"],
+      "correcta": 1,
+      "explicacion": "Empieza en el inicio (3) y el fin (8) nunca se incluye."
+    },
+    {
+      "id": "range-paso",
+      "concepto": "range",
+      "tipo": "unica",
+      "enunciado": "¿Qué da `list(range(20, 5, -5))`?",
+      "opciones": ["[20, 15, 10, 5]", "[20, 15, 10]", "[]", "[5, 10, 15, 20]"],
+      "correcta": 1,
+      "explicacion": "Con paso −5 cuenta hacia atrás desde 20 mientras no se alcance el 5: 20, 15, 10. El 5 es el fin y no se incluye."
+    },
+    {
+      "id": "range-vacio",
+      "concepto": "range",
+      "tipo": "vf",
+      "enunciado": "`for i in range(10, 2):` da un error porque el inicio es mayor que el fin.",
+      "correcta": false,
+      "explicacion": "No da error: con paso 1 (el de por defecto) no se puede ir de 10 a 2 subiendo, así que el rango está vacío y el bucle simplemente no da ninguna vuelta."
+    },
+    {
+      "id": "range-una-vez",
+      "concepto": "range",
+      "tipo": "numerica",
+      "enunciado": "¿Cuántas vueltas da este bucle?\n\n```python\nn = 3\nfor i in range(n):\n    n += 10\n```",
+      "correcta": 3,
+      "tolerancia": 0,
+      "explicacion": "`range(n)` se evalúa una sola vez, al empezar, cuando `n` vale 3. Cambiar `n` dentro del bucle no cambia el rango ya creado: da 3 vueltas, y `n` termina valiendo 33."
+    },
+    {
+      "id": "while-cuando",
+      "concepto": "el-bucle-while",
+      "tipo": "unica",
+      "enunciado": "¿Cuándo es más natural un `while` que un `for`?",
+      "opciones": [
+        "Para recorrer los elementos de una lista",
+        "Cuando no se sabe de antemano cuántas vueltas hacen falta, solo la condición para seguir",
+        "Para contar de 1 a 100",
+        "Nunca: while está obsoleto"
+      ],
+      "correcta": 1,
+      "explicacion": "`for` recorre una secuencia conocida. `while` repite mientras se cumpla una condición: entrenar hasta que el error baje, pedir un dato hasta que sea válido, buscar hasta encontrar."
+    },
+    {
+      "id": "while-infinito",
+      "concepto": "el-bucle-while",
+      "tipo": "unica",
+      "enunciado": "¿Qué pasa con este código?\n\n```python\nk = 10\nwhile k > 0:\n    print(k)\n    k + 1\n```",
+      "opciones": ["Imprime de 10 a 1", "Imprime 10 una vez", "No termina nunca: k no cambia", "Da SyntaxError"],
+      "correcta": 2,
+      "explicacion": "`k + 1` calcula un valor pero no lo guarda en ninguna parte, así que `k` sigue valiendo 10 y la condición nunca se hace falsa. Además, aunque se guardara (`k += 1`), `k` crecería y la condición `k > 0` seguiría siendo cierta. Haría falta `k -= 1`."
+    },
+    {
+      "id": "while-cero",
+      "concepto": "el-bucle-while",
+      "tipo": "vf",
+      "enunciado": "El bloque de un `while` se ejecuta siempre al menos una vez.",
+      "correcta": false,
+      "explicacion": "La condición se comprueba antes de cada vuelta, también antes de la primera. Si ya es falsa al llegar, el bloque no se ejecuta ninguna vez."
+    },
+    {
+      "id": "continue",
+      "concepto": "break-continue-y-else",
+      "tipo": "unica",
+      "enunciado": "¿Qué imprime esto?\n\n```python\nfor n in range(1, 6):\n    if n % 2 == 0:\n        continue\n    print(n, end=\" \")\n```",
+      "opciones": ["1 3 5", "2 4", "1", "1 2 3 4 5"],
+      "correcta": 0,
+      "explicacion": "Con los pares, `continue` salta el resto de la vuelta (el `print`) y pasa al siguiente número. Solo se imprimen los impares: 1 3 5."
+    },
+    {
+      "id": "break-else",
+      "concepto": "break-continue-y-else",
+      "tipo": "unica",
+      "enunciado": "¿Qué imprime esto?\n\n```python\nfor x in [3, 8, 5]:\n    if x > 6:\n        print(\"grande:\", x)\n        break\nelse:\n    print(\"ninguno grande\")\n```",
+      "opciones": ["grande: 8", "grande: 8 y ninguno grande", "ninguno grande", "grande: 8 y luego grande: 5"],
+      "correcta": 0,
+      "explicacion": "Al llegar al 8, imprime y `break` sale del bucle. El `else` de un bucle solo se ejecuta si el bucle terminó **sin** `break`, así que no se imprime «ninguno grande»."
+    },
+    {
+      "id": "break-anidado",
+      "concepto": "bucles-anidados",
+      "tipo": "vf",
+      "enunciado": "Un `break` dentro de dos bucles anidados sale de los dos a la vez.",
+      "correcta": false,
+      "explicacion": "`break` solo sale del bucle más interno en el que está. El externo sigue con su siguiente vuelta, y el interno vuelve a empezar."
+    },
+    {
+      "id": "anidado-cuenta",
+      "concepto": "bucles-anidados",
+      "tipo": "numerica",
+      "enunciado": "¿Cuántas veces se ejecuta el `print`?\n\n```python\nfor i in range(4):\n    for j in range(i + 1, 4):\n        print(i, j)\n```",
+      "correcta": 6,
+      "tolerancia": 0,
+      "explicacion": "Con i = 0, j toma 1, 2, 3 (3 vueltas); con i = 1, 2 vueltas; con i = 2, 1; con i = 3, ninguna. En total 3 + 2 + 1 = 6: todas las parejas de 4 elementos sin repetir ni importar el orden, 4 · 3 / 2."
+    },
+    {
+      "id": "maximo-inicial",
+      "concepto": "patrones-con-bucles",
+      "tipo": "unica",
+      "enunciado": "Para buscar el máximo de una lista con un bucle, ¿con qué valor conviene empezar la variable `maximo`?",
+      "opciones": ["0", "El primer elemento de la lista", "Un número muy grande", "None, y comparar con >"],
+      "correcta": 1,
+      "explicacion": "El primer elemento siempre es un candidato válido. Empezar en 0 falla si todos los valores son negativos, y con `None` no se puede comparar con `>`, porque da TypeError."
+    },
+    {
+      "id": "enumerate",
+      "concepto": "patrones-con-bucles",
+      "tipo": "unica",
+      "enunciado": "¿Qué da en cada vuelta `for i, v in enumerate([\"a\", \"b\"]):`?",
+      "opciones": ["Solo los valores", "Solo las posiciones", "La posición en i y el valor en v: (0, 'a') y luego (1, 'b')", "El valor en i y la posición en v"],
+      "correcta": 2,
+      "explicacion": "`enumerate` da parejas (posición, valor), empezando en 0. Es la forma clara de recorrer una lista cuando además necesitas saber en qué posición estás."
+    }
+  ]
+}

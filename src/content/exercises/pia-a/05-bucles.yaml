@@ -1,0 +1,195 @@
+tema: pia-a/05-bucles
+ejercicios:
+  - id: media-consumo
+    concepto: el-bucle-for
+    titulo: Total y media con un acumulador
+    enunciado: |
+      `litros` guarda el agua consumida por una planta de un invernadero cada día de una semana.
+
+      Con un bucle `for` y un acumulador (sin usar `sum`), calcula `total`, y después `media`, el consumo medio
+      por día.
+    inicial: |
+      litros = [3.2, 2.8, 4.1, 3.6, 2.9, 3.4, 4.0]
+
+      total = ...
+      # tu bucle aquí
+
+      media = ...
+    solucion: |
+      litros = [3.2, 2.8, 4.1, 3.6, 2.9, 3.4, 4.0]
+
+      total = 0
+      for l in litros:
+          total += l
+
+      media = total / len(litros)
+      print(total, media)
+    comprobaciones: |
+      import math
+      assert isinstance(total, (int, float)), "total tiene que ser un número: empieza en 0 y súmale cada elemento en el bucle"
+      assert not math.isclose(total, 4.0), "total vale lo mismo que el último día: ¿has puesto total = 0 dentro del bucle?"
+      assert math.isclose(total, 24.0), "El total de la semana es 24.0 litros"
+      assert "media" in globals(), "Falta la variable media"
+      assert isinstance(media, (int, float)) and math.isclose(media, 24.0 / 7), "La media es el total entre el número de días: total / len(litros)"
+
+  - id: cuenta-atras
+    concepto: range
+    titulo: Elegir los argumentos de range
+    enunciado: |
+      Escribe cada `range` para que genere exactamente estos números, y conviértelo en lista con `list(...)`:
+
+      - `pares`: 2, 4, 6, …, 20 (el 20 incluido).
+      - `atras`: 10, 9, 8, …, 1.
+      - `dias`: 1, 2, …, 31 (los días de un mes largo).
+    inicial: |
+      pares = ...   # list(range(?, ?, ?))
+      atras = ...
+      dias = ...
+    solucion: |
+      pares = list(range(2, 21, 2))
+      atras = list(range(10, 0, -1))
+      dias = list(range(1, 32))
+      print(pares, atras, dias[-1])
+    comprobaciones: |
+      for _n, _v in (("pares", pares), ("atras", atras), ("dias", dias)):
+          assert isinstance(_v, list), _n + " tiene que ser una lista: " + _n + " = list(range(...))"
+      assert pares != list(range(2, 20, 2)), "Falta el 20: el fin no se incluye, así que tiene que ser 21 (o 22)"
+      assert pares == list(range(2, 21, 2)), "pares tiene que ser 2, 4, ..., 20: range(inicio, fin, paso)"
+      assert atras != [], "atras ha salido vacío: para contar hacia atrás el paso tiene que ser negativo"
+      assert atras == [10, 9, 8, 7, 6, 5, 4, 3, 2, 1], "atras tiene que ir de 10 a 1: range(10, 0, -1) (el 0 no se incluye)"
+      assert dias, "dias ha salido vacío: range(inicio, fin) con inicio menor que fin"
+      assert dias[0] != 0, "dias empieza en 0: el primer día es 1, range(1, ...)"
+      assert dias[-1] != 30, "dias acaba en 30: con range(1, 31) el 31 no entra"
+      assert dias == list(range(1, 32)), "dias tiene que ir de 1 a 31"
+
+  - id: ahorro-meta
+    concepto: el-bucle-while
+    titulo: ¿Cuántos meses hasta la meta?
+    enunciado: |
+      Quieres ahorrar 980 € para una tarjeta gráfica. Cada mes, lo que tienes crece un 1 % (intereses) y
+      además ingresas 120 €: `ahorro = ahorro * 1.01 + 120`.
+
+      Con un `while`, calcula `meses`, el número de meses que hacen falta para tener **al menos** 980 €.
+    inicial: |
+      ahorro = 0
+      meses = 0
+
+      # tu bucle while aquí
+    solucion: |
+      ahorro = 0
+      meses = 0
+
+      while ahorro < 980:
+          ahorro = ahorro * 1.01 + 120
+          meses += 1
+      print(meses, round(ahorro, 2))
+    comprobaciones: |
+      import math
+      assert meses != 0, "meses sigue en 0: el bucle tiene que repetirse mientras ahorro < 980, sumando 1 a meses en cada vuelta"
+      assert meses != 9, "Con los intereses bastan 8 meses: ¿has olvidado multiplicar por 1.01 antes de sumar los 120?"
+      assert meses == 8, "Hacen falta 8 meses: repite mientras ahorro < 980"
+      assert math.isclose(ahorro, 994.2829, abs_tol=0.01), "Al salir, ahorro tendría que valer unos 994.28 €: primero los intereses (ahorro * 1.01) y luego el ingreso (+ 120)"
+
+  - id: primer-fallo
+    concepto: break-continue-y-else
+    titulo: La primera época que se dispara
+    enunciado: |
+      `errores` guarda el error de validación de un modelo en cada época. Busca la **primera** época (su
+      posición en la lista) cuyo error sea mayor que un umbral. Si no hay ninguna, el resultado es `-1`.
+
+      Hazlo dos veces, con un bucle cada una:
+
+      - `posicion`: la primera época con error mayor que `umbral` (0.3).
+      - `posicion_alta`: la primera con error mayor que `umbral_alto` (0.5).
+
+      Usa `break` para parar en cuanto la encuentres y el `else` del bucle para el caso «no hay ninguna».
+    inicial: |
+      errores = [0.12, 0.08, 0.31, 0.05, 0.44]
+      umbral = 0.3
+      umbral_alto = 0.5
+
+      posicion = ...
+      posicion_alta = ...
+    solucion: |
+      errores = [0.12, 0.08, 0.31, 0.05, 0.44]
+      umbral = 0.3
+      umbral_alto = 0.5
+
+      for i in range(len(errores)):
+          if errores[i] > umbral:
+              posicion = i
+              break
+      else:
+          posicion = -1
+
+      for i in range(len(errores)):
+          if errores[i] > umbral_alto:
+              posicion_alta = i
+              break
+      else:
+          posicion_alta = -1
+      print(posicion, posicion_alta)
+    comprobaciones: |
+      assert posicion is not Ellipsis and posicion_alta is not Ellipsis, "Falta calcular posicion y posicion_alta"
+      assert posicion != 4, "4 es la última época que supera 0.3: con break te quedas con la primera"
+      assert posicion != -1, "Sí hay una época por encima de 0.3: ¿pones posicion = -1 después del bucle en vez de en su else?"
+      assert posicion == 2, "La primera época con error mayor que 0.3 es la de la posición 2 (0.31)"
+      assert posicion_alta != 4 and posicion_alta != 2, "Ningún error supera 0.5: posicion_alta tiene que ser -1"
+      assert posicion_alta == -1, "Ningún error supera 0.5: el else del bucle (al nivel del for) tiene que poner -1"
+
+  - id: tabla
+    concepto: bucles-anidados
+    titulo: Dos productos que sumen 50
+    enunciado: |
+      Tienes una tarjeta regalo de 50 € y quieres gastarla **exactamente** en dos productos distintos de la lista.
+      Con dos bucles anidados, cuenta en `parejas` cuántas parejas de productos distintos suman justo 50.
+      Cada pareja cuenta una sola vez (la 12 + 38 y la 38 + 12 son la misma).
+    inicial: |
+      precios = [12, 38, 25, 20, 30, 13, 37]
+
+      parejas = 0
+      # tus bucles aquí
+    solucion: |
+      precios = [12, 38, 25, 20, 30, 13, 37]
+
+      parejas = 0
+      for i in range(len(precios)):
+          for j in range(i + 1, len(precios)):
+              if precios[i] + precios[j] == 50:
+                  parejas += 1
+      print(parejas)
+    comprobaciones: |
+      assert parejas != 0, "parejas sigue en 0: recorre i con un for y, dentro, j con otro, y suma 1 cuando precios[i] + precios[j] == 50"
+      assert parejas != 6, "Cuentas cada pareja dos veces: el bucle interno tiene que empezar en i + 1"
+      assert parejas != 7, "Cuentas parejas repetidas y también un producto consigo mismo (25 + 25): el interno tiene que empezar en i + 1"
+      assert parejas != 4, "Estás contando 25 + 25, que es el mismo producto dos veces: empieza j en i + 1, no en i"
+      assert parejas == 3, "Hay 3 parejas: 12 + 38, 20 + 30 y 13 + 37"
+
+  - id: max-y-posicion
+    concepto: patrones-con-bucles
+    titulo: La noche menos fría
+    enunciado: |
+      `minimas` son las temperaturas mínimas de cinco noches de invierno. Sin usar `max` ni `index`, recorre la
+      lista y guarda en `menos_fria` la temperatura **más alta** y en `noche` su posición. Si hay empate, quédate
+      con la **primera** noche.
+    inicial: |
+      minimas = [-3.5, -7.25, -1.0, -4.0, -1.0]
+
+      menos_fria = ...
+      noche = ...
+    solucion: |
+      minimas = [-3.5, -7.25, -1.0, -4.0, -1.0]
+
+      menos_fria = minimas[0]
+      noche = 0
+      for i, t in enumerate(minimas):
+          if t > menos_fria:
+              menos_fria = t
+              noche = i
+      print(menos_fria, noche)
+    comprobaciones: |
+      assert menos_fria is not Ellipsis, "Falta calcular menos_fria"
+      assert menos_fria != 0, "menos_fria vale 0, que ni está en la lista: con todos los valores negativos, empezar en 0 falla. Empieza con minimas[0]"
+      assert menos_fria == -1.0, "La mínima más alta es -1.0"
+      assert noche != 4, "Hay empate entre las noches 2 y 4: con > (en vez de >=) te quedas con la primera"
+      assert noche == 2, "La noche menos fría es la de la posición 2"

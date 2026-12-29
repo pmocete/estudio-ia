@@ -1,0 +1,302 @@
+---
+title: '5. Bucles: for y while'
+description: Repetir sin copiar código. for para recorrer secuencias, range para contar, while para repetir mientras se cumpla una condición, break, continue y el else de los bucles, bucles anidados y los patrones de siempre (acumulador, contador, máximo).
+tema: pia-a/05-bucles
+sidebar:
+  order: 5
+conceptos:
+  - { id: el-bucle-for, nombre: El bucle for }
+  - { id: range, nombre: range }
+  - { id: el-bucle-while, nombre: El bucle while }
+  - { id: break-continue-y-else, nombre: 'break, continue y else' }
+  - { id: bucles-anidados, nombre: Bucles anidados }
+  - { id: patrones-con-bucles, nombre: Patrones con bucles }
+fuentes:
+  - 'UD3. Control de flujo: estructuras de iteración'
+  - 'UD3. Control de flujo: break, continue y else'
+---
+
+import ConceptList from '../../../components/ConceptList.astro';
+import QuizBlock from '../../../components/QuizBlock.astro';
+import ExerciseBlock from '../../../components/ExerciseBlock.astro';
+import PythonCell from '../../../components/PythonCell';
+import Fuentes from '../../../components/Fuentes.astro';
+import Simuladores from '../../../components/Simuladores.astro';
+import { Aside } from '@astrojs/starlight/components';
+
+Un modelo de aprendizaje automático se entrena **repitiendo** lo mismo miles de veces: pasar por los datos, medir el error y ajustar. Un programa que limpia un dataset aplica la misma operación a cada fila. Copiar el código mil veces no es una opción, y además casi nunca sabes de antemano cuántas filas habrá. Para eso están los **bucles**: un bloque que se repite.
+
+Python tiene dos:
+
+- **`for`** recorre los elementos de algo (una lista, un texto, un rango de números). Da una vuelta por elemento.
+- **`while`** repite **mientras** se cumpla una condición, sin saber cuántas vueltas hará falta.
+
+<ConceptList />
+
+## El bucle for
+
+```python
+for variable in secuencia:
+    # bloque que se repite, una vez por elemento
+```
+
+En cada vuelta (o **iteración**), la variable toma el siguiente elemento de la secuencia y se ejecuta el bloque sangrado. Cuando no quedan elementos, el programa sigue por la primera línea de después del bucle. Igual que en el `if`, el bloque es lo que está sangrado tras los dos puntos.
+
+<PythonCell client:visible codigo={`# Un for recorre los elementos de una secuencia, de uno en uno
+for letra in "IA":
+    print("letra:", letra)
+
+sensores = ["temperatura", "humedad", "luz"]
+for sensor in sensores:
+    print("Leyendo", sensor)
+
+# Acumulador: una variable que se actualiza en cada vuelta
+consumos = [12.5, 8.0, 15.25, 9.75]   # kWh de cada día
+total = 0
+for kwh in consumos:
+    total += kwh
+print("Total:", total, "kWh  | media:", total / len(consumos))`} />
+
+El patrón del final se llama **acumulador**: una variable que empieza en un valor neutro (`0` para sumar, `1` para multiplicar, `""` o `[]` para ir juntando) y que se actualiza en cada vuelta.
+
+Sigue los programas del simulador paso a paso. Fíjate en la cabecera del `for`: se visita una vez por vuelta para tomar el siguiente elemento, y una vez más al final, cuando ya no queda ninguno.
+
+<Simuladores tema="bucles" solo={0} />
+
+Al terminar, la variable del `for` **conserva el último valor** que tomó; en el simulador se ve que `n` sigue valiendo 5 después del bucle.
+
+### Errores típicos
+
+- **Poner el acumulador dentro del bucle.** Si `total = 0` va dentro, se reinicia en cada vuelta y al final solo vale el último elemento.
+- **Poner el `print` dentro cuando querías el resultado final**, o al revés. El sangrado decide si se ejecuta una vez por vuelta o una sola vez al final.
+- **Modificar la lista que estás recorriendo** (añadir o quitar elementos dentro del `for`). El bucle se salta elementos o no termina nunca. Si necesitas filtrar, construye una lista nueva.
+
+<ExerciseBlock tema="pia-a/05-bucles" id="media-consumo" />
+
+## range
+
+Cuando lo que necesitas es **contar** (repetir algo n veces, o recorrer posiciones), se usa `range`, que genera una secuencia de enteros:
+
+| Llamada | Genera | Regla |
+|---|---|---|
+| `range(n)` | `0, 1, …, n-1` | n números, empezando en 0 |
+| `range(inicio, fin)` | `inicio, …, fin-1` | el fin **nunca** se incluye |
+| `range(inicio, fin, paso)` | `inicio, inicio+paso, …` | mientras no llegue al fin |
+
+<PythonCell client:visible codigo={`print(list(range(5)))           # de 0 a 4: el final no se incluye
+print(list(range(3, 8)))        # de 3 a 7
+print(list(range(0, 20, 5)))    # de 5 en 5
+print(list(range(10, 0, -3)))   # hacia atrás: paso negativo
+print(list(range(8, 3)))        # vacío: no se puede ir de 8 a 3 subiendo
+print(len(range(0, 100, 7)))    # cuántos números genera, sin crear la lista
+
+print(range(5))                 # range no es una lista: genera los números al recorrerlo
+
+for i in range(3):
+    print("Época", i + 1, "de 3")`} />
+
+`range` no crea una lista con todos los números: es una secuencia «perezosa» que calcula cada número cuando se le pide. Admite `len` e índices, pero solo guarda inicio, fin y paso, así que `range(1_000_000_000)` ocupa lo mismo que `range(5)`. Si quieres verlos todos, `list(range(...))`. Y solo admite enteros: `range(0, 1, 0.1)` da `TypeError`.
+
+Mueve los deslizadores y prueba qué pasa con un paso negativo o cuando el inicio está «al otro lado» del fin:
+
+<Simuladores tema="bucles" solo={1} />
+
+<Aside type="caution" title="Errores frecuentes al describir range">
+- `range(5, 10)` genera `5, 6, 7, 8, 9`, **no** `0, 1, …, 9`: el primer número es el inicio.
+- Con paso, el último número no tiene por qué ser `fin - 1`: `range(0, 10, 3)` termina en 9, pero `range(0, 10, 4)` termina en 8. La regla es «mientras no se alcance el fin».
+- Y `range` no genera una lista (en Python 2 sí lo hacía): genera los números bajo demanda.
+- Para recorrer los 31 días de un mes, `range(1, 31)` se queda en el 30. Hace falta `range(1, 32)`.
+</Aside>
+
+Los límites del `range` se calculan **una sola vez**, al empezar el bucle. Si dentro cambias la variable que usaste como límite, el número de vueltas no cambia. Lo puedes ver en el programa «range se calcula una sola vez» del simulador de traza.
+
+<ExerciseBlock tema="pia-a/05-bucles" id="cuenta-atras" />
+
+## El bucle while
+
+```python
+while condicion:
+    # bloque que se repite mientras la condición sea verdadera
+```
+
+Antes de cada vuelta, Python evalúa la condición. Si es verdadera, ejecuta el bloque y vuelve a mirarla. Si es falsa, sigue por detrás del bucle. Si ya es falsa la primera vez, el bloque no se ejecuta nunca.
+
+Se usa cuando **no sabes cuántas vueltas** hacen falta: entrenar hasta que el error sea pequeño, pedir un dato hasta que sea válido o buscar hasta encontrar.
+
+<PythonCell client:visible codigo={`# Un "entrenamiento" de juguete: cada época reduce el error un 30 %
+# No sabemos de antemano cuántas épocas harán falta: while
+error = 1.0
+epoca = 0
+while error > 0.05:
+    error = error * 0.7
+    epoca += 1
+print("Épocas necesarias:", epoca, "| error final:", round(error, 4))
+
+# Con un límite de seguridad por si nunca se alcanza el objetivo
+error = 1.0
+epoca = 0
+while error > 0.001 and epoca < 10:
+    error = error * 0.7
+    epoca += 1
+print("Paro en la época", epoca, "con error", round(error, 4))`} />
+
+El segundo bucle tiene un **límite de seguridad**: si el objetivo nunca se alcanza, para igualmente. Los entrenamientos reales hacen lo mismo con un número máximo de épocas.
+
+En el simulador, un `while` adivina un número secreto. Compara cuántas vueltas da probando de uno en uno y partiendo el intervalo por la mitad:
+
+<Simuladores tema="bucles" solo={3} />
+
+### Bucles infinitos
+
+Si la condición nunca se vuelve falsa, el bucle no termina. Pasa sobre todo cuando se olvida actualizar la variable de la condición:
+
+```python
+i = 0
+while i < 5:
+    print(i)      # falta i += 1: imprime 0 para siempre
+```
+
+En un terminal se para con **Ctrl + C**; en Jupyter o Colab, con el botón de detener la celda; en las celdas de esta web, con el botón de detener. Antes de escribir un `while`, pregúntate: ¿qué cambia en cada vuelta que acabará haciendo falsa la condición?
+
+Un caso típico de `while` es el **valor centinela**: un valor especial que indica el final de los datos (por ejemplo, un peso de 0 cuando ya no queda nada en la báscula, o −999 en un sensor sin lectura). El bucle sigue mientras no aparezca.
+
+### while True con break
+
+A veces la forma más clara es un bucle que en principio no acaba, `while True:`, y salir con `break` cuando se cumple lo que buscas. Es el patrón típico para pedir un dato hasta que sea válido, que completa lo que viste en el [tema 4](/estudio-ia/pia-a/04-condiciones/#validar-la-entrada):
+
+<PythonCell client:visible codigo={`# Lo que iría escribiendo una persona (la web no puede usar input)
+respuestas = ["veinte", "-4", "17"]
+intento = 0
+
+while True:
+    texto = respuestas[intento]    # en un programa real: texto = input("Edad: ")
+    intento += 1
+    try:
+        edad = int(texto)
+    except ValueError:
+        print(repr(texto), "-> no es un número, otra vez")
+        continue
+    if 0 <= edad <= 120:
+        break                      # dato válido: salimos del bucle
+    print(edad, "-> fuera de rango, otra vez")
+
+print("Edad aceptada:", edad, "tras", intento, "intentos")`} />
+
+<ExerciseBlock tema="pia-a/05-bucles" id="ahorro-meta" />
+
+## break, continue y else
+
+Tres herramientas para cambiar el recorrido normal de un bucle (sirven en `for` y en `while`):
+
+- **`break`** sale del bucle **en ese momento**, aunque queden elementos o la condición siga siendo verdadera. Se usa al encontrar lo que se buscaba.
+- **`continue`** abandona **solo la vuelta actual** y pasa a la siguiente. Se usa para saltarse elementos que no interesan.
+- **`else`** detrás de un bucle se ejecuta **si el bucle terminó sin `break`**: porque se acabaron los elementos o porque la condición del `while` se hizo falsa.
+
+<PythonCell client:visible codigo={`# break: salir en cuanto encontramos lo que buscamos
+# else del for: solo se ejecuta si el bucle terminó sin break
+for num in [91, 97]:
+    for d in range(2, num):
+        if num % d == 0:
+            print(num, "no es primo: es divisible entre", d)
+            break
+    else:
+        print(num, "es primo")
+
+# continue: saltar el resto de esta vuelta y pasar a la siguiente
+lecturas = [21.5, -999, 22.0, 23.25, -999, 22.75]   # -999 = sensor sin dato
+validas = 0
+suma = 0
+for valor in lecturas:
+    if valor == -999:
+        continue
+    validas += 1
+    suma += valor
+print("Media de", validas, "lecturas válidas:", suma / validas)`} />
+
+El `else` de un bucle sorprende a quien viene de otros lenguajes. Piensa en él como «si no se encontró». En la búsqueda de divisores, el `break` significa «encontrado» y el `else`, «se miró todo y no había ninguno». En el simulador de traza, compara los programas «¿es primo?» y «un número primo» para ver los dos caminos.
+
+### Errores típicos
+
+- **Sangrar el `else` al nivel del `if`.** Entonces es el `else` del `if` y se ejecuta en cada vuelta en que la condición es falsa. El `else` del bucle va al mismo nivel que el `for`.
+- **`break` solo sale del bucle más interno.** En bucles anidados, el externo sigue.
+- **`continue` en un `while` antes de actualizar el contador**: la condición no cambia y el bucle no termina.
+
+<ExerciseBlock tema="pia-a/05-bucles" id="primer-fallo" />
+
+## Bucles anidados
+
+Un bucle dentro de otro. Por **cada vuelta del externo**, el interno se recorre **entero**. Si el externo da 3 vueltas y el interno 4, el bloque de dentro se ejecuta 3 × 4 = 12 veces.
+
+<PythonCell client:visible codigo={`equipos = ["Lobos", "Osos", "Linces"]
+
+print("Liga a ida y vuelta (cada equipo juega en casa contra todos):")
+for local in equipos:
+    for visitante in equipos:
+        if local != visitante:
+            print(" ", local, "-", visitante)
+
+print("Liga a una vuelta (cada pareja juega una sola vez):")
+for i in range(len(equipos)):
+    for j in range(i + 1, len(equipos)):     # j empieza después de i
+        print(" ", equipos[i], "-", equipos[j])`} />
+
+Para no repetir parejas, el interno no empieza siempre en 0: empieza después del elemento del externo (`range(i + 1, n)`). En el simulador puedes ver qué casillas recorre cada versión y en qué orden:
+
+<Simuladores tema="bucles" solo={2} />
+
+El coste crece rápido: con 1000 elementos, recorrer todas las parejas son un millón de vueltas. Muchos algoritmos de IA comparan cada dato con todos los demás (por ejemplo, k vecinos más cercanos sin optimizar), y por eso son lentos con muchos datos. En el tema de NumPy verás cómo evitar los bucles explícitos.
+
+<ExerciseBlock tema="pia-a/05-bucles" id="tabla" />
+
+## Patrones con bucles
+
+Casi todos los bucles que escribirás son variaciones de unos pocos patrones:
+
+| Patrón | Idea | Empieza en |
+|---|---|---|
+| Acumulador | sumar (o juntar) algo en cada vuelta | `0`, `""`, `[]` |
+| Contador | sumar 1 cuando se cumple una condición | `0` |
+| Máximo o mínimo | recordar el mejor visto hasta ahora | el primer elemento |
+| Búsqueda | recorrer hasta encontrar, y `break` | una variable «encontrado» o el `else` del bucle |
+| Filtro | construir una lista nueva con los que cumplen algo | `[]` |
+
+<PythonCell client:visible codigo={`temperaturas = [18.5, 22.0, 25.5, 19.0, 27.25, 24.0]
+
+# Contador: cuántos cumplen una condición
+calurosos = 0
+for t in temperaturas:
+    if t > 24:
+        calurosos += 1
+
+# Máximo a mano, recordando también la posición
+maxima = temperaturas[0]
+dia_max = 0
+for i, t in enumerate(temperaturas):   # enumerate da (posición, valor)
+    if t > maxima:
+        maxima = t
+        dia_max = i
+
+print("Días de más de 24 grados:", calurosos)
+print("Máxima:", maxima, "en la posición", dia_max)
+
+# Para el máximo, la suma o la longitud, Python ya trae funciones
+print(max(temperaturas), sum(temperaturas), len(temperaturas))
+print("posición del máximo:", temperaturas.index(max(temperaturas)))`} />
+
+`enumerate(lista)` da en cada vuelta la **posición y el valor** a la vez. Es más claro que `for i in range(len(lista))` y luego `lista[i]`. El `for i, t in ...` usa desempaquetado, que verás con detalle en el [tema siguiente](/estudio-ia/pia-a/06-listas-y-tuplas/#desempaquetado).
+
+Para los casos más comunes, Python ya trae funciones: `sum`, `max`, `min` y `len`. Úsalas cuando puedas, pero conviene saber escribir el bucle: cuando la condición se complica (el máximo de los que cumplen algo, el primero que supera un umbral), no hay función que lo haga por ti.
+
+### Errores típicos
+
+- **Empezar el máximo en 0.** Si todos los valores son negativos, el resultado sería 0, que ni siquiera está en la lista. Empieza en el primer elemento (o en `float("-inf")`).
+- **Listas vacías.** Con una lista vacía, `lista[0]` da `IndexError` y `total / len(lista)` da `ZeroDivisionError`. Si puede pasar, compruébalo antes con `if lista:`.
+- **Usar `>=` en vez de `>`** cambia, en caso de empate, cuál se queda: el primero o el último.
+
+<ExerciseBlock tema="pia-a/05-bucles" id="max-y-posicion" />
+
+## Cuestionario
+
+<QuizBlock tema="pia-a/05-bucles" />
+
+<Fuentes />

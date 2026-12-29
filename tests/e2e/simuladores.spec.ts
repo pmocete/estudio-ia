@@ -23,6 +23,7 @@ const PAGINAS: Record<string, number> = {
   '/estudio-ia/pia-a/02-variables-y-tipos/': 4,
   '/estudio-ia/pia-a/03-operadores/': 3,
   '/estudio-ia/pia-a/04-condiciones/': 3,
+  '/estudio-ia/pia-a/05-bucles/': 4,
 };
 
 for (const [url, n] of Object.entries(PAGINAS)) {
@@ -680,3 +681,41 @@ test('PIA·A 4: orden de las ramas, match-case y validar', async ({ page }) => {
   await p.getByRole('button', { name: '"150"' }).click();
   await expect(p.locator('[data-veredicto]')).toContainText('fuera de rango');
 });
+
+test('PIA·A 5: traza, range, while y bucles anidados', async ({ page }) => {
+  const url = '/estudio-ia/pia-a/05-bucles/';
+  const sim = async (i: number) => { const q = page.locator('[data-sim-tema="bucles"]').nth(i); await q.scrollIntoViewIfNeeded(); await expect(q).toHaveAttribute('data-sim-listo', ''); return q; };
+  // 0: traza
+  let p = await panel(page, url, 'bucles', 0);
+  await expect(p.locator('[data-paso]')).toHaveText('1');
+  await p.getByRole('button', { name: 'Final »' }).click();
+  await expect(p.locator('[data-salida]')).toHaveText('Suma: 15');
+  await p.getByRole('combobox', { name: 'Programa' }).selectOption('primo');
+  for (let k = 0; k < 10; k++) await p.getByRole('button', { name: 'Siguiente ▶' }).click();
+  await expect(p.locator('[data-explica]')).toContainText('break');
+  await p.getByRole('combobox', { name: 'Programa' }).selectOption('primo2');
+  await p.getByRole('button', { name: 'Final »' }).click();
+  await expect(p.locator('[data-salida]')).toContainText('11 es primo');
+  // 1: range
+  p = await sim(1);
+  await expect(p.locator('[data-lista]')).toHaveText('[0, 2, 4, 6, 8]');
+  await p.getByRole('button', { name: 'range(10, 0, -3)' }).click();
+  await expect(p.locator('[data-lista]')).toHaveText('[10, 7, 4, 1]');
+  await p.getByRole('button', { name: 'range(8, 3)' }).click();
+  await expect(p.locator('[data-len]')).toHaveText('0');
+  await p.getByRole('slider', { name: 'paso' }).fill('0');
+  await expect(p.locator('[data-lista]')).toContainText('ValueError');
+  // 2: while (tercero en la página)
+  p = await sim(2);
+  await expect(p.locator('[data-intentos]')).toHaveText('6');
+  await p.getByRole('combobox', { name: 'Estrategia' }).selectOption('lineal');
+  await expect(p.locator('[data-intentos]')).toHaveText('73');
+  // 3: anidados
+  p = await sim(3);
+  await expect(p.locator('[data-total]')).toHaveText('16');
+  await p.getByRole('combobox', { name: 'Bucle interno' }).selectOption('sinOrden');
+  await expect(p.locator('[data-total]')).toHaveText('6');
+  await p.getByRole('button', { name: 'Ver todas' }).click();
+  await expect(p.locator('canvas')).toBeVisible();
+});
+

@@ -153,3 +153,10 @@
 .ei-sim .ei-pasos mark { background: color-mix(in srgb, var(--c2) 35%, transparent); color: inherit; border-radius: 3px; padding: 0 2px; }
 .ei-sim .ei-pasos small { color: var(--muted); }
 .ei-sim input[type='date'] { font: inherit; min-height: 44px; padding: 8px 10px; border-radius: 10px; border: 1.5px solid var(--line); background: var(--card); color: var(--ink); width: 100%; }
+/* PIA·A tema 5: traza de un bucle */
+.ei-sim .ei-traza { display: grid; grid-template-columns: minmax(0, 1fr) minmax(160px, max-content); gap: 12px; align-items: start; margin: 8px 0; }
+.ei-sim .ei-traza .ei-codigo { margin: 0; }
+.ei-sim .ei-salida { margin-top: 8px; }
+.ei-sim .ei-salida small { color: var(--muted); }
+.ei-sim .ei-salida pre { margin: 4px 0 0; padding: 8px 10px; border-radius: 8px; border: 1.5px solid var(--line); background: var(--card); color: var(--ink); font-size: 13px; min-height: 2.2em; max-height: 12em; overflow: auto; white-space: pre-wrap; }
+@media (max-width: 640px) { .ei-sim .ei-traza { grid-template-columns: 1fr; } }
