@@ -23,6 +23,7 @@ import QuizBlock from '../../../components/QuizBlock.astro';
 import ExerciseBlock from '../../../components/ExerciseBlock.astro';
 import PythonCell from '../../../components/PythonCell';
 import Fuentes from '../../../components/Fuentes.astro';
+import Simuladores from '../../../components/Simuladores.astro';
 import { Aside } from '@astrojs/starlight/components';
 
 En el [tema 3](/estudio-ia/mia/03-busqueda-en-espacios-de-estados/) buscábamos un **camino**: la secuencia de acciones de Arad a Bucarest. Pero muchos problemas no piden un camino, piden un **resultado**: un horario que no tenga choques, una ruta de reparto corta, un tablero de sudoku relleno. Cómo se llega a ese resultado da igual. Para estos problemas hay dos familias de técnicas: la **búsqueda local**, que mejora poco a poco una solución completa, y la **satisfacción de restricciones**, que aprovecha la estructura del problema para descartar opciones antes de probarlas.
@@ -57,6 +58,10 @@ Ayuda imaginar los estados como un terreno: cada punto es un estado, su altura e
 Si se minimiza un coste, todo es igual cambiando "máximo" por "mínimo".
 
 La **búsqueda local** recorre este paisaje guardando solo el **estado actual** (y quizá el mejor visto). No recuerda caminos ni guarda fronteras, así que gasta una memoria **constante** y puede trabajar con espacios gigantescos o incluso continuos. A cambio, **no garantiza** encontrar el óptimo ni avisa de si lo ha encontrado. A estas técnicas generales, que valen para muchos problemas distintos, se las llama a menudo **metaheurísticas**.
+
+Así se ve un paisaje de una dimensión con varios picos. Pulsa **Animar** con la escalada varias veces, cambiando el punto de partida: casi siempre se queda en el pico más cercano. Luego prueba los reinicios y el recocido, que verás en los apartados siguientes:
+
+<Simuladores tema="local" solo={0} />
 
 ## Escalada
 
@@ -115,6 +120,10 @@ La escalada baja de 606,2 a 369,2 en solo 3 pasos y se queda atascada: ningún i
 - **Escalada estocástica:** elige al azar entre los vecinos que mejoran, con más probabilidad cuanto más mejoran.
 - **Movimientos laterales:** permitir algunos pasos a vecinos que valen **lo mismo** ayuda a cruzar mesetas (con un límite, para no dar vueltas eternamente por una zona plana).
 - **Reinicios aleatorios** (*random restarts*): escalar muchas veces desde puntos de partida aleatorios y quedarse con lo mejor. Es simple y funciona muy bien: en el ejemplo, con 20 reinicios llega al óptimo de 324,3. Si cada escalada tiene una probabilidad $p$ de llegar al óptimo global, harán falta de media unos $1/p$ reinicios.
+
+En el viajante, el vecindario más usado es el **2-opt**: quitar dos tramos y volver a unir la ruta al revés, lo que deshace un cruce. Pulsa **Animar** y mira cómo desaparecen los cruces; luego pulsa «Otra ruta inicial» varias veces con las mismas ciudades y compara las longitudes a las que llega la escalada:
+
+<Simuladores tema="local" solo={1} />
 
 <ExerciseBlock tema="mia/04-busqueda-local-y-restricciones" id="escalada-viajante" />
 
@@ -374,6 +383,10 @@ print(f"{30:>3} {'(demasiado)':>13} {'(demasiado)':>16} {hacia_delante(30, mrv=T
 
 Con 16 reinas, la vuelta atrás simple coloca 10 052 reinas antes de dar con una solución; con comprobación hacia delante, 4378; y añadiendo MRV, **37**. Con 30 reinas, MRV la encuentra colocando 118; la comprobación hacia delante sin MRV necesita más de 22 millones (más de tres minutos en un ordenador normal, por eso no se ejecuta aquí).
 
+Míralo paso a paso. Con $N = 8$, la vuelta atrás simple prueba bastantes más asignaciones que con comprobación hacia delante, que tacha (×) las casillas atacadas y retrocede en cuanto una columna se queda vacía:
+
+<Simuladores tema="local" solo={3} />
+
 <ExerciseBlock tema="mia/04-busqueda-local-y-restricciones" id="colorear-mapa" />
 
 ## Mínimos conflictos
@@ -412,6 +425,10 @@ solucion, pasos = minimos_conflictos(8, random.Random(6))
 print(f"  8 reinas, semilla 6: {'resuelto' if solucion else 'sin solución'} tras {pasos} pasos")`} />
 
 Es sorprendentemente eficaz: 100 reinas en 101 pasos. Partiendo de una colocación al azar, el número de pasos crece más o menos en proporción a $n$ (aproximadamente un movimiento por reina mal colocada), nada que ver con la explosión exponencial de la vuelta atrás: en las N reinas las soluciones están **repartidas por todo el espacio** y casi siempre hay una cerca. Con una colocación inicial voraz, incluso un millón de reinas se resuelve en unas pocas decenas de pasos. Funciona igual de bien en problemas de **horarios reales**, y tiene otra ventaja práctica: si una restricción cambia (un profesor se pone enfermo), se puede **reparar** el horario existente en vez de empezar de cero.
+
+Pruébalo en el simulador. En cada paso se mueve una reina amenazada (en rojo) a la fila de su columna con menos conflictos:
+
+<Simuladores tema="local" solo={2} />
 
 Sus límites son los de cualquier búsqueda local: **no es completa** (puede quedarse atascado en un mínimo local o en una meseta, por eso se le pone un límite de pasos y se reinicia) y no puede demostrar que **no hay** solución. Con 8 reinas y la semilla 6, agota sus 10 000 pasos sin encontrarla, aunque haya 92. La vuelta atrás, en cambio, sí lo hace: si la recorre entera sin éxito, el problema no tiene solución.
 

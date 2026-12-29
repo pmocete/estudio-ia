@@ -9,6 +9,7 @@ const PAGINAS: Record<string, number> = {
   '/estudio-ia/saa/06-aprendizaje-supervisado/': 6,
   '/estudio-ia/saa/07-metricas/': 4,
   '/estudio-ia/mia/03-busqueda-en-espacios-de-estados/': 1,
+  '/estudio-ia/mia/04-busqueda-local-y-restricciones/': 4,
   '/estudio-ia/pruebas/juegos/': 1,
 };
 
@@ -176,5 +177,40 @@ test.describe('simulador de juegos', () => {
     await p.getByRole('button', { name: 'Hasta el final' }).click();
     await expect(p.locator('[data-hojas]')).toHaveText('9 de 9');
     await expect(p.locator('[data-raiz]')).toHaveText('3');
+  });
+});
+
+test.describe('simuladores de búsqueda local', () => {
+  const URL = '/estudio-ia/mia/04-busqueda-local-y-restricciones/';
+  test('vuelta atrás con 8 reinas: 876 asignaciones sin comprobación hacia delante, 88 con ella', async ({ page }) => {
+    await page.goto(URL);
+    const p = page.locator('[data-sim-tema="local"]').nth(2);
+    await p.scrollIntoViewIfNeeded();
+    await expect(p).toHaveAttribute('data-sim-listo', '');
+    await expect(p.locator('h3')).toContainText('vuelta atrás');
+    await p.getByLabel('Reinas (N)').fill('8');
+    await p.getByRole('button', { name: 'Hasta el final' }).click();
+    await expect(p.locator('[data-probadas]')).toHaveText('876');
+    const errores: string[] = [];
+    page.on('pageerror', (e) => errores.push(e.message));
+    await p.getByLabel('Algoritmo').selectOption('fc');
+    for (let i = 0; i < 9; i++) await p.getByRole('button', { name: '1 paso' }).click();
+    await page.waitForTimeout(200);
+    expect(errores).toEqual([]);
+    await p.getByRole('button', { name: 'Hasta el final' }).click();
+    await expect(p.locator('[data-probadas]')).toHaveText('88');
+  });
+  test('la escalada siempre termina, y el viajante con escalada acaba en un óptimo local', async ({ page }) => {
+    await page.goto(URL);
+    const p = page.locator('[data-sim-tema="local"]');
+    await p.first().scrollIntoViewIfNeeded();
+    await expect(p.first()).toHaveAttribute('data-sim-listo', '');
+    for (let i = 0; i < 300 && !(await p.first().locator('[data-resultado]').count()); i++) await p.first().getByRole('button', { name: '1 paso' }).click();
+    await expect(p.first().locator('[data-resultado]')).toBeVisible();
+    const v = p.nth(1);
+    await v.scrollIntoViewIfNeeded();
+    await expect(v).toHaveAttribute('data-sim-listo', '');
+    for (let i = 0; i < 80 && !(await v.locator('[data-resultado]').count()); i++) await v.getByRole('button', { name: '1 paso' }).click();
+    await expect(v.locator('[data-resultado]')).toContainText('óptimo local');
   });
 });
