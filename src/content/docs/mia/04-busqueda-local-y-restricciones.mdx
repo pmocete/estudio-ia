@@ -1,0 +1,430 @@
+---
+title: 4. Búsqueda local y satisfacción de restricciones
+description: Cuando no importa el camino sino el resultado. Escalada, recocido simulado, algoritmos genéticos y problemas de satisfacción de restricciones.
+tema: mia/04-busqueda-local-y-restricciones
+sidebar:
+  order: 4
+conceptos:
+  - { id: problemas-de-optimización, nombre: Problemas de optimización }
+  - { id: escalada, nombre: Escalada }
+  - { id: recocido-simulado, nombre: Recocido simulado }
+  - { id: algoritmos-genéticos, nombre: Algoritmos genéticos }
+  - { id: problemas-de-satisfacción-de-restricciones, nombre: Problemas de satisfacción de restricciones }
+  - { id: vuelta-atrás, nombre: Vuelta atrás }
+  - { id: mínimos-conflictos, nombre: Mínimos conflictos }
+fuenteUrl: https://lawer.github.io/mia/apunts/1.-primer_trimestre/4.-B%C3%BAsqueda%20local%20i%20Satisfacci%C3%B3%20de%20restriccions/busqueda_espais_estats-es.html
+fuentes:
+  - '4. Búsqueda local y satisfacción de restricciones (contenidos)'
+  - 'Ejemplos: viajante, mochila, N reinas'
+---
+
+import ConceptList from '../../../components/ConceptList.astro';
+import QuizBlock from '../../../components/QuizBlock.astro';
+import ExerciseBlock from '../../../components/ExerciseBlock.astro';
+import PythonCell from '../../../components/PythonCell';
+import Fuentes from '../../../components/Fuentes.astro';
+import { Aside } from '@astrojs/starlight/components';
+
+En el [tema 3](/estudio-ia/mia/03-busqueda-en-espacios-de-estados/) buscábamos un **camino**: la secuencia de acciones de Arad a Bucarest. Pero muchos problemas no piden un camino, piden un **resultado**: un horario que no tenga choques, una ruta de reparto corta, un tablero de sudoku relleno. Cómo se llega a ese resultado da igual. Para estos problemas hay dos familias de técnicas: la **búsqueda local**, que mejora poco a poco una solución completa, y la **satisfacción de restricciones**, que aprovecha la estructura del problema para descartar opciones antes de probarlas.
+
+<ConceptList />
+
+## Problemas de optimización
+
+En un **problema de optimización** cada estado es una **solución completa** (aunque sea mala) y una **función objetivo** dice lo buena que es. Se busca el estado que la **maximiza** (un valor, un beneficio) o la **minimiza** (un coste, una distancia).
+
+El ejemplo clásico es el **problema del viajante** (*travelling salesman problem*, TSP): visitar $n$ ciudades una vez cada una y volver al punto de partida recorriendo la **menor distancia** posible.
+
+- **Estado:** el orden en que se visitan las ciudades, por ejemplo $(0, 4, 6, 3, 7, 5, 2, 1, 8)$.
+- **Función objetivo:** la longitud total de la vuelta, que hay que minimizar.
+- **Vecinos** de un estado: los que salen de un cambio pequeño, como intercambiar dos ciudades.
+
+Fijando la ciudad de salida, con $n$ ciudades hay $(n-1)!$ vueltas posibles: con 10 son 362 880; con 20, unas $1{,}2 \times 10^{17}$. El TSP es **NP-difícil**: no se conoce ningún algoritmo que garantice el óptimo en tiempo polinómico, y se cree que no existe (salvo que P = NP, el gran problema abierto de la informática). Probar todas las opciones solo funciona con problemas de juguete.
+
+<Aside type="caution" title="Si lo has visto en los apuntes">
+A veces se dice que un problema NP-completo es uno que "no se puede resolver en tiempo polinómico". Lo correcto es que **no se conoce** ningún algoritmo polinómico (nadie ha demostrado que no exista). Además, la versión de optimización del viajante ("la vuelta más corta") es **NP-difícil**; la NP-completa es la versión de decisión ("¿hay una vuelta de menos de $L$ km?").
+</Aside>
+
+### El paisaje de la función objetivo
+
+Ayuda imaginar los estados como un terreno: cada punto es un estado, su altura es el valor de la función objetivo, y los vecinos están al lado.
+
+- El **máximo global** es el punto más alto de todo el paisaje: la mejor solución.
+- Un **máximo local** es un punto más alto que todos sus vecinos, pero no el más alto del paisaje.
+- Una **meseta** es una zona plana: los vecinos valen lo mismo y no hay pista de hacia dónde subir.
+- Una **cresta** es una subida en diagonal: todos los vecinos inmediatos están más bajos, pero combinando varios pasos se podría seguir subiendo.
+
+Si se minimiza un coste, todo es igual cambiando "máximo" por "mínimo".
+
+La **búsqueda local** recorre este paisaje guardando solo el **estado actual** (y quizá el mejor visto). No recuerda caminos ni guarda fronteras, así que gasta una memoria **constante** y puede trabajar con espacios gigantescos o incluso continuos. A cambio, **no garantiza** encontrar el óptimo ni avisa de si lo ha encontrado. A estas técnicas generales, que valen para muchos problemas distintos, se las llama a menudo **metaheurísticas**.
+
+## Escalada
+
+La **escalada** (*hill climbing*) es la búsqueda local más sencilla: mira todos los vecinos, se mueve al **mejor** si mejora al actual y repite. Cuando ningún vecino mejora, se para. Es como subir una montaña con niebla dando siempre el paso que más sube: llegas a una cima, pero no sabes si es la más alta.
+
+<PythonCell client:visible codigo={`import math, random
+
+ciudades = [(12, 80), (35, 15), (60, 70), (88, 22), (20, 45), (75, 90), (50, 40), (95, 60), (5, 10)]
+
+def longitud(ruta):
+    return sum(math.dist(ciudades[ruta[i]], ciudades[ruta[(i + 1) % len(ruta)]]) for i in range(len(ruta)))
+
+def vecinos(ruta):
+    """Intercambia dos ciudades (la 0 se queda fija al principio)."""
+    for i in range(1, len(ruta) - 1):
+        for j in range(i + 1, len(ruta)):
+            r = list(ruta)
+            r[i], r[j] = r[j], r[i]
+            yield tuple(r)
+
+def escalada(ruta):
+    pasos = 0
+    while True:
+        mejor = min(vecinos(ruta), key=longitud)
+        if longitud(mejor) >= longitud(ruta):
+            return ruta, pasos            # ningún vecino mejora: óptimo local
+        ruta, pasos = mejor, pasos + 1
+
+inicial = tuple(range(len(ciudades)))
+print(f"Ruta inicial (0, 1, 2…): {longitud(inicial):.1f}")
+local, pasos = escalada(inicial)
+print(f"Escalada:                {longitud(local):.1f} tras {pasos} pasos → {local}")
+
+# Reinicios aleatorios: escalar desde 20 puntos de partida y quedarse con el mejor
+rng = random.Random(3)
+mejor = local
+for _ in range(20):
+    resto = list(range(1, len(ciudades)))
+    rng.shuffle(resto)
+    r, _ = escalada(tuple([0] + resto))
+    if longitud(r) < longitud(mejor):
+        mejor = r
+print(f"Con 20 reinicios:        {longitud(mejor):.1f} → {mejor}")
+
+# Con 9 ciudades todavía se pueden probar todas las vueltas
+from itertools import permutations
+optima = min((tuple([0] + list(p)) for p in permutations(range(1, len(ciudades)))), key=longitud)
+print(f"Óptimo (las {math.factorial(len(ciudades) - 1)} vueltas): {longitud(optima):.1f}")`} />
+
+La escalada baja de 606,2 a 369,2 en solo 3 pasos y se queda atascada: ningún intercambio de dos ciudades acorta esa ruta, pero la mejor vuelta mide 324,3. Es un **mínimo local**.
+
+### Variantes
+
+- **Escalada por máxima pendiente** (*steepest ascent*): la de arriba, que mira todos los vecinos y elige el mejor.
+- **Escalada de primera elección** (*first-choice*): genera vecinos al azar y se queda con el **primero que mejore**. Conviene cuando hay muchísimos vecinos y evaluarlos todos es caro.
+- **Escalada estocástica:** elige al azar entre los vecinos que mejoran, con más probabilidad cuanto más mejoran.
+- **Movimientos laterales:** permitir algunos pasos a vecinos que valen **lo mismo** ayuda a cruzar mesetas (con un límite, para no dar vueltas eternamente por una zona plana).
+- **Reinicios aleatorios** (*random restarts*): escalar muchas veces desde puntos de partida aleatorios y quedarse con lo mejor. Es simple y funciona muy bien: en el ejemplo, con 20 reinicios llega al óptimo de 324,3. Si cada escalada tiene una probabilidad $p$ de llegar al óptimo global, harán falta de media unos $1/p$ reinicios.
+
+<ExerciseBlock tema="mia/04-busqueda-local-y-restricciones" id="escalada-viajante" />
+
+## Recocido simulado
+
+La escalada nunca empeora, y por eso se queda atrapada. El **recocido simulado** (*simulated annealing*) permite **a veces** moverse a un estado peor para poder salir de los óptimos locales. Se inspira en el recocido de los metales: se calienta el metal y se enfría **despacio**, y así los átomos tienen tiempo de colocarse en una estructura de mínima energía.
+
+En cada paso se elige un vecino **al azar**:
+
+- Si es mejor, se acepta siempre.
+- Si es peor en $\Delta E > 0$ (cuánto empeora el coste), se acepta con probabilidad
+
+$$
+P = e^{-\Delta E / T}
+$$
+
+donde $T$ es la **temperatura**, que va bajando con el tiempo según un **calendario de enfriamiento**, por ejemplo $T \leftarrow 0{,}995 \cdot T$ en cada paso.
+
+<PythonCell client:visible codigo={`import math
+
+print("Probabilidad de aceptar un empeoramiento ΔE")
+print(f"{'':>8}" + "".join(f"{'T = ' + str(T):>10}" for T in [100, 30, 10, 1]))
+for delta in [5, 20]:
+    print(f"ΔE = {delta:<3}" + "".join(f"{math.exp(-delta / T):>10.3f}" for T in [100, 30, 10, 1]))`} />
+
+Con la temperatura alta casi todo se acepta y la búsqueda se mueve casi al azar, **explorando**. Al enfriarse, solo se aceptan empeoramientos pequeños y, al final, ninguno: se comporta como la escalada y **aprovecha** la zona en la que ha caído. Es el equilibrio entre **exploración** y **explotación** que aparece en toda la búsqueda local. Los empeoramientos grandes siempre son menos probables que los pequeños.
+
+<PythonCell client:visible codigo={`import math, random
+
+ciudades = [(12, 80), (35, 15), (60, 70), (88, 22), (20, 45), (75, 90), (50, 40), (95, 60), (5, 10)]
+
+def longitud(ruta):
+    return sum(math.dist(ciudades[ruta[i]], ciudades[ruta[(i + 1) % len(ruta)]]) for i in range(len(ruta)))
+
+def recocido(ruta, rng, T=40.0, enfriamiento=0.995, pasos=3000):
+    actual = mejor = ruta
+    for _ in range(pasos):
+        i, j = rng.sample(range(1, len(ruta)), 2)     # un vecino al azar
+        r = list(actual)
+        r[i], r[j] = r[j], r[i]
+        r = tuple(r)
+        delta = longitud(r) - longitud(actual)
+        if delta <= 0 or rng.random() < math.exp(-delta / T):
+            actual = r
+            if longitud(actual) < longitud(mejor):
+                mejor = actual
+        T *= enfriamiento
+    return mejor
+
+inicial = tuple(range(len(ciudades)))
+for enfriamiento, pasos in [(0.995, 3000), (0.999, 6000)]:
+    resultados = [round(longitud(recocido(inicial, random.Random(s), enfriamiento=enfriamiento, pasos=pasos)), 1) for s in range(10)]
+    print(f"Enfriamiento {enfriamiento}, {pasos} pasos: {resultados}")
+    print(f"   llega al óptimo (324,3) en {resultados.count(324.3)} de 10 ejecuciones")`} />
+
+Desde la misma ruta inicial (606,2) desde la que la escalada se quedaba atascada en 369,2, el recocido con enfriamiento rápido encuentra el óptimo en 5 de 10 ejecuciones; con enfriamiento lento, en las 10. Es la regla general: **cuanto más despacio se enfría, más probable es acabar en el óptimo global**, y en teoría, con un enfriamiento lo bastante lento (logarítmico, muchísimo más lento que el geométrico del ejemplo), se llega a él con probabilidad 1. En la práctica "lo bastante lento" puede ser lentísimo, así que se ajustan la temperatura inicial y el enfriamiento probando.
+
+<ExerciseBlock tema="mia/04-busqueda-local-y-restricciones" id="aceptacion-recocido" />
+
+## Algoritmos genéticos
+
+En lugar de mejorar **un** estado, un **algoritmo genético** mantiene una **población** de estados y la hace **evolucionar**, imitando la selección natural:
+
+| Biología | Algoritmo genético |
+|---|---|
+| Individuo | Un estado (una solución candidata) |
+| Cromosoma | Su codificación, normalmente una lista de valores |
+| Gen | Cada posición de la lista (una variable) |
+| Aptitud (*fitness*) | La función objetivo |
+
+En cada **generación**:
+
+1. **Selección:** se eligen padres, dando más opciones a los más aptos. Por **torneo** (se cogen $k$ al azar y gana el mejor), por **ruleta** (probabilidad proporcional a la aptitud) o por **rango** (proporcional a la posición en la clasificación).
+2. **Cruce:** dos padres se combinan en un hijo. Con **cruce en un punto** se corta por una posición al azar y se pega el principio de uno con el final del otro: `1100|101` y `0011|010` dan `1100010`. También hay cruce en dos puntos o **uniforme** (cada gen, de un padre al azar).
+3. **Mutación:** con probabilidad baja, se cambia algún gen al azar. Sin mutación, la población pierde variedad y se estanca.
+4. **Reemplazo:** los hijos forman la nueva generación. Es habitual conservar tal cual a los mejores (**elitismo**) para no perderlos.
+
+Se para tras un número de generaciones o cuando la mejor aptitud deja de mejorar.
+
+Lo más difícil es la **codificación**. En el **problema de la mochila** (elegir qué objetos llevar sin pasarse de peso para que valgan lo máximo) es natural: un bit por objeto, 1 si se lleva. Pero en el viajante el cromosoma es un orden de ciudades, y un cruce en un punto puede dar una ruta que repite ciudades: hacen falta **operadores de cruce especiales** que conserven una permutación válida, como el **cruce ordenado** (OX): se copia un tramo de un padre y se completa con las ciudades que faltan en el orden en que aparecen en el otro.
+
+<PythonCell client:visible codigo={`import random
+
+objetos = [("tienda", 11, 30), ("saco", 4, 20), ("hornillo", 3, 12), ("agua", 6, 25), ("comida", 5, 22),
+           ("linterna", 1, 8), ("botiquín", 2, 15), ("cuerda", 3, 9), ("cámara", 2, 6), ("libro", 1, 3),
+           ("chaqueta", 4, 14), ("mapa", 1, 7)]   # (nombre, kg, valor)
+CAPACIDAD = 20
+
+def peso(ind):  return sum(o[1] for o, x in zip(objetos, ind) if x)
+def valor(ind): return sum(o[2] for o, x in zip(objetos, ind) if x)
+def aptitud(ind):
+    return valor(ind) if peso(ind) <= CAPACIDAD else 0   # pasarse de peso: aptitud 0
+
+def torneo(poblacion, rng, k=3):
+    return max(rng.sample(poblacion, k), key=aptitud)
+
+def cruce(a, b, rng):
+    p = rng.randrange(1, len(a))
+    return a[:p] + b[p:]
+
+def mutar(ind, rng, prob=0.05):
+    return tuple(1 - x if rng.random() < prob else x for x in ind)
+
+def genetico(rng, tam=30, generaciones=40):
+    poblacion = [tuple(rng.randint(0, 1) for _ in objetos) for _ in range(tam)]
+    for _ in range(generaciones):
+        nueva = [max(poblacion, key=aptitud)]            # elitismo
+        while len(nueva) < tam:
+            nueva.append(mutar(cruce(torneo(poblacion, rng), torneo(poblacion, rng), rng), rng))
+        poblacion = nueva
+    return max(poblacion, key=aptitud)
+
+# El óptimo exacto, por programación dinámica, para comparar
+mejor = [0] * (CAPACIDAD + 1)
+for _, kg, v in objetos:
+    for c in range(CAPACIDAD, kg - 1, -1):
+        mejor[c] = max(mejor[c], mejor[c - kg] + v)
+print(f"Óptimo exacto: {mejor[CAPACIDAD]}  ({2 ** len(objetos)} combinaciones posibles)")
+
+for semilla in range(6):
+    ind = genetico(random.Random(semilla))
+    print(f"Semilla {semilla}: valor {aptitud(ind):>3}, {peso(ind)} kg →", ", ".join(o[0] for o, x in zip(objetos, ind) if x))`} />
+
+En 40 generaciones de 30 individuos (unos 1200 individuos generados), el algoritmo encuentra el óptimo de 100 en 2 de las 6 ejecuciones y en las demás se queda cerca (entre 95 y 98). Es lo típico: **buenas soluciones**, sin garantía de la mejor. (Con solo 4096 combinaciones, aquí bastaría con probarlas todas; el ejemplo sirve para ver el método, que es útil cuando las combinaciones son astronómicas.)
+
+Una idea emparentada es la **búsqueda local por haz** (*local beam search*): mantener los $k$ mejores estados, generar todos sus vecinos y quedarse con los $k$ mejores de todos. A diferencia de $k$ escaladas independientes, los estados "comparten información": si uno está en una buena zona, sus vecinos ocupan el haz.
+
+<Aside type="caution" title="Errores típicos">
+- Pensar que un algoritmo genético es "más inteligente" que la escalada. Sus resultados dependen mucho de la codificación, de los operadores y de parámetros como el tamaño de la población o la tasa de mutación, y a menudo un recocido bien ajustado da lo mismo con menos esfuerzo.
+- Penalizar mal las soluciones no válidas: si la aptitud de una mochila que se pasa de peso es su valor, el algoritmo aprenderá a llenarla de todo.
+</Aside>
+
+<ExerciseBlock tema="mia/04-busqueda-local-y-restricciones" id="cruce-mochila" />
+
+## Problemas de satisfacción de restricciones
+
+Muchos problemas tienen una estructura muy concreta: hay que dar valor a unas **variables** sin violar unas **reglas**. Son los **problemas de satisfacción de restricciones** (*constraint satisfaction problems*, CSP):
+
+- Un conjunto de **variables** $X_1, \dots, X_n$.
+- Un **dominio** $D_i$ para cada una: los valores que puede tomar.
+- Un conjunto de **restricciones**: qué combinaciones de valores están permitidas.
+
+Una **asignación** da valor a algunas variables. Es **consistente** si no viola ninguna restricción y **completa** si da valor a todas. Una **solución** es una asignación completa y consistente.
+
+La gran diferencia con el tema 3 es que el estado ya no es una caja negra: el algoritmo **ve** las variables y las restricciones, y puede usarlas para detectar callejones sin salida antes de entrar en ellos.
+
+### Ejemplo: colorear un mapa
+
+Colorear las siete regiones de Australia con tres colores de modo que dos regiones vecinas no tengan el mismo color.
+
+- **Variables:** WA (Australia Occidental), NT (Territorio del Norte), SA (Australia Meridional), Q (Queensland), NSW (Nueva Gales del Sur), V (Victoria) y T (Tasmania).
+- **Dominios:** \{rojo, verde, azul\} para cada una.
+- **Restricciones:** WA ≠ NT, WA ≠ SA, NT ≠ SA, NT ≠ Q, SA ≠ Q, SA ≠ NSW, SA ≠ V, Q ≠ NSW, NSW ≠ V (nueve en total; Tasmania es una isla y no tiene ninguna).
+
+Las restricciones se dibujan como un **grafo de restricciones**: un nodo por variable y una arista entre cada par de variables con una restricción entre ellas. El grafo ya da información: Tasmania está suelta, así que se puede colorear aparte, y SA está unida a casi todas, así que conviene decidirla pronto.
+
+### Más ejemplos
+
+- **N reinas:** una variable por columna, cuyo valor es la fila de la reina; restricciones: dos reinas no pueden compartir fila ni diagonal.
+- **Sudoku:** 81 variables con dominio \{1, …, 9\}; restricción: todos distintos en cada fila, columna y bloque.
+- **Horarios:** asignar a cada clase un aula y una hora, sin que un profesor, un grupo o un aula estén en dos sitios a la vez.
+
+Las restricciones pueden ser **unarias** (una variable: "SA no puede ser verde"), **binarias** (dos variables, como las del mapa) o de **orden superior** ("todas distintas" en una fila del sudoku). También hay **preferencias** (restricciones blandas), como "mejor no poner clase a última hora", que se tratan como un problema de optimización.
+
+## Vuelta atrás
+
+Probar todas las asignaciones completas no escala: Australia tiene $3^7 = 2187$, pero 10 países con 4 colores ya son $4^{10} = 1\,048\,576$, y el número crece exponencialmente. La **búsqueda con vuelta atrás** (*backtracking*) es una búsqueda en profundidad que asigna **una variable cada vez** y **comprueba las restricciones en cuanto puede**:
+
+1. Si todas las variables tienen valor, se ha encontrado una solución.
+2. Elige una variable sin asignar.
+3. Para cada valor de su dominio: si es consistente con lo asignado, asígnalo y sigue recursivamente; si eso falla, quítalo y prueba el siguiente valor.
+4. Si ningún valor funciona, devuelve fallo: la variable **anterior** tendrá que probar otro valor (esa es la "vuelta atrás").
+
+<PythonCell client:visible codigo={`vecinas = {"WA": ["NT", "SA"], "NT": ["WA", "SA", "Q"], "SA": ["WA", "NT", "Q", "NSW", "V"],
+           "Q": ["NT", "SA", "NSW"], "NSW": ["Q", "SA", "V"], "V": ["SA", "NSW"], "T": []}
+colores = ["rojo", "verde", "azul"]
+
+def consistente(region, color, asignacion):
+    return all(asignacion.get(v) != color for v in vecinas[region])
+
+def vuelta_atras(asignacion):
+    if len(asignacion) == len(vecinas):
+        return asignacion
+    region = next(r for r in vecinas if r not in asignacion)    # la siguiente sin color
+    for color in colores:
+        if consistente(region, color, asignacion):
+            asignacion[region] = color
+            resultado = vuelta_atras(asignacion)
+            if resultado:
+                return resultado
+            del asignacion[region]                              # deshacer y probar otro color
+    return None
+
+print(vuelta_atras({}))`} />
+
+### Elegir bien variable y valor
+
+El orden importa muchísimo. Tres heurísticas generales, que no dependen del problema:
+
+- **Variable con menos valores posibles** (*minimum remaining values*, **MRV**): elige la variable que tenga **menos valores legales** que queden. Es la que tiene más probabilidades de fallar, y si va a fallar, mejor descubrirlo pronto ("falla primero").
+- **Heurística de grado:** para desempatar, elige la variable que participa en **más restricciones** con variables sin asignar (en Australia, SA).
+- **Valor menos restrictivo** (*least constraining value*, **LCV**): una vez elegida la variable, prueba primero el valor que **descarta menos opciones** a sus vecinas. Para la variable se busca fallar pronto; para el valor, al revés, se busca acertar.
+
+<Aside type="caution" title="Si lo has visto en los apuntes">
+En algunos apuntes aparecen también la "variable menos restringida" (LRV) y el "valor más restrictivo" (MCV) como heurísticas. No son estándar, y van justo contra la lógica de las de arriba: para la variable interesa **fallar primero** (MRV) y para el valor, **acertar primero** (LCV). Además, en las N reinas el código usa una variable por **columna** cuyo valor es la fila, aunque a veces se describa al revés; las dos formulaciones son equivalentes, pero hay que elegir una.
+</Aside>
+
+### Propagar las restricciones
+
+Se puede ir más allá de comprobar solo lo ya asignado:
+
+- **Comprobación hacia delante** (*forward checking*): al asignar una variable, se **borran** de los dominios de sus vecinas los valores incompatibles. Si alguna vecina se queda con el dominio vacío, se vuelve atrás enseguida, sin esperar a llegar a ella.
+- **Consistencia de arcos** (algoritmo **AC-3**): una variable $X$ es arco-consistente respecto a $Y$ si para cada valor de $X$ queda algún valor compatible en $Y$. AC-3 revisa todos los arcos y va borrando valores sin apoyo hasta que no cambia nada. Propaga más lejos que la comprobación hacia delante: también entre variables sin asignar. Muchos sudokus fáciles se resuelven **solo con propagación**, sin llegar a buscar.
+
+En las N reinas se ve la diferencia:
+
+<PythonCell client:visible codigo={`def ataca(c1, f1, c2, f2):
+    return f1 == f2 or abs(f1 - f2) == abs(c1 - c2)
+
+def vuelta_atras(n):
+    """Columna a columna, de izquierda a derecha. Cuenta las reinas colocadas."""
+    cuenta = [0]
+    def rec(filas):
+        col = len(filas)
+        if col == n:
+            return filas
+        for f in range(n):
+            if all(not ataca(c, fc, col, f) for c, fc in enumerate(filas)):
+                cuenta[0] += 1
+                r = rec(filas + (f,))
+                if r:
+                    return r
+    return rec(()), cuenta[0]
+
+def hacia_delante(n, mrv=False):
+    """Con comprobación hacia delante y, opcionalmente, MRV."""
+    cuenta = [0]
+    def rec(asig, dominios):
+        if len(asig) == n:
+            return asig
+        libres = [c for c in range(n) if c not in asig]
+        col = min(libres, key=lambda c: len(dominios[c])) if mrv else libres[0]
+        for f in sorted(dominios[col]):
+            # Borra de las demás columnas las filas que esta reina ataca
+            nuevos = {c: {g for g in dominios[c] if not ataca(col, f, c, g)} for c in libres if c != col}
+            if all(nuevos.values()):           # ninguna columna sin opciones
+                cuenta[0] += 1
+                r = rec({**asig, col: f}, nuevos)
+                if r:
+                    return r
+    return rec({}, {c: set(range(n)) for c in range(n)}), cuenta[0]
+
+print(f"{'n':>3} {'vuelta atrás':>13} {'+ hacia delante':>16} {'+ MRV':>8}   (reinas colocadas)")
+for n in [8, 12, 16]:
+    print(f"{n:>3} {vuelta_atras(n)[1]:>13} {hacia_delante(n)[1]:>16} {hacia_delante(n, mrv=True)[1]:>8}")
+print(f"{30:>3} {'(demasiado)':>13} {'(demasiado)':>16} {hacia_delante(30, mrv=True)[1]:>8}")`} />
+
+Con 16 reinas, la vuelta atrás simple coloca 10 052 reinas antes de dar con una solución; con comprobación hacia delante, 4378; y añadiendo MRV, **37**. Con 30 reinas, MRV la encuentra colocando 118; la comprobación hacia delante sin MRV necesita más de 22 millones (más de tres minutos en un ordenador normal, por eso no se ejecuta aquí).
+
+<ExerciseBlock tema="mia/04-busqueda-local-y-restricciones" id="colorear-mapa" />
+
+## Mínimos conflictos
+
+Los CSP también se pueden atacar con **búsqueda local**. El estado es una **asignación completa** (que probablemente viola restricciones) y se va arreglando. El algoritmo de **mínimos conflictos** (*min-conflicts*):
+
+1. Empieza con una asignación completa, al azar o con un método voraz.
+2. Si no viola ninguna restricción, es una solución.
+3. Si no, elige **al azar una variable en conflicto** y dale el valor que provoque **menos conflictos** (si hay empate, uno al azar).
+4. Repite hasta encontrar una solución o agotar un número máximo de pasos.
+
+<PythonCell client:visible codigo={`import random
+
+def minimos_conflictos(n, rng, max_pasos=10000):
+    filas = [rng.randrange(n) for _ in range(n)]     # una reina por columna, en una fila al azar
+
+    def conflictos(col, fila):
+        return sum(1 for c in range(n)
+                   if c != col and (filas[c] == fila or abs(filas[c] - fila) == abs(c - col)))
+
+    for paso in range(max_pasos):
+        en_conflicto = [c for c in range(n) if conflictos(c, filas[c]) > 0]
+        if not en_conflicto:
+            return filas, paso
+        col = rng.choice(en_conflicto)
+        coste = [conflictos(col, f) for f in range(n)]
+        minimo = min(coste)
+        filas[col] = rng.choice([f for f in range(n) if coste[f] == minimo])
+    return None, max_pasos
+
+for n in [8, 16, 50, 100]:
+    solucion, pasos = minimos_conflictos(n, random.Random(1))
+    print(f"{n:>3} reinas: {'resuelto' if solucion else 'sin solución'} en {pasos} pasos")
+
+solucion, pasos = minimos_conflictos(8, random.Random(6))
+print(f"  8 reinas, semilla 6: {'resuelto' if solucion else 'sin solución'} tras {pasos} pasos")`} />
+
+Es sorprendentemente eficaz: 100 reinas en 101 pasos. Partiendo de una colocación al azar, el número de pasos crece más o menos en proporción a $n$ (aproximadamente un movimiento por reina mal colocada), nada que ver con la explosión exponencial de la vuelta atrás: en las N reinas las soluciones están **repartidas por todo el espacio** y casi siempre hay una cerca. Con una colocación inicial voraz, incluso un millón de reinas se resuelve en unas pocas decenas de pasos. Funciona igual de bien en problemas de **horarios reales**, y tiene otra ventaja práctica: si una restricción cambia (un profesor se pone enfermo), se puede **reparar** el horario existente en vez de empezar de cero.
+
+Sus límites son los de cualquier búsqueda local: **no es completa** (puede quedarse atascado en un mínimo local o en una meseta, por eso se le pone un límite de pasos y se reinicia) y no puede demostrar que **no hay** solución. Con 8 reinas y la semilla 6, agota sus 10 000 pasos sin encontrarla, aunque haya 92. La vuelta atrás, en cambio, sí lo hace: si la recorre entera sin éxito, el problema no tiene solución.
+
+### Resumen
+
+| Técnica | Qué guarda | ¿Garantiza el óptimo o una solución? | Cuándo usarla |
+|---|---|---|---|
+| Escalada | El estado actual | No: se queda en óptimos locales | Rápida; con reinicios aleatorios, sorprendentemente buena |
+| Recocido simulado | Estado actual y mejor visto | En teoría sí, con enfriamiento lentísimo | Paisajes con muchos óptimos locales |
+| Algoritmo genético | Una población | No | Cuando hay una codificación natural y buenos operadores de cruce |
+| Vuelta atrás + MRV + propagación | El camino de asignaciones | Sí: encuentra una solución o demuestra que no la hay | CSP en los que hay que estar seguro |
+| Mínimos conflictos | Una asignación completa | No | CSP grandes con muchas soluciones, y para reparar soluciones |
+
+<QuizBlock tema="mia/04-busqueda-local-y-restricciones" />
+
+<Fuentes />

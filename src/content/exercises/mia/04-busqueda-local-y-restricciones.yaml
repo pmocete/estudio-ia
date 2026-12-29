@@ -1,0 +1,236 @@
+tema: mia/04-busqueda-local-y-restricciones
+ejercicios:
+  - id: escalada-viajante
+    concepto: escalada
+    titulo: Escalada para el viajante
+    enunciado: |
+      Tienes 7 ciudades y una ruta inicial que las visita en orden. `longitud(ruta)` mide la vuelta completa (volviendo
+      a la primera) y `vecinos(ruta)` genera todas las rutas que salen de **intercambiar dos ciudades**, dejando la 0 fija.
+
+      Completa `escalada(ruta)`: en cada paso, busca el **mejor vecino**; si es más corto que la ruta actual, muévete a
+      él; si no (si es igual o más largo: usa `>=`, para que un empate no te haga dar vueltas sin fin), para y devuelve la ruta actual, que será un **óptimo local**.
+
+      Después, ¿qué ruta devuelve si la llamas con una ruta que ya es un óptimo local?
+    inicial: |
+      import math
+
+      ciudades = [(0, 0), (10, 40), (35, 5), (40, 45), (60, 20), (75, 50), (90, 10)]
+
+      def longitud(ruta):
+          return sum(math.dist(ciudades[ruta[i]], ciudades[ruta[(i + 1) % len(ruta)]]) for i in range(len(ruta)))
+
+      def vecinos(ruta):
+          for i in range(1, len(ruta) - 1):
+              for j in range(i + 1, len(ruta)):
+                  r = list(ruta)
+                  r[i], r[j] = r[j], r[i]
+                  yield tuple(r)
+
+      def escalada(ruta):
+          while True:
+              mejor = ruta   # cámbialo: el vecino más corto (pista: min(..., key=longitud))
+              if longitud(mejor) >= longitud(ruta):
+                  return ruta
+              ruta = mejor
+
+      inicial = (0, 1, 2, 3, 4, 5, 6)
+      final = escalada(inicial)
+      print(f"{longitud(inicial):.1f} → {longitud(final):.1f}", final)
+    solucion: |
+      import math
+
+      ciudades = [(0, 0), (10, 40), (35, 5), (40, 45), (60, 20), (75, 50), (90, 10)]
+
+      def longitud(ruta):
+          return sum(math.dist(ciudades[ruta[i]], ciudades[ruta[(i + 1) % len(ruta)]]) for i in range(len(ruta)))
+
+      def vecinos(ruta):
+          for i in range(1, len(ruta) - 1):
+              for j in range(i + 1, len(ruta)):
+                  r = list(ruta)
+                  r[i], r[j] = r[j], r[i]
+                  yield tuple(r)
+
+      def escalada(ruta):
+          while True:
+              mejor = min(vecinos(ruta), key=longitud)
+              if longitud(mejor) >= longitud(ruta):
+                  return ruta
+              ruta = mejor
+
+      inicial = (0, 1, 2, 3, 4, 5, 6)
+      final = escalada(inicial)
+      print(f"{longitud(inicial):.1f} → {longitud(final):.1f}", final)
+    comprobaciones: |
+      _ini = (0, 1, 2, 3, 4, 5, 6)
+      _r = escalada(_ini)
+      assert isinstance(_r, tuple) and sorted(_r) == list(range(7)) and _r[0] == 0, f"`escalada` debe devolver una ruta (tupla con las 7 ciudades, empezando por la 0), y devuelve {_r!r}."
+      assert longitud(_r) < longitud(_ini) - 1e-9, f"La ruta no ha mejorado: sigue midiendo {longitud(_r):.1f}. ¿Calculas `mejor` como el vecino más corto?"
+      assert all(longitud(_v) >= longitud(_r) - 1e-9 for _v in vecinos(_r)), "La ruta devuelta todavía tiene un vecino más corto: la escalada solo debe parar cuando ningún vecino mejora."
+      assert escalada(_r) == _r, "Si la ruta ya es un óptimo local, `escalada` debe devolverla tal cual."
+      _otra = escalada((0, 6, 5, 4, 3, 2, 1))
+      assert all(longitud(_v) >= longitud(_otra) - 1e-9 for _v in vecinos(_otra)), "Desde otro punto de partida también debe acabar en un óptimo local."
+
+  - id: aceptacion-recocido
+    concepto: recocido-simulado
+    titulo: ¿Acepto este empeoramiento?
+    enunciado: |
+      En el recocido simulado (minimizando un coste), un vecino que mejora se acepta siempre, y uno que empeora en
+      `delta > 0` se acepta con probabilidad `math.exp(-delta / T)`.
+
+      1. Completa `probabilidad(delta, T)` para que devuelva esa probabilidad (1 si `delta <= 0`).
+      2. Completa `temperatura(T0, alfa, k)`: la temperatura después de `k` pasos de enfriamiento geométrico, en los que
+         cada paso multiplica la temperatura por `alfa`.
+      3. ¿A qué temperatura se acepta un empeoramiento de 10 con probabilidad 0,5?
+    inicial: |
+      import math
+
+      def probabilidad(delta, T):
+          return 0.0   # cámbialo
+
+      def temperatura(T0, alfa, k):
+          return T0    # cámbialo
+
+      print(round(probabilidad(10, 30), 3))       # empeorar 10 con T = 30
+      print(round(temperatura(40, 0.995, 1000), 2))
+    solucion: |
+      import math
+
+      def probabilidad(delta, T):
+          if delta <= 0:
+              return 1.0
+          return math.exp(-delta / T)
+
+      def temperatura(T0, alfa, k):
+          return T0 * alfa ** k
+
+      print(round(probabilidad(10, 30), 3))       # 0.717
+      print(round(temperatura(40, 0.995, 1000), 2))  # 0.27
+      print(round(10 / math.log(2), 2))           # T a la que empeorar 10 tiene probabilidad 0,5: 14.43
+    comprobaciones: |
+      assert probabilidad(-3, 10) == 1 and probabilidad(0, 10) == 1, "Si el vecino no empeora (`delta <= 0`), se acepta siempre: la probabilidad es 1."
+      assert abs(probabilidad(10, 30) - 0.7165) < 1e-3, f"Con delta = 10 y T = 30 la probabilidad es e^(−10/30) ≈ 0,717, y tu función da {probabilidad(10, 30)!r}. ¿Has puesto el signo menos?"
+      assert probabilidad(20, 10) < probabilidad(5, 10), "Un empeoramiento grande debe ser menos probable que uno pequeño."
+      assert probabilidad(10, 1) < probabilidad(10, 100), "Con la temperatura baja, aceptar un empeoramiento debe ser menos probable."
+      assert abs(probabilidad(10, 10 / math.log(2)) - 0.5) < 1e-9, "Con T = 10 / ln 2 ≈ 14,4, empeorar 10 debería tener probabilidad 0,5."
+      assert temperatura(40, 0.995, 0) == 40, "Tras 0 pasos la temperatura es la inicial."
+      assert abs(temperatura(40, 0.995, 1000) - 40 * 0.995 ** 1000) < 1e-9, f"Tras 1000 pasos con alfa = 0,995 la temperatura es 40 · 0,995^1000 ≈ 0,27, y tu función da {temperatura(40, 0.995, 1000)!r}."
+
+  - id: cruce-mochila
+    concepto: algoritmos-genéticos
+    titulo: Aptitud, cruce y mutación para la mochila
+    enunciado: |
+      Un individuo es una tupla de bits, uno por objeto: 1 si va en la mochila. La capacidad es 10 kg.
+
+      1. `aptitud(ind)`: el valor total de los objetos elegidos, o **0** si pasan de la capacidad.
+      2. `cruce(a, b, punto)`: cruce en un punto, con los genes de `a` antes de `punto` y los de `b` desde `punto`.
+      3. `mutar(ind, posiciones)`: cambia (0 ↔ 1) los bits de las posiciones indicadas.
+
+      ¿Por qué no sirve usar como aptitud el valor aunque la mochila se pase de peso?
+    inicial: |
+      objetos = [("agua", 3, 10), ("comida", 4, 12), ("saco", 5, 14), ("linterna", 1, 4), ("libro", 2, 3)]   # (nombre, kg, valor)
+      CAPACIDAD = 10
+
+      def aptitud(ind):
+          kg = sum(o[1] for o, x in zip(objetos, ind) if x)
+          valor = sum(o[2] for o, x in zip(objetos, ind) if x)
+          return 0   # cámbialo
+
+      def cruce(a, b, punto):
+          return a   # cámbialo
+
+      def mutar(ind, posiciones):
+          return ind   # cámbialo
+
+      print(aptitud((1, 1, 0, 1, 1)))
+      print(cruce((1, 1, 1, 1, 1), (0, 0, 0, 0, 0), 2))
+      print(mutar((1, 0, 1, 0, 1), [0, 3]))
+    solucion: |
+      objetos = [("agua", 3, 10), ("comida", 4, 12), ("saco", 5, 14), ("linterna", 1, 4), ("libro", 2, 3)]   # (nombre, kg, valor)
+      CAPACIDAD = 10
+
+      def aptitud(ind):
+          kg = sum(o[1] for o, x in zip(objetos, ind) if x)
+          valor = sum(o[2] for o, x in zip(objetos, ind) if x)
+          return valor if kg <= CAPACIDAD else 0
+
+      def cruce(a, b, punto):
+          return a[:punto] + b[punto:]
+
+      def mutar(ind, posiciones):
+          return tuple(1 - x if i in posiciones else x for i, x in enumerate(ind))
+
+      print(aptitud((1, 1, 0, 1, 1)))                    # 10 kg, valor 29
+      print(cruce((1, 1, 1, 1, 1), (0, 0, 0, 0, 0), 2))  # (1, 1, 0, 0, 0)
+      print(mutar((1, 0, 1, 0, 1), [0, 3]))              # (0, 0, 1, 1, 1)
+    comprobaciones: |
+      assert aptitud((1, 1, 0, 1, 1)) == 29, f"Agua, comida, linterna y libro pesan 10 kg y valen 29, y tu `aptitud` da {aptitud((1, 1, 0, 1, 1))!r}."
+      assert aptitud((0, 0, 0, 0, 0)) == 0, "La mochila vacía vale 0."
+      assert aptitud((1, 1, 1, 0, 0)) == 0, "Agua, comida y saco pesan 12 kg: se pasan de 10, así que la aptitud debe ser 0 (aunque valgan 36)."
+      _c = cruce((1, 1, 1, 1, 1), (0, 0, 0, 0, 0), 2)
+      assert _c == (1, 1, 0, 0, 0), f"El cruce en el punto 2 debe coger los 2 primeros genes del primer padre y el resto del segundo: (1, 1, 0, 0, 0). Tu función da {_c!r} (tiene que ser una tupla)."
+      assert cruce((1, 0, 1, 0, 1), (0, 1, 0, 1, 0), 4) == (1, 0, 1, 0, 0), "Cruce en el punto 4 de (1, 0, 1, 0, 1) y (0, 1, 0, 1, 0): (1, 0, 1, 0, 0)."
+      assert isinstance(_c, tuple) and len(_c) == 5, "El hijo debe ser una tupla de la misma longitud que los padres."
+      _m = mutar((1, 0, 1, 0, 1), [0, 3])
+      assert _m == (0, 0, 1, 1, 1), f"Mutar las posiciones 0 y 3 de (1, 0, 1, 0, 1) da (0, 0, 1, 1, 1), y tu función da {_m!r} (tiene que ser una tupla)."
+      assert mutar((1, 1, 0), []) == (1, 1, 0), "Sin posiciones, el individuo no cambia."
+
+  - id: colorear-mapa
+    concepto: vuelta-atrás
+    titulo: Colorear un mapa con vuelta atrás
+    enunciado: |
+      Completa `colorear(vecinas, colores)` con **vuelta atrás**: debe devolver un diccionario región → color en el que
+      dos regiones vecinas nunca tengan el mismo color, o `None` si es imposible.
+
+      La función auxiliar `rec(asignacion)` ya elige la siguiente región sin color. Te falta el bucle: para cada color,
+      si es compatible con las vecinas ya coloreadas, asígnalo, llama a `rec` y, si falla, **deshaz** la asignación.
+
+      Pruébalo con Australia y tres colores, y luego con dos. ¿Por qué con dos es imposible?
+    inicial: |
+      AUSTRALIA = {"WA": ["NT", "SA"], "NT": ["WA", "SA", "Q"], "SA": ["WA", "NT", "Q", "NSW", "V"],
+                   "Q": ["NT", "SA", "NSW"], "NSW": ["Q", "SA", "V"], "V": ["SA", "NSW"], "T": []}
+
+      def colorear(vecinas, colores):
+          def rec(asignacion):
+              if len(asignacion) == len(vecinas):
+                  return asignacion
+              region = next(r for r in vecinas if r not in asignacion)
+              # Completa: prueba cada color de `colores`
+              return None
+          return rec({})
+
+      print(colorear(AUSTRALIA, ["rojo", "verde", "azul"]))
+      print(colorear(AUSTRALIA, ["rojo", "verde"]))
+    solucion: |
+      AUSTRALIA = {"WA": ["NT", "SA"], "NT": ["WA", "SA", "Q"], "SA": ["WA", "NT", "Q", "NSW", "V"],
+                   "Q": ["NT", "SA", "NSW"], "NSW": ["Q", "SA", "V"], "V": ["SA", "NSW"], "T": []}
+
+      def colorear(vecinas, colores):
+          def rec(asignacion):
+              if len(asignacion) == len(vecinas):
+                  return asignacion
+              region = next(r for r in vecinas if r not in asignacion)
+              for color in colores:
+                  if all(asignacion.get(v) != color for v in vecinas[region]):
+                      asignacion[region] = color
+                      resultado = rec(asignacion)
+                      if resultado:
+                          return resultado
+                      del asignacion[region]
+              return None
+          return rec({})
+
+      print(colorear(AUSTRALIA, ["rojo", "verde", "azul"]))
+      print(colorear(AUSTRALIA, ["rojo", "verde"]))   # None: WA, NT y SA son vecinas entre sí
+    comprobaciones: |
+      def _valida(_v, _s, _cols):
+          return (isinstance(_s, dict) and set(_s) == set(_v) and all(c in _cols for c in _s.values())
+                  and all(_s[a] != _s[b] for a in _v for b in _v[a]))
+      _s = colorear(AUSTRALIA, ["rojo", "verde", "azul"])
+      assert _s is not None, "Con tres colores Australia tiene solución, y `colorear` devuelve None. ¿Has escrito el bucle que prueba cada color?"
+      assert _valida(AUSTRALIA, _s, ["rojo", "verde", "azul"]), f"La asignación no es válida (le falta alguna región o hay dos vecinas del mismo color): {_s!r}"
+      assert colorear(AUSTRALIA, ["rojo", "verde"]) is None, "Con dos colores es imposible (WA, NT y SA son vecinas entre sí): `colorear` debe devolver None."
+      _ciclo = {"A": ["B", "E"], "B": ["A", "C"], "C": ["B", "D"], "D": ["C", "E"], "E": ["D", "A"]}
+      assert colorear(_ciclo, [1, 2]) is None, "Un ciclo de 5 regiones no se puede colorear con 2 colores."
+      _s3 = colorear(_ciclo, [1, 2, 3])
+      assert _valida(_ciclo, _s3, [1, 2, 3]), "Un ciclo de 5 regiones sí se puede colorear con 3 colores. Si falla, ¿deshaces la asignación (`del`) antes de probar el siguiente color?"

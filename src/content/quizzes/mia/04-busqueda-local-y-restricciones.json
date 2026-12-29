@@ -1,0 +1,202 @@
+{
+  "tema": "mia/04-busqueda-local-y-restricciones",
+  "preguntas": [
+    {
+      "id": "local-cuando",
+      "concepto": "problemas-de-optimización",
+      "tipo": "multiple",
+      "enunciado": "¿En qué situaciones encaja la **búsqueda local**? (Marca todas.)",
+      "opciones": [
+        "Solo importa la solución final, no el camino para llegar a ella",
+        "El espacio de estados es tan grande que no se puede guardar ni explorar entero",
+        "Hace falta una garantía de que la solución es la óptima",
+        "Cada estado es una solución completa que se puede valorar con una función objetivo"
+      ],
+      "correcta": [
+        0,
+        1,
+        3
+      ],
+      "explicacion": "La búsqueda local guarda solo el estado actual, así que gasta memoria constante y trabaja con espacios gigantescos. A cambio, **no garantiza** el óptimo ni sabe si lo ha encontrado. Si hace falta la garantía, toca una búsqueda completa (o, en un CSP, vuelta atrás)."
+    },
+    {
+      "id": "vueltas-viajante",
+      "concepto": "problemas-de-optimización",
+      "tipo": "numerica",
+      "enunciado": "En el problema del viajante, con la ciudad de salida fija, ¿cuántas vueltas distintas hay con 8 ciudades? (Cuenta un recorrido y el mismo en sentido contrario como dos distintos.)",
+      "correcta": 5040,
+      "tolerancia": 0,
+      "explicacion": "Fijada la salida, las otras 7 ciudades se pueden ordenar de $7! = 5040$ formas. Si un recorrido y su inverso se cuentan como uno, son la mitad. Con 20 ciudades ya son $19! \\approx 1{,}2 \\times 10^{17}$: probarlas todas deja de ser posible."
+    },
+    {
+      "id": "optimo-local",
+      "concepto": "escalada",
+      "tipo": "unica",
+      "enunciado": "La escalada se para en una ruta de 369,2 y la óptima mide 324,3. ¿Qué ha pasado?",
+      "opciones": [
+        "Hay un error en el código: la escalada siempre llega al óptimo",
+        "Ha llegado a un óptimo local: ningún vecino (ningún intercambio de dos ciudades) mejora esa ruta, aunque haya otra mejor lejos",
+        "Se ha quedado sin memoria",
+        "Ha encontrado una meseta en la que todos los vecinos valen lo mismo"
+      ],
+      "correcta": 1,
+      "explicacion": "La escalada solo mira a su alrededor y nunca empeora. Si todos los vecinos son peores, se para, aunque la mejor ruta esté a varios cambios de distancia. Para escapar hacen falta reinicios aleatorios, recocido o vecindarios más grandes."
+    },
+    {
+      "id": "reinicios",
+      "concepto": "escalada",
+      "tipo": "numerica",
+      "enunciado": "Cada escalada desde un punto aleatorio llega al óptimo global con probabilidad $p = 0{,}2$. De media, ¿cuántas escaladas harán falta con reinicios aleatorios hasta conseguirlo?",
+      "correcta": 5,
+      "tolerancia": 0,
+      "explicacion": "Es una distribución geométrica: el número esperado de intentos hasta el primer éxito es $1/p = 1/0{,}2 = 5$. Por eso los reinicios funcionan tan bien: si $p$ no es minúscula, unas pocas decenas de intentos suelen bastar."
+    },
+    {
+      "id": "temperatura-alta",
+      "concepto": "recocido-simulado",
+      "tipo": "unica",
+      "enunciado": "En el recocido simulado, ¿qué pasa cuando la temperatura $T$ es **muy alta**?",
+      "opciones": [
+        "No se acepta ningún empeoramiento: se comporta como la escalada",
+        "Se aceptan casi todos los empeoramientos: la búsqueda se mueve casi al azar, explorando",
+        "Se para el algoritmo",
+        "Se eligen siempre los mejores vecinos"
+      ],
+      "correcta": 1,
+      "explicacion": "La probabilidad de aceptar un empeoramiento es $e^{-\\Delta E / T}$: con $T$ grande el exponente es casi 0 y la probabilidad casi 1. Al enfriarse, se aceptan cada vez menos empeoramientos, y con $T$ cerca de 0 se comporta como la escalada."
+    },
+    {
+      "id": "probabilidad-recocido",
+      "concepto": "recocido-simulado",
+      "tipo": "numerica",
+      "enunciado": "Minimizando un coste, un vecino es peor en $\\Delta E = 20$ y la temperatura es $T = 10$. ¿Con qué probabilidad se acepta? (Redondea a 3 decimales.)",
+      "correcta": 0.135,
+      "tolerancia": 0.001,
+      "explicacion": "$P = e^{-20/10} = e^{-2} \\approx 0{,}135$. Con $T = 100$ sería $e^{-0{,}2} \\approx 0{,}819$; con $T = 1$, prácticamente 0."
+    },
+    {
+      "id": "cruce-un-punto",
+      "concepto": "algoritmos-genéticos",
+      "tipo": "unica",
+      "enunciado": "Cruce en un punto entre `110010` y `001101`, cortando después del tercer gen. ¿Qué hijo sale si se toma el principio del primer padre?",
+      "opciones": [
+        "`110101`",
+        "`001010`",
+        "`110010`",
+        "`111111`"
+      ],
+      "correcta": 0,
+      "explicacion": "Los 3 primeros genes del primer padre (`110`) y los 3 últimos del segundo (`101`): `110101`. El otro hijo posible, cogiendo al revés, sería `001010`."
+    },
+    {
+      "id": "mutacion-para",
+      "concepto": "algoritmos-genéticos",
+      "tipo": "unica",
+      "enunciado": "¿Para qué sirve la **mutación** en un algoritmo genético?",
+      "opciones": [
+        "Para elegir a los mejores padres",
+        "Para mantener la variedad: introduce genes que quizá ya no estén en la población y evita que se estanque",
+        "Para garantizar que se llega al óptimo",
+        "Para combinar dos padres"
+      ],
+      "correcta": 1,
+      "explicacion": "El cruce solo recombina lo que ya hay. Si todos los individuos acaban teniendo un 0 en una posición, ningún cruce devolverá el 1. La mutación, con probabilidad baja, reintroduce variedad. Elegir padres es la **selección** y combinarlos, el **cruce**."
+    },
+    {
+      "id": "csp-partes",
+      "concepto": "problemas-de-satisfacción-de-restricciones",
+      "tipo": "multiple",
+      "enunciado": "Formulas un **sudoku** como CSP. ¿Qué es correcto? (Marca todas.)",
+      "opciones": [
+        "Hay una variable por casilla, con dominio {1, …, 9}",
+        "Una restricción es que los nueve valores de cada fila, columna y bloque sean distintos",
+        "Una solución es cualquier asignación consistente, aunque deje casillas vacías",
+        "Las casillas que ya vienen rellenas se pueden ver como restricciones unarias"
+      ],
+      "correcta": [
+        0,
+        1,
+        3
+      ],
+      "explicacion": "Una **solución** es una asignación **completa y consistente**: todas las casillas con valor y sin violar ninguna restricción. Una asignación consistente pero incompleta es solo un paso intermedio. Las pistas del enunciado fijan el valor de una variable: una restricción unaria (o un dominio de un solo valor)."
+    },
+    {
+      "id": "grafo-restricciones",
+      "concepto": "problemas-de-satisfacción-de-restricciones",
+      "tipo": "unica",
+      "enunciado": "En el grafo de restricciones de Australia, Tasmania no tiene ninguna arista. ¿Qué se deduce?",
+      "opciones": [
+        "Que el problema no tiene solución",
+        "Que Tasmania es un subproblema independiente: se puede colorear aparte con cualquier color",
+        "Que hay que colorearla la primera",
+        "Que su dominio está vacío"
+      ],
+      "correcta": 1,
+      "explicacion": "Sin aristas no comparte ninguna restricción, así que su color no afecta a las demás. Detectar **componentes independientes** en el grafo permite partir un CSP grande en varios pequeños, y eso reduce muchísimo el trabajo."
+    },
+    {
+      "id": "mrv",
+      "concepto": "vuelta-atrás",
+      "tipo": "unica",
+      "enunciado": "Con vuelta atrás, quedan sin asignar X (3 valores posibles), Y (1 valor) y Z (2 valores). ¿Cuál se elige con la heurística MRV?",
+      "opciones": [
+        "X, porque tiene más opciones",
+        "Y, porque es la que tiene menos valores legales",
+        "Z, porque está en medio",
+        "La primera en orden alfabético"
+      ],
+      "correcta": 1,
+      "explicacion": "MRV (*minimum remaining values*) elige la variable con **menos valores legales**: si va a fallar, es la que antes lo hará, y así se poda pronto. Con un único valor, además, la elección es obligada. En las 16 reinas del tema, MRV junto a la comprobación hacia delante baja de 4378 reinas colocadas a 37."
+    },
+    {
+      "id": "forward-checking",
+      "concepto": "vuelta-atrás",
+      "tipo": "unica",
+      "enunciado": "Al colorear Australia se asigna WA = rojo y NT = verde. ¿Qué hace la **comprobación hacia delante** con SA, vecina de las dos?",
+      "opciones": [
+        "Nada, hasta que le toque a SA",
+        "Borra rojo y verde de su dominio: le queda solo azul",
+        "Le asigna rojo",
+        "Vuelve atrás porque hay un conflicto"
+      ],
+      "correcta": 1,
+      "explicacion": "Al asignar una variable, la comprobación hacia delante elimina de los dominios de sus vecinas los valores incompatibles. SA se queda con {azul}. Si algún dominio se quedara vacío, se volvería atrás en ese mismo momento, sin esperar a llegar a esa variable."
+    },
+    {
+      "id": "ac3",
+      "concepto": "vuelta-atrás",
+      "tipo": "unica",
+      "enunciado": "Dominios: $X \\in \\{1, 2, 3\\}$, $Y \\in \\{1, 2\\}$, con la restricción $X < Y$. Tras hacer el arco $X \\to Y$ arco-consistente, ¿qué queda en el dominio de $X$?",
+      "opciones": [
+        "{1, 2, 3}",
+        "{1}",
+        "{2, 3}",
+        "{1, 2}"
+      ],
+      "correcta": 1,
+      "explicacion": "Un valor de $X$ se queda si tiene **algún** apoyo en $Y$. $X = 1$ lo tiene ($Y = 2$); $X = 2$ y $X = 3$ no, porque $Y$ no puede ser mayor que 2. AC-3 repite esta revisión con todos los arcos hasta que ningún dominio cambia (aquí, al revisar $Y \\to X$, también se borraría $Y = 1$)."
+    },
+    {
+      "id": "min-conflictos",
+      "concepto": "mínimos-conflictos",
+      "tipo": "unica",
+      "enunciado": "En un paso de **mínimos conflictos** para las N reinas, ¿qué se hace?",
+      "opciones": [
+        "Se coloca una reina más en la siguiente columna vacía",
+        "Se elige al azar una reina en conflicto y se mueve, dentro de su columna, a la fila con menos conflictos",
+        "Se mueven todas las reinas a la vez",
+        "Se vuelve a la asignación anterior"
+      ],
+      "correcta": 1,
+      "explicacion": "Mínimos conflictos es búsqueda local sobre **asignaciones completas**: todas las reinas están siempre en el tablero y se van recolocando. En el tema resuelve 100 reinas en 101 pasos. Colocar reinas columna a columna es la vuelta atrás."
+    },
+    {
+      "id": "min-conflictos-limites",
+      "concepto": "mínimos-conflictos",
+      "tipo": "vf",
+      "enunciado": "Si mínimos conflictos agota su límite de pasos sin encontrar solución, queda demostrado que el CSP no tiene solución.",
+      "correcta": false,
+      "explicacion": "Como toda búsqueda local, **no es completa**: puede quedarse atascado en un mínimo local o en una meseta aunque haya solución. Por eso se reinicia con otra asignación. Solo una búsqueda sistemática, como la vuelta atrás recorrida entera, puede demostrar que no hay solución."
+    }
+  ]
+}
