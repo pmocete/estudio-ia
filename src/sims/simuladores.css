@@ -1,0 +1,80 @@
+/* Estilo de los simuladores, adaptado del artefacto «Repaso de Machine Learning».
+   Las variables van en :root porque SIM.col() las lee desde document.body. */
+:root {
+  --bg: var(--sl-color-bg);
+  --ink: var(--sl-color-white);
+  --muted: var(--sl-color-gray-3);
+  --mist: var(--ei-surface-2);
+  --line: var(--ei-border);
+  --card: var(--ei-surface);
+  --sig: var(--sl-color-accent);
+  --sigInk: #fff;
+  --bad: var(--ei-rojo);
+  --mid: var(--ei-amarillo);
+  --good: var(--ei-verde);
+  --none: var(--sl-color-gray-4);
+  --c1: #6b9bff; --c2: #ffa24d; --c3: #2fd48a; --c4: #ff6fb5; --c5: #a896ff;
+}
+:root[data-theme='light'] {
+  --c1: #2f6fec; --c2: #ef7d1a; --c3: #00a862; --c4: #c2307a; --c5: #6b4fd8;
+}
+
+.ei-sim {
+  background: var(--mist);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: clamp(14px, 2.5vw, 24px);
+  margin: 1.5rem 0;
+  color: var(--ink);
+  font-size: 16px;
+  line-height: 1.55;
+}
+.ei-sim * { box-sizing: border-box; min-width: 0; }
+.ei-sim__eyebrow { margin: 0 0 6px; font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+.ei-sim h3.ei-sim__titulo { margin: 0 0 0.6em; font-family: var(--sl-font); font-size: 19px; font-weight: 600; line-height: 1.2; color: var(--ink); }
+
+.ei-sim .simtabs[hidden] { display: none; }
+.ei-sim .simtabs { display: flex; gap: 6px; overflow-x: auto; margin: 0 0 14px; padding-bottom: 2px; scrollbar-width: thin; }
+.ei-sim .simtabs button { flex: none; min-height: 40px; padding: 8px 14px; border-radius: 999px; font-weight: 500; font-size: 15px; background: var(--card); }
+.ei-sim .simtabs button[aria-selected='true'] { background: var(--sig); border-color: var(--sig); color: var(--sigInk); }
+
+.ei-sim button {
+  font: 600 16px/1 inherit; font-family: inherit;
+  min-height: 44px; padding: 12px 18px; border-radius: 10px;
+  border: 1.5px solid var(--line); background: var(--card); color: var(--ink); cursor: pointer;
+}
+.ei-sim button:hover:not(:disabled) { border-color: var(--ink); }
+.ei-sim button.pri { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.ei-sim button.sig { background: var(--sig); color: var(--sigInk); border-color: var(--sig); }
+.ei-sim button:disabled { opacity: 0.45; cursor: default; }
+.ei-sim button:focus-visible, .ei-sim input:focus-visible, .ei-sim select:focus-visible { outline: 3px solid var(--c1); outline-offset: 2px; }
+
+.ei-sim .sim canvas { display: block; width: 100%; border-radius: 10px; background: var(--card); touch-action: none; margin: 0 0 10px; }
+.ei-sim .ctrls { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: end; margin: 12px 0; }
+.ei-sim .ctrl { display: grid; gap: 4px; flex: 1 1 180px; }
+.ei-sim .ctrl label { font-size: 14px; color: var(--muted); display: flex; justify-content: space-between; gap: 8px; }
+.ei-sim .ctrl label b { color: var(--ink); }
+.ei-sim input[type='range'] { width: 100%; height: 32px; accent-color: var(--sig); }
+.ei-sim select { font: 16px inherit; font-family: inherit; min-height: 44px; padding: 8px; border-radius: 10px; border: 1.5px solid var(--line); background: var(--card); color: var(--ink); }
+.ei-sim .readout { display: flex; flex-wrap: wrap; gap: 8px 20px; font-size: 15px; margin: 8px 0; }
+.ei-sim .readout b { font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ei-sim .note { font-size: 14px; color: var(--muted); margin: 0.4em 0 0.8em; max-width: 75ch; }
+.ei-sim .note b { color: var(--ink); }
+.ei-sim .tblw { overflow-x: auto; }
+.ei-sim table { border-collapse: collapse; }
+.ei-sim code { font: 14px/1.4 ui-monospace, Menlo, monospace; background: var(--card); padding: 1px 5px; border-radius: 4px; }
+.ei-sim pre { overflow-x: auto; background: var(--card); padding: 12px; border-radius: 8px; margin: 10px 0; }
+.ei-sim pre code { background: none; padding: 0; }
+.ei-sim .ei-sim__error { color: var(--bad); }
+
+/* Tres en raya */
+.ei-sim .ei-ter { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; width: min(100%, 300px); margin: 14px auto; }
+.ei-sim .ei-ter button { aspect-ratio: 1; min-height: 0; padding: 0; font-size: clamp(28px, 8vw, 44px); font-weight: 700; border-radius: 10px; background: var(--card); }
+.ei-sim .ei-ter button[data-ficha='X'] { color: var(--c1); }
+.ei-sim .ei-ter button[data-ficha='O'] { color: var(--c2); }
+.ei-sim .ei-ter button:disabled { opacity: 1; cursor: default; }
+.ei-sim .ei-ter button[data-para] { font-size: 15px; font-weight: 600; }
+.ei-sim .ei-ter button[data-para='gana'] { color: var(--good); border-color: var(--good); }
+.ei-sim .ei-ter button[data-para='empate'] { color: var(--mid); }
+.ei-sim .ei-ter button[data-para='pierde'] { color: var(--bad); border-color: var(--bad); }
+.ei-sim .ei-sim__check { display: flex; flex-direction: row; align-items: center; gap: 8px; cursor: pointer; }

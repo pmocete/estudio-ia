@@ -147,25 +147,3 @@
 .ei-viz__celda--mal { border: 2px dashed var(--sl-color-gray-3) !important; }
 .ei-viz__datos--umbral { flex-wrap: wrap; }
 
-/* Búsqueda en una cuadrícula */
-.ei-bq__celda { fill: var(--ei-surface-2); transition: fill 0.15s var(--ei-ease); }
-.ei-bq__celda[data-barro] { fill: color-mix(in srgb, var(--ei-c1) 28%, var(--ei-surface-2)); }
-.ei-bq__celda[data-estado='muro'] { fill: var(--sl-color-gray-4); }
-.ei-bq__celda[data-estado='frontera'] { fill: var(--ei-c5); }
-.ei-bq__celda[data-estado='expandido'] { fill: color-mix(in srgb, var(--ei-c4) 55%, var(--ei-surface-2)); }
-.ei-bq__celda[data-estado='expandido'][data-barro] { fill: color-mix(in srgb, var(--ei-c4) 45%, var(--ei-c1)); }
-.ei-bq__celda[data-estado='actual'] { fill: var(--sl-color-white); }
-.ei-bq__celda[data-estado='camino'] { fill: var(--ei-c0); }
-.ei-bq__marca { font-size: 2.6px; font-weight: 700; text-anchor: middle; fill: var(--sl-color-black); pointer-events: none; }
-.ei-bq__leyenda { display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; font-size: 0.78rem; color: var(--sl-color-gray-3); }
-.ei-bq__leyenda i { display: inline-block; width: 0.75rem; height: 0.75rem; border-radius: 0.15rem; vertical-align: -0.1rem; margin-right: 0.25rem; background: var(--ei-surface-2); }
-.ei-bq__leyenda i[data-estado='frontera'] { background: var(--ei-c5); }
-.ei-bq__leyenda i[data-estado='expandido'] { background: color-mix(in srgb, var(--ei-c4) 55%, var(--ei-surface-2)); }
-.ei-bq__leyenda i[data-estado='camino'] { background: var(--ei-c0); }
-.ei-bq__leyenda i[data-estado='muro'] { background: var(--sl-color-gray-4); }
-.ei-bq__leyenda i[data-barro] { background: color-mix(in srgb, var(--ei-c1) 28%, var(--ei-surface-2)); }
-.ei-bq__tabla { width: 100%; margin-top: 0.9rem; border-collapse: collapse; font-size: 0.85rem; }
-.ei-bq__tabla caption { text-align: left; font-size: 0.78rem; color: var(--sl-color-gray-3); padding-bottom: 0.3rem; }
-.ei-bq__tabla th, .ei-bq__tabla td { padding: 0.3rem 0.5rem; border-bottom: 1px solid var(--ei-border); text-align: right; font-family: var(--sl-font-mono); }
-.ei-bq__tabla th[scope='row'], .ei-bq__tabla thead th:first-child { text-align: left; font-family: inherit; font-weight: 500; }
-.ei-bq__tabla tr[aria-current='true'] { background: color-mix(in srgb, var(--sl-color-accent) 14%, transparent); }

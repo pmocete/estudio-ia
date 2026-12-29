@@ -21,7 +21,7 @@ import ConceptList from '../../../components/ConceptList.astro';
 import QuizBlock from '../../../components/QuizBlock.astro';
 import ExerciseBlock from '../../../components/ExerciseBlock.astro';
 import PythonCell from '../../../components/PythonCell';
-import UmbralViz from '../../../components/viz/UmbralViz';
+import Simuladores from '../../../components/Simuladores.astro';
 import Fuentes from '../../../components/Fuentes.astro';
 import { Aside } from '@astrojs/starlight/components';
 
@@ -356,6 +356,8 @@ Con profundidad 1, la clase 2 tiene F1 = 0 (sus 15 vinos se reparten entre las o
 En los apuntes, la explicación del promedio **micro** se presta a confusión: habla de promediar los resultados de cada clase, que es lo que hace el **macro**. Su ejemplo numérico, en cambio, es correcto: suma los aciertos de las dos clases y divide entre el total de casos, que es justo el micro. Quédate con el ejemplo: el micro suma primero los recuentos de todas las clases; el macro promedia las métricas de cada clase. Además, el tercer valor de `precision_recall_fscore_support` es el **F1**, no la exactitud. Y la regla de los apuntes de usar el macro con desequilibrio y el micro sin él es una simplificación: el macro sirve cuando te importan todas las clases por igual; el micro, cuando te importa cada caso por igual. Con clases equilibradas, salen parecidos.
 </Aside>
 
+<Simuladores tema="metricas" solo={2} />
+
 ### Errores típicos
 
 - **Usar la media aritmética** de precisión y sensibilidad en vez del F1.
@@ -378,17 +380,17 @@ En scikit-learn hay dos formas de obtener las puntuaciones:
 
 Para aplicar otro umbral, compara tú: `(modelo.predict_proba(X)[:, 1] >= 0.3).astype(int)`.
 
-Prueba el visualizador. Es un modelo inventado que da puntuaciones entre 0 y 1 a 200 casos, 100 de cada clase; las barras son cuántos casos de cada clase reciben cada puntuación:
+Prueba el simulador. Es un modelo inventado que da puntuaciones a casos de dos clases; a la derecha tienes la curva ROC, con el punto que corresponde al umbral actual.
 
-<UmbralViz client:visible />
+<Simuladores tema="metricas" solo={0} />
 
 Prueba esto:
 
-1. **Con el umbral en 0,5** (y la separación en 0,6, como empieza), el modelo detecta 97 de los 100 positivos y da 6 falsas alarmas: sensibilidad 97 %, FPR 6 %.
-2. **Baja el umbral a 0,3.** Ya no se escapa ningún positivo (sensibilidad 100 %), pero los falsos positivos suben a 46 y la precisión cae al 68,5 %. El rombo de la curva ROC se mueve hacia la derecha.
-3. **Súbelo a 0,7.** Ninguna falsa alarma (precisión 100 %), pero solo detecta 56 positivos. Fíjate en que la **curva no cambia** al mover el umbral: solo se mueve el punto.
-4. **Lleva el umbral a 1.** El modelo no predice ningún positivo: la precisión queda sin definir («—») y el F1 vale 0.
-5. **Mueve la separación.** Con 0 las dos clases reciben las mismas puntuaciones y la curva se pega a la diagonal (AUC 0,522 en esta muestra); con 0,3 el AUC es 0,881; con 1, en esta muestra las clases ya no se solapan y el AUC llega a 1.
+1. **Arrastra la línea del umbral** (o usa el slider). Al bajarlo, el modelo marca más casos como positivos: sube la sensibilidad (*recall*) y baja la precisión. Al subirlo, al revés.
+2. **Fíjate en la curva ROC mientras mueves el umbral:** la curva **no cambia**, solo se mueve el punto por ella.
+3. **Baja la separación entre clases.** Las dos clases reciben puntuaciones parecidas y la curva se acerca a la diagonal: el AUC baja hacia 0,5.
+4. **Baja la proporción de positivos.** Con pocos positivos, la exactitud engaña: puede ser alta aunque el modelo se escape la mayoría.
+5. **Prueba los botones *Detector de cáncer* y *Filtro de spam*:** cada uno coloca el umbral pensando en qué error sale más caro.
 
 ### La curva ROC
 
@@ -541,6 +543,8 @@ En scikit-learn todas reciben `(y_real, y_pred)`. El MAE, el MSE y el RMSE dan i
 
 <ExerciseBlock tema="saa/07-metricas" id="metricas-regresion" />
 
+<Simuladores tema="metricas" solo={1} />
+
 ### Errores típicos
 
 - **Leer el MSE como un error en euros.** Está en euros². Para hablar en euros, el RMSE.
@@ -568,6 +572,8 @@ Si el dataset trae las clases (para aprender o para comprobar un algoritmo), se 
 - La **NMI**, con la normalización por defecto, es **exactamente** la V-measure.
 - El **ARI** cuenta pares de puntos que van juntos en una agrupación y en la otra, **corregido por el azar**: vale alrededor de 0 para una agrupación al azar y puede ser negativo.
 - Todas reciben `(etiquetas_reales, grupos)`. En la homogeneidad y la completitud el orden importa: si lo cambias, se intercambian entre sí.
+
+<Simuladores tema="metricas" solo={3} />
 
 ### Sin etiquetas
 

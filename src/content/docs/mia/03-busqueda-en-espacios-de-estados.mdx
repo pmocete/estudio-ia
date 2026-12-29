@@ -23,7 +23,7 @@ import ConceptList from '../../../components/ConceptList.astro';
 import QuizBlock from '../../../components/QuizBlock.astro';
 import ExerciseBlock from '../../../components/ExerciseBlock.astro';
 import PythonCell from '../../../components/PythonCell';
-import BusquedaViz from '../../../components/viz/BusquedaViz';
+import Simuladores from '../../../components/Simuladores.astro';
 import Fuentes from '../../../components/Fuentes.astro';
 import { Aside } from '@astrojs/starlight/components';
 
@@ -137,9 +137,9 @@ Todos los algoritmos de este tema son el **mismo esquema** con una pieza distint
 
 Si no se recuerdan los estados ya explorados, la búsqueda puede volver a ellos una y otra vez (de Arad a Sibiu y de Sibiu a Arad…). A eso se le llama **búsqueda en árbol**. Si se guarda un conjunto de **cerrados** (o *visitados*) para no repetirlos, es **búsqueda en grafo**: gasta memoria, pero evita ciclos y trabajo repetido. Todo el código de este tema es búsqueda en grafo.
 
-Pruébalo. Cambia de algoritmo y fíjate en la **forma** en que crece la zona explorada:
+Pruébalo. Cambia de algoritmo, pulsa **Animar** y fíjate en la **forma** en que crece la zona explorada. Haz clic en las casillas para poner o quitar muros: la tabla de abajo compara los cinco algoritmos en el mapa que tengas.
 
-<BusquedaViz client:visible />
+<Simuladores tema="busqueda" />
 
 ### Cómo se compara un algoritmo de búsqueda
 
@@ -221,10 +221,10 @@ La memoria es su gran problema. Con $b = 10$ y 1 KB por estado:
 
 ## Búsqueda en profundidad
 
-La **búsqueda en profundidad** (*depth-first search*, DFS) usa una **pila**: saca siempre el estado descubierto más recientemente. Así se mete por una rama **hasta el fondo** y solo retrocede cuando se queda sin sucesores nuevos (en el visualizador, elige "Profundidad" y mira cómo serpentea).
+La **búsqueda en profundidad** (*depth-first search*, DFS) usa una **pila**: saca siempre el estado descubierto más recientemente. Así se mete por una rama **hasta el fondo** y solo retrocede cuando se queda sin sucesores nuevos (en el simulador, elige "Profundidad" y mira cómo serpentea).
 
-- **Memoria: $O(bm)$.** Solo guarda el camino actual y los hermanos pendientes de cada nivel. Es su gran ventaja. Eso sí, solo si no lleva un conjunto de visitados (los ciclos se evitan mirando el camino actual): si guarda todo lo visitado, como el visualizador, la memoria vuelve a crecer como en anchura.
-- **No es óptima**: devuelve la primera solución que se encuentra, que puede ser larguísima. En el visualizador da caminos de 49 pasos donde basta con 25.
+- **Memoria: $O(bm)$.** Solo guarda el camino actual y los hermanos pendientes de cada nivel. Es su gran ventaja. Eso sí, solo si no lleva un conjunto de visitados (los ciclos se evitan mirando el camino actual): si guarda todo lo visitado, como el simulador, la memoria vuelve a crecer como en anchura.
+- **No es óptima**: devuelve la primera solución que se encuentra, que puede ser larguísima. En el simulador da caminos de 49 pasos donde basta con 25.
 - **No es completa** si el espacio es infinito (o tiene ciclos y no se controlan): puede bajar para siempre por una rama sin solución. En un espacio finito, controlando los ciclos, sí acaba encontrando una solución si la hay, aunque pueda tardar $O(b^m)$.
 
 Conviene cuando hay **muchas soluciones** y cualquiera vale, cuando la memoria es el límite o cuando todas las soluciones están a la misma profundidad (como al rellenar un sudoku).
@@ -352,7 +352,7 @@ Coste uniforme minimiza **sumas** de costes no negativos, pero con un truco sirv
 - **Tiempo y memoria: $O(b^{1 + \lfloor C^*/\varepsilon \rfloor})$**, donde $C^*$ es el coste de la solución óptima y $\varepsilon$ el coste mínimo de una acción. Puede ser mucho peor que $O(b^d)$: si hay muchas acciones baratas, explora un montón de caminos cortos en coste aunque no lleven a ningún sitio.
 - Con todos los costes iguales, hace lo mismo que la anchura.
 
-Su debilidad es que **no tiene ni idea de dónde está la meta**: se expande igual en todas las direcciones. En la tabla del visualizador, en el mapa del muro, expande los mismos 218 nodos que la anchura.
+Su debilidad es que **no tiene ni idea de dónde está la meta**: se expande igual en todas las direcciones. En la tabla del simulador, en el mapa del muro, expande los mismos 218 nodos que la anchura.
 
 <ExerciseBlock tema="mia/03-busqueda-en-espacios-de-estados" id="coste-uniforme-envios" />
 
@@ -463,7 +463,7 @@ La idea más directa para usar la heurística: sacar siempre de la frontera el e
 
 En Rumanía, desde Arad va a Sibiu (253 km en línea recta, la vecina más cercana a Bucarest), de allí a Fagaras (176) y de allí a Bucarest. **Solo expande 4 ciudades**, pero la ruta mide 450 km, no los 418 óptimos: Fagaras *parece* más cerca de Bucarest que Rimnicu Vilcea (193), pero la carretera desde Fagaras es mucho más larga.
 
-- **Muy rápida** cuando la heurística es buena. En el visualizador, en el mapa del muro, expande 41 nodos frente a los 218 de coste uniforme.
+- **Muy rápida** cuando la heurística es buena. En el simulador, en el mapa del muro, expande 41 nodos frente a los 218 de coste uniforme.
 - **No es óptima**: en el mapa del barro, va en línea recta hacia la meta y lo atraviesa (coste 45) en vez de rodearlo (coste 25).
 - **No es completa** en espacios infinitos: puede perseguir para siempre una dirección prometedora. En un espacio finito, con búsqueda en grafo, sí acaba.
 - En el peor caso, tiempo y memoria $O(b^m)$, aunque con una buena heurística suele ser muchísimo menos.

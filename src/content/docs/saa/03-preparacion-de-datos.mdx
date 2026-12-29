@@ -22,6 +22,7 @@ import ExerciseBlock from '../../../components/ExerciseBlock.astro';
 import PythonCell from '../../../components/PythonCell';
 import Fuentes from '../../../components/Fuentes.astro';
 import { Aside } from '@astrojs/starlight/components';
+import Simuladores from '../../../components/Simuladores.astro';
 
 En el [tema 2](/estudio-ia/saa/02-regresion/#regresión-lineal-simple) los datos llegaban limpios: todo números, sin huecos y en un array listo para `fit` (y así llegarán también en los ejemplos del [tema 5](/estudio-ia/saa/05-clustering/#qué-es-el-clustering)). Los datos reales casi nunca son así. Traen textos (`"Valencia"`, `"máster"`), celdas vacías, columnas en escalas muy distintas y algún valor disparatado. Un modelo de scikit-learn no sabe qué hacer con nada de eso: o da un error, o, peor, entrena sin quejarse y aprende algo equivocado.
 
@@ -211,6 +212,10 @@ Fíjate en tres cosas:
 En los apuntes se aplica `OrdinalEncoder` (sin `categories`) a varias columnas a la vez, entre ellas el país de origen y el estado civil, que no tienen ningún orden. Funciona, en el sentido de que no da error y el modelo entrena. Pero cada país recibe un número según su posición en el alfabeto, y un modelo lineal o uno basado en distancias tratará ese número como una cantidad. Con árboles de decisión el daño es menor, porque solo cortan por umbrales, aunque necesitan más cortes para separar categorías que el alfabeto ha dejado lejos. La regla segura: **ordinal solo si hay orden**; si no, one-hot.
 </Aside>
 
+Practica en el simulador: elige el codificador adecuado para cada columna.
+
+<Simuladores tema="preparacion" solo={2} />
+
 ### Errores típicos
 
 - **Dejar el orden alfabético.** `OrdinalEncoder()` sin `categories`, `LabelEncoder` y `.astype("category").cat.codes` ordenan por el alfabeto, que casi nunca es el orden que quieres.
@@ -338,6 +343,10 @@ El modelo se equivoca de media en unos 8 años, frente a los 10,5 de la mediana:
 scikit-learn trae imputadores que siguen esta idea: `KNNImputer` rellena con la media de los $k$ clientes más parecidos, e `IterativeImputer` (aún experimental) predice cada columna con huecos a partir de las demás.
 
 <ExerciseBlock tema="saa/03-preparacion-de-datos" id="imputar-mediana" />
+
+En el simulador puedes imputar de varias formas y ver qué pasa si el imputador se ajusta también con el test:
+
+<Simuladores tema="preparacion" solo={3} />
 
 ### Errores típicos
 
@@ -486,6 +495,10 @@ print(f"Con min-max, el {(z < 0.1).mean():.0%} de los clientes queda por debajo 
 
 Los tres histogramas tienen **exactamente la misma forma**: escalar no cambia la distribución, solo los números del eje. Lo que cambia es dónde queda el grueso de los clientes: con min-max, apretado contra el 0.
 
+Compara los tres escaladores en el simulador, con y sin un valor extremo:
+
+<Simuladores tema="preparacion" solo={1} />
+
 ### ¿Estandarizar o normalizar?
 
 Las palabras se usan con poco rigor. **Estandarizar** casi siempre significa el z-score. **Normalizar** a veces significa min-max, a veces cualquier escalado, y en scikit-learn `Normalizer` es **otra cosa**: escala cada **fila** (no cada columna) para que tenga longitud 1, algo útil con textos pero no para lo que buscamos aquí. Cuando leas «normalizar», mira qué fórmula hay detrás.
@@ -510,6 +523,12 @@ Un árbol pregunta cosas como «¿ingresos > 30 000?». Si divides todos los ing
 - **Usar min-max con atípicos.** Casi todos los datos acaban en una franja diminuta.
 - **Confundir `Normalizer` con `MinMaxScaler`.** El primero trabaja por filas.
 - **Escalar sin necesidad y perder la interpretación.** Con un árbol no aporta nada, y «ingresos = 0,8» se entiende peor que «ingresos = 45 000 €».
+
+### Todo junto
+
+En este simulador tienes una tabla pequeña al estilo de *adult census*, con un `NaN`, un `'?'` y un valor extremo. Aplica las transformaciones del tema en el orden que quieras: cada botón muestra el código de pandas o scikit-learn equivalente y resalta las celdas que ha cambiado.
+
+<Simuladores tema="preparacion" solo={0} />
 
 ## Separar entrenamiento y test
 

@@ -1,0 +1,97 @@
+---
+/**
+ * Panel de simuladores de un tema, con pestañas si hay varios.
+ * Los simuladores están en src/sims/<tema>.js y se cargan solo cuando el panel se ve.
+ */
+import '../sims/simuladores.css';
+
+interface Props {
+  /** Id del tema en src/sims (regresion, preparacion, reduccion, clustering, supervisado, metricas…). */
+  tema: string;
+  /** Pestaña con la que se abre (por defecto la primera). */
+  inicial?: number;
+  /** Si se da, muestra solo ese simulador, sin pestañas. */
+  solo?: number;
+}
+const { tema, inicial = 0, solo } = Astro.props;
+---
+
+<section class="ei-sim not-content" data-sim-tema={tema} data-sim-inicial={solo ?? inicial} data-sim-solo={solo !== undefined ? "" : undefined} aria-label="Simuladores">
+  <p class="ei-sim__eyebrow">Simulador</p>
+  <div class="simtabs" role="tablist" aria-label="Simuladores" hidden></div>
+  <h3 class="ei-sim__titulo">Cargando el simulador…</h3>
+  <div class="sim"></div>
+</section>
+
+<script>
+  import { SIM, SIMULADORES } from '../sims/registro.js';
+
+  const modulos = import.meta.glob(['../sims/*.js', '!../sims/registro.js']);
+
+  async function montar(panel: HTMLElement) {
+    const tema = panel.dataset.simTema!;
+    const cargar = modulos[`../sims/${tema}.js`];
+    const titulo = panel.querySelector<HTMLElement>('.ei-sim__titulo')!;
+    if (!cargar) { titulo.textContent = `No hay simuladores para «${tema}».`; return; }
+    await cargar();
+    const sims = SIMULADORES[tema] ?? [];
+    const tabs = panel.querySelector<HTMLElement>('.simtabs')!;
+    let actual = Math.min(Number(panel.dataset.simInicial) || 0, sims.length - 1);
+
+    const abrir = (i: number) => {
+      actual = i;
+      tabs.querySelectorAll('button').forEach((b, k) => {
+        b.setAttribute('aria-selected', String(k === i));
+        b.tabIndex = k === i ? 0 : -1;
+      });
+      titulo.textContent = sims[i].title;
+      const viejo = panel.querySelector('.sim')!;
+      const caja = document.createElement('div');
+      caja.className = 'sim';
+      caja.setAttribute('role', 'tabpanel');
+      caja.dataset.simActivo = String(i);
+      viejo.replaceWith(caja);
+      try {
+        sims[i].init(caja, SIM);
+      } catch (e) {
+        caja.innerHTML = '<p class="note ei-sim__error">El simulador no pudo cargarse.</p>';
+        console.error(e);
+      }
+    };
+
+    const solo = panel.dataset.simSolo !== undefined;
+    if (sims.length > 1 && !solo) {
+      tabs.hidden = false;
+      sims.forEach((s, i) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.setAttribute('role', 'tab');
+        b.textContent = s.tab || s.title;
+        b.addEventListener('click', () => abrir(i));
+        b.addEventListener('keydown', (e) => {
+          const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+          if (!d) return;
+          e.preventDefault();
+          const j = (actual + d + sims.length) % sims.length;
+          abrir(j);
+          (tabs.children[j] as HTMLElement).focus();
+        });
+        tabs.appendChild(b);
+      });
+    }
+    abrir(actual);
+    panel.dataset.simListo = '';
+
+    // Los colores se leen al dibujar: al cambiar de tema claro/oscuro se vuelve a abrir la pestaña.
+    new MutationObserver(() => abrir(actual)).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  }
+
+  const io = new IntersectionObserver((entradas) => {
+    for (const e of entradas) {
+      if (!e.isIntersecting) continue;
+      io.unobserve(e.target);
+      montar(e.target as HTMLElement);
+    }
+  }, { rootMargin: '300px' });
+  document.querySelectorAll<HTMLElement>('[data-sim-tema]').forEach((p) => io.observe(p));
+</script>

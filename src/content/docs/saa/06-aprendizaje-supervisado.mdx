@@ -20,8 +20,7 @@ import ConceptList from '../../../components/ConceptList.astro';
 import QuizBlock from '../../../components/QuizBlock.astro';
 import ExerciseBlock from '../../../components/ExerciseBlock.astro';
 import PythonCell from '../../../components/PythonCell';
-import SobreajusteViz from '../../../components/viz/SobreajusteViz';
-import KnnViz from '../../../components/viz/KnnViz';
+import Simuladores from '../../../components/Simuladores.astro';
 import Fuentes from '../../../components/Fuentes.astro';
 import { Aside } from '@astrojs/starlight/components';
 
@@ -48,20 +47,20 @@ Comparando los dos se distinguen tres situaciones:
 | **Buen ajuste** | Bajo | Bajo, algo mayor que el de entrenamiento | Ha aprendido el patrón y generaliza |
 | **Sobreajuste** (*overfitting*) | Muy bajo | Mucho mayor que el de entrenamiento | Se ha aprendido también el **ruido** de los ejemplos, que no se repite en datos nuevos |
 
-Ya lo viste en la [regresión polinómica](/estudio-ia/saa/02-regresion/#regresión-polinómica): un polinomio de grado 1 se quedaba corto y uno de grado 10 se retorcía para pasar cerca de cada punto. Juega con este visualizador. Tiene 15 puntos de entrenamiento (rellenos) y 60 de test (huecos), generados con la misma función más ruido:
+Ya lo viste en la [regresión polinómica](/estudio-ia/saa/02-regresion/#regresión-polinómica): un polinomio de grado 1 se quedaba corto y uno de grado 10 se retorcía para pasar cerca de cada punto. Juega con este simulador. Los puntos rellenos son de entrenamiento y los huecos, de test, generados con la misma curva más ruido; la gráfica de abajo es el MSE de los dos frente al grado del polinomio.
 
-<SobreajusteViz client:visible />
+<Simuladores tema="regresion" solo={1} />
 
 Prueba esto:
 
-1. **Grado 1.** Una recta no puede seguir la curva: los dos errores son altos (0,24 en entrenamiento, 0,22 en test). Es subajuste. Que el de test salga incluso un poco menor es casualidad: con pocos datos pasa.
-2. **Grado 4.** Es el grado con menor error en test (0,074). Marca *Función real*: la curva azul se parece mucho a la línea discontinua.
-3. **Sube poco a poco hasta 14.** El error de entrenamiento no deja de bajar, porque un polinomio de más grado puede imitar a cualquiera de grado menor. El de test, en cambio, empieza a subir con el grado 5, con el 6 el visualizador ya marca sobreajuste, y luego se dispara: con grado 9 vale 93,9, más de 3 000 veces el de entrenamiento (0,0276). Con grado 14, el polinomio pasa **exactamente** por los 15 puntos (error de entrenamiento prácticamente 0) y entre ellos hace locuras: el error de test es de unos 240 millones (2,4 · 10⁸).
+1. **Grado 1.** Una recta no puede seguir la curva: los dos errores son altos. Es subajuste.
+2. **Sube el grado poco a poco.** El error de entrenamiento no deja de bajar, porque un polinomio de más grado puede imitar a cualquiera de grado menor. El de test baja al principio, toca fondo y luego vuelve a subir: es el sobreajuste. Con grados altos, la curva se retuerce entre los puntos.
+3. **Pulsa «Nuevos datos»** con un grado alto: la curva cambia muchísimo de una muestra a otra. Con un grado bajo, apenas se mueve. Lo verás con nombre propio en [sesgo y varianza](#sesgo-y-varianza).
 
 ### Cómo se detecta
 
 - **Comparando el error de entrenamiento con el de datos no vistos.** Una diferencia pequeña es normal. Una diferencia grande es sobreajuste. Si los dos son altos, es subajuste.
-- **Con una curva de validación:** el error de entrenamiento y el de validación frente a la complejidad del modelo (el grado, la profundidad de un árbol…), como la gráfica de la derecha del visualizador (allí, con el test). Cuando cada modelo más complejo puede hacer todo lo que hacían los más simples (un polinomio de más grado, un árbol más profundo), el de entrenamiento no deja de bajar; el de validación baja, toca fondo y vuelve a subir. El buen modelo está en el fondo de la segunda curva. Con otros hiperparámetros la curva de entrenamiento no es tan limpia: en el visualizador de KNN, más abajo, sube y baja al cambiar k.
+- **Con una curva de validación:** el error de entrenamiento y el de validación frente a la complejidad del modelo (el grado, la profundidad de un árbol…), como la gráfica de abajo del simulador (allí, con el test). Cuando cada modelo más complejo puede hacer todo lo que hacían los más simples (un polinomio de más grado, un árbol más profundo), el de entrenamiento no deja de bajar; el de validación baja, toca fondo y vuelve a subir. El buen modelo está en el fondo de la segunda curva. Con otros hiperparámetros la curva de entrenamiento no es tan limpia: en KNN, más abajo, sube y baja al cambiar $k$.
 
 ### Cómo se combate
 
@@ -285,6 +284,8 @@ En los apuntes, y en muchos libros, el peso de la penalización se llama $\lambd
 
 Si quieres un poco de cada, **`ElasticNet`** suma las dos penalizaciones; `l1_ratio` dice qué parte es L1 (con 1 es Lasso; cuanto más cerca de 0, más se parece a Ridge).
 
+<Simuladores tema="supervisado" solo={4} />
+
 ### Escalar antes
 
 La penalización trata igual a todos los coeficientes, pero el tamaño de un coeficiente depende de las unidades de su variable: si mides en gramos en vez de en kilos, el coeficiente se divide entre mil. Sin escalar, Ridge y Lasso castigan a las variables por sus unidades, no por su utilidad. Por eso van siempre detrás de un `StandardScaler`, dentro de un *pipeline* ([tema 4](/estudio-ia/saa/04-reduccion-de-dimensionalidad/#escalar-antes-siempre)).
@@ -465,6 +466,8 @@ plt.show()`} />
 
 Con `gamma=0.1` y `C=1` la frontera es casi recta (83,6 % en entrenamiento, 85 % en test): subajuste. Con `gamma=1` sigue la forma de las lunas y llega al 96,7 % en test con los dos valores de `C`. Con `gamma=100` cada punto solo influye en su entorno inmediato y la frontera hace islas a su alrededor: 100 % en entrenamiento, pero el test cae al 76,7 % con `C=1` y al 78,3 % con `C=1000`. Eso es sobreajuste. Los dos parámetros se influyen: con `gamma=0.1`, subir `C` a 1000 lleva el test del 85 % al 96,7 %, porque castigar más los errores compensa una frontera demasiado suave. Por eso se buscan juntos, con `GridSearchCV` y valores en escala logarítmica (0,1, 1, 10, 100…).
 
+<Simuladores tema="supervisado" solo={3} />
+
 ### Hay que escalar
 
 La SVM trabaja con distancias y productos escalares, así que una columna con números grandes manda sobre las demás, y además descoloca `gamma="scale"`. Con los datos sin escalar, la SVM puede ir bastante peor; con un `StandardScaler` delante, todas las columnas cuentan. Compruébalo con los tumores de mama:
@@ -548,17 +551,20 @@ $k$ (`n_neighbors`, 5 por defecto) es el hiperparámetro que controla la complej
 - **$k = 1$:** cada punto de entrenamiento decide su zona. La frontera sigue hasta el último punto ruidoso, y en entrenamiento acierta todo (cada punto es su propio vecino más cercano, salvo que haya puntos repetidos con clases distintas). Sobreajuste.
 - **$k$ grande:** la frontera se suaviza. En el extremo, con $k$ igual al número de filas, predice siempre la clase mayoritaria. Subajuste.
 
-Lo compruebas en el visualizador. Puntos rellenos de entrenamiento, huecos de test, y el fondo coloreado con la clase que predeciría KNN en cada zona:
+Lo compruebas en el simulador. Elige el modelo *KNN*: los círculos rellenos son de entrenamiento, los huecos de test, y el fondo está coloreado con la clase que predeciría el modelo en cada zona.
 
-<KnnViz client:visible />
+<Simuladores tema="supervisado" solo={0} />
 
-1. **Empieza en $k = 1$.** Acierta el 100 % del entrenamiento, pero la frontera está llena de islas y entrantes (137 cambios de clase en la cuadrícula). En test se queda en un 86,7 %.
-2. **Sube a $k = 7$.** La frontera se suaviza y el test llega al 90 %, el mejor de esta muestra.
-3. **Llévalo a $k = 51$.** Con 80 puntos de entrenamiento, cada votación reúne a más de la mitad de los puntos: la frontera se vuelve demasiado simple y el test baja al 83,3 %.
-4. **Haz clic en el plano** (o pulsa *Punto de ejemplo*) para ver los $k$ vecinos de un punto nuevo y cómo votan. Cambia $k$ con el punto marcado: cerca de la frontera, la predicción puede darse la vuelta.
-5. **Baja el ruido a 0.** Con $k$ hasta 7 se acierta todo, también en test. Con $k = 51$ el test baja al 88,3 %: es el subajuste, sin ruido que lo disimule. Si subes el ruido al máximo, todo empeora y la curva de test se vuelve irregular: con 60 puntos de test, unos pocos aciertos de más o de menos la mueven.
+1. **Empieza en $k = 1$.** Acierta todo el entrenamiento, pero la frontera está llena de islas y entrantes, y el test queda por debajo.
+2. **Sube $k$.** La frontera se suaviza y el test mejora, hasta un punto.
+3. **Llévalo al máximo.** La frontera se vuelve demasiado simple y los dos accuracy bajan: subajuste. Fíjate en el diagnóstico que aparece al lado de los accuracy.
 
-La curva de error frente a $k$ (a la derecha) es la forma de elegir. Pero, igual que con el grado del polinomio, la curva buena es la de **validación**, no la de test. La celda la calcula con validación cruzada sobre los tumores de mama:
+En este otro simulador puedes ver los vecinos de un punto concreto: arrastra la estrella por el plano, cambia $k$ y la distancia, y mira cómo votan. Cerca de la frontera, la predicción puede darse la vuelta al cambiar $k$.
+
+<Simuladores tema="supervisado" solo={1} />
+
+
+Para elegir $k$ se dibuja el error frente a $k$. Pero, igual que con el grado del polinomio, la curva buena es la de **validación**, no la de test. La celda la calcula con validación cruzada sobre los tumores de mama:
 
 <PythonCell client:visible codigo={`import numpy as np
 import matplotlib.pyplot as plt
@@ -695,6 +701,8 @@ for d, tr, va in zip(profundidades, acc_train.mean(axis=1), acc_val.mean(axis=1)
 La exactitud de entrenamiento sube de 0,927 a 1,000: con `max_depth=8` el árbol ya acierta todo el entrenamiento. La de validación sube hasta 0,911 con profundidad 3 y luego se estanca alrededor de 0,90-0,91: las preguntas extra solo sirven para memorizar. Ante un empate, quédate con el árbol más simple.
 
 <ExerciseBlock tema="saa/06-aprendizaje-supervisado" id="arbol-profundidad" />
+
+<Simuladores tema="supervisado" solo={2} />
 
 ### Árboles de regresión
 

@@ -22,7 +22,7 @@ import ConceptList from '../../../components/ConceptList.astro';
 import QuizBlock from '../../../components/QuizBlock.astro';
 import ExerciseBlock from '../../../components/ExerciseBlock.astro';
 import PythonCell from '../../../components/PythonCell';
-import PCAViz from '../../../components/viz/PCAViz';
+import Simuladores from '../../../components/Simuladores.astro';
 import Fuentes from '../../../components/Fuentes.astro';
 import { Aside } from '@astrojs/starlight/components';
 
@@ -144,6 +144,8 @@ Qué hay que ver:
 - **Entre variables**, la casilla más roja fuera de la diagonal es `s1`–`s2` (0,90): dos medidas del colesterol. Si hubiera que quedarse con una, sería `s1`, que se correlaciona algo más con el objetivo (0,212 frente a 0,174). La más azul es `s3`–`s4` (−0,74): una correlación negativa fuerte también es redundancia.
 - La diagonal vale siempre 1: cada variable con ella misma.
 
+<Simuladores tema="reduccion" solo={1} />
+
 ### Límites
 
 - **Solo ve relaciones lineales.** Si $y = x^2$ con $x$ entre $-3$ y $3$, $y$ depende **por completo** de $x$, y sin embargo $r = 0$: la parte de la izquierda baja y la de la derecha sube, y se compensan. Una correlación cercana a 0 no significa "sin relación".
@@ -263,6 +265,8 @@ RFE con 4 variables elige `bmi`, `s1`, `s2` y `s5`. El filtro por correlación h
 
 RFECV se queda con 6 variables, las mismas que la eliminación por p-valores. Mira la curva: a partir de 5 o 6 variables está casi plana (0,491 con 6 frente a 0,482 con las 10). Quitar variables no mejora mucho las predicciones, pero da un modelo más sencillo que predice igual de bien.
 
+<Simuladores tema="reduccion" solo={2} />
+
 ### El precio de los wrapper
 
 - **Son caros.** Entrenan el modelo muchísimas veces. RFECV con 10 variables y 5 particiones ya hace más de 50 entrenamientos; con miles de columnas o un modelo lento, se vuelve impracticable.
@@ -369,15 +373,15 @@ Hasta aquí hemos **elegido** columnas. Ahora vamos a **crear** columnas nuevas.
 
 Piensa en la sombra de un objeto. Un lápiz visto de lado proyecta una sombra larga, que deja ver su forma; visto desde la punta, su sombra es un punto, y no dice nada. Si tuvieras que describir el lápiz con una sola sombra, elegirías el ángulo en el que **la sombra es más larga**. Eso es lo que hace el **Análisis de Componentes Principales** (PCA, *Principal Component Analysis*): busca las direcciones en las que los datos **más se extienden** (en las que tienen más **varianza**) y los proyecta sobre ellas.
 
-Pruébalo con una nube de puntos en 2D:
+Pruébalo con una nube de puntos en 2D de dos clases. Gira el eje (con el slider o arrastrando en el gráfico): cada punto se proyecta sobre él, y abajo ves cómo queda la nube reducida a **una sola dimensión**.
 
-<PCAViz client:visible />
+<Simuladores tema="reduccion" solo={0} />
 
 Qué probar:
 
-- **Gira la nube** con el ángulo. La flecha azul (PC1) la sigue: PCA no mira los ejes $x$ e $y$, sino hacia dónde se estira la nube. Los porcentajes no cambian al girar, porque la nube es la misma, solo que inclinada.
-- **Cambia el alargamiento.** Con alargamiento 1, la nube es casi redonda y la PC1 solo recoge el 56 % de la varianza: ninguna dirección destaca mucho. Con 3 recoge el 88,2 %, y con 5, el 95,4 %.
-- **Activa la proyección sobre PC1.** Los puntos azules son lo que queda si te quedas con **una sola dimensión**: cada punto pasa a ser un número, su posición a lo largo de la flecha azul. Lo que se pierde son los segmentos finos, el desplazamiento de cada punto en la dirección de la PC2. Cuanto más alargada la nube, más cortos son, y menos se pierde.
+- **Pulsa «Ir a PC1 (PCA)».** El eje se coloca en la dirección en la que la nube más se extiende: la varianza capturada es la máxima posible. Pero fíjate en la tira de abajo: las dos clases quedan mezcladas. PCA no mira las etiquetas.
+- **Pulsa «Ir a LDA».** Se pierde algo de varianza, pero la separación entre clases (el criterio de Fisher) se dispara. Es lo que veremos en el apartado de [LDA](#lda).
+- **Pulsa el botón «Estandarizado»** para pasar a *Sin estandarizar*: ahora $x_1$ está multiplicada por 10, y al pulsar «Ir a PC1» el eje se pega a $x_1$ solo por la escala. Por eso hay que estandarizar antes de aplicar PCA.
 
 ### La definición
 
@@ -439,6 +443,8 @@ plt.show()`} />
 
 Con los vinos estandarizados, la PC1 explica el 36,2 % y la PC2 el 19,2 %: las dos juntas, el 55,4 %. Para llegar al 90 % hacen falta 8 de las 13. Y aun así, en el dibujo de solo 2 componentes las tres variedades aparecen bastante separadas. Ojo: PCA **no ha usado la variedad** para nada (el color se ha puesto después). Ha encontrado esa estructura solo mirando la varianza.
 
+<Simuladores tema="reduccion" solo={3} />
+
 ### Qué significa cada componente
 
 La tabla de `components_` dice cuánto **pesa** cada variable en cada componente. En la PC1 de los vinos, los pesos más grandes son los de `flavanoids` (0,42), `total_phenols` (0,39) y `od280/od315…` (0,38), y los más negativos, los de `nonflavanoid_phenols` (−0,30), `malic_acid` (−0,25) y `alcalinity_of_ash` (−0,24): la PC1 mide, sobre todo, **los fenoles del vino**. En la PC2 mandan `color_intensity` (0,53), `alcohol` (0,48) y `proline` (0,36). Un peso cercano a 0 significa que esa variable apenas influye en esa componente.
@@ -451,7 +457,7 @@ Que la PC1 "pese" mucho los fenoles no quiere decir que PCA se haya quedado con 
 
 ### Volver atrás: `inverse_transform`
 
-Con `inverse_transform` se puede volver de las componentes al espacio original. Si te quedaste con todas, recuperas los datos exactos. Si te quedaste con menos, obtienes una **aproximación**: los datos proyectados, como los puntos azules del visualizador. Lo que se pierde es justo la varianza descartada: con 2 componentes de los vinos, la reconstrucción pierde el 44,6 % de la varianza (el 100 % menos el 55,4 % conservado).
+Con `inverse_transform` se puede volver de las componentes al espacio original. Si te quedaste con todas, recuperas los datos exactos. Si te quedaste con menos, obtienes una **aproximación**: los datos proyectados, como los puntos proyectados sobre el eje en el simulador de PCA. Lo que se pierde es justo la varianza descartada: con 2 componentes de los vinos, la reconstrucción pierde el 44,6 % de la varianza (el 100 % menos el 55,4 % conservado).
 
 ### Errores típicos
 

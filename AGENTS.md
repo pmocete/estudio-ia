@@ -76,7 +76,8 @@ Ids de asignatura: `saa`, `mia`, `sbd`, `bda`, `pia-a`, `pia-b`. El id de un tem
 | `QuizBlock.astro` | `<QuizBlock tema="saa/05-clustering" />` |
 | `ExerciseBlock.astro` | `<ExerciseBlock tema="..." id="..." />` |
 | `PythonCell` | `<PythonCell client:visible codigo={\`...\`} paquetes={[...]} datasets={["saa/x.csv"]} />` (`datasets` es relativo a `public/datasets/`) |
-| `viz/KMeansViz` | `<KMeansViz client:visible />`. Los visualizadores nuevos van en `src/components/viz/` con su lógica pura en `src/lib/viz/` y sus tests |
+| `Simuladores.astro` | `<Simuladores tema="clustering" />` (todas las pestañas del tema) o `<Simuladores tema="clustering" solo={2} />` (solo una, sin pestañas). Los simuladores están en `src/sims/<tema>.js` (estilo del artefacto «Repaso de Machine Learning»: canvas + la mini librería `SIM` de `src/sims/registro.js`, sin preguntas). La lógica que merezca test va pura en `src/lib/viz/`. Cada página con simuladores se lista en `tests/e2e/simuladores.spec.ts` |
+| `viz/KMeansViz` | `<KMeansViz client:visible />`: el visualizador original de K-means, que se conserva a petición del usuario |
 | `Fuentes.astro` | `<Fuentes />` al final |
 
 Notas técnicas:

@@ -23,6 +23,7 @@ import QuizBlock from '../../../components/QuizBlock.astro';
 import ExerciseBlock from '../../../components/ExerciseBlock.astro';
 import PythonCell from '../../../components/PythonCell';
 import KMeansViz from '../../../components/viz/KMeansViz';
+import Simuladores from '../../../components/Simuladores.astro';
 import Fuentes from '../../../components/Fuentes.astro';
 import { Aside } from '@astrojs/starlight/components';
 
@@ -150,6 +151,10 @@ fig, (a, b) = plt.subplots(1, 2, figsize=(10, 4))
 a.scatter(X[:, 0], X[:, 1], c=y, s=10, cmap="viridis"); a.set_title("Grupos reales")
 b.scatter(X[:, 0], X[:, 1], c=etiquetas, s=10, cmap="viridis"); b.set_title("Lo que encuentra K-means")
 plt.show()`} />
+
+Compruébalo en el simulador: elige el dataset *Lunas* o *Anillos* y compara K-means con DBSCAN (que verás más abajo). K-means parte cada forma por donde le dice la distancia a los centroides; DBSCAN, con un `eps` adecuado, sigue la forma.
+
+<Simuladores tema="clustering" solo={0} />
 
 **4. Es sensible a la escala de las variables.** Imagina dos columnas: la edad (entre 18 y 90) y el salario (entre 15 000 y 90 000 €). Una diferencia de 1 000 € pesa en la distancia lo mismo que una diferencia de 1 000 años de edad. El clustering acabaría agrupando *solo* por salario. Por eso, antes de K-means (y de casi cualquier algoritmo basado en distancias), conviene **estandarizar** con `StandardScaler`, que deja cada columna con media 0 y desviación típica 1.
 
@@ -299,6 +304,10 @@ La silueta tiene un límite importante: premia los grupos **compactos y redondos
 
 <ExerciseBlock tema="saa/05-clustering" id="silueta-elegir-k" />
 
+Prueba los dos criterios a la vez en el simulador: mueve $k$ y compara las dos curvas, y cambia el número real de grupos.
+
+<Simuladores tema="clustering" solo={3} />
+
 ## DBSCAN
 
 **DBSCAN** (*Density-Based Spatial Clustering of Applications with Noise*) cambia la definición de grupo. Para DBSCAN, un grupo no es "lo que está alrededor de un centro", sino **una región donde los puntos están muy juntos**, separada de otras regiones por zonas vacías.
@@ -347,6 +356,8 @@ También tiene sus inconvenientes:
 - **No tiene `predict`.** No sabe asignar puntos nuevos a los grupos que ya ha encontrado. (En los apuntes se programa una función que lo hace a mano.)
 
 <ExerciseBlock tema="saa/05-clustering" id="dbscan-lunas" />
+
+<Simuladores tema="clustering" solo={1} />
 
 ## Clustering jerárquico
 
@@ -399,6 +410,8 @@ etiquetas = AgglomerativeClustering(n_clusters=5, linkage="ward").fit_predict(X)
 ```
 
 Su gran ventaja es que **no hay que fijar $k$ antes de empezar**: miras el dendrograma y decides. Su gran inconveniente es el **coste**: necesita las distancias entre todos los pares de puntos, así que con decenas de miles de filas se vuelve muy lento y gasta mucha memoria.
+
+<Simuladores tema="clustering" solo={2} />
 
 ## ¿Cuál uso?
 
