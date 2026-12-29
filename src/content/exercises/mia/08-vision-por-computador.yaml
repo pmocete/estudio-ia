@@ -1,0 +1,259 @@
+tema: mia/08-vision-por-computador
+ejercicios:
+  - id: otsu
+    concepto: procesamiento-de-imágenes
+    titulo: El umbral de Otsu a mano
+    enunciado: |
+      `hist[v]` es cuántos píxeles de una imagen tienen el valor `v` (de 0 a 15). Hay dos grupos: uno oscuro,
+      alrededor de 4, y otro claro, alrededor de 11.
+
+      Completa `otsu(hist)`: para cada umbral `t`, separa los píxeles en dos grupos (valores `<= t` y `> t`) y
+      calcula la **varianza entre grupos**, `w0 * w1 * (m0 - m1) ** 2`, donde `w0` y `w1` son cuántos píxeles
+      hay en cada grupo y `m0` y `m1` sus medias. Devuelve el umbral con la varianza más alta. Si un grupo se
+      queda vacío, sáltate ese umbral.
+    inicial: |
+      hist = [0, 0, 5, 20, 30, 20, 5, 0, 0, 3, 15, 25, 15, 3, 0, 0]
+
+      def otsu(hist):
+          mejor_t, mejor_v = None, -1
+          for t in range(len(hist)):
+              w0 = sum(hist[:t + 1])
+              w1 = sum(hist[t + 1:])
+              # calcula m0, m1 y la varianza entre grupos; guarda el mejor umbral
+          return mejor_t
+
+      print(otsu(hist))
+    solucion: |
+      hist = [0, 0, 5, 20, 30, 20, 5, 0, 0, 3, 15, 25, 15, 3, 0, 0]
+
+      def otsu(hist):
+          mejor_t, mejor_v = None, -1
+          for t in range(len(hist)):
+              w0 = sum(hist[:t + 1])
+              w1 = sum(hist[t + 1:])
+              if w0 == 0 or w1 == 0:
+                  continue
+              m0 = sum(v * hist[v] for v in range(t + 1)) / w0
+              m1 = sum(v * hist[v] for v in range(t + 1, len(hist))) / w1
+              var = w0 * w1 * (m0 - m1) ** 2
+              if var > mejor_v:
+                  mejor_t, mejor_v = t, var
+          return mejor_t
+
+      print(otsu(hist))
+    comprobaciones: |
+      t = otsu(hist)
+      assert t is not None, "otsu devuelve None: no estás guardando ningún umbral. Calcula la varianza entre grupos y guarda el t que la hace máxima."
+      assert 6 <= t <= 8, f"El umbral tiene que caer entre los dos grupos (de 6 a 8, donde no hay píxeles), pero da {t}. ¿Comparas medias ponderadas por hist?"
+      assert otsu([0, 10, 0, 0, 0, 0, 0, 0, 10, 0]) in range(1, 8), "Con un grupo en 1 y otro en 8, el umbral debe quedar entre ellos."
+      assert otsu([0, 0, 0, 0, 50, 50, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]) == 4, "Con dos valores vecinos (4 y 5), el único umbral que los separa es 4."
+
+  - id: convolucion
+    concepto: procesamiento-de-imágenes
+    titulo: Una convolución sin relleno
+    enunciado: |
+      Completa `convolucion(img, k)` para un filtro cuadrado `k` sin relleno: la salida mide
+      `(alto - t + 1) x (ancho - t + 1)`, donde `t` es el tamaño del filtro. Cada valor de la salida es la suma de
+      los productos, casilla a casilla, entre la ventana `img[i:i+t, j:j+t]` y el filtro.
+    inicial: |
+      import numpy as np
+
+      img = np.array([[10, 10, 10, 200, 200, 200]] * 6, dtype=float)
+      sobel_x = np.array([[-1, 0, 1], [-2, 0, 2], [-1, 0, 1]], dtype=float)
+
+      def convolucion(img, k):
+          t = k.shape[0]
+          salida = np.zeros((img.shape[0] - t + 1, img.shape[1] - t + 1))
+          # recorre la salida y rellena cada casilla
+          return salida
+
+      print(convolucion(img, sobel_x))
+    solucion: |
+      import numpy as np
+
+      img = np.array([[10, 10, 10, 200, 200, 200]] * 6, dtype=float)
+      sobel_x = np.array([[-1, 0, 1], [-2, 0, 2], [-1, 0, 1]], dtype=float)
+
+      def convolucion(img, k):
+          t = k.shape[0]
+          salida = np.zeros((img.shape[0] - t + 1, img.shape[1] - t + 1))
+          for i in range(salida.shape[0]):
+              for j in range(salida.shape[1]):
+                  salida[i, j] = (img[i:i + t, j:j + t] * k).sum()
+          return salida
+
+      print(convolucion(img, sobel_x))
+    comprobaciones: |
+      r = convolucion(img, sobel_x)
+      assert r.shape == (4, 4), f"De 6 x 6 con un filtro de 3 x 3 sale 4 x 4, pero sale {r.shape}."
+      assert r[0, 1] == 760 and r[0, 2] == 760, f"Donde la ventana cruza el borde, Sobel da (200 - 10) * (1 + 2 + 1) = 760; la fila 0 da {r[0].tolist()}."
+      assert r[0, 0] == 0 and r[0, 3] == 0, "En las zonas planas, Sobel da 0: lo de la izquierda y lo de la derecha se anulan."
+      media = convolucion(np.arange(16, dtype=float).reshape(4, 4), np.ones((3, 3)) / 9)
+      assert np.allclose(media, [[5, 6], [9, 10]]), "Con un filtro de media 3 x 3 sobre 0..15 en 4 x 4, la salida es [[5, 6], [9, 10]]."
+
+  - id: max-pool
+    concepto: redes-neuronales-convolucionales
+    titulo: Max pooling de 2 x 2
+    enunciado: |
+      Completa `max_pool(x)`: divide la matriz en bloques de 2 x 2 sin solaparse y quédate con el **máximo** de
+      cada bloque. Si el alto o el ancho son impares, la última fila o columna que no forma un bloque completo
+      se descarta (como hacen las CNN). Puedes hacerlo con dos bucles.
+    inicial: |
+      import numpy as np
+
+      def max_pool(x):
+          alto, ancho = x.shape[0] // 2, x.shape[1] // 2
+          salida = np.zeros((alto, ancho))
+          # rellena cada casilla con el máximo de su bloque de 2 x 2
+          return salida
+
+      m = np.array([[1, 3, 2, 0],
+                    [4, 2, 1, 5],
+                    [0, 1, 7, 2],
+                    [3, 2, 1, 1]])
+      print(max_pool(m))
+    solucion: |
+      import numpy as np
+
+      def max_pool(x):
+          alto, ancho = x.shape[0] // 2, x.shape[1] // 2
+          salida = np.zeros((alto, ancho))
+          for i in range(alto):
+              for j in range(ancho):
+                  salida[i, j] = x[2 * i:2 * i + 2, 2 * j:2 * j + 2].max()
+          return salida
+
+      m = np.array([[1, 3, 2, 0],
+                    [4, 2, 1, 5],
+                    [0, 1, 7, 2],
+                    [3, 2, 1, 1]])
+      print(max_pool(m))
+    comprobaciones: |
+      r = max_pool(m)
+      assert r.shape == (2, 2), f"De 4 x 4 sale 2 x 2, pero sale {r.shape}."
+      assert np.array_equal(r, [[4, 5], [3, 7]]), f"Los máximos de los cuatro bloques son 4, 5, 3 y 7, pero sale {r.tolist()}."
+      assert max_pool(np.ones((5, 7))).shape == (2, 3), "Con 5 x 7, la última fila y la última columna no forman bloque: sale 2 x 3."
+      assert np.array_equal(max_pool(np.roll(np.eye(4), 0)), [[1, 0], [0, 1]]), "Con la identidad de 4 x 4, cada bloque de la diagonal tiene un 1."
+
+  - id: iou
+    concepto: detección-de-objetos
+    titulo: La IoU de dos cajas
+    enunciado: |
+      Las cajas son tuplas `(x1, y1, x2, y2)`: la esquina de arriba a la izquierda y la de abajo a la derecha.
+      Completa `iou(a, b)`: el área de la intersección dividida entre el área de la unión. La intersección
+      mide de ancho `min(a[2], b[2]) - max(a[0], b[0])`, y lo mismo en vertical. Si sale negativo, las cajas no se
+      tocan y la intersección es 0.
+    inicial: |
+      def area(c):
+          return (c[2] - c[0]) * (c[3] - c[1])
+
+      def iou(a, b):
+          inter = 0   # calcula el área de la intersección
+          return inter / (area(a) + area(b) - inter)
+
+      print(iou((0, 0, 10, 10), (5, 0, 15, 10)))
+    solucion: |
+      def area(c):
+          return (c[2] - c[0]) * (c[3] - c[1])
+
+      def iou(a, b):
+          ancho = max(0, min(a[2], b[2]) - max(a[0], b[0]))
+          alto = max(0, min(a[3], b[3]) - max(a[1], b[1]))
+          inter = ancho * alto
+          return inter / (area(a) + area(b) - inter)
+
+      print(iou((0, 0, 10, 10), (5, 0, 15, 10)))
+    comprobaciones: |
+      assert abs(iou((0, 0, 10, 10), (0, 0, 10, 10)) - 1) < 1e-9, "Dos cajas iguales tienen IoU 1."
+      assert abs(iou((0, 0, 10, 10), (5, 0, 15, 10)) - 1 / 3) < 1e-9, f"Desplazando media caja, la intersección es 50 y la unión 150: IoU = 1/3. Da {iou((0, 0, 10, 10), (5, 0, 15, 10))}."
+      assert iou((0, 0, 10, 10), (20, 20, 30, 30)) == 0, "Si las cajas no se tocan, la intersección es 0 (no negativa)."
+      assert iou((0, 0, 10, 10), (10, 0, 20, 10)) == 0, "Dos cajas que solo comparten un lado tienen intersección 0."
+      assert abs(iou((0, 0, 4, 4), (1, 1, 3, 3)) - 0.25) < 1e-9, "Una caja de 2 x 2 dentro de otra de 4 x 4: IoU = 4 / 16 = 0,25."
+
+  - id: nms
+    concepto: detección-de-objetos
+    titulo: Supresión de no máximos
+    enunciado: |
+      Completa `nms(cajas, puntos, umbral)`. Ordena los índices de mayor a menor puntuación. Mientras queden:
+      saca el primero, guárdalo en `quedan` y **elimina de la lista** los que tengan con él una IoU mayor o igual
+      que `umbral`. Devuelve `quedan` (índices de las cajas elegidas, en el orden en que se eligen).
+    inicial: |
+      def iou(a, b):
+          ancho = max(0, min(a[2], b[2]) - max(a[0], b[0]))
+          alto = max(0, min(a[3], b[3]) - max(a[1], b[1]))
+          inter = ancho * alto
+          area = lambda c: (c[2] - c[0]) * (c[3] - c[1])
+          return inter / (area(a) + area(b) - inter)
+
+      cajas = [(10, 10, 60, 60), (12, 8, 62, 58), (8, 14, 55, 63), (100, 30, 150, 90), (104, 34, 148, 95)]
+      puntos = [0.92, 0.85, 0.70, 0.88, 0.60]
+
+      def nms(cajas, puntos, umbral=0.5):
+          orden = sorted(range(len(cajas)), key=lambda i: -puntos[i])
+          quedan = []
+          # mientras queden índices en orden: elige el primero y quita los que se solapan con él
+          return quedan
+
+      print(nms(cajas, puntos))
+    solucion: |
+      def iou(a, b):
+          ancho = max(0, min(a[2], b[2]) - max(a[0], b[0]))
+          alto = max(0, min(a[3], b[3]) - max(a[1], b[1]))
+          inter = ancho * alto
+          area = lambda c: (c[2] - c[0]) * (c[3] - c[1])
+          return inter / (area(a) + area(b) - inter)
+
+      cajas = [(10, 10, 60, 60), (12, 8, 62, 58), (8, 14, 55, 63), (100, 30, 150, 90), (104, 34, 148, 95)]
+      puntos = [0.92, 0.85, 0.70, 0.88, 0.60]
+
+      def nms(cajas, puntos, umbral=0.5):
+          orden = sorted(range(len(cajas)), key=lambda i: -puntos[i])
+          quedan = []
+          while orden:
+              mejor = orden.pop(0)
+              quedan.append(mejor)
+              orden = [i for i in orden if iou(cajas[mejor], cajas[i]) < umbral]
+          return quedan
+
+      print(nms(cajas, puntos))
+    comprobaciones: |
+      r = nms(cajas, puntos)
+      assert len(r) == 2, f"Hay dos objetos (tres cajas sobre uno y dos sobre otro): deben quedar 2 cajas, pero quedan {len(r)}: {r}."
+      assert r == [0, 3], f"Se eligen primero la de 0,92 (índice 0) y luego la de 0,88 (índice 3); sale {r}."
+      assert nms(cajas, puntos, umbral=1.01) == [0, 3, 1, 2, 4], "Con un umbral imposible no se elimina nada: quedan todas, ordenadas por puntuación."
+      assert nms([(0, 0, 10, 10), (20, 0, 30, 10)], [0.3, 0.9]) == [1, 0], "Dos cajas que no se tocan se quedan las dos, empezando por la de más puntuación."
+
+  - id: difusion
+    concepto: modelos-generativos-y-transformers-en-visión
+    titulo: Cuánto queda de la imagen
+    enunciado: |
+      En un modelo de difusión con 1000 pasos, el ruido de cada paso es `betas[t]`, que crece en línea recta de
+      0,0001 a 0,02. Lo que queda de la imagen original tras el paso `t` es `sqrt(alfa_barra[t])`, donde
+      `alfa_barra[t]` es el producto de `(1 - betas[s])` para todos los pasos `s` de 0 a `t`.
+
+      Calcula `alfa_barra` (pista: `np.cumprod`) y encuentra `t_mitad`: el **primer** paso en el que queda menos
+      de la mitad de la imagen, es decir, `sqrt(alfa_barra[t]) < 0.5`.
+    inicial: |
+      import numpy as np
+
+      T = 1000
+      betas = np.linspace(1e-4, 0.02, T)
+      alfa_barra = np.ones(T)   # cámbialo por el producto acumulado de (1 - betas)
+      t_mitad = None            # el primer t con sqrt(alfa_barra[t]) < 0.5
+
+      print(t_mitad)
+    solucion: |
+      import numpy as np
+
+      T = 1000
+      betas = np.linspace(1e-4, 0.02, T)
+      alfa_barra = np.cumprod(1 - betas)
+      t_mitad = int(np.argmax(np.sqrt(alfa_barra) < 0.5))
+
+      print(t_mitad)
+    comprobaciones: |
+      assert abs(alfa_barra[0] - (1 - 1e-4)) < 1e-12, "alfa_barra[0] es solo 1 - betas[0] = 0,9999."
+      assert alfa_barra[-1] < 1e-4, "Tras 1000 pasos casi no queda nada de la imagen: alfa_barra[999] es muy pequeño. ¿Usas el producto acumulado?"
+      assert t_mitad is not None, "Falta calcular t_mitad."
+      assert t_mitad == 368, f"El primer paso con menos de la mitad de la imagen es el 368, pero da {t_mitad}."
+      assert np.sqrt(alfa_barra[t_mitad - 1]) >= 0.5, "En el paso anterior a t_mitad todavía debe quedar al menos la mitad."

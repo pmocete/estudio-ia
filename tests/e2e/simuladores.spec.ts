@@ -16,6 +16,7 @@ const PAGINAS: Record<string, number> = {
   '/estudio-ia/mia/05-juegos/': 2,
   '/estudio-ia/mia/06-sistemas-basados-en-reglas/': 3,
   '/estudio-ia/mia/07-procesamiento-del-lenguaje-natural/': 8,
+  '/estudio-ia/mia/08-vision-por-computador/': 11,
 };
 
 for (const [url, n] of Object.entries(PAGINAS)) {
@@ -414,4 +415,49 @@ test('MIA 7: BPE, TF-IDF, embeddings, Levenshtein, léxico, bigramas y atención
   await p.scrollIntoViewIfNeeded();
   await expect(p.locator('[data-palabra]')).toHaveText('gris');
   await expect(p.locator('[data-mira]')).toHaveText('gato');
+});
+
+test('MIA 8: color, filtros, Otsu, Canny, tamaño de salida, NMS, k-means, seguimiento, ViT y difusión', async ({ page }) => {
+  const url = '/estudio-ia/mia/08-vision-por-computador/';
+  let p = await panel(page, url, 'vision', 0);
+  await expect(p.locator('[data-gris]')).toHaveText('134,8');
+  await expect(p.locator('[data-hsv]')).toHaveText('(30°, 80 %, 78 %)');
+
+  const sim = async (i: number) => { const q = page.locator('[data-sim-tema="vision"]').nth(i); await q.scrollIntoViewIfNeeded(); await expect(q).toHaveAttribute('data-sim-listo', ''); return q; };
+
+  // en la página, el histograma (simulador 2) va antes que los filtros (simulador 1)
+  p = await sim(1);
+  await p.getByRole('button', { name: 'Umbral de Otsu' }).click();
+  await expect(p.locator('[data-umbral]')).toHaveText('120');
+
+  p = await sim(2);
+  await expect(p.locator('[data-salida]')).toHaveText('-500,0');
+
+  p = await sim(3);
+  await expect(p.locator('[data-bordes]')).toHaveText('298');
+
+  p = await sim(4);
+  await expect(p.locator('[data-tam]')).toHaveText('5');
+
+  p = await sim(5);
+  await expect(p.locator('[data-forma]')).toHaveText('20×20 → 18×18 → 9×9');
+
+  p = await sim(6);
+  await p.getByRole('button', { name: 'Hasta el final' }).click();
+  await expect(p.locator('[data-quedan]')).toHaveText('3');
+
+  p = await sim(7);
+  await p.getByRole('button', { name: 'Hasta converger' }).click();
+  await expect(p.locator('.readout')).toContainText('Ha convergido');
+
+  p = await sim(8);
+  await p.getByRole('button', { name: 'Hasta el final' }).click();
+  await expect(p.locator('.readout')).toContainText('120 de 120');
+
+  p = await sim(9);
+  await expect(p.locator('[data-tokens]')).toHaveText('196');
+
+  p = await sim(10);
+  await p.getByRole('button', { name: 't = 999' }).click();
+  await expect(p.locator('[data-alfa]')).toHaveText('0,006');
 });

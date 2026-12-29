@@ -1,0 +1,901 @@
+---
+title: 8. Visión por computador
+description: Cómo extrae información una máquina de imágenes y vídeo. Píxeles y color, filtros y convolución, bordes con Canny, redes convolucionales, detección de objetos, segmentación, seguimiento, ViT y modelos generativos.
+tema: mia/08-vision-por-computador
+sidebar:
+  order: 8
+conceptos:
+  - { id: la-imagen-como-datos-píxeles-y-color, nombre: 'La imagen como datos: píxeles y color' }
+  - { id: procesamiento-de-imágenes, nombre: Procesamiento de imágenes }
+  - { id: bordes-texturas-y-flujo-óptico, nombre: 'Bordes, texturas y flujo óptico' }
+  - { id: redes-neuronales-convolucionales, nombre: Redes neuronales convolucionales }
+  - { id: detección-de-objetos, nombre: Detección de objetos }
+  - { id: segmentación, nombre: Segmentación }
+  - { id: seguimiento-y-otras-aplicaciones, nombre: Seguimiento y otras aplicaciones }
+  - { id: modelos-generativos-y-transformers-en-visión, nombre: Modelos generativos y Transformers en visión }
+fuenteUrl: https://lawer.github.io/mia/apunts/2.-segon_trimestre/8.-Reconeixement%20imatges/continguts-es.html
+fuentes:
+  - '8. Visión por computador (contenidos)'
+  - 'Cuadernos de la unidad: OpenCV, clasificación con CNN y ViT, detección y seguimiento con YOLO'
+---
+
+import ConceptList from '../../../components/ConceptList.astro';
+import QuizBlock from '../../../components/QuizBlock.astro';
+import ExerciseBlock from '../../../components/ExerciseBlock.astro';
+import PythonCell from '../../../components/PythonCell';
+import Fuentes from '../../../components/Fuentes.astro';
+import Simuladores from '../../../components/Simuladores.astro';
+import { Aside } from '@astrojs/starlight/components';
+
+En el [tema 7](/estudio-ia/mia/07-procesamiento-del-lenguaje-natural/) la máquina aprendía a leer. Aquí aprende a **ver**: a sacar información útil de imágenes y vídeos. Por ejemplo, qué hay en una foto, dónde está cada objeto, qué píxeles son de cada cosa o adónde va cada coche. Es una de las áreas más antiguas de la IA: los primeros sistemas son de los años sesenta. Durante décadas se basó en filtros y reglas diseñados a mano. Desde 2012 la dominan las redes neuronales, y el camino de este tema va de lo uno a lo otro.
+
+<ConceptList />
+
+## La imagen como datos: píxeles y color
+
+La visión humana construye una representación del mundo a partir de la luz que llega a la retina. Puede ser **pasiva** (mirar sin moverse) o **activa** (mover los ojos o la cabeza para ver mejor). La visión por computador básica es pasiva: recibe una imagen y la analiza. Tareas como reconstruir un objeto en 3D o localizarse en un sitio se benefician de moverse y mirar desde varios puntos.
+
+Para el ordenador, una imagen es **una tabla de números**:
+
+- En **escala de grises**, cada casilla (**píxel**) tiene un valor, normalmente entre 0 (negro) y 255 (blanco), en un byte (`uint8`). Una imagen de 512 × 512 es una matriz de 512 × 512.
+- En **color**, cada píxel tiene **tres** valores, uno por canal. La imagen es una matriz de alto × ancho × 3.
+
+### El color
+
+El color es una propiedad de la luz que depende de su **longitud de onda**. Lo percibimos con tres tipos de **conos** en la retina, sensibles a longitudes de onda largas (L), medias (M) y cortas (S). Por eso basta con **tres colores primarios** para reproducir casi cualquier color: es el principio de **tricromía**. Las pantallas mezclan luz roja, verde y azul.
+
+Hay varios **espacios de color**, formas distintas de describir el mismo color con tres números:
+
+| Espacio | Los tres números | Para qué va bien |
+|---|---|---|
+| **RGB** | Cuánto rojo, verde y azul | Es como se guardan y se muestran las imágenes |
+| **HSV** | Tono (qué color, en grados de la rueda), saturación (lo puro que es) y brillo | Buscar objetos de un color sin que importe tanto la iluminación (el tono es inestable si el color está muy apagado u oscuro) |
+| **YUV / YCbCr** | Luminancia (brillo) y dos componentes de color | Compresión de vídeo y JPEG: el ojo es más sensible al brillo que al color |
+
+<PythonCell client:visible codigo={`import numpy as np
+import matplotlib.pyplot as plt
+from skimage import data
+import cv2
+
+gris = data.camera()            # foto en escala de grises
+print("Gris:", gris.shape, gris.dtype, "valores de", gris.min(), "a", gris.max())
+print("Esquina 4 x 4 de arriba a la izquierda:")
+print(gris[:4, :4])
+
+rgb = data.astronaut()          # foto en color
+print("Color:", rgb.shape, "-> alto, ancho y 3 canales (R, G, B)")
+print("Píxel (100, 200) en RGB:", rgb[100, 200])
+
+# Pasar a gris: no es la media, cada canal pesa distinto (el ojo es más sensible al verde)
+g = cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY)
+r, v, a = rgb[100, 200].astype(float)
+print("Gris de OpenCV:", g[100, 200], "| 0.299 R + 0.587 G + 0.114 B =", round(0.299 * r + 0.587 * v + 0.114 * a, 1))
+
+hsv = cv2.cvtColor(rgb, cv2.COLOR_RGB2HSV)
+print("Mismo píxel en HSV de OpenCV (H de 0 a 179, S y V de 0 a 255):", hsv[100, 200])
+
+fig, ejes = plt.subplots(1, 4, figsize=(12, 3))
+ejes[0].imshow(rgb); ejes[0].set_title("RGB")
+for k, (nombre, mapa) in enumerate([("R", "Reds"), ("G", "Greens"), ("B", "Blues")]):
+    ejes[k + 1].imshow(rgb[:, :, k], cmap=mapa); ejes[k + 1].set_title("Canal " + nombre)
+for e in ejes:
+    e.axis("off")
+plt.show()`} />
+
+Fíjate en tres cosas del resultado:
+
+- La esquina de la foto del cámara son valores en torno a 200: un cielo gris claro.
+- El píxel (100, 200) de la astronauta es `[81, 57, 17]`, un marrón oscuro. Para pasarlo a gris, OpenCV **no hace la media**: pondera el verde mucho más (0,587) que el azul (0,114), porque el ojo es más sensible al verde. Sale 60.
+- OpenCV guarda el tono H entre 0 y 179 (la mitad de los grados), para que quepa en un byte.
+
+<Simuladores tema="vision" solo={0} />
+
+<Aside type="caution" title="Si usas OpenCV">
+`cv2.imread` carga las imágenes en orden **BGR**, no RGB. Si muestras con matplotlib una imagen leída con OpenCV sin convertirla (`cv2.cvtColor(img, cv2.COLOR_BGR2RGB)`), los rojos salen azules. Aquí no pasa porque las imágenes vienen de scikit-image, que ya usa RGB.
+</Aside>
+
+### Errores típicos
+
+- Olvidar que los valores son `uint8`. Si sumas `200 + 100` en NumPy con ese tipo, da 44, porque se pasa de 255 y vuelve a empezar. Convierte a `float` antes de operar.
+- Confundir el orden de los índices. `img[fila, columna]` es `img[y, x]`: primero el alto, luego el ancho. Al revés que en las coordenadas de un gráfico.
+
+## Procesamiento de imágenes
+
+Antes del aprendizaje profundo, el **procesamiento de imágenes** era casi toda la visión por computador: transformaciones para mejorar la imagen o sacar información de ella. Hoy sigue siendo útil para preparar las imágenes de una red, para tareas sencillas y cuando no hay GPU.
+
+### Histograma y ecualización
+
+El **histograma** cuenta cuántos píxeles hay de cada intensidad. Una imagen oscura tiene el histograma amontonado a la izquierda. Una imagen de poco contraste lo tiene en una franja estrecha.
+
+La **ecualización del histograma** redistribuye las intensidades para que el histograma quede lo más **plano** posible. Cada valor se sustituye por su posición en la distribución acumulada: si un píxel es más claro que el 30 % de la imagen, pasa a valer el 30 % de 255. Aumenta el contraste. El resultado puede no parecer natural, pero a menudo ayuda a detectar cosas.
+
+### Umbralización
+
+La **umbralización** (*thresholding*) convierte la imagen en **binaria**: blanco lo que pasa de un umbral, negro lo demás. Es la forma más sencilla de separar objeto y fondo.
+
+¿Qué umbral? El método de **Otsu** prueba todos y elige el que separa mejor los píxeles en dos grupos: el que hace máxima la varianza **entre** los grupos, o lo que es lo mismo, mínima la varianza **dentro** de cada uno. Funciona bien cuando el histograma tiene dos montañas (fondo y objeto). Si la iluminación cambia mucho de una zona a otra, se usa un umbral **adaptativo**, distinto en cada región.
+
+<PythonCell client:visible codigo={`import numpy as np
+import matplotlib.pyplot as plt
+from skimage import data, filters, exposure
+
+img = data.coins()
+print("Original: valores de", img.min(), "a", img.max(), "| desviación típica", round(float(img.std()), 1))
+
+ecu = (exposure.equalize_hist(img) * 255).astype(np.uint8)
+print("Ecualizada: valores de", ecu.min(), "a", ecu.max(), "| desviación típica", round(float(ecu.std()), 1))
+
+umbral = filters.threshold_otsu(img)       # el umbral que mejor separa dos grupos
+binaria = img > umbral
+print("Umbral de Otsu:", umbral, "|", round(100 * float(binaria.mean()), 1), "% de píxeles por encima")
+
+fig, ejes = plt.subplots(2, 3, figsize=(12, 6))
+for k, (t, im) in enumerate([("Original", img), ("Ecualizada", ecu), (f"Umbral {umbral}", binaria)]):
+    ejes[0, k].imshow(im, cmap="gray"); ejes[0, k].set_title(t); ejes[0, k].axis("off")
+ejes[1, 0].hist(img.ravel(), bins=64); ejes[1, 0].axvline(umbral, color="red")
+ejes[1, 1].hist(ecu.ravel(), bins=64)
+ejes[1, 2].axis("off")
+plt.show()`} />
+
+Las monedas ya usaban todo el rango (de 1 a 252), así que la ecualización no lo estira: lo que hace es **repartir** los valores, y la desviación típica sube de 52,9 a 73,3. Otsu elige 107, y por encima queda el 38,8 % de los píxeles. Si miras la imagen binaria, el fondo tiene zonas claras que se cuelan: un solo umbral para toda la imagen no basta cuando el fondo no es uniforme.
+
+### Morfología: limpiar la imagen binaria
+
+Después de umbralizar suelen quedar motas sueltas y agujeros. La **morfología matemática** los limpia pasando un pequeño **elemento estructurante** (un cuadrado o un disco de unos pocos píxeles) por la imagen binaria:
+
+| Operación | Qué hace | Para qué |
+|---|---|---|
+| **Erosión** | Un píxel queda blanco solo si todo su entorno es blanco: los objetos **adelgazan** | Borrar motas y separar objetos que se tocan |
+| **Dilatación** | Un píxel pasa a blanco si alguno de su entorno lo es: los objetos **engordan** | Rellenar huecos pequeños y unir trozos |
+| **Apertura** | Erosión y luego dilatación | Quita las motas pequeñas sin encoger los objetos grandes |
+| **Cierre** | Dilatación y luego erosión | Tapa los agujeros pequeños dentro de los objetos |
+
+En scikit-image son `morphology.binary_opening` y `binary_closing`; en OpenCV, `cv2.morphologyEx`.
+
+<Simuladores tema="vision" solo={2} />
+
+<ExerciseBlock tema="mia/08-vision-por-computador" id="otsu" />
+
+### Filtros: la convolución
+
+Muchas operaciones se hacen con un **filtro** (o **kernel**): una matriz pequeña, de 3 × 3 o 5 × 5, que se **desliza** por la imagen. En cada posición se multiplican casilla a casilla los valores de la ventana por los del filtro y se suman. Esa suma es el valor del píxel en la imagen resultado. La operación se llama **convolución**.
+
+$$
+\text{salida}(y, x) = \sum_{j}\sum_{i} \text{filtro}(j, i)\; \text{imagen}(y + j,\, x + i)
+$$
+
+En sentido estricto, esto es una **correlación**. La convolución matemática da la vuelta al filtro antes, pero con filtros simétricos da igual, y en las redes neuronales se usa la correlación y se le llama convolución igualmente.
+
+Cambiando los números del filtro se obtienen efectos muy distintos:
+
+| Filtro | Qué hace | Para qué |
+|---|---|---|
+| **Media** | Cada píxel pasa a ser la media de su ventana | Suavizar, quitar ruido (y emborronar) |
+| **Gaussiano** | Media ponderada: los vecinos cercanos pesan más | Suavizar con menos borrón que la media |
+| **Sobel** | Resta un lado de la ventana menos el otro: es la **derivada** | Detectar bordes, en horizontal o en vertical |
+| **Laplace** | Segunda derivada: responde a los cambios de la pendiente | Bordes finos; muy sensible al ruido |
+| **Realce** (*sharpen*) | La imagen más la diferencia con sus vecinos | Enfocar, marcar los detalles |
+
+<PythonCell client:visible codigo={`import numpy as np
+import cv2
+
+# Imagen de 6 x 6: oscura a la izquierda (10) y clara a la derecha (200)
+img = np.array([[10, 10, 10, 200, 200, 200]] * 6, dtype=float)
+
+sobel_x = np.array([[-1, 0, 1],
+                    [-2, 0, 2],
+                    [-1, 0, 1]], dtype=float)
+
+def convolucion(img, k):
+    # Desliza el filtro por la imagen sin relleno ("valid"): la salida pierde un borde
+    n, m = img.shape
+    t = k.shape[0]
+    salida = np.zeros((n - t + 1, m - t + 1))
+    for i in range(salida.shape[0]):
+        for j in range(salida.shape[1]):
+            ventana = img[i:i + t, j:j + t]
+            salida[i, j] = (ventana * k).sum()   # multiplicar casilla a casilla y sumar
+    return salida
+
+r = convolucion(img, sobel_x)
+print("Salida", r.shape, "(de 6 x 6 a 4 x 4):")
+print(r)
+
+# OpenCV hace lo mismo con filter2D (que conserva el tamaño rellenando los bordes)
+r_cv = cv2.filter2D(img, -1, sobel_x)
+print("¿Coincide el interior con OpenCV?", np.allclose(r, r_cv[1:-1, 1:-1]))`} />
+
+En la zona plana, Sobel da 0 (todo se anula); justo en el borde, 760. La salida es de 4 × 4: sin relleno, el filtro no cabe centrado en los bordes y se pierde un píxel por cada lado.
+
+<PythonCell client:visible codigo={`import numpy as np
+import matplotlib.pyplot as plt
+from skimage import data
+import cv2
+
+img = data.camera()
+rng = np.random.default_rng(0)
+ruido = np.clip(img + rng.normal(0, 25, img.shape), 0, 255).astype(np.uint8)
+
+media = cv2.blur(ruido, (5, 5))
+gauss = cv2.GaussianBlur(ruido, (5, 5), 0)
+gx = cv2.Sobel(img, cv2.CV_64F, 1, 0, ksize=3)
+gy = cv2.Sobel(img, cv2.CV_64F, 0, 1, ksize=3)
+magnitud = np.hypot(gx, gy)
+laplace = cv2.Laplacian(img, cv2.CV_64F)
+canny = cv2.Canny(img, 50, 150)
+
+def error(a):
+    return round(float(np.abs(a.astype(float) - img).mean()), 1)
+
+print("Error medio respecto a la original: con ruido", error(ruido),
+      "| media 5x5", error(media), "| gaussiano 5x5", error(gauss))
+for bajo, alto in [(50, 150), (100, 200), (200, 300)]:
+    bordes = cv2.Canny(img, bajo, alto)
+    print(f"Canny con umbrales {bajo}/{alto}: {100 * (bordes > 0).mean():.1f} % de píxeles son borde")
+
+fig, ejes = plt.subplots(2, 3, figsize=(11, 7))
+for e, (t, im) in zip(ejes.flat, [("Con ruido", ruido), ("Media 5x5", media), ("Gaussiano 5x5", gauss),
+                                  ("Sobel (magnitud)", magnitud), ("Laplace", np.abs(laplace)), ("Canny 50/150", canny)]):
+    e.imshow(im, cmap="gray"); e.set_title(t); e.axis("off")
+plt.show()`} />
+
+Al ruido de la foto le corresponde un error medio de 19 niveles. El filtro de media lo baja a 8,3 y el gaussiano a 8,0: los dos quitan ruido, a costa de emborronar. En Canny, cuanto más altos los umbrales, menos píxeles se aceptan como borde: del 11,8 % se pasa al 3,0 %.
+
+<Simuladores tema="vision" solo={1} />
+
+<ExerciseBlock tema="mia/08-vision-por-computador" id="convolucion" />
+
+### Transformaciones geométricas
+
+Las **transformaciones** cambian la geometría de la imagen: **desplazar**, **rotar**, **escalar**, **reflejar** o cambiar la **perspectiva**. Las primeras son transformaciones **afines**: se hacen con una matriz de 2 × 3, y las rectas siguen siendo rectas y las paralelas, paralelas. La de **perspectiva** (homografía) también es una matriz, de 3 × 3: conserva las rectas pero no las paralelas, y sirve, por ejemplo, para "enderezar" la foto de un documento tomada de lado (`cv2.getPerspectiveTransform` y `cv2.warpPerspective`). Al transformar, los píxeles nuevos casi nunca caen justo sobre píxeles de la imagen original, y hay que **interpolar**: tomar el vecino más cercano (rápido, con dientes de sierra) o mezclar los cuatro vecinos (**bilineal**, más suave). Las que doblan las rectas, como corregir la distorsión de una lente de ojo de pez, son **no lineales**.
+
+### Bibliotecas
+
+| Biblioteca | Qué es |
+|---|---|
+| **OpenCV** (`cv2`) | La más usada: procesamiento, vídeo, detección, calibración de cámaras. Escrita en C++, muy rápida |
+| **scikit-image** | Procesamiento de imágenes al estilo de SciPy; trae imágenes de ejemplo |
+| **Pillow** | Abrir, guardar, recortar y redimensionar imágenes |
+| **PyTorch / torchvision**, **Ultralytics** | Redes neuronales; modelos preentrenados de clasificación, detección (YOLO) y segmentación |
+
+### Errores típicos
+
+- Buscar bordes sin suavizar antes. Los filtros de derivada amplifican el ruido: cada grano de la imagen se convierte en un "borde".
+- Usar un umbral fijo para fotos con distinta iluminación. El 107 de una foto no vale para la siguiente. Otsu o un umbral adaptativo lo calculan para cada imagen.
+
+## Bordes, texturas y flujo óptico
+
+Una imagen tiene mucha información que no sirve para la tarea. Por eso la visión clásica se queda con **características**: las partes que importan. Hay dos enfoques, que en la práctica se combinan:
+
+- **extraer características** con transformaciones (bordes, texturas, movimiento…);
+- ajustar **modelos** matemáticos, geométricos o estadísticos, de lo que se espera ver.
+
+### Bordes y el algoritmo de Canny
+
+Un **borde** es una línea donde la intensidad cambia bruscamente: el contorno de un objeto, el cambio de una pared a una ventana. Pasar de la imagen a un mapa de bordes simplifica muchísimo, y la forma de los objetos se conserva.
+
+El detector más usado es el de **Canny** (John Canny, 1986). Busca tres cosas a la vez: detectar todos los bordes reales, situarlos en su sitio exacto y no inventarse bordes. Tiene cuatro pasos:
+
+1. **Suavizar** con un filtro gaussiano, para que el ruido no genere bordes falsos.
+2. Calcular el **gradiente** con Sobel: cuánto cambia la intensidad y en qué dirección.
+3. **Supresión de no máximos.** El borde sale grueso, de varios píxeles. En cada píxel se mira en la dirección del gradiente y solo se conserva si es el máximo de sus dos vecinos en esa dirección. Queda una línea de un píxel de ancho.
+4. **Histéresis**, con **dos umbrales**:
+   - lo que supera el umbral alto es borde seguro;
+   - lo que no llega al bajo se descarta;
+   - lo que queda entre los dos se acepta **solo si está conectado** a un borde seguro.
+
+   Así se conservan los bordes largos aunque se debiliten en algún tramo, y se descartan las motas sueltas.
+
+<Simuladores tema="vision" solo={3} />
+
+### Texturas
+
+Una **textura** es un patrón que se repite: las ventanas de un edificio, las manchas de una vaca, las rayas de una cebra. Se describe con la idea de **tesela**, el motivo que se repite. Puede ser **regular** (se repite siempre igual) o **irregular**, y tiene una **escala**.
+
+Sirve para varias cosas:
+
+- **reconocer** objetos (un caballo y una cebra tienen la misma forma y distinta textura);
+- encontrar la **misma zona** en dos fotos distintas, que es la base de la reconstrucción 3D;
+- **segmentar** por regiones de textura parecida.
+
+### Flujo óptico
+
+El **flujo óptico** es el movimiento **aparente** de cada punto entre dos fotogramas seguidos: un vector (cuánto y hacia dónde se ha movido) por punto. Sirve para seguir objetos, estimar el movimiento de la cámara, estabilizar vídeo y comprimirlo (solo se guarda lo que cambia).
+
+Hay dos tipos de métodos:
+
+- **Disperso** (*sparse*): calcula el movimiento solo en unos **puntos elegidos**, por ejemplo esquinas fáciles de seguir. Es rápido. El método típico es **Lucas-Kanade** (1981).
+- **Denso**: calcula un vector para **cada píxel**. Cuesta más. Ejemplos: **Horn-Schunck** (1981) y **Farnebäck** (2003).
+
+Todos parten del mismo supuesto: un punto conserva su brillo al moverse. Si cambia la luz, o el objeto refleja de otra forma, el flujo se equivoca.
+
+### Puntos clave y descriptores
+
+Para seguir un punto o encontrar "la misma zona" en dos fotos hacen falta puntos fáciles de reconocer y una forma de describirlos. Antes de las CNN, estos eran los métodos más usados:
+
+| Método | Año | Qué hace |
+|---|---|---|
+| **Harris** | 1988 | Detecta **esquinas**: puntos donde la intensidad cambia en todas las direcciones, y que por eso se localizan bien |
+| **SIFT** | 1999 / 2004 | Encuentra puntos clave y describe su entorno con un vector que no cambia al escalar ni al rotar. Sirve para emparejar fotos y para hacer panorámicas |
+| **ORB** | 2011 | Una alternativa a SIFT, libre y mucho más rápida |
+| **HOG** | 2005 | Describe una zona con histogramas de la dirección de los bordes; con un clasificador lineal detectaba peatones |
+| **Viola-Jones** | 2001 | Detecta caras en tiempo real con una cascada de clasificadores muy simples; fue el de las cámaras de fotos durante años |
+
+Las CNN sustituyeron estas características diseñadas a mano por otras aprendidas.
+
+<Aside type="caution" title="Si lo has visto en los apuntes">
+Los apuntes clasifican **Horn-Schunck** como método disperso y **Lucas-Kanade** como denso. Es al revés:
+
+- Horn-Schunck es el método denso clásico: impone que el flujo varíe suavemente en toda la imagen y calcula un vector para cada píxel.
+- Lucas-Kanade resuelve el movimiento en una ventana pequeña alrededor de cada punto. Se suele usar en unos puntos escogidos: `cv2.calcOpticalFlowPyrLK` es disperso.
+- Farnebäck (`cv2.calcOpticalFlowFarneback`) sí es denso.
+</Aside>
+
+### Errores típicos
+
+- Pensar que un borde es siempre el contorno de un objeto. También dan bordes las sombras, los reflejos o el estampado de una camiseta. El detector no sabe de objetos: solo ve cambios de intensidad.
+- Elegir los umbrales de Canny para una foto y usarlos para todas. Dependen del contraste y del ruido de cada imagen.
+
+## Redes neuronales convolucionales
+
+Las técnicas anteriores tienen un problema: alguien tiene que **diseñar** qué buscar (qué filtro, qué umbral, qué característica). Para distinguir un perro de un gato no hay un filtro evidente. Las **redes neuronales convolucionales** (CNN) **aprenden los filtros** a partir de ejemplos.
+
+### Por qué no una red normal
+
+Podrías aplanar la imagen y pasarla a una red densa como las de SAA, pero sale mal por dos motivos.
+
+**Demasiados parámetros.** Una foto de 224 × 224 en color son 150 528 números. Una sola capa densa de 32 neuronas ya tiene 4,8 millones de pesos.
+
+**No reconoce el mismo patrón en otro sitio.** Una red densa aprende "píxel 3000 claro y píxel 3001 oscuro", no "hay un borde". Si el objeto se mueve un poco, todo cambia. Un 8 tiene píxeles oscuros en el centro, pero no siempre en las mismas posiciones exactas. Lo que importa son los **patrones locales** (curvas, líneas) y cómo se combinan: un 0 son curvas, un 1 una línea, un 6 una línea y una curva.
+
+La convolución resuelve las dos cosas. Un filtro de 3 × 3 tiene solo 9 pesos (27 en color) y **se reutiliza en todas las posiciones**: detecta su patrón esté donde esté.
+
+### Las capas de una CNN
+
+1. **Convolución.** Cada filtro se desliza por la imagen y produce un **mapa de características**: dónde aparece su patrón. Una capa tiene muchos filtros (32, 64…), cada uno con su mapa. Los valores del filtro **no se eligen: se aprenden** al entrenar.
+2. **Activación ReLU.** Pone a 0 los valores negativos y deja los positivos. Sin una función no lineal, apilar capas sería igual que tener una sola.
+3. **Pooling.** Reduce el tamaño. El más común es el **max pooling** de 2 × 2: de cada bloque de 2 × 2 se queda el máximo. El mapa queda en la mitad de alto y de ancho. Además hace a la red un poco más tolerante a pequeños desplazamientos, porque el máximo no cambia aunque el patrón se mueva un píxel dentro del bloque.
+4. Se repiten varios bloques de convolución, ReLU y pooling. Cada capa combina los mapas de la anterior: la primera detecta bordes, la siguiente esquinas y curvas, otra ojos u orejas… Cada neurona "ve" una zona más grande de la imagen original: su **campo receptivo** crece capa a capa.
+5. **Aplanado** (*flatten*). Los últimos mapas se convierten en un vector.
+6. **Capas densas** (*fully connected*). Combinan las características para decidir la clase. La última tiene una neurona por clase, con **softmax**.
+
+Para que no se sobreajuste se usa **regularización**, por ejemplo **dropout**: en cada paso de entrenamiento se apaga al azar un porcentaje de neuronas, y la red no puede depender de ninguna en concreto.
+
+### El tamaño de salida
+
+Con una entrada de $N \times N$, un filtro de $K \times K$, un relleno (*padding*) de $P$ píxeles y un salto (*stride*) de $S$:
+
+$$
+\text{salida} = \left\lfloor \frac{N - K + 2P}{S} \right\rfloor + 1
+$$
+
+- Sin padding, cada convolución de 3 × 3 **encoge** el mapa en 2 píxeles (uno por lado).
+- Con $P = 1$ y un filtro de 3 × 3 el tamaño **se mantiene**: es lo habitual.
+- Con stride 2, el mapa **se reduce a la mitad**, como con el pooling.
+
+<PythonCell client:visible codigo={`import numpy as np
+
+def tam_salida(n, k, p=0, s=1):
+    # tamaño de salida de una convolución: (n - k + 2p) / s + 1
+    return (n - k + 2 * p) // s + 1
+
+print("28x28 con filtro 3x3:", tam_salida(28, 3))
+print("28x28 con filtro 3x3 y padding 1:", tam_salida(28, 3, p=1))
+print("28x28 con filtro 3x3, padding 1 y stride 2:", tam_salida(28, 3, p=1, s=2))
+
+# Un "7" de 8 x 8 píxeles
+siete = np.array([[0, 0, 0, 0, 0, 0, 0, 0],
+                  [0, 1, 1, 1, 1, 1, 1, 0],
+                  [0, 0, 0, 0, 0, 1, 1, 0],
+                  [0, 0, 0, 0, 1, 1, 0, 0],
+                  [0, 0, 0, 1, 1, 0, 0, 0],
+                  [0, 0, 0, 1, 1, 0, 0, 0],
+                  [0, 0, 0, 1, 1, 0, 0, 0],
+                  [0, 0, 0, 0, 0, 0, 0, 0]], dtype=float)
+
+filtros = {
+    "línea horizontal": np.array([[-1, -1, -1], [2, 2, 2], [-1, -1, -1]], dtype=float),
+    "línea vertical": np.array([[-1, 2, -1], [-1, 2, -1], [-1, 2, -1]], dtype=float),
+}
+
+def conv(img, k):
+    t = k.shape[0]
+    n = img.shape[0] - t + 1
+    return np.array([[(img[i:i + t, j:j + t] * k).sum() for j in range(n)] for i in range(n)])
+
+def relu(x):
+    return np.maximum(x, 0)
+
+def max_pool(x, t=2):
+    n = x.shape[0] // t
+    return x[:n * t, :n * t].reshape(n, t, n, t).max(axis=(1, 3))
+
+for nombre, k in filtros.items():
+    mapa = relu(conv(siete, k))
+    reducido = max_pool(mapa)
+    print(nombre, "| mapa", mapa.shape, "-> tras max pooling", reducido.shape)
+    print(reducido.astype(int))
+
+# ¿Cuántos parámetros? Conv: (alto x ancho x canales de entrada + 1 sesgo) por filtro
+conv_params = (3 * 3 * 3 + 1) * 32
+densa_params = (224 * 224 * 3 + 1) * 32
+print("Capa convolucional, 32 filtros 3x3 sobre RGB:", conv_params, "parámetros")
+print("Capa densa de 32 neuronas sobre una imagen 224x224x3:", densa_params, "parámetros")`} />
+
+El filtro de líneas horizontales se activa en la parte de arriba del 7 (la fila de seis unos), y el de verticales en el palo. Fíjate también en los parámetros: 896 para una capa convolucional con 32 filtros, frente a casi 5 millones para una capa densa de 32 neuronas sobre la misma imagen.
+
+<Simuladores tema="vision" solo={4} />
+
+<Simuladores tema="vision" solo={5} />
+
+<ExerciseBlock tema="mia/08-vision-por-computador" id="max-pool" />
+
+### Aumento de datos
+
+Las redes necesitan muchísimos ejemplos. El **aumento de datos** (*data augmentation*) los multiplica creando variaciones de las imágenes de entrenamiento: girarlas un poco, reflejarlas, desplazarlas, hacer zoom, cambiar el brillo, añadir ruido… La etiqueta no cambia (un gato girado sigue siendo un gato), y el modelo aprende a no depender de detalles que no importan. El entrenamiento es más lento, pero el modelo generaliza mejor.
+
+El experimento siguiente usa los dígitos de 8 × 8 de scikit-learn y un clasificador k-NN, que compara píxel a píxel. Se mide en el test original y en el mismo test **movido un solo píxel**.
+
+<PythonCell client:visible codigo={`import numpy as np
+from sklearn.datasets import load_digits
+from sklearn.model_selection import train_test_split
+from sklearn.neighbors import KNeighborsClassifier
+
+X, y = load_digits(return_X_y=True)       # dígitos de 8 x 8
+imgs = X.reshape(-1, 8, 8)
+Xtr, Xte, ytr, yte = train_test_split(imgs, y, test_size=0.3, random_state=0)
+
+def mover(lote, dy, dx):
+    # desplaza cada imagen dy filas y dx columnas, rellenando con ceros
+    r = np.zeros_like(lote)
+    h, w = lote.shape[1:]
+    r[:, max(dy, 0):h + min(dy, 0), max(dx, 0):w + min(dx, 0)] = lote[:, max(-dy, 0):h + min(-dy, 0), max(-dx, 0):w + min(-dx, 0)]
+    return r
+
+def plano(lote):
+    return lote.reshape(len(lote), -1)
+
+desplazadas = mover(Xte, 1, 1)             # el test, movido un píxel abajo y a la derecha
+
+def entrenar(Xs, ys):
+    return KNeighborsClassifier(n_neighbors=3).fit(plano(Xs), ys)
+
+normal = entrenar(Xtr, ytr)
+print("Sin aumento | test original:", round(normal.score(plano(Xte), yte), 3),
+      "| test desplazado:", round(normal.score(plano(desplazadas), yte), 3))
+
+# Aumento de datos: copias del entrenamiento movidas un píxel en las 8 direcciones
+movs = [(dy, dx) for dy in (-1, 0, 1) for dx in (-1, 0, 1)]
+Xa = np.concatenate([mover(Xtr, dy, dx) for dy, dx in movs])
+ya = np.concatenate([ytr] * len(movs))
+aumentado = entrenar(Xa, ya)
+print("Con aumento | test original:", round(aumentado.score(plano(Xte), yte), 3),
+      "| test desplazado:", round(aumentado.score(plano(desplazadas), yte), 3),
+      "| imágenes de entrenamiento:", len(Xa))`} />
+
+Moviendo los dígitos un píxel, el acierto se hunde de 0,987 a 0,274. Para un modelo que mira píxeles sueltos, un 3 desplazado es otra imagen. Con aumento de datos (copias movidas en las 8 direcciones) vuelve a 0,987. Las CNN toleran mejor los desplazamientos gracias al filtro compartido y al pooling, pero también se entrenan con aumento de datos: girar, escalar o cambiar la luz no lo resuelve la arquitectura.
+
+Cuidado con aumentar sin pensar: reflejar en horizontal está bien para gatos, pero no para dígitos o letras (una "b" reflejada es una "d").
+
+### Arquitecturas y transferencia
+
+Las CNN despegaron con el concurso **ImageNet**: 1,2 millones de fotos de 1000 categorías. Las cifras siguientes son de exactitud **top-5**, es decir, si la clase correcta está entre las 5 primeras que propone la red.
+
+| Red | Año | Idea | Exactitud top-5 |
+|---|---|---|---|
+| **AlexNet** | 2012 | CNN profunda entrenada en GPU; ganó el concurso con mucha diferencia (15,3 % de error top-5 frente al 26,2 % del segundo) | ~84,7 % |
+| **VGG-16** | 2014 | 16 capas, todo con filtros de 3 × 3 | ~92,7 % |
+| **GoogLeNet** (Inception v1) | 2014 | 22 capas; módulos que aplican filtros de varios tamaños en paralelo | ~93,3 % |
+| **ResNet** | 2015 | Hasta 152 capas gracias a las **conexiones residuales** | ~96,4 % |
+
+Son cifras del concurso, en el que se combinaban varios modelos; una sola ResNet-152 da en torno al 95,5 %.
+
+Entrenar una de estas redes desde cero requiere muchos datos y mucho cálculo. Lo habitual es el **aprendizaje por transferencia**: coger una red ya entrenada con ImageNet, quitarle la última capa y entrenar solo una capa nueva con tus clases. Las primeras capas, que detectan bordes y texturas, sirven para casi cualquier imagen.
+
+<Aside type="caution" title="Si lo has visto en los apuntes">
+- **"La convolución reduce la información y da una imagen más pequeña."** Una convolución sin relleno solo pierde el borde (2 píxeles con un filtro de 3 × 3), y con relleno ni eso. Además, una capa con 64 filtros produce 64 mapas: **más** números que la entrada. Lo que reduce el tamaño es el **pooling** o el **stride**.
+- **Las cifras de ImageNet son top-5, y la de Inception no cuadra.** La Inception de 22 capas es GoogLeNet, de 2014, y llegó a un 93,3 % top-5. El 97,3 % se acerca a lo que lograron versiones posteriores y más profundas de Inception (2015-2016).
+- **"Las funciones de activación conservan la capacidad de generalización."** Lo que aportan es **no linealidad**: sin ellas, la red solo podría aprender funciones lineales.
+</Aside>
+
+### Errores típicos
+
+- Entrenar una CNN desde cero con pocos cientos de fotos. Se sobreajustará. Usa transferencia y aumento de datos.
+- Aplicar al test el aumento de datos o una normalización distinta de la del entrenamiento. El aumento es **solo** para entrenar. Las imágenes de test se preparan igual que las de entrenamiento: mismo tamaño y misma normalización.
+- Creer que la CNN "entiende" la imagen. Puede acertar por motivos equivocados. Es famoso el caso de un modelo que distinguía lobos de perros porque los lobos salían sobre nieve.
+
+## Detección de objetos
+
+**Clasificar** dice qué hay en la imagen (una etiqueta). **Detectar** dice qué objetos hay y **dónde está cada uno**: una **caja** (*bounding box*) por objeto, con su clase y su confianza. Las clases que puede encontrar están fijadas de antemano: personas, coches, perros…
+
+### La idea básica y sus problemas
+
+La forma ingenua es pasar una **ventana deslizante** por toda la imagen y clasificar cada recorte con una CNN. Cada parte de la idea tiene un problema:
+
+| Paso | Problema |
+|---|---|
+| Elegir el tamaño de la ventana | Si es grande se pierden los objetos pequeños, si es pequeña no caben los grandes: hay que probar varios tamaños |
+| Elegir las ventanas | En una imagen de $N \times N$ hay del orden de $N^4$ rectángulos posibles: probarlos todos es imposible |
+| Resolver conflictos | El mismo objeto lo detectan muchas ventanas casi iguales |
+| Ajustar la caja | La ventana que acierta no coincide exactamente con el objeto |
+
+Las soluciones:
+
+- **Proponer regiones.** En vez de probarlo todo, se eligen unos cientos de zonas candidatas y solo esas se clasifican. El primer R-CNN (2014) las sacaba con **Selective Search**, un algoritmo clásico que agrupa zonas de color y textura coherentes. Fast R-CNN (2015) aceleró la clasificación, y **Faster R-CNN** (2015) sustituyó Selective Search por una **red de propuesta de regiones** (RPN) que aprende las candidatas a partir de los mapas de la propia CNN.
+- **Anclas** (*anchors*). Muchos detectores (Faster R-CNN, YOLO desde su segunda versión) parten de unas cajas de referencia predefinidas, de varios tamaños y proporciones, colocadas en cada zona de la imagen. La red no dibuja la caja desde cero: decide qué ancla contiene un objeto y cómo ajustarla.
+- **Regresión de la caja.** Además de la clase, la red predice unos ajustes de posición y tamaño para que la caja encaje con el objeto.
+- **Supresión de no máximos** (NMS), para quedarse con una sola caja por objeto.
+
+### IoU y supresión de no máximos
+
+Para comparar dos cajas se usa la **IoU** (*intersection over union*):
+
+$$
+\text{IoU}(A, B) = \frac{\text{área}(A \cap B)}{\text{área}(A \cup B)}
+$$
+
+Vale 1 si las cajas coinciden y 0 si no se tocan.
+
+La **NMS** funciona así:
+
+1. Descarta las cajas con confianza baja.
+2. Ordena las demás de mayor a menor confianza.
+3. Se queda con la primera y **elimina las que se solapan con ella** más que un umbral de IoU (típicamente 0,5).
+4. Repite con las que quedan.
+
+<PythonCell client:visible codigo={`import numpy as np
+
+def iou(a, b):
+    # cajas como (x1, y1, x2, y2): área de la intersección / área de la unión
+    ix = max(0, min(a[2], b[2]) - max(a[0], b[0]))
+    iy = max(0, min(a[3], b[3]) - max(a[1], b[1]))
+    inter = ix * iy
+    area = lambda c: (c[2] - c[0]) * (c[3] - c[1])
+    return inter / (area(a) + area(b) - inter)
+
+print("IoU de dos cajas iguales:", iou((0, 0, 10, 10), (0, 0, 10, 10)))
+print("IoU desplazando media caja:", round(iou((0, 0, 10, 10), (5, 0, 15, 10)), 3))
+print("IoU sin tocarse:", iou((0, 0, 10, 10), (20, 20, 30, 30)))
+
+# Detecciones de un detector: varias cajas sobre el mismo perro y sobre el mismo gato
+cajas = np.array([[10, 10, 60, 60], [12, 8, 62, 58], [8, 14, 55, 63],     # perro
+                  [100, 30, 150, 90], [104, 34, 148, 95],                 # gato
+                  [30, 20, 70, 50]])                                      # una caja dudosa
+puntos = np.array([0.92, 0.85, 0.70, 0.88, 0.60, 0.40])
+
+def nms(cajas, puntos, umbral_iou=0.5, umbral_punt=0.3):
+    orden = [i for i in np.argsort(-puntos) if puntos[i] >= umbral_punt]   # de mayor a menor confianza
+    quedan = []
+    while orden:
+        mejor = orden.pop(0)
+        quedan.append(int(mejor))
+        # se descartan las que se solapan demasiado con la elegida
+        orden = [i for i in orden if iou(cajas[mejor], cajas[i]) < umbral_iou]
+    return quedan
+
+for u in [0.5, 0.3]:
+    print("NMS con umbral de IoU", u, "-> se quedan las cajas", nms(cajas, puntos, u))
+print("IoU entre la caja 0 y la dudosa 5:", round(iou(cajas[0], cajas[5]), 3))`} />
+
+Las tres cajas del perro se quedan en una (la de 0,92) y las dos del gato, en una (la de 0,88). La caja dudosa (0,40) se solapa con la del perro con una IoU de 0,321. Con umbral 0,5 sobrevive, y con 0,3 se elimina. Si dos objetos de verdad están muy juntos, un umbral bajo borra uno de los dos. Por eso el umbral se ajusta.
+
+<Simuladores tema="vision" solo={6} />
+
+<ExerciseBlock tema="mia/08-vision-por-computador" id="iou" />
+
+<ExerciseBlock tema="mia/08-vision-por-computador" id="nms" />
+
+### Modelos de detección
+
+- **De dos etapas** (familia R-CNN). Primero proponen regiones y luego clasifican cada una. Son precisos pero más lentos.
+- **De una etapa**, como **YOLO** (*You Only Look Once*, 2016). Dividen la imagen en una rejilla y, **en una sola pasada** de la red, cada celda predice cajas, confianzas y clases. Son lo bastante rápidos para vídeo en tiempo real. Hoy hay muchas versiones; las de Ultralytics se usan en las prácticas.
+- **DETR** (Facebook, 2020). Usa un Transformer que produce directamente un conjunto de cajas, sin anclas ni NMS.
+
+Un detector se evalúa con la **mAP** (*mean average precision*). Una detección cuenta como acierto si su IoU con la caja real supera un umbral (0,5 en PASCAL VOC; en COCO se promedian umbrales de 0,5 a 0,95). Con esos aciertos se calcula la precisión media de cada clase, como en las curvas precisión-exhaustividad de SAA, y se promedia entre clases.
+
+### Errores típicos
+
+- Usar un umbral de NMS que no encaja con la escena. En una multitud, las personas se solapan mucho, y un umbral bajo borra a la mitad.
+- Evaluar un detector solo con la exactitud. Un detector que no detecta nada no se equivoca nunca de clase. Hay que medir lo que encuentra (exhaustividad) y lo que se inventa (precisión), y eso es lo que resume la mAP.
+
+## Segmentación
+
+**Segmentar** es dividir la imagen en **regiones con sentido**, asignando cada píxel a una. Es más fino que una caja: dice exactamente qué píxeles son del objeto. Sirve para medir tumores en una resonancia, recortar a una persona del fondo o saber por dónde puede circular un coche.
+
+Hay dos enfoques clásicos:
+
+- **Por límites.** Se buscan los bordes que separan las regiones; los píxeles que quedan dentro de cada contorno forman una región.
+- **Por regiones.** Se **agrupan** los píxeles parecidos (en color, textura o posición). Es un problema de **clustering**, y se puede resolver con k-means.
+
+<PythonCell client:visible codigo={`import numpy as np
+import matplotlib.pyplot as plt
+from skimage import data
+from sklearn.cluster import KMeans
+
+img = data.astronaut()[::4, ::4]          # 128 x 128, para que vaya rápido
+pixeles = img.reshape(-1, 3).astype(float)  # cada píxel es un punto en el espacio (R, G, B)
+print("Puntos a agrupar:", pixeles.shape)
+
+for k in [2, 4, 8]:
+    km = KMeans(n_clusters=k, n_init=4, random_state=0).fit(pixeles)
+    print("k =", k, "| colores de los centros:", km.cluster_centers_.round().astype(int).tolist()[:4], "...")
+
+km = KMeans(n_clusters=4, n_init=4, random_state=0).fit(pixeles)
+segmentada = km.cluster_centers_[km.labels_].reshape(img.shape).astype(np.uint8)
+tam = np.bincount(km.labels_) / len(km.labels_)
+print("Proporción de píxeles en cada región (k = 4):", (100 * tam).round(1))
+
+fig, ejes = plt.subplots(1, 2, figsize=(8, 4))
+ejes[0].imshow(img); ejes[0].set_title("Original")
+ejes[1].imshow(segmentada); ejes[1].set_title("k-means con k = 4")
+for e in ejes:
+    e.axis("off")
+plt.show()`} />
+
+Con k = 4, k-means resume la foto en cuatro colores: un granate oscuro, un gris muy claro, casi negro y un tono anaranjado, con entre el 17 % y el 37 % de los píxeles cada uno. Es una segmentación por color: si dos objetos distintos tienen colores parecidos, acaban en la misma región.
+
+<Simuladores tema="vision" solo={7} />
+
+Los tipos de segmentación, de más simple a más completo:
+
+| Tipo | Qué produce | Ejemplo de método |
+|---|---|---|
+| **Binaria o por umbral** | Objeto y fondo | Umbral de Otsu |
+| **Por bordes** | Regiones separadas por contornos | Canny más relleno de contornos |
+| **Superpíxeles** | Muchas regiones pequeñas, compactas y de color uniforme (útil como paso previo) | SLIC |
+| **Semántica** | Una **clase** para cada píxel: todo lo que es "persona" en un color, aunque sean tres personas | U-Net, DeepLab |
+| **De instancias** | Cada **objeto** por separado: persona 1, persona 2… (solo para los objetos contables) | Mask R-CNN |
+| **Panóptica** | Las dos cosas: una clase para cada píxel, y además cada objeto separado | Panoptic FPN, Mask2Former |
+
+<Aside type="caution" title="Si lo has visto en los apuntes">
+Los apuntes ponen **Mask R-CNN** como ejemplo de segmentación **semántica**, y es el ejemplo clásico de segmentación **de instancias**: detecta cada objeto con una caja y luego dibuja su máscara. Ejemplos de segmentación semántica son **U-Net** (2015, muy usada en imagen médica) o **DeepLab**.
+</Aside>
+
+### Errores típicos
+
+- Confundir semántica con instancias. Si quieres **contar** coches, la semántica no te sirve: pinta todos los coches del mismo color y no sabes dónde acaba uno y empieza otro.
+- Evaluar la segmentación con la exactitud por píxel. Si el objeto ocupa el 2 % de la imagen, un modelo que dice "todo es fondo" acierta el 98 %. Se usa la IoU de las máscaras (o el coeficiente Dice).
+
+## Seguimiento y otras aplicaciones
+
+### Seguimiento de objetos
+
+**Seguir** (*tracking*) es localizar los mismos objetos a lo largo de un vídeo **y mantener su identidad**: el coche 3 tiene que seguir siendo el 3 en el fotograma siguiente. Es mucho trabajo. Un vídeo de 24 fotogramas por segundo tiene 86 400 fotogramas por hora; con 10 objetos en escena son más de 800 000 detecciones que hay que enlazar.
+
+Hay dos variantes principales:
+
+- **Un solo objeto** (SOT, *single object tracking*). Alguien marca el objeto en el primer fotograma (la *plantilla*), y el modelo lo busca en una zona alrededor de su última posición en los siguientes. El modelo no sabe de clases: sigue **lo que le marquen**.
+- **Múltiples objetos** (MOT, *multiple object tracking*). Sigue **todos** los objetos de unas clases fijas, sin que nadie le ayude. No es repetir SOT para cada uno: hay que decidir qué detección es de qué objeto. Es lo que se usa para sacar estadísticas, como cuántas personas pasan por una calle en una hora.
+
+### Seguimiento por detección
+
+La forma más habitual de hacer MOT es el **seguimiento por detección** (*tracking by detection*):
+
+1. En cada fotograma, un **detector** (por ejemplo, YOLO) da las cajas, sin nombre.
+2. **Asociación.** Se emparejan las detecciones con las **pistas** (los objetos que ya se seguían). El parecido entre pista y detección se mide por la distancia, la IoU de las cajas o la apariencia. El emparejamiento global óptimo se calcula con el **algoritmo húngaro**.
+3. Las detecciones sin pareja abren pistas nuevas. Las pistas que llevan varios fotogramas sin detección se cierran.
+
+<PythonCell client:visible codigo={`import numpy as np
+from scipy.optimize import linear_sum_assignment
+
+# Posiciones (x, y) detectadas en 4 fotogramas. El orden en que salen las detecciones es arbitrario.
+fotogramas = [
+    [(10, 10), (50, 52), (90, 20)],
+    [(52, 50), (13, 12), (88, 25)],
+    [(16, 14), (86, 30), (55, 49)],
+    [(58, 47), (19, 16)],                 # un objeto no se ha detectado (oculto)
+]
+
+pistas = {}            # id -> última posición conocida
+siguiente_id = 1
+for t, dets in enumerate(fotogramas):
+    ids = list(pistas)
+    asignados = {}
+    if ids and dets:
+        # coste = distancia entre cada pista y cada detección; el algoritmo húngaro minimiza el total
+        coste = np.array([[np.hypot(pistas[i][0] - d[0], pistas[i][1] - d[1]) for d in dets] for i in ids])
+        filas, cols = linear_sum_assignment(coste)
+        for f, c in zip(filas, cols):
+            if coste[f, c] < 15:                  # demasiado lejos: no es el mismo objeto
+                asignados[c] = ids[f]
+    for c, d in enumerate(dets):
+        if c not in asignados:                    # detección sin pista: objeto nuevo
+            asignados[c] = siguiente_id
+            siguiente_id += 1
+        pistas[asignados[c]] = d
+    print("fotograma", t, "->", {asignados[c]: d for c, d in enumerate(dets)})`} />
+
+Aunque las detecciones llegan en otro orden en cada fotograma, cada objeto conserva su número. En el último fotograma el objeto 3 no se detecta, y su pista queda en espera: si reaparece cerca, recuperará el número 3.
+
+Lo más difícil es la **reidentificación**: reconocer que un objeto que desaparece (tapado por otro, fuera de cámara) y vuelve es el mismo. La apariencia puede cambiar mucho: una persona se da la vuelta o se pone una chaqueta. Si se equivoca, el objeto **cambia de número** (*ID switch*), que es el error típico. Algunos seguidores:
+
+- **SORT** y **DeepSORT** predicen dónde estará cada pista con un filtro de Kalman, y DeepSORT añade un modelo de apariencia.
+- **ByteTrack** es sencillo y rápido. Su idea es aprovechar también las detecciones de **baja confianza** para no perder objetos tapados.
+- **FairMOT** detecta y calcula la apariencia con **una sola red**.
+
+<Simuladores tema="vision" solo={8} />
+
+<Aside type="caution" title="Si lo has visto en los apuntes">
+Los apuntes presentan **FairMOT** como "más complejo, pero más preciso" que **ByteTrack**. En las pruebas publicadas por sus autores con el conjunto MOT17 es al revés: ByteTrack obtiene mejores resultados (MOTA de 80,3 frente a 73,7) y además es más sencillo. FairMOT es anterior (2020) y su aportación fue hacer la detección y la apariencia con una sola red.
+</Aside>
+
+### Personas: postura y acciones
+
+Entender qué hacen las personas permite hacer interfaces más naturales, vigilancia, análisis deportivo, estudios de movilidad o encender las luces solo donde hay alguien.
+
+- **Detectar la postura** (*pose estimation*), es decir, localizar las articulaciones, funciona muy bien. Las articulaciones tienen formas y posiciones conocidas, y la perspectiva es previsible.
+- **Saber qué está haciendo** una persona es mucho más difícil, porque depende del contexto. Si el sistema dice "nadando" al ver una piscina, ¿ha reconocido la acción o solo la piscina? Es el mismo problema que el de los lobos y la nieve.
+
+### Reconocimiento facial
+
+**Reconocer una cara** es decir de quién es. Las huellas o el iris son más fiables, pero la cara es más cómoda: no hay que tocar nada. Es más difícil que clasificar objetos, porque la misma cara cambia con la luz, el ángulo, la expresión y los años.
+
+Los enfoques han evolucionado:
+
+- **Geométricos**: distancias y proporciones entre ojos, nariz y boca.
+- **Holísticos**: comparan la cara entera. El clásico es *eigenfaces*, con PCA.
+- **Redes neuronales**, que son las actuales. No clasifican "esta es Ana". Calculan un **embedding de la cara**, un vector, igual que los de las palabras del tema 7, y comparan su distancia con los embeddings guardados. Así se puede añadir una persona nueva sin reentrenar.
+
+Es la aplicación con más **riesgos**: vigilancia masiva, errores que afectan más a unos grupos que a otros, falta de consentimiento. El Reglamento europeo de IA prohíbe, salvo excepciones muy concretas y con autorización judicial o administrativa previa (buscar a una víctima, una amenaza terrorista inminente, delitos graves), la identificación biométrica remota en tiempo real en espacios públicos con fines policiales.
+
+### Vehículos y robots
+
+Un coche autónomo necesita varias tareas de visión a la vez:
+
+- **control lateral**: seguir el carril;
+- **control longitudinal**: mantener la distancia con el de delante;
+- **evitar obstáculos**: otros vehículos, peatones…;
+- **respetar las señales**: incluidos los semáforos y los gestos de un agente.
+
+Para eso construye un **modelo del mundo**: dónde está cada cosa, por dónde se puede circular y qué puede pasar. Solo con cámaras es difícil, porque estimar distancias y velocidades desde una imagen no es fácil. Por eso se combinan con otros sensores, como **radar** y **lidar**.
+
+Un robot que se mueve solo necesita dos cosas:
+
+- un **mapa**, que suele construir a la vez que se sitúa en él (**SLAM**, *Simultaneous Localization and Mapping*);
+- **planificar una trayectoria** sin chocar, que se parece a la búsqueda del tema 3.
+
+Lo verás con más detalle en el tema 9, de robótica.
+
+### Errores típicos
+
+- Evaluar un seguidor solo por sus detecciones. Puede detectar todo perfectamente y cambiar los números constantemente. Por eso hay métricas que cuentan los cambios de identidad (IDF1, HOTA).
+- Usar reconocimiento facial sin pensar en el marco legal y en los sesgos. Es un sistema de alto riesgo o directamente prohibido según el uso.
+
+## Modelos generativos y Transformers en visión
+
+### Vision Transformer (ViT)
+
+Los Transformers del tema 7 también funcionan con imágenes. El **ViT** (Google, 2020) trata la imagen como una frase:
+
+1. Corta la imagen en **parches** de, por ejemplo, 16 × 16 píxeles.
+2. **Aplana** cada parche y lo proyecta con una capa lineal a un vector (un embedding): cada parche es una "palabra".
+3. Les suma **embeddings de posición** y añade un token especial, *[CLS]*, cuya salida se usa para clasificar.
+4. Lo pasa por un **codificador Transformer**, con atención multicabeza.
+
+Su ventaja sobre una CNN es que, desde la primera capa, cualquier parche puede **atender a cualquier otro**: capta relaciones de largo alcance. Su inconveniente es que no trae "de serie" la idea de que los píxeles vecinos se parecen, y necesita **muchos más datos** para aprenderla: con pocos datos, una CNN gana. Con muchísimos datos, el ViT escala mejor. Hoy los Transformers se usan para clasificar, detectar (DETR) y segmentar.
+
+<PythonCell client:visible codigo={`import numpy as np
+from skimage import data, transform
+
+img = transform.resize(data.astronaut(), (224, 224))   # 224 x 224 x 3, como en el ViT original
+p = 16                                                 # parches de 16 x 16 píxeles
+n = 224 // p
+
+# Cortar en parches: (14, 16, 14, 16, 3) -> (14, 14, 16, 16, 3) -> 196 parches de 16*16*3 valores
+parches = img.reshape(n, p, n, p, 3).transpose(0, 2, 1, 3, 4).reshape(n * n, p * p * 3)
+print("Imagen:", img.shape, "->", parches.shape[0], "parches de", parches.shape[1], "valores")
+
+# Cada parche se proyecta con una matriz aprendida (aquí, al azar) a un vector de dimensión 768
+rng = np.random.default_rng(0)
+W = rng.normal(0, 0.02, size=(p * p * 3, 768))
+tokens = parches @ W
+print("Secuencia para el Transformer:", tokens.shape, "(como 196 palabras con embeddings de 768)")
+print("Con parches de 8 x 8 serían", (224 // 8) ** 2, "tokens: la atención compara cada par,",
+      ((224 // 8) ** 2) ** 2, "pares frente a", (n * n) ** 2)`} />
+
+<Simuladores tema="vision" solo={9} />
+
+### Autoencoders
+
+Un **autoencoder** es una red que aprende a **reconstruir su propia entrada** pasando por un cuello de botella:
+
+- el **codificador** comprime la imagen en un vector pequeño (el **espacio latente**);
+- el **decodificador** intenta reconstruir la imagen a partir de ese vector.
+
+Como el vector es pequeño, la red se ve obligada a quedarse con lo esencial. Sirve para:
+
+- **reducir la dimensionalidad**, como un PCA no lineal;
+- **quitar ruido** (*denoising*): se entrena con imágenes ruidosas a la entrada y limpias a la salida;
+- **superresolución**: de baja a alta resolución;
+- **detectar anomalías**: lo que reconstruye mal es raro.
+
+Un autoencoder normal **no genera bien** imágenes nuevas: si eliges un punto al azar del espacio latente, el decodificador suele producir basura, porque el espacio tiene "agujeros". El **autoencoder variacional** (VAE, 2013) lo arregla. El codificador no da un punto, sino una **distribución** (una media y una varianza), y el entrenamiento obliga a que el espacio latente sea continuo y ordenado. Así, muestreando un punto y decodificándolo, sale una imagen nueva parecida a las de entrenamiento.
+
+### GAN
+
+Una **red generativa adversaria** (GAN, Goodfellow y otros, 2014) tiene **dos redes que compiten**:
+
+- el **generador** crea imágenes a partir de ruido aleatorio;
+- el **discriminador** recibe imágenes reales y generadas e intenta distinguirlas.
+
+El generador mejora para engañar al discriminador, y el discriminador mejora para no dejarse engañar. Si todo va bien, al final el generador produce imágenes que el discriminador no distingue de las reales. Las GAN dieron las primeras caras falsas fotorrealistas (ProGAN, 2017; la más conocida es StyleGAN, 2019). Su problema es que el entrenamiento es inestable, y a veces el generador aprende a producir siempre unas pocas imágenes que engañan (**colapso de modo**).
+
+### Modelos de difusión
+
+Los **modelos de difusión** son los que hay detrás de los generadores de imágenes actuales. La idea tiene dos partes:
+
+- **Proceso directo** (no se aprende). Se añade **ruido gaussiano** a una imagen poco a poco, en muchos pasos (por ejemplo, 1000), hasta que solo queda ruido. Se puede saltar a cualquier paso $t$ de una vez:
+
+  $$
+  x_t = \sqrt{\bar\alpha_t}\, x_0 + \sqrt{1 - \bar\alpha_t}\; \varepsilon, \qquad \varepsilon \sim \mathcal{N}(0, I)
+  $$
+
+  donde $\bar\alpha_t$ es cuánto queda de la imagen original tras $t$ pasos: empieza en 1 y baja hasta casi 0.
+- **Proceso inverso** (se aprende). Una red recibe la imagen ruidosa $x_t$ y el paso $t$, y aprende a **predecir el ruido** $\varepsilon$ que se le añadió.
+
+Para **generar**, se parte de ruido puro y se va restando poco a poco el ruido que predice la red (en DDPM, cada paso vuelve a añadir un poco de ruido nuevo, más pequeño, para no quedarse siempre en la misma imagen). En cada paso aparece algo más de estructura, hasta llegar a una imagen nueva.
+
+La idea la propusieron Sohl-Dickstein y otros en 2015, pero no funcionó bien hasta el artículo **DDPM** (Ho y otros, 2020).
+
+<PythonCell client:visible codigo={`import numpy as np
+import matplotlib.pyplot as plt
+from skimage import data, transform
+
+x0 = transform.resize(data.camera(), (128, 128)) * 2 - 1   # imagen escalada a [-1, 1]
+
+T = 1000
+betas = np.linspace(1e-4, 0.02, T)          # cuánto ruido se añade en cada paso (DDPM)
+alfa_barra = np.cumprod(1 - betas)          # cuánto queda de la imagen original tras t pasos
+
+rng = np.random.default_rng(0)
+ruido = rng.normal(size=x0.shape)
+fig, ejes = plt.subplots(1, 5, figsize=(13, 3))
+for e, t in zip(ejes, [0, 50, 200, 500, 999]):
+    a = alfa_barra[t]
+    xt = np.sqrt(a) * x0 + np.sqrt(1 - a) * ruido   # salto directo al paso t
+    corr = np.corrcoef(x0.ravel(), xt.ravel())[0, 1]
+    print(f"t = {t:4d} | queda de la imagen sqrt(alfa) = {np.sqrt(a):.3f} | correlación con la original = {corr:.3f}")
+    e.imshow(xt, cmap="gray", vmin=-2, vmax=2); e.set_title(f"t = {t}"); e.axis("off")
+plt.show()`} />
+
+A los 200 pasos, la imagen aún tiene una correlación de 0,61 con la original: se reconoce. A los 500, 0,16: apenas se intuye. A los 999, nada.
+
+<Simuladores tema="vision" solo={10} />
+
+<ExerciseBlock tema="mia/08-vision-por-computador" id="difusion" />
+
+Para que genere **lo que le pides** (*un perro sentado en un campo bajo un cielo azul*), el texto se convierte en un embedding con un modelo de lenguaje, y ese embedding **guía** cada paso de quitar ruido. **Stable Diffusion** (2022) hace todo el proceso en el espacio latente comprimido de un autoencoder, no sobre los píxeles: por eso necesita mucho menos cálculo.
+
+Además de generar imágenes desde texto, se usan para editar fotos (cambiar o borrar una parte, *inpainting*), ampliar resolución o generar vídeo.
+
+<Aside type="caution" title="Si lo has visto en los apuntes">
+Los apuntes ponen **DALL·E** como ejemplo de modelo de difusión. El primer DALL·E (2021) **no** lo era: era un Transformer que generaba la imagen como una secuencia de tokens, uno tras otro, como un modelo de lenguaje. Los que usan difusión son **DALL·E 2** (2022) y **DALL·E 3** (2023).
+</Aside>
+
+### Errores típicos
+
+- Pensar que un modelo generativo "copia y pega" trozos de imágenes. Aprende una distribución y muestrea de ella. Aun así, puede reproducir casi idénticas imágenes que vio muchas veces al entrenar, y eso plantea problemas de derechos de autor y privacidad.
+- Confiar en lo que se ve. Los modelos de difusión producen imágenes falsas creíbles (*deepfakes*). El Reglamento europeo de IA (artículo 50, aplicable desde agosto de 2026) obliga a los proveedores de IA generativa a marcar sus resultados de forma que una máquina pueda detectar que son artificiales, y a quien difunda un *deepfake* a avisar de que lo es.
+
+### Resumen
+
+| Idea | En una frase |
+|---|---|
+| Imagen | Una matriz de números; en color, tres canales (RGB, o HSV para separar tono y brillo) |
+| Histograma | Cuántos píxeles hay de cada valor; ecualizarlo sube el contraste |
+| Umbral | Binariza la imagen; Otsu elige el umbral que mejor separa dos grupos |
+| Convolución | Deslizar un filtro y sumar productos: suaviza, detecta bordes… |
+| Canny | Suavizar → gradiente → supresión de no máximos → histéresis con dos umbrales |
+| Flujo óptico | El movimiento aparente de cada punto entre fotogramas (disperso o denso) |
+| CNN | Convolución + ReLU + pooling, repetidos; los filtros se aprenden |
+| Tamaño de salida | $\lfloor (N - K + 2P)/S \rfloor + 1$ |
+| Aumento de datos | Variaciones de las imágenes de entrenamiento para generalizar mejor |
+| Detección | Cajas con clase y confianza; IoU, NMS, YOLO, mAP |
+| Segmentación | Una etiqueta por píxel: binaria, semántica, de instancias, panóptica |
+| Seguimiento | Detectar en cada fotograma y asociar con las pistas, manteniendo la identidad |
+| ViT | La imagen como una secuencia de parches para un Transformer |
+| Generativos | Autoencoder y VAE, GAN (dos redes que compiten), difusión (aprender a quitar ruido) |
+
+<QuizBlock tema="mia/08-vision-por-computador" />
+
+<Fuentes />
