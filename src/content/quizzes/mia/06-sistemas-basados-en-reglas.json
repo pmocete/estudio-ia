@@ -1,0 +1,187 @@
+{
+  "tema": "mia/06-sistemas-basados-en-reglas",
+  "preguntas": [
+    {
+      "id": "dikw-nivel",
+      "concepto": "datos-información-y-conocimiento",
+      "tipo": "unica",
+      "enunciado": "«Si la temperatura corporal pasa de 37 °C, la persona tiene fiebre.» ¿A qué nivel de la pirámide DIKW pertenece esta frase?",
+      "opciones": [
+        "Datos",
+        "Información",
+        "Conocimiento",
+        "Sabiduría"
+      ],
+      "correcta": 2,
+      "explicacion": "Es conocimiento: relaciona información con el modelo del mundo y vale para cualquier caso. «La temperatura es de 37,4 °C» sería información sobre un caso concreto; el número 37.4 a secas, un dato; y «si tiene fiebre, que tome paracetamol», sabiduría (cuándo aplicar el conocimiento)."
+    },
+    {
+      "id": "dato-vs-informacion",
+      "concepto": "datos-información-y-conocimiento",
+      "tipo": "vf",
+      "enunciado": "Los datos dependen del agente que los mira, mientras que la información es independiente de él.",
+      "correcta": false,
+      "explicacion": "Es al revés. Los datos son valores registrados en un soporte, independientes de quién los mire. La información es la interpretación que hace un agente de esos datos, así que depende de él."
+    },
+    {
+      "id": "herencia-excepcion",
+      "concepto": "representar-el-conocimiento",
+      "tipo": "unica",
+      "enunciado": "En una red semántica, «ave» tiene `vuela = True`, «pingüino» `es_un` ave con `vuela = False`, y «emperador» `es_un` pingüino sin nada más. ¿Qué responde la herencia a «¿vuela el emperador?»?",
+      "opciones": [
+        "True: lo dice el ave, que es lo más general",
+        "False: el primer valor que se encuentra al subir es el del pingüino",
+        "No lo sabe: el emperador no tiene el atributo",
+        "Da error, porque hay dos valores que se contradicen"
+      ],
+      "correcta": 1,
+      "explicacion": "Se sube por `es_un` desde el emperador y se para en el primer concepto que tenga el atributo: el pingüino, con False. Así una excepción gana a la regla general sin borrarla."
+    },
+    {
+      "id": "partes-sbr",
+      "concepto": "sistemas-basados-en-reglas",
+      "tipo": "unica",
+      "enunciado": "En un sistema basado en reglas, ¿qué pieza es volátil y cambia con cada caso que se resuelve?",
+      "opciones": [
+        "La base de conocimiento",
+        "La memoria activa (base de hechos)",
+        "El motor de inferencia",
+        "El módulo de explicación"
+      ],
+      "correcta": 1,
+      "explicacion": "La memoria activa guarda los hechos de la situación actual, así que cambia con cada caso. La base de conocimiento (las reglas) es persistente y sirve para todos."
+    },
+    {
+      "id": "ornitorrinco",
+      "concepto": "sistemas-basados-en-reglas",
+      "tipo": "unica",
+      "enunciado": "Con las reglas «tiene pelo → mamífero» y «pone huevos Y tiene pico → ave», ¿qué hace el sistema con un ornitorrinco?",
+      "opciones": [
+        "Concluye solo «mamífero», porque esa regla está primero",
+        "Concluye las dos cosas sin detectar ningún problema",
+        "Avisa de que hay una contradicción",
+        "No concluye nada, porque las reglas chocan"
+      ],
+      "correcta": 1,
+      "explicacion": "Un motor de reglas solo aplica reglas: si se cumplen las dos, añade las dos conclusiones. Nadie le ha dicho que «mamífero» y «ave» se excluyen, así que no lo detecta. Es uno de los problemas de mantener muchas reglas."
+    },
+    {
+      "id": "conjunto-conflicto",
+      "concepto": "encadenamiento-hacia-delante-y-hacia-atrás",
+      "tipo": "unica",
+      "enunciado": "En el encadenamiento hacia delante, ¿qué es el conjunto conflicto?",
+      "opciones": [
+        "Las reglas que se contradicen entre sí",
+        "Las reglas cuyas condiciones se cumplen con los hechos actuales y que se podrían disparar",
+        "Los hechos que no se pueden demostrar",
+        "Las hipótesis pendientes de demostrar"
+      ],
+      "correcta": 1,
+      "explicacion": "Es el conjunto de reglas aplicables en un ciclo. Como solo se dispara una cada vez, hace falta una estrategia de resolución de conflictos (orden, especificidad, recencia…) para elegirla."
+    },
+    {
+      "id": "especificidad",
+      "concepto": "encadenamiento-hacia-delante-y-hacia-atrás",
+      "tipo": "unica",
+      "enunciado": "En el conjunto conflicto están R5 (1 condición), R6 (3 condiciones) y R8 (4 condiciones). Con la estrategia de **especificidad**, ¿cuál se dispara?",
+      "opciones": [
+        "R5",
+        "R6",
+        "R8",
+        "Las tres a la vez"
+      ],
+      "correcta": 2,
+      "explicacion": "La especificidad elige la regla con más condiciones, porque describe la situación más concreta: R8."
+    },
+    {
+      "id": "delante-vs-atras",
+      "concepto": "encadenamiento-hacia-delante-y-hacia-atrás",
+      "tipo": "unica",
+      "enunciado": "Un sistema de diagnóstico tiene miles de reglas y quiere saber si el paciente tiene **una** enfermedad concreta. ¿Qué encadenamiento le conviene?",
+      "opciones": [
+        "Hacia delante, porque es deductivo",
+        "Hacia atrás, porque solo trabaja con las reglas relevantes para esa hipótesis",
+        "Da igual: los dos miran las mismas reglas",
+        "Ninguno: hace falta lógica difusa"
+      ],
+      "correcta": 1,
+      "explicacion": "Hacia atrás parte de la hipótesis y solo baja por las reglas que la concluyen. Hacia delante sacaría todo lo deducible de los síntomas, sea útil o no."
+    },
+    {
+      "id": "atras-falacia",
+      "concepto": "encadenamiento-hacia-delante-y-hacia-atrás",
+      "tipo": "vf",
+      "enunciado": "El encadenamiento hacia atrás concluye «p» cuando sabe que «p → q» y que «q» es cierto.",
+      "correcta": false,
+      "explicacion": "Eso sería afirmar el consecuente, una falacia. Hacia atrás, para demostrar q busca una regla p → q y demuestra p; entonces concluye q por modus ponens. Cambia el orden de búsqueda, no la lógica."
+    },
+    {
+      "id": "rete",
+      "concepto": "encadenamiento-hacia-delante-y-hacia-atrás",
+      "tipo": "unica",
+      "enunciado": "¿Qué problema resuelve el algoritmo RETE?",
+      "opciones": [
+        "Detectar reglas que se contradicen",
+        "Comprobar deprisa qué reglas se cumplen en cada ciclo, sin volver a evaluarlas todas",
+        "Aprender reglas nuevas a partir de datos",
+        "Desfuzzificar la salida de un controlador"
+      ],
+      "correcta": 1,
+      "explicacion": "RETE compila las reglas en una red que recuerda qué condiciones se cumplían, y solo recalcula lo que cambia con cada hecho nuevo. Con miles de reglas, la diferencia es enorme."
+    },
+    {
+      "id": "hibrido-arbol",
+      "concepto": "sistemas-híbridos-reglas-y-datos",
+      "tipo": "unica",
+      "enunciado": "Entrenas un árbol de decisión y lees sus caminos como reglas «SI pétalo_ancho ≤ 0,8 ENTONCES setosa». ¿Qué tipo de sistema híbrido es?",
+      "opciones": [
+        "Reglas escritas por un experto y mejoradas con datos",
+        "Reglas deducidas de los datos, que un experto puede leer y revisar",
+        "Un sistema de lógica difusa",
+        "Un sistema experto puro, sin datos"
+      ],
+      "correcta": 1,
+      "explicacion": "Las reglas han salido de los datos. La ventaja frente a un modelo opaco es que se pueden leer, comprobar y corregir."
+    },
+    {
+      "id": "operadores-difusos",
+      "concepto": "lógica-difusa",
+      "tipo": "numerica",
+      "enunciado": "Con los operadores de Zadeh, si «calor» vale 0,8 y «húmedo» 0,3, ¿cuánto vale «calor Y NO húmedo»?",
+      "correcta": 0.7,
+      "tolerancia": 0.001,
+      "explicacion": "NO húmedo = 1 − 0,3 = 0,7. Y es el mínimo: min(0,8; 0,7) = 0,7."
+    },
+    {
+      "id": "pertenencia-no-probabilidad",
+      "concepto": "lógica-difusa",
+      "tipo": "vf",
+      "enunciado": "Si a 22 °C el grado de «templado» es 0,6 y el de «calor» 0,8, hay un error: los grados de pertenencia tienen que sumar 1.",
+      "correcta": false,
+      "explicacion": "Los grados de pertenencia no son probabilidades y no tienen por qué sumar 1. Dicen cuánto encaja 22 °C en cada palabra, y puede encajar bastante en las dos."
+    },
+    {
+      "id": "pasos-controlador",
+      "concepto": "razonamiento-impreciso-un-controlador-difuso",
+      "tipo": "unica",
+      "enunciado": "¿En qué orden trabaja un controlador difuso?",
+      "opciones": [
+        "Desfuzzificar → evaluar reglas → fuzzificar",
+        "Fuzzificar → evaluar las reglas y agregar → desfuzzificar",
+        "Evaluar reglas → fuzzificar → agregar",
+        "Fuzzificar → desfuzzificar → evaluar reglas"
+      ],
+      "correcta": 1,
+      "explicacion": "Primero las entradas precisas se convierten en grados (fuzzificación); después cada regla se activa y recorta su conjunto de salida, y se agregan; por último el conjunto agregado se convierte en un número (desfuzzificación)."
+    },
+    {
+      "id": "activacion-regla",
+      "concepto": "razonamiento-impreciso-un-controlador-difuso",
+      "tipo": "numerica",
+      "enunciado": "En la propina, la regla «SI comida alta O servicio alto ENTONCES propina alta». Si «comida alta» vale 0,3 y «servicio alto» 0,96, ¿con qué grado se activa la regla?",
+      "correcta": 0.96,
+      "tolerancia": 0.001,
+      "explicacion": "O es el máximo: max(0,3; 0,96) = 0,96. Ese grado recorta el conjunto «propina alta» a la altura 0,96."
+    }
+  ]
+}

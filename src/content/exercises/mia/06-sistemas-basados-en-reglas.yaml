@@ -1,0 +1,272 @@
+tema: mia/06-sistemas-basados-en-reglas
+ejercicios:
+  - id: herencia
+    concepto: representar-el-conocimiento
+    titulo: Herencia en una red semántica
+    enunciado: |
+      La red está guardada como tripletas `(objeto, atributo, valor)`. `propio(objeto, atributo)` devuelve el valor
+      si está escrito para ese objeto, o `None` si no.
+
+      Completa `valor(objeto, atributo)`: si el objeto no tiene el atributo, debe **subir por `es_un`** (al padre,
+      luego al abuelo…) hasta encontrarlo. Si llega arriba del todo sin encontrarlo, devuelve `None`.
+      Cuidado: un valor `False` (el pingüino no vuela) es una respuesta, no "no lo sé".
+    inicial: |
+      tripletas = [
+          ("animal", "está_vivo", True),
+          ("mamífero", "es_un", "animal"), ("mamífero", "patas", 4),
+          ("ave", "es_un", "animal"), ("ave", "patas", 2), ("ave", "vuela", True),
+          ("gato", "es_un", "mamífero"),
+          ("murciélago", "es_un", "mamífero"), ("murciélago", "vuela", True), ("murciélago", "patas", 2),
+          ("pingüino", "es_un", "ave"), ("pingüino", "vuela", False),
+          ("emperador", "es_un", "pingüino"),
+      ]
+
+      def propio(objeto, atributo):
+          for o, a, v in tripletas:
+              if o == objeto and a == atributo:
+                  return v
+          return None
+
+      def valor(objeto, atributo):
+          return propio(objeto, atributo)   # ahora solo mira el propio objeto: haz que suba por es_un
+
+      print(valor("emperador", "patas"), valor("emperador", "vuela"), valor("gato", "patas"))
+    solucion: |
+      tripletas = [
+          ("animal", "está_vivo", True),
+          ("mamífero", "es_un", "animal"), ("mamífero", "patas", 4),
+          ("ave", "es_un", "animal"), ("ave", "patas", 2), ("ave", "vuela", True),
+          ("gato", "es_un", "mamífero"),
+          ("murciélago", "es_un", "mamífero"), ("murciélago", "vuela", True), ("murciélago", "patas", 2),
+          ("pingüino", "es_un", "ave"), ("pingüino", "vuela", False),
+          ("emperador", "es_un", "pingüino"),
+      ]
+
+      def propio(objeto, atributo):
+          for o, a, v in tripletas:
+              if o == objeto and a == atributo:
+                  return v
+          return None
+
+      def valor(objeto, atributo):
+          while objeto is not None:
+              v = propio(objeto, atributo)
+              if v is not None:
+                  return v
+              objeto = propio(objeto, "es_un")
+          return None
+
+      print(valor("emperador", "patas"), valor("emperador", "vuela"), valor("gato", "patas"))
+    comprobaciones: |
+      assert valor("gato", "patas") == 4, f"El gato hereda las 4 patas del mamífero, pero `valor` da {valor('gato', 'patas')!r}. ¿Sube por es_un cuando el objeto no tiene el atributo?"
+      assert valor("emperador", "patas") == 2, "El emperador debería heredar 2 patas subiendo dos niveles: emperador → pingüino → ave."
+      assert valor("emperador", "está_vivo") is True, "«está_vivo» está tres niveles más arriba, en animal: hay que seguir subiendo hasta encontrarlo."
+      assert valor("emperador", "vuela") is False, f"El emperador hereda la excepción del pingüino (vuela = False), no la regla general del ave, pero `valor` da {valor('emperador', 'vuela')!r}. Para en el primer valor que no sea None, aunque sea False."
+      assert valor("murciélago", "vuela") is True and valor("murciélago", "patas") == 2, "El murciélago vuela y tiene 2 patas: sus valores propios mandan sobre las 4 patas del mamífero."
+      assert valor("ave", "pelo") is None, "Si nadie en la cadena tiene el atributo, la respuesta es None."
+
+  - id: hacia-delante
+    concepto: encadenamiento-hacia-delante-y-hacia-atrás
+    titulo: Un motor hacia delante
+    enunciado: |
+      `hacia_delante(hechos, reglas)` debe aplicar las reglas hasta que no se pueda deducir nada nuevo y devolver
+      el conjunto de **todos** los hechos, los de partida más los deducidos. Cada regla es `(condiciones, conclusión)`.
+
+      Ahora solo da una pasada por las reglas, así que no ve las conclusiones que dependen de otras conclusiones.
+      Haz que repita las pasadas mientras alguna regla haya añadido un hecho nuevo. Marca un cambio solo si la
+      conclusión **no** estaba ya entre los hechos: si no, el bucle no termina nunca.
+    inicial: |
+      REGLAS = [
+          (["tiene pelo"], "mamífero"),
+          (["mamífero", "tiene pezuñas"], "ungulado"),
+          (["ungulado", "rayas negras"], "cebra"),
+          (["ungulado", "cuello largo", "manchas oscuras"], "jirafa"),
+      ]
+
+      def hacia_delante(hechos, reglas):
+          hechos = set(hechos)
+          for condiciones, conclusion in reversed(reglas):   # una sola pasada (y al revés, para que se note)
+              if all(c in hechos for c in condiciones):
+                  hechos.add(conclusion)
+          return hechos
+
+      print(sorted(hacia_delante(["tiene pelo", "tiene pezuñas", "rayas negras"], REGLAS)))
+    solucion: |
+      REGLAS = [
+          (["tiene pelo"], "mamífero"),
+          (["mamífero", "tiene pezuñas"], "ungulado"),
+          (["ungulado", "rayas negras"], "cebra"),
+          (["ungulado", "cuello largo", "manchas oscuras"], "jirafa"),
+      ]
+
+      def hacia_delante(hechos, reglas):
+          hechos = set(hechos)
+          cambio = True
+          while cambio:
+              cambio = False
+              for condiciones, conclusion in reversed(reglas):
+                  if all(c in hechos for c in condiciones) and conclusion not in hechos:
+                      hechos.add(conclusion)
+                      cambio = True
+          return hechos
+
+      print(sorted(hacia_delante(["tiene pelo", "tiene pezuñas", "rayas negras"], REGLAS)))
+    comprobaciones: |
+      r = hacia_delante(["tiene pelo", "tiene pezuñas", "rayas negras"], REGLAS)
+      assert "mamífero" in r, "Con «tiene pelo», la primera regla concluye «mamífero»."
+      assert "cebra" in r, f"Debería llegar a «cebra» encadenando tres reglas, pero solo tiene {sorted(r)}. Repite las pasadas mientras se añada algún hecho nuevo."
+      assert "jirafa" not in r, "No hay «cuello largo» ni «manchas oscuras»: no debería concluir «jirafa»."
+      assert r == {"tiene pelo", "tiene pezuñas", "rayas negras", "mamífero", "ungulado", "cebra"}, f"El conjunto final debería ser los 3 hechos de partida más mamífero, ungulado y cebra; sale {sorted(r)}."
+      assert hacia_delante([], REGLAS) == set(), "Sin hechos de partida no se deduce nada."
+      r2 = hacia_delante(["tiene pelo", "tiene pezuñas", "cuello largo", "manchas oscuras"], REGLAS)
+      assert "jirafa" in r2 and "cebra" not in r2, "Con cuello largo y manchas oscuras debería salir jirafa, y no cebra."
+
+  - id: hacia-atras
+    concepto: encadenamiento-hacia-delante-y-hacia-atrás
+    titulo: Demostrar una hipótesis hacia atrás
+    enunciado: |
+      `demostrar(objetivo)` debe decir si el objetivo se puede demostrar a partir de `HECHOS` y `REGLAS`:
+
+      - si el objetivo es un hecho, está demostrado;
+      - si no, prueba cada regla que **concluya** el objetivo: queda demostrado si se pueden demostrar
+        **todas** sus condiciones (llamando a `demostrar` para cada una);
+      - si ninguna regla funciona, no se puede demostrar.
+
+      Además, apunta en la lista `usadas` el número de cada regla que **pruebes** (la intentes con éxito o no), en
+      el orden en que la pruebas. Ahora `demostrar` solo mira los hechos.
+    inicial: |
+      REGLAS = [
+          (1, ["tiene pelo"], "mamífero"),
+          (2, ["da leche"], "mamífero"),
+          (3, ["come carne"], "carnívoro"),
+          (4, ["dientes afilados", "garras"], "carnívoro"),
+          (5, ["mamífero", "carnívoro", "rayas negras"], "tigre"),
+          (6, ["mamífero", "tiene pezuñas"], "ungulado"),
+      ]
+      HECHOS = {"da leche", "dientes afilados", "garras", "rayas negras"}
+      usadas = []
+
+      def demostrar(objetivo):
+          return objetivo in HECHOS   # complétalo: si no es un hecho, prueba las reglas que lo concluyen
+
+      print(demostrar("tigre"), usadas)
+    solucion: |
+      REGLAS = [
+          (1, ["tiene pelo"], "mamífero"),
+          (2, ["da leche"], "mamífero"),
+          (3, ["come carne"], "carnívoro"),
+          (4, ["dientes afilados", "garras"], "carnívoro"),
+          (5, ["mamífero", "carnívoro", "rayas negras"], "tigre"),
+          (6, ["mamífero", "tiene pezuñas"], "ungulado"),
+      ]
+      HECHOS = {"da leche", "dientes afilados", "garras", "rayas negras"}
+      usadas = []
+
+      def demostrar(objetivo):
+          if objetivo in HECHOS:
+              return True
+          for numero, condiciones, conclusion in REGLAS:
+              if conclusion == objetivo:
+                  usadas.append(numero)
+                  if all(demostrar(c) for c in condiciones):
+                      return True
+          return False
+
+      print(demostrar("tigre"), usadas)
+    comprobaciones: |
+      usadas.clear()
+      assert demostrar("tigre") is True, "«tigre» se puede demostrar: mamífero (por R2, da leche), carnívoro (por R4) y rayas negras es un hecho."
+      assert usadas == [5, 1, 2, 3, 4], f"Para demostrar «tigre» hay que probar R5; para «mamífero», R1 (falla) y R2; para «carnívoro», R3 (falla) y R4. Debería quedar [5, 1, 2, 3, 4], pero `usadas` es {usadas}."
+      usadas.clear()
+      assert demostrar("ungulado") is False, "«ungulado» necesita «tiene pezuñas», que no es un hecho ni lo concluye ninguna regla."
+      assert 3 not in usadas and 4 not in usadas, "Al probar «ungulado» no hace falta mirar las reglas de «carnívoro»: hacia atrás solo se trabaja en lo relevante."
+      assert demostrar("rayas negras") is True and demostrar("vuela") is False, "Un hecho se demuestra solo; algo que no es un hecho ni lo concluye ninguna regla, no."
+
+  - id: pertenencia-triangular
+    concepto: lógica-difusa
+    titulo: Función triangular y operadores difusos
+    enunciado: |
+      1. Completa `tri(x, a, b, c)`: vale 0 fuera de `[a, c]`, 1 en `b`, y sube y baja en línea recta entre medias.
+         (Aquí siempre se cumple a < b < c.)
+      2. Completa `y_difuso`, `o_difuso` y `no_difuso` con los operadores de Zadeh: el mínimo, el máximo y 1 menos el grado.
+    inicial: |
+      def tri(x, a, b, c):
+          return 1.0 if x == b else 0.0   # ahora solo vale 1 en el pico
+
+      def y_difuso(p, q):
+          return p * q      # cámbialo
+      def o_difuso(p, q):
+          return p + q      # cámbialo
+      def no_difuso(p):
+          return p          # cámbialo
+
+      templado = lambda t: tri(t, 10, 20, 30)
+      print(templado(15), templado(26), y_difuso(0.8, 0.7), o_difuso(0.8, 0.7), no_difuso(0.8))
+    solucion: |
+      def tri(x, a, b, c):
+          if x <= a or x >= c:
+              return 0.0
+          if x <= b:
+              return (x - a) / (b - a)
+          return (c - x) / (c - b)
+
+      def y_difuso(p, q):
+          return min(p, q)
+      def o_difuso(p, q):
+          return max(p, q)
+      def no_difuso(p):
+          return 1 - p
+
+      templado = lambda t: tri(t, 10, 20, 30)
+      print(templado(15), templado(26), y_difuso(0.8, 0.7), o_difuso(0.8, 0.7), no_difuso(0.8))
+    comprobaciones: |
+      assert abs(tri(15, 10, 20, 30) - 0.5) < 1e-9, f"A medio camino entre 10 y 20 el grado es 0,5, pero `tri(15, 10, 20, 30)` da {tri(15, 10, 20, 30)!r}."
+      assert abs(tri(26, 10, 20, 30) - 0.4) < 1e-9, "En la bajada, de 20 a 30, el grado en 26 es (30 − 26) / 10 = 0,4."
+      assert tri(20, 10, 20, 30) == 1 and tri(5, 10, 20, 30) == 0 and tri(30, 10, 20, 30) == 0, "En el pico vale 1; fuera del intervalo y en los extremos, 0."
+      assert abs(tri(2, 0, 5, 10) - 0.4) < 1e-9, "Prueba con otro triángulo: tri(2, 0, 5, 10) debería ser 0,4."
+      assert y_difuso(0.8, 0.7) == 0.7 and y_difuso(0.2, 0.9) == 0.2, f"El Y difuso es el mínimo: y_difuso(0.8, 0.7) debería ser 0,7, y da {y_difuso(0.8, 0.7)!r}."
+      assert o_difuso(0.8, 0.7) == 0.8 and o_difuso(0.6, 0.6) == 0.6, f"El O difuso es el máximo (y nunca pasa de 1): o_difuso(0.8, 0.7) debería ser 0,8, y da {o_difuso(0.8, 0.7)!r}."
+      assert abs(no_difuso(0.8) - 0.2) < 1e-9 and no_difuso(0) == 1, "El NO difuso es 1 menos el grado."
+
+  - id: centroide
+    concepto: razonamiento-impreciso-un-controlador-difuso
+    titulo: Desfuzzificar con el centroide
+    enunciado: |
+      El conjunto difuso de salida ya está agregado y discretizado: `puntos` son los valores de la propina y `grados`
+      el grado de cada uno.
+
+      1. Completa `centroide(puntos, grados)`: la suma de cada punto por su grado, dividida entre la suma de los grados.
+         Si todos los grados son 0, devuelve `None` (no se activó ninguna regla).
+      2. Completa `media_del_maximo(puntos, grados)`: la media de los puntos donde el grado es el máximo.
+    inicial: |
+      def centroide(puntos, grados):
+          return sum(puntos) / len(puntos)   # esto es la media sin pesos: corrígelo
+
+      def media_del_maximo(puntos, grados):
+          return None   # complétalo
+
+      puntos = [0, 5, 10, 15, 20, 25]
+      grados = [0.0, 0.2, 0.2, 0.5, 0.8, 0.8]
+      print(centroide(puntos, grados), media_del_maximo(puntos, grados))
+    solucion: |
+      def centroide(puntos, grados):
+          total = sum(grados)
+          if total == 0:
+              return None
+          return sum(p * g for p, g in zip(puntos, grados)) / total
+
+      def media_del_maximo(puntos, grados):
+          m = max(grados)
+          maximos = [p for p, g in zip(puntos, grados) if g == m]
+          return sum(maximos) / len(maximos)
+
+      puntos = [0, 5, 10, 15, 20, 25]
+      grados = [0.0, 0.2, 0.2, 0.5, 0.8, 0.8]
+      print(centroide(puntos, grados), media_del_maximo(puntos, grados))
+    comprobaciones: |
+      c = centroide(puntos, grados)
+      assert c is not None and abs(c - 18.6) < 1e-9, f"El centroide es (0·0 + 5·0,2 + 10·0,2 + 15·0,5 + 20·0,8 + 25·0,8) / 2,5 = 46,5 / 2,5 = 18,6, pero sale {c!r}. Multiplica cada punto por su grado."
+      assert abs(centroide([0, 10], [1, 1]) - 5) < 1e-9 and abs(centroide([0, 10], [0.25, 0.75]) - 7.5) < 1e-9, "Con grados 0,25 y 0,75 el centroide se acerca al punto de más grado: 7,5."
+      assert centroide([0, 10], [0, 0]) is None, "Si todos los grados son 0, el centroide no está definido: devuelve None."
+      assert media_del_maximo(puntos, grados) == 22.5, f"El máximo, 0,8, está en 20 y 25: su media es 22,5. Sale {media_del_maximo(puntos, grados)!r}."
+      assert media_del_maximo([0, 5, 10], [0.1, 0.9, 0.3]) == 5, "Con un único máximo, el resultado es ese punto."

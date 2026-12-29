@@ -1,0 +1,513 @@
+---
+title: 6. Sistemas basados en reglas
+description: La IA simbólica. Cómo se representa el conocimiento, cómo razona un sistema experto con reglas, encadenamiento hacia delante y hacia atrás, sistemas híbridos y lógica difusa.
+tema: mia/06-sistemas-basados-en-reglas
+sidebar:
+  order: 6
+conceptos:
+  - { id: datos-información-y-conocimiento, nombre: 'Datos, información y conocimiento' }
+  - { id: representar-el-conocimiento, nombre: Representar el conocimiento }
+  - { id: sistemas-basados-en-reglas, nombre: Sistemas basados en reglas }
+  - { id: encadenamiento-hacia-delante-y-hacia-atrás, nombre: Encadenamiento hacia delante y hacia atrás }
+  - { id: sistemas-híbridos-reglas-y-datos, nombre: 'Sistemas híbridos: reglas y datos' }
+  - { id: lógica-difusa, nombre: Lógica difusa }
+  - { id: razonamiento-impreciso-un-controlador-difuso, nombre: 'Razonamiento impreciso: un controlador difuso' }
+fuenteUrl: https://lawer.github.io/mia/apunts/2.-segon_trimestre/6.-Sistemes%20Basats%20en%20Regles/continguts-es.html
+fuentes:
+  - '6. Sistemas basados en reglas (contenidos)'
+  - 'Ejemplos: clasificar animales y el problema de la propina'
+---
+
+import ConceptList from '../../../components/ConceptList.astro';
+import QuizBlock from '../../../components/QuizBlock.astro';
+import ExerciseBlock from '../../../components/ExerciseBlock.astro';
+import PythonCell from '../../../components/PythonCell';
+import Fuentes from '../../../components/Fuentes.astro';
+import Simuladores from '../../../components/Simuladores.astro';
+import { Aside } from '@astrojs/starlight/components';
+
+Hasta ahora el agente **buscaba**: probaba caminos, jugadas o asignaciones hasta dar con una buena. Este tema va por otro lado. En vez de buscar a ciegas, el sistema parte de lo que **sabe un experto**, escrito de forma que una máquina lo pueda usar, y **deduce** a partir de ello. Es la **IA simbólica**, también llamada **IA basada en el conocimiento**. Ya la viste por encima en el [tema 1](/estudio-ia/mia/01-introduccion/#sistemas-expertos). Aquí se ve por dentro: cómo se guarda el conocimiento, cómo razona el motor y qué hacer cuando los conceptos no tienen fronteras nítidas.
+
+<ConceptList />
+
+## Datos, información y conocimiento
+
+La IA simbólica intenta **extraer el conocimiento de los expertos y representarlo** para que una máquina pueda usarlo. Con él puede resolver problemas, **explicar** cómo ha llegado a una conclusión y ampliar o mejorar lo que sabe. Pero antes de representar conocimiento hay que saber qué es, y no es lo mismo que tener datos.
+
+La **pirámide DIKW** (*Data, Information, Knowledge, Wisdom*) ordena cuatro niveles. Cada uno se apoya en el anterior. Ejemplo: un reloj inteligente que mide la temperatura de quien lo lleva.
+
+| Nivel | Qué es | Ejemplo |
+|---|---|---|
+| **Datos** | Hechos o valores registrados en un soporte. No dependen de quién los mire, y se pueden interpretar de varias formas. | El reloj guarda el número `37.4` |
+| **Información** | Datos **interpretados** por un agente: datos con significado. | La temperatura corporal es de 37,4 °C |
+| **Conocimiento** | Información integrada en el modelo del mundo del agente: con **estructura** y relacionada con lo que ya sabe. | Si la temperatura pasa de 37 °C, la persona tiene fiebre (es el umbral del ejemplo; en medicina se suele poner hacia 37,5–38 °C) |
+| **Sabiduría** | Metaconocimiento: saber **cuándo y cómo** aplicar el conocimiento. | Si tiene fiebre, que tome paracetamol |
+
+Fíjate en que el conocimiento ya tiene forma de **regla**: "si pasa esto, entonces aquello". No es casualidad. Buena parte de este tema va de guardar conocimiento justo así.
+
+### Errores típicos
+
+- Pensar que un dataset enorme ya es conocimiento. Son **datos**. Hasta que alguien (o algo) los interpreta y los relaciona, no dicen qué hacer.
+- Confundir información con conocimiento. "Hoy tiene 37,4 °C" es información sobre un caso. "Por encima de 37 °C hay fiebre" es conocimiento: vale para cualquier caso.
+
+## Representar el conocimiento
+
+**Representar el conocimiento** es codificarlo de forma que una máquina lo entienda. Es uno de los problemas fundamentales de la IA. Una buena representación tiene que cumplir tres cosas:
+
+- que la **máquina pueda entenderla**,
+- que sea **útil para resolver problemas**,
+- y que se pueda **procesar con eficiencia**.
+
+Hay todo un espectro de formas de hacerlo. En un extremo están los **algoritmos**: muy eficientes para un ordenador, pero muy rígidos, porque cambiar lo que saben es reprogramarlos. En el otro está el **texto en lenguaje natural**: lo más flexible y expresivo, pero una máquina no puede razonar con él directamente. Las representaciones de la IA simbólica están en medio.
+
+La mente humana parece guardar el conocimiento como una **red de conceptos relacionados**. En un ordenador, esa red es un grafo, y se llama **red semántica**. Hay varias formas de llenarla:
+
+**Tripletas objeto-atributo-valor.** Cada dato es una tripleta: `(perro, es_un, animal)`, `(perro, patas, 4)`, `(paloma, tiene_plumas, sí)`, `(coche, ruedas, 4)`. Los objetos son nodos, y cada atributo es una arista etiquetada que une el objeto con su valor.
+
+**Jerarquías.** Una relación especial, `es_un`, organiza los conceptos en un árbol: *animal → vertebrado → mamífero → perro → caniche*. Su gran ventaja es la **herencia**: lo que vale para un concepto vale para todos los que cuelgan de él, sin repetirlo. Si "los mamíferos tienen pelo", el caniche tiene pelo aunque nadie lo haya escrito para él. Y un concepto puede **sobrescribir** lo heredado: las aves vuelan, pero el pingüino no.
+
+<PythonCell client:visible codigo={`# Red semántica: tripletas objeto-atributo-valor y herencia por "es_un"
+tripletas = [
+    ("animal", "está_vivo", True),
+    ("vertebrado", "es_un", "animal"), ("vertebrado", "tiene_columna", True),
+    ("mamífero", "es_un", "vertebrado"), ("mamífero", "tiene_pelo", True), ("mamífero", "patas", 4),
+    ("ave", "es_un", "vertebrado"), ("ave", "tiene_plumas", True), ("ave", "patas", 2), ("ave", "vuela", True),
+    ("perro", "es_un", "mamífero"), ("perro", "ladra", True),
+    ("caniche", "es_un", "perro"), ("caniche", "pelo", "rizado"),
+    ("pingüino", "es_un", "ave"), ("pingüino", "vuela", False),   # excepción
+]
+
+def propio(objeto, atributo):
+    for o, a, v in tripletas:
+        if o == objeto and a == atributo:
+            return v
+    return None
+
+def valor(objeto, atributo):
+    """Busca el atributo en el objeto y, si no está, sube por es_un."""
+    camino = [objeto]
+    while objeto is not None:
+        v = propio(objeto, atributo)
+        if v is not None:
+            return v, " → ".join(camino)
+        objeto = propio(objeto, "es_un")
+        if objeto:
+            camino.append(objeto)
+    return None, " → ".join(camino)
+
+for obj, atr in [("caniche", "patas"), ("caniche", "está_vivo"), ("caniche", "pelo"),
+                 ("pingüino", "patas"), ("pingüino", "vuela"), ("perro", "vuela")]:
+    v, camino = valor(obj, atr)
+    print(f"{obj}.{atr} = {v}   (camino: {camino})")`} />
+
+Para saber cuántas patas tiene un caniche, el programa sube por la jerarquía hasta encontrar a alguien que lo diga: el mamífero. Para el pingüino encuentra primero su propio `vuela = False`, así que **la excepción gana a la regla general**. Y si nadie en la cadena lo dice (`perro.vuela`), la respuesta es "no lo sé", que **no** es lo mismo que "no".
+
+<Simuladores tema="reglas" solo={0} />
+
+**Representaciones procedimentales (reglas de producción).** El conocimiento se guarda como acciones o conclusiones que se aplican cuando se cumplen ciertas condiciones: `SI (premisa) ENTONCES (conclusión)`. Por ejemplo, `SI temperatura > 37 °C ENTONCES tiene fiebre` y `SI tiene fiebre ENTONCES tomar paracetamol`. Es la representación de los sistemas de la sección siguiente. Se llaman *procedimentales* porque disparan acciones o conclusiones; aun así, comparadas con un algoritmo, las reglas siguen siendo **declarativas**: dicen qué se concluye en cada situación, no en qué orden hacer las cosas.
+
+**Lógica.** La lógica es un sistema formal para representar conocimiento y razonar con él; Aristóteles ya la usaba como herramienta de deducción hace más de 2000 años. En la **lógica proposicional**, cada afirmación es una proposición que es verdadera o falsa, y se combinan con conectivas. Si $p$ es "tiene fiebre" y $q$ es "debe tomar paracetamol":
+
+- $p \rightarrow q$: si tiene fiebre, entonces debe tomar paracetamol (implicación);
+- $p \land q$: tiene fiebre **y** debe tomar paracetamol (conjunción);
+- $p \lor q$ (disyunción, "o") y $\lnot p$ (negación, "no").
+
+La lógica es muy potente en teoría, pero no toda se puede usar directamente en una máquina. Un subconjunto sí: el que usa **Prolog**, un lenguaje de programación lógica, y el de las reglas `SI … ENTONCES`.
+
+<ExerciseBlock tema="mia/06-sistemas-basados-en-reglas" id="herencia" />
+
+## Sistemas basados en reglas
+
+Los **sistemas basados en el conocimiento** (SBC), o **sistemas expertos** (SE), resuelven problemas usando conocimiento humano. Casi todos lo expresan con **reglas de producción**. Tres rasgos los definen:
+
+- **Conocimiento declarativo**: las reglas dicen *qué* es cierto, no *cómo* calcularlo paso a paso.
+- **Especialización**: son buenos en **un dominio concreto** (diagnosticar averías de un motor, aprobar créditos) y no sirven fuera de él.
+- **Explicación**: pueden decir **por qué** han llegado a una conclusión, enseñando las reglas que la produjeron.
+
+Hoy se prefieren los sistemas que **aprenden de datos**, pero los basados en reglas siguen muy vivos donde hace falta justificar cada decisión, o donde hay pocos datos y mucho conocimiento experto.
+
+Un **sistema basado en reglas** razona con un conjunto **explícito** de reglas `SI … ENTONCES`. Es **determinista**: con los mismos hechos llega siempre a las mismas conclusiones. Sus piezas son:
+
+| Pieza | Qué guarda o hace |
+|---|---|
+| **Memoria activa** (base de hechos) | Los hechos de la situación actual. Es **volátil**: cambia con cada caso. |
+| **Base de conocimiento** | Las reglas del experto. Es **persistente**: vale para todos los casos. |
+| **Motor de inferencia** | Busca las reglas cuyas condiciones se cumplen con los hechos actuales (el **conjunto conflicto**), elige cuál disparar y añade su conclusión a la memoria activa. |
+| **Módulo de explicación** | Cuenta al usuario qué reglas ha usado y por qué. |
+| **Módulo de adquisición** | Permite añadir reglas nuevas, a mano o de forma automática. |
+| **Interfaz de usuario** | Por donde se introducen los hechos y se ven las conclusiones. |
+
+### Ejemplo: clasificar animales
+
+Esta es la base de conocimiento que usaremos todo el tema. Las condiciones de cada regla (sus **antecedentes**) se unen con Y. Cuando una conclusión se puede alcanzar por dos caminos, hay dos reglas: es la forma de escribir un O.
+
+| Regla | SI… | ENTONCES… |
+|---|---|---|
+| R1 | tiene pelo | mamífero |
+| R2 | da leche | mamífero |
+| R3 | tiene plumas | ave |
+| R4 | vuela Y pone huevos | ave |
+| R5 | come carne | carnívoro |
+| R6 | dientes afilados Y garras Y ojos al frente | carnívoro |
+| R7 | mamífero Y tiene pezuñas | ungulado |
+| R8 | mamífero Y carnívoro Y color leonado Y manchas oscuras | guepardo |
+| R9 | mamífero Y carnívoro Y color leonado Y rayas negras | tigre |
+| R10 | ungulado Y cuello largo Y manchas oscuras | jirafa |
+| R11 | ungulado Y rayas negras | cebra |
+| R12 | ave Y no vuela Y nada | pingüino |
+| R13 | ave Y vuela bien | albatros |
+
+Las reglas se encadenan: R9 no mira si el animal tiene pelo, sino si es **mamífero**, y eso lo deduce antes R1 o R2. Así, las conclusiones intermedias (mamífero, carnívoro, ungulado) forman un árbol de razonamiento que se puede seguir y explicar: un **árbol Y-O**, en el que las condiciones de una regla se unen con Y y las reglas alternativas para una misma conclusión, con O.
+
+### Los problemas de las reglas
+
+Las reglas tienen límites claros, y conviene conocerlos antes de elegirlas:
+
+- **Hacen falta muchas, y se contradicen.** Para cubrir todos los casos hay que escribir muchas reglas, y cuantas más hay, más fácil es que choquen entre sí. Mira lo que pasa si añadimos una regla razonable, `R14: pone huevos Y tiene pico → ave`, y le presentamos un ornitorrinco:
+
+<PythonCell client:visible codigo={`REGLAS = [
+    ("R1",  ["tiene pelo"], "mamífero"),
+    ("R2",  ["da leche"], "mamífero"),
+    ("R3",  ["tiene plumas"], "ave"),
+    ("R4",  ["vuela", "pone huevos"], "ave"),
+    ("R5",  ["come carne"], "carnívoro"),
+    ("R6",  ["dientes afilados", "garras", "ojos al frente"], "carnívoro"),
+    ("R7",  ["mamífero", "tiene pezuñas"], "ungulado"),
+    ("R8",  ["mamífero", "carnívoro", "color leonado", "manchas oscuras"], "guepardo"),
+    ("R9",  ["mamífero", "carnívoro", "color leonado", "rayas negras"], "tigre"),
+    ("R10", ["ungulado", "cuello largo", "manchas oscuras"], "jirafa"),
+    ("R11", ["ungulado", "rayas negras"], "cebra"),
+    ("R12", ["ave", "no vuela", "nada"], "pingüino"),
+    ("R13", ["ave", "vuela bien"], "albatros"),
+]
+REGLAS.append(("R14", ["pone huevos", "tiene pico"], "ave"))
+
+def deducir(hechos):
+    hechos = set(hechos)
+    cambio = True
+    while cambio:
+        cambio = False
+        for nombre, conds, concl in REGLAS:
+            if all(c in hechos for c in conds) and concl not in hechos:
+                hechos.add(concl)
+                print(f"{nombre}: {concl}")
+                cambio = True
+    return hechos
+
+print("Ornitorrinco:")
+h = deducir(["tiene pelo", "da leche", "pone huevos", "tiene pico", "nada"])
+print("¿Mamífero y ave a la vez?", "mamífero" in h and "ave" in h)`} />
+
+El sistema concluye **a la vez** que es mamífero y que es ave, y no se da cuenta del problema: nadie le ha dicho que las dos cosas se excluyen. Arreglarlo exige tocar reglas, y cada cambio puede romper otro caso. **Mantener** una base de reglas grande es caro.
+
+- **No manejan la incertidumbre.** Con el dolor de muelas, una regla como `SI dolor de muelas ENTONCES caries` no sirve: el dolor puede venir de una caries, una infección, sensibilidad, una fractura, una mala mordida o una sinusitis. Ninguna regla sola decide la causa, y el sistema no tiene forma de decir "probablemente caries".
+- **No manejan conceptos imprecisos.** ¿Cómo se escribe "si las encías están *más rojas* de lo normal"? Con reglas que solo admiten verdadero o falso, no hay manera. La lógica difusa, al final del tema, es la respuesta a este problema.
+- **Son poco flexibles.** No aprenden solas ni se adaptan a problemas nuevos: todo lo que saben, alguien lo ha escrito. Y ese conocimiento experto es difícil de **conseguir** (los expertos no siempre saben explicar lo que hacen), de **representar** y de **mantener**.
+
+### Errores típicos
+
+- Creer que el sistema "entiende" sus reglas. Solo las aplica. Si dos reglas se contradicen, no lo detecta: concluye las dos cosas.
+- Pensar que un sistema experto mejora con el uso. Sin el módulo de adquisición y alguien que escriba reglas nuevas, sabe lo mismo el primer día que el último.
+
+## Encadenamiento hacia delante y hacia atrás
+
+El motor de inferencia puede recorrer las reglas en dos sentidos.
+
+### Hacia delante: de los hechos a las conclusiones
+
+El **encadenamiento hacia delante** parte de los hechos. En cada **ciclo**:
+
+1. Busca todas las reglas cuyas condiciones se cumplen con los hechos actuales: el **conjunto conflicto**.
+2. Elige una con una **estrategia de resolución de conflictos**.
+3. La **dispara**: añade su conclusión a los hechos.
+
+Y repite hasta que el conjunto conflicto queda vacío. Cada paso es un **modus ponens**: si sé que $p \rightarrow q$ y sé que $p$, concluyo $q$. En notación lógica, $p \rightarrow q,\ p \vdash q$. Es razonamiento **deductivo**: si los hechos y las reglas son ciertos, las conclusiones también lo son.
+
+<PythonCell client:visible codigo={`REGLAS = [
+    ("R1",  ["tiene pelo"], "mamífero"),
+    ("R2",  ["da leche"], "mamífero"),
+    ("R3",  ["tiene plumas"], "ave"),
+    ("R4",  ["vuela", "pone huevos"], "ave"),
+    ("R5",  ["come carne"], "carnívoro"),
+    ("R6",  ["dientes afilados", "garras", "ojos al frente"], "carnívoro"),
+    ("R7",  ["mamífero", "tiene pezuñas"], "ungulado"),
+    ("R8",  ["mamífero", "carnívoro", "color leonado", "manchas oscuras"], "guepardo"),
+    ("R9",  ["mamífero", "carnívoro", "color leonado", "rayas negras"], "tigre"),
+    ("R10", ["ungulado", "cuello largo", "manchas oscuras"], "jirafa"),
+    ("R11", ["ungulado", "rayas negras"], "cebra"),
+    ("R12", ["ave", "no vuela", "nada"], "pingüino"),
+    ("R13", ["ave", "vuela bien"], "albatros"),
+]
+def hacia_delante(hechos):
+    hechos = set(hechos)
+    disparadas = set()
+    ciclo = 0
+    while True:
+        ciclo += 1
+        # Conjunto conflicto: reglas que se cumplen y aún no se han disparado
+        conflicto = [r for r in REGLAS
+                     if r[0] not in disparadas and all(c in hechos for c in r[1])]
+        if not conflicto:
+            break
+        nombre, conds, concl = conflicto[0]   # resolución: la primera en orden
+        print(f"Ciclo {ciclo}: conjunto conflicto = {[r[0] for r in conflicto]} → disparo {nombre}: {concl}")
+        hechos.add(concl)
+        disparadas.add(nombre)
+    return hechos
+
+final = hacia_delante(["tiene pelo", "da leche", "dientes afilados", "garras",
+                       "ojos al frente", "color leonado", "rayas negras"])
+print("Animal:", [a for a in ["guepardo", "tigre", "jirafa", "cebra", "pingüino", "albatros"] if a in final])`} />
+
+En el ciclo 2 el motor dispara R2 aunque "mamífero" ya era un hecho: trabajo perdido. Es el gran defecto del encadenamiento hacia delante: **no está guiado por un objetivo**. Saca todo lo que se puede deducir, sea útil o no, y nada garantiza que llegue a la conclusión que buscabas: si faltan hechos, se para sin ella. Por eso importa tanto la estrategia de resolución de conflictos. Las más comunes:
+
+- **Orden**: la primera regla de la lista (la del ejemplo). Sencilla, pero el resultado depende de cómo se escribieron las reglas.
+- **Especificidad**: la regla con **más condiciones**, porque describe una situación más concreta.
+- **Recencia**: la que usa los hechos **más recientes**, para seguir la línea de razonamiento abierta.
+- **Refracción**: no disparar dos veces la misma regla con los mismos hechos. Sin ella, el bucle no terminaría nunca.
+
+Con miles de reglas, comprobar en cada ciclo cuáles se cumplen es lento. El **algoritmo RETE** (Charles Forgy: tesis de 1979, artículo de 1982) lo resuelve: compila las reglas en una red que **comparte** las condiciones comunes entre reglas y recuerda cuáles se cumplían en el ciclo anterior, así que solo recalcula lo que cambia con cada hecho nuevo.
+
+### Hacia atrás: de la hipótesis a los hechos
+
+El **encadenamiento hacia atrás** empieza por el otro lado: por una **hipótesis** que se quiere demostrar ("¿es un tigre?"). Busca las reglas que **concluyen** esa hipótesis y convierte sus condiciones en **subobjetivos**, y así recursivamente, hasta llegar a hechos conocidos. Si un subobjetivo no es un hecho ni lo concluye ninguna regla, esa rama falla y se prueba otra regla. En un sistema real, en ese punto se **pregunta al usuario** ("¿el animal come carne?").
+
+<PythonCell client:visible codigo={`REGLAS = [
+    ("R1",  ["tiene pelo"], "mamífero"),
+    ("R2",  ["da leche"], "mamífero"),
+    ("R3",  ["tiene plumas"], "ave"),
+    ("R4",  ["vuela", "pone huevos"], "ave"),
+    ("R5",  ["come carne"], "carnívoro"),
+    ("R6",  ["dientes afilados", "garras", "ojos al frente"], "carnívoro"),
+    ("R7",  ["mamífero", "tiene pezuñas"], "ungulado"),
+    ("R8",  ["mamífero", "carnívoro", "color leonado", "manchas oscuras"], "guepardo"),
+    ("R9",  ["mamífero", "carnívoro", "color leonado", "rayas negras"], "tigre"),
+    ("R10", ["ungulado", "cuello largo", "manchas oscuras"], "jirafa"),
+    ("R11", ["ungulado", "rayas negras"], "cebra"),
+    ("R12", ["ave", "no vuela", "nada"], "pingüino"),
+    ("R13", ["ave", "vuela bien"], "albatros"),
+]
+hechos = {"tiene pelo", "da leche", "dientes afilados", "garras",
+          "ojos al frente", "color leonado", "rayas negras"}
+consultas = 0
+
+def demostrar(objetivo, nivel=0):
+    global consultas
+    sangria = "  " * nivel
+    if objetivo in hechos:
+        print(f"{sangria}{objetivo}: es un hecho ✓")
+        return True
+    candidatas = [r for r in REGLAS if r[2] == objetivo]
+    if not candidatas:
+        print(f"{sangria}{objetivo}: no es un hecho y ninguna regla lo concluye ✗")
+        return False
+    for nombre, conds, concl in candidatas:
+        consultas += 1
+        print(f"{sangria}{objetivo}: pruebo {nombre} (necesita {conds})")
+        if all(demostrar(c, nivel + 1) for c in conds):
+            hechos.add(objetivo)
+            return True
+    return False
+
+for animal in ["guepardo", "tigre"]:
+    print(f"¿Es un {animal}?")
+    if demostrar(animal, 1):
+        print(f"Sí: es un {animal}")
+        break
+    print()
+print("Reglas consultadas:", consultas)`} />
+
+Prueba la hipótesis "guepardo" y falla en "manchas oscuras". Luego prueba "tigre" y lo demuestra enseguida, porque "mamífero" y "carnívoro" ya quedaron demostrados en el primer intento. Solo ha mirado las reglas que **tenían que ver** con sus hipótesis: R7, R10 o R12 ni se han tocado. Esa es su ventaja: está **guiado por el objetivo**.
+
+<Aside type="caution" title="Si lo has visto en los apuntes">
+Los apuntes llaman al encadenamiento hacia atrás razonamiento "inductivo" y lo escriben como $p \rightarrow q,\ q \vdash p$. Esa inferencia (concluir $p$ porque se cumple $q$) es la **falacia de afirmar el consecuente**: que el césped esté mojado no demuestra que haya llovido. El encadenamiento hacia atrás no razona así. Para demostrar $q$ busca una regla $p \rightarrow q$ y **demuestra $p$**; cuando lo consigue, concluye $q$ por **modus ponens**, igual que hacia delante. Lo que cambia es el **orden** de búsqueda, no la lógica: sigue siendo deductivo. Inferir $p$ a partir de $q$ tiene nombre, **abducción** (buscar la mejor explicación de lo observado), y es útil en diagnóstico, pero no es deducción ni tampoco inducción.
+</Aside>
+
+| | Hacia delante | Hacia atrás |
+|---|---|---|
+| Empieza por | Los hechos | Una hipótesis |
+| Pregunta que responde | ¿Qué se puede deducir de esto? | ¿Es cierto esto? |
+| Ventaja | Encuentra **todas** las conclusiones | Solo trabaja en lo relevante |
+| Inconveniente | Hace trabajo inútil | Hay que saber qué hipótesis probar |
+| Típico de | Monitorización, control, configuración | Diagnóstico, Prolog |
+
+<Simuladores tema="reglas" solo={1} />
+
+### Herramientas
+
+No hace falta programar el motor desde cero. **CLIPS** es un lenguaje con motor de inferencia hacia delante basado en RETE. **Drools** también, con PHREAK, una evolución de RETE, y admite además encadenamiento hacia atrás. **Prolog** es un lenguaje de programación lógica que razona hacia atrás. En Python hay librerías como **Experta** (antes PyKnow), PyKE, PyCLIPS o PyDrools.
+
+<ExerciseBlock tema="mia/06-sistemas-basados-en-reglas" id="hacia-delante" />
+
+<ExerciseBlock tema="mia/06-sistemas-basados-en-reglas" id="hacia-atras" />
+
+## Sistemas híbridos: reglas y datos
+
+Escribir reglas a mano es caro, y aprender de datos da modelos que no siempre se pueden explicar. Los **sistemas híbridos** combinan las dos cosas, en dos direcciones:
+
+- **Sacar reglas de los datos.** Un algoritmo de aprendizaje produce reglas legibles, que un experto puede revisar, corregir y entender.
+- **Mejorar reglas con datos.** El experto escribe las reglas que conoce y el aprendizaje automático las ajusta o completa.
+
+El ejemplo más directo de la primera idea es un **árbol de decisión**: cada camino de la raíz a una hoja es una regla `SI … Y … ENTONCES clase`.
+
+<PythonCell client:visible codigo={`from sklearn.datasets import load_iris
+from sklearn.tree import DecisionTreeClassifier, export_text
+from sklearn.model_selection import train_test_split
+
+iris = load_iris()
+nombres = ["sépalo_largo", "sépalo_ancho", "pétalo_largo", "pétalo_ancho"]
+X_tr, X_te, y_tr, y_te = train_test_split(iris.data, iris.target, test_size=0.3, random_state=0, stratify=iris.target)
+
+arbol = DecisionTreeClassifier(max_depth=2, random_state=0).fit(X_tr, y_tr)
+print(export_text(arbol, feature_names=nombres, class_names=list(iris.target_names)))
+print(f"Acierto en test: {arbol.score(X_te, y_te):.3f}")`} />
+
+El árbol ha aprendido tres reglas, por ejemplo `SI pétalo_ancho ≤ 0,8 ENTONCES setosa`, que cualquiera puede leer y comprobar, y acierta el 95,6 % de las flores de test. Nadie las ha escrito: han salido de los datos.
+
+Algunas librerías para esto: **skope-rules** deduce reglas de clasificación a partir de los datos; **Human-Learn** permite dibujar o escribir reglas a mano y combinarlas con modelos de scikit-learn; y **spaCy** permite definir reglas para extraer información de textos, útil cuando hay pocos datos etiquetados.
+
+## Lógica difusa
+
+En la lógica clásica, una afirmación es verdadera o falsa. Pero muchos conceptos humanos son de **grado**: "hace calor", "está húmedo", "las encías están rojas". La **lógica difusa** (o *borrosa*, de Lotfi Zadeh, 1965) extiende la lógica para que una afirmación pueda ser verdadera **en parte**: su valor de verdad es un número del intervalo $[0, 1]$, donde 0 es falso, 1 es verdadero y 0,5 es "verdadero a medias".
+
+Los conceptos básicos:
+
+- **Variable lingüística**: una variable que toma valores con palabras. Por ejemplo, *temperatura*.
+- **Valores lingüísticos**: esas palabras. *Frío*, *templado*, *calor*, *mucho calor*.
+- **Función de pertenencia** $\mu_A(x)$: dice en qué grado el valor $x$ pertenece al conjunto $A$. Por ejemplo, $\mu_\text{calor}(27) = 0{,}8$.
+
+Las funciones de pertenencia más usadas son las **triangulares** y las **trapezoidales**, porque son sencillas y bastan casi siempre. También hay **sigmoides**, de subida suave (por ejemplo, "es probable"), **sinusoidales**, para fenómenos periódicos, y **gaussianas**.
+
+<PythonCell client:visible codigo={`def trapecio(x, a, b, c, d):
+    """0 hasta a, sube hasta b, vale 1 entre b y c, baja hasta d, 0 después."""
+    if x <= a or x >= d:
+        return 0.0
+    if x < b:
+        return (x - a) / (b - a)
+    if x <= c:
+        return 1.0
+    return (d - x) / (d - c)
+
+INF = float("inf")
+temperatura = {                     # variable lingüística y sus valores lingüísticos
+    "frío":        lambda t: trapecio(t, -INF, -INF, 10, 18),
+    "templado":    lambda t: trapecio(t, 10, 18, 20, 25),
+    "calor":       lambda t: trapecio(t, 18, 23, 25, 35),
+    "mucho calor": lambda t: trapecio(t, 25, 35, INF, INF),
+}
+
+for t in [5, 15, 22, 27, 40]:
+    grados = {nombre: round(mu(t), 2) for nombre, mu in temperatura.items()}
+    print(f"{t:>3} °C →", {k: v for k, v in grados.items() if v > 0})
+
+# Operadores difusos (los de Zadeh)
+calor, humedo = temperatura["calor"](27), 0.7
+print()
+print("calor Y húmedo  (mínimo):", round(min(calor, humedo), 2))
+print("calor O húmedo  (máximo):", round(max(calor, humedo), 2))
+print("NO calor      (1 − grado):", round(1 - calor, 2))`} />
+
+A 27 °C hace "calor" en grado 0,8 y "mucho calor" en grado 0,2: una misma temperatura pertenece **a la vez** a dos conjuntos. A 22 °C, los grados de "templado" y "calor" suman 1,4: los grados **no tienen por qué sumar 1**, porque no son probabilidades de que ocurra una cosa u otra.
+
+Para combinar grados se usan los **operadores de Zadeh**: Y es el **mínimo**, O es el **máximo** y NO es $1 - \mu$. Con grado 0 y 1 dan lo mismo que la lógica clásica; entre medias, generalizan.
+
+<Aside type="caution" title="Si lo has visto en los apuntes">
+Los apuntes dan como ejemplo de agregación "calor = 0,8, húmedo = 0,7 → sensación desagradable = 0,8" sin decir qué operador usan. 0,8 es el **máximo**, es decir, un O ("calor **o** húmedo"). Si la regla fuera "calor **y** húmedo", el resultado sería el mínimo, 0,7.
+</Aside>
+
+<ExerciseBlock tema="mia/06-sistemas-basados-en-reglas" id="pertenencia-triangular" />
+
+## Razonamiento impreciso: un controlador difuso
+
+Un **sistema de razonamiento impreciso** es un sistema basado en reglas que usa lógica difusa. Trabaja con valores continuos, modela bien el conocimiento humano ("si hace frío, calefacción alta") y es especialmente bueno para **control**: termostatos, secadoras, lavadoras. No siempre da la solución óptima, pero sí una buena. Funciona en tres pasos:
+
+1. **Fuzzificación.** Convierte cada entrada precisa en grados de pertenencia: 27 °C → calor 0,8, mucho calor 0,2.
+2. **Evaluación de las reglas.** Por ejemplo: "SI temperatura alta Y humedad baja ENTONCES ventilador rápido". Cada regla se activa en el grado de su condición, combinando los grados con mínimo (Y) y máximo (O). Esa activación **recorta** el conjunto difuso de su conclusión. Los conjuntos recortados de todas las reglas se **agregan** (normalmente con el máximo) en un único conjunto difuso de salida.
+3. **Desfuzzificación.** Convierte ese conjunto en un número concreto. Lo más habitual es el **centroide** (el centro de gravedad del área) o un método de **máximo** (por ejemplo, la media de los puntos más altos).
+
+### Ejemplo: la propina
+
+¿Cuánta propina dejar en un restaurante? Hay dos entradas, de 0 a 10: la calidad de la **comida** y del **servicio**. La salida es la **propina**, de 0 a 25 %. Las funciones son triangulares:
+
+| Variable | Bajo | Medio | Alto |
+|---|---|---|---|
+| Comida y servicio (0–10) | pico en 0, llega a 0 en 5 | de 0 a 10, pico en 5 | desde 5, pico en 10 |
+| Propina (0–25 %) | pico en 0, llega a 0 en 13 | de 0 a 25, pico en 13 | desde 13, pico en 25 |
+
+Y tres reglas:
+
+- SI comida baja **O** servicio bajo ENTONCES propina baja.
+- SI servicio medio ENTONCES propina media.
+- SI comida alta **O** servicio alto ENTONCES propina alta.
+
+<PythonCell client:visible codigo={`import numpy as np
+
+def tri(x, a, b, c):
+    """Triangular: 0 en a, 1 en b, 0 en c (si a == b o b == c, ese lado es vertical)."""
+    x = np.asarray(x, dtype=float)
+    sube = (x - a) / (b - a) if b > a else np.where(x >= b, 1.0, 0.0)
+    baja = (c - x) / (c - b) if c > b else np.where(x <= b, 1.0, 0.0)
+    return np.clip(np.minimum(sube, baja), 0, 1)
+
+# Entradas: comida y servicio, de 0 a 10. Salida: propina, de 0 a 25 %
+bajo,  medio,  alto  = (0, 0, 5), (0, 5, 10), (5, 10, 10)
+p_baja, p_media, p_alta = (0, 0, 13), (0, 13, 25), (13, 25, 25)
+
+def propina(comida, servicio, paso=1.0):
+    # 1. Fuzzificación
+    c_bajo, c_alto = tri(comida, *bajo), tri(comida, *alto)
+    s_bajo, s_medio, s_alto = tri(servicio, *bajo), tri(servicio, *medio), tri(servicio, *alto)
+    # 2. Evaluación de reglas (O = máximo)
+    r1 = max(c_bajo, s_bajo)    # SI comida baja O servicio bajo ENTONCES propina baja
+    r2 = s_medio                # SI servicio medio ENTONCES propina media
+    r3 = max(c_alto, s_alto)    # SI comida alta O servicio alto ENTONCES propina alta
+    # 3. Cada regla recorta su conjunto de salida; se agregan con el máximo
+    p = np.arange(0, 25 + paso / 2, paso)
+    agregado = np.maximum.reduce([np.minimum(r1, tri(p, *p_baja)),
+                                  np.minimum(r2, tri(p, *p_media)),
+                                  np.minimum(r3, tri(p, *p_alta))])
+    # 4. Desfuzzificación
+    centroide = (p * agregado).sum() / agregado.sum()
+    media_max = p[agregado == agregado.max()].mean()
+    return (r1, r2, r3), centroide, media_max
+
+reglas, c, m = propina(6.5, 9.8)
+print("Activación de las reglas:", [round(float(r), 2) for r in reglas])
+print(f"Propina (centroide, paso 1):    {c:.2f} %")
+print(f"Propina (centroide, paso 0,01): {propina(6.5, 9.8, paso=0.01)[1]:.2f} %")
+print(f"Propina (media del máximo):     {m:.2f} %")
+print()
+for comida, servicio in [(2, 2), (5, 5), (8, 3), (9, 9)]:
+    print(f"comida {comida}, servicio {servicio} → {propina(comida, servicio)[1]:.1f} %")`} />
+
+Con comida 6,5 y servicio 9,8, la tercera regla se activa casi del todo (0,96, por el servicio), la segunda apenas (0,04) y la primera nada. El centroide da una propina del **20,24 %**. Fíjate en los otros dos resultados: con el eje de la propina discretizado cada 0,01 en vez de cada 1, el centroide baja al 19,86 %; y con la media del máximo (también con paso 1) sale un 25 %. **El método y la discretización cambian la respuesta**, así que forman parte del diseño del sistema.
+
+<Aside type="caution" title="Si lo has visto en los apuntes">
+Los apuntes dan solo los extremos de cada función triangular, sin decir dónde está el pico, ni qué método de desfuzzificación da el 20,24 %. Las funciones de esta página (picos en 0, 5 y 10, y en 0, 13 y 25) son las del ejemplo clásico de la librería scikit-fuzzy, del que sale la figura de los apuntes. El 20,24 % sale con el **centroide discreto** (la suma de cada punto por su grado, entre la suma de los grados) y la propina discretizada en pasos de 1 %. Las versiones actuales de scikit-fuzzy calculan el centroide integrando a trozos y dan alrededor de un 19,9 %. Los apuntes también dicen que la desfuzzificación usa "funciones de agregación": son dos pasos distintos. Primero se **agregan** las salidas de las reglas en un conjunto difuso y después se **desfuzzifica** ese conjunto en un número.
+</Aside>
+
+<Simuladores tema="reglas" solo={2} />
+
+<ExerciseBlock tema="mia/06-sistemas-basados-en-reglas" id="centroide" />
+
+### Errores típicos
+
+- Leer un grado de pertenencia como una probabilidad. 0,8 de "calor" no es un 80 % de probabilidad de que haga calor: la temperatura se conoce exactamente. Es **cuánto** encaja en la palabra.
+- Olvidar que las funciones de pertenencia las **elige el diseñador**. Otras funciones, otras reglas u otro método de desfuzzificación dan otra propina. Ninguna es "la correcta"; se ajustan hasta que el sistema se comporta como quiere el experto.
+
+### Resumen
+
+| Idea | En una frase |
+|---|---|
+| DIKW | Datos → información (con significado) → conocimiento (con estructura) → sabiduría (cuándo aplicarlo) |
+| Red semántica | Conceptos y relaciones en un grafo; con `es_un`, los atributos se heredan |
+| Sistema basado en reglas | Memoria activa + base de reglas + motor de inferencia; determinista y explicable |
+| Hacia delante | De los hechos a todas sus conclusiones; conjunto conflicto y resolución |
+| Hacia atrás | De una hipótesis a los hechos que la demuestran; guiado por el objetivo |
+| Sistemas híbridos | Reglas que salen de los datos, o datos que mejoran las reglas |
+| Lógica difusa | Verdad de grado en [0, 1]; Y = mínimo, O = máximo, NO = 1 − μ |
+| Controlador difuso | Fuzzificar → evaluar reglas y agregar → desfuzzificar |
+
+<QuizBlock tema="mia/06-sistemas-basados-en-reglas" />
+
+<Fuentes />

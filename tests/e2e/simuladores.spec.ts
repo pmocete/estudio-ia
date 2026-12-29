@@ -14,6 +14,7 @@ const PAGINAS: Record<string, number> = {
   '/estudio-ia/mia/03-busqueda-en-espacios-de-estados/': 1,
   '/estudio-ia/mia/04-busqueda-local-y-restricciones/': 4,
   '/estudio-ia/mia/05-juegos/': 2,
+  '/estudio-ia/mia/06-sistemas-basados-en-reglas/': 3,
 };
 
 for (const [url, n] of Object.entries(PAGINAS)) {
@@ -332,4 +333,40 @@ test('MIA 2: grafo, árbol, cola y pila, y montículo', async ({ page }) => {
   await p.getByRole('button', { name: 'Sacar el mínimo' }).click();
   await expect(p.locator('[data-sacado]')).toHaveText(minimo!);
   await expect(p.locator('[data-elementos]')).toHaveText('6');
+});
+
+test('MIA 6: herencia, encadenamiento y controlador difuso', async ({ page }) => {
+  const url = '/estudio-ia/mia/06-sistemas-basados-en-reglas/';
+  let p = await panel(page, url, 'reglas', 0);
+  await expect(p.locator('[data-concepto]')).toHaveText('caniche');
+  await expect(p.locator('[data-atributos]')).toContainText('heredado de mamífero');
+  await expect(p.locator('[data-atributos] tbody tr')).toHaveCount(7);
+  await expect(p.locator('[data-validos]')).toHaveText('7');
+
+  p = page.locator('[data-sim-tema="reglas"]').nth(1);
+  await p.scrollIntoViewIfNeeded();
+  await p.getByRole('button', { name: 'Hasta el final' }).click();
+  await expect(p.locator('[data-ciclos]')).toHaveText('4');
+  await expect(p.locator('[data-inutiles]')).toHaveText('1');
+  await expect(p.locator('[data-conclusion]')).toHaveText('tigre');
+  await p.locator('select').nth(1).selectOption('saltar');
+  await p.getByRole('button', { name: 'Hasta el final' }).click();
+  await expect(p.locator('[data-ciclos]')).toHaveText('3');
+  await p.locator('select').first().selectOption('atras');
+  await p.getByRole('button', { name: 'Hasta el final' }).click();
+  await expect(p.locator('[data-consultadas]')).toHaveText('5');
+  await expect(p.locator('[data-conclusion]')).toHaveText('tigre');
+  await p.locator('select').nth(2).selectOption('cebra');
+  await p.getByRole('button', { name: 'Hasta el final' }).click();
+  await expect(p.locator('[data-conclusion]')).toHaveText('cebra');
+
+  p = page.locator('[data-sim-tema="reglas"]').nth(2);
+  await p.scrollIntoViewIfNeeded();
+  await expect(p.locator('[data-propina]')).toHaveText('20,24 %');
+  await expect(p.locator('[data-act="2"]')).toHaveText('0,96');
+  await p.locator('select').nth(1).selectOption('0.01');
+  await expect(p.locator('[data-propina]')).toHaveText('19,86 %');
+  await p.locator('select').nth(0).selectOption('mom');
+  await p.locator('select').nth(1).selectOption('1');
+  await expect(p.locator('[data-propina]')).toHaveText('25,00 %');
 });

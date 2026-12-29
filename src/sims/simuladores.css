@@ -103,3 +103,9 @@
 .ei-sim .ei-np .g1, .ei-sim .ei-np tr.g1 td { background: color-mix(in srgb, var(--c2) 30%, transparent); }
 .ei-sim .ei-np .g2, .ei-sim .ei-np tr.g2 td { background: color-mix(in srgb, var(--c3) 30%, transparent); }
 .ei-sim .ei-np .g3, .ei-sim .ei-np tr.g3 td { background: color-mix(in srgb, var(--c4) 30%, transparent); }
+
+/* Encadenamiento de reglas */
+.ei-sim .ei-checks { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 8px 0; }
+.ei-sim .ei-checks .ctrl { min-width: 0; }
+.ei-sim .ei-traza { font-size: 14px; flex: 1 1 280px; max-height: 420px; overflow-y: auto; }
+.ei-sim .ei-sim__dos > .ei-reglas { flex: 1 1 380px; }
