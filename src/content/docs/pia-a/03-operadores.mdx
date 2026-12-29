@@ -1,0 +1,331 @@
+---
+title: 3. Operadores y expresiones
+description: Operadores aritméticos (con la división entera y el resto), asignación compuesta, comparaciones, operadores lógicos y cortocircuito, pertenencia e identidad, la prioridad entre operadores y las fechas con datetime.
+tema: pia-a/03-operadores
+sidebar:
+  order: 3
+conceptos:
+  - { id: expresiones-y-operadores-aritméticos, nombre: Expresiones y operadores aritméticos }
+  - { id: asignación-compuesta, nombre: Asignación compuesta }
+  - { id: comparaciones, nombre: Comparaciones }
+  - { id: operadores-lógicos, nombre: Operadores lógicos }
+  - { id: pertenencia-e-identidad, nombre: Pertenencia e identidad }
+  - { id: prioridad-de-los-operadores, nombre: Prioridad de los operadores }
+  - { id: fechas-y-horas, nombre: Fechas y horas }
+fuentes:
+  - 'UD2.2. Operadores'
+  - 'UD2.2. Fechas y horas (datetime)'
+---
+
+import ConceptList from '../../../components/ConceptList.astro';
+import QuizBlock from '../../../components/QuizBlock.astro';
+import ExerciseBlock from '../../../components/ExerciseBlock.astro';
+import PythonCell from '../../../components/PythonCell';
+import Fuentes from '../../../components/Fuentes.astro';
+import Simuladores from '../../../components/Simuladores.astro';
+import { Aside } from '@astrojs/starlight/components';
+
+Con los datos guardados en variables, el siguiente paso es **hacer cosas con ellos**: calcular, comparar y combinar condiciones. Para eso están los operadores. Casi todos se parecen a los de matemáticas, pero hay detalles que no: la división entera con negativos, el orden en que se resuelven, o que `and` y `or` no siempre devuelven `True` o `False`. Este tema los repasa todos y añade las fechas, que se manejan con operadores sobre objetos del módulo `datetime`.
+
+<ConceptList />
+
+## Expresiones y operadores aritméticos
+
+Una **expresión** es cualquier trozo de código que Python puede resolver a un valor: `42`, `precio`, `ancho * alto`, `len(nombre) > 3`. Un **operador** es el símbolo que indica la operación (`+`, `>`, `and`…), y los valores sobre los que actúa son los **operandos**.
+
+| Operador | Operación | Ejemplo | Resultado |
+|---|---|---|---|
+| `+` | suma | `17 + 5` | `22` |
+| `-` | resta | `17 - 5` | `12` |
+| `*` | multiplicación | `17 * 5` | `85` |
+| `/` | división | `17 / 5` | `3.4` |
+| `//` | división entera (cociente) | `17 // 5` | `3` |
+| `%` | módulo (resto) | `17 % 5` | `2` |
+| `**` | potencia | `17 ** 2` | `289` |
+
+<PythonCell client:visible codigo={`a, b = 17, 5
+print("a + b  =", a + b)
+print("a - b  =", a - b)
+print("a * b  =", a * b)
+print("a / b  =", a / b, "  <- división normal: siempre float")
+print("a // b =", a // b, "    <- cociente entero")
+print("a % b  =", a % b, "    <- resto: lo que sobra")
+print("a ** 2 =", a ** 2, "  <- potencia")
+print("comprobación: b * (a // b) + a % b =", b * (a // b) + a % b)
+print("con un float, // da float:", 7.5 // 2, 10.0 // 2)
+
+# Usos típicos del resto
+print()
+print("¿17 es par?", 17 % 2 == 0)
+segundos = 7384
+print(segundos // 3600, "h", segundos % 3600 // 60, "min", segundos % 60, "s")`} />
+
+`//` y `%` van juntos. Si repartes 17 caramelos entre 5 personas, a cada una le tocan `17 // 5 = 3` y sobran `17 % 5 = 2`. Siempre se cumple que `a == b * (a // b) + a % b`. Y si necesitas los dos a la vez, `divmod(17, 5)` devuelve `(3, 2)`.
+
+El resto tiene usos que no parecen de división:
+
+- **Par o impar**: `n % 2 == 0`.
+- **Cada cuántos**: `i % 10 == 0` es cierto una vez de cada diez (para mostrar el progreso de un entrenamiento cada 10 épocas, por ejemplo).
+- **Dar la vuelta**: `(hoy + 10) % 7` da el día de la semana dentro de 10 días, y la hora de dentro de 30 horas es `(hora + 30) % 24`.
+- **Descomponer**: segundos en horas, minutos y segundos, como en la celda.
+
+### Con números negativos
+
+`//` no corta los decimales: redondea **hacia abajo**, hacia menos infinito. Con positivos da igual, pero con negativos no: `-7 // 2` es `-4`, no `-3`. Y el resto toma el signo del divisor, así que `-7 % 2` es `1`.
+
+<PythonCell client:visible codigo={`# // redondea hacia abajo (hacia menos infinito), no hacia el cero
+print("7 // 2  =", 7 // 2, "  | 7 % 2  =", 7 % 2)
+print("-7 // 2 =", -7 // 2, " | -7 % 2 =", -7 % 2)
+print("int(-7 / 2) =", int(-7 / 2), "  <- int() sí corta hacia el cero")
+
+# Con un divisor positivo, el resto nunca es negativo: útil para "dar la vuelta"
+dias = ["lun", "mar", "mié", "jue", "vie", "sáb", "dom"]
+hoy = 2   # miércoles
+print("hace 10 días era", dias[(hoy - 10) % 7])`} />
+
+<Simuladores tema="operadores" solo={1} />
+
+<Aside type="caution" title="No es igual en todos los lenguajes">
+En C y Java, la división entre enteros corta hacia el cero (`-7 / 2` da `-3`), y en C, Java y JavaScript el resto lleva el signo del dividendo: allí `-7 % 2` da `-1`. JavaScript ni siquiera tiene división entera: hay que elegir entre `Math.trunc` y `Math.floor`. Si traduces código entre lenguajes, este detalle cambia resultados sin dar ningún error.
+</Aside>
+
+### Errores típicos
+
+- Dividir entre cero: `/`, `//` y `%` dan `ZeroDivisionError`.
+- Esperar un entero de `/`: `10 / 2` es `5.0`. Si necesitas un índice para una lista, usa `//`, pero ojo: `//` solo da un `int` si **los dos** operandos son `int`. `7.5 // 2` es `3.0`, un float.
+- Confundir `**` con `^`. En Python, `2 ^ 3` no es una potencia: es una operación entre bits (o exclusivo) y da `1`.
+
+<ExerciseBlock tema="pia-a/03-operadores" id="horas-minutos" />
+
+## Asignación compuesta
+
+Es muy habitual actualizar una variable a partir de su propio valor: sumar un punto, restar un intento, acumular un total. Python tiene una forma corta para cada operador aritmético:
+
+| Forma corta | Equivale a |
+|---|---|
+| `x += 5` | `x = x + 5` |
+| `x -= 5` | `x = x - 5` |
+| `x *= 2` | `x = x * 2` |
+| `x /= 2` | `x = x / 2` (siempre da float) |
+| `x //= 2` | `x = x // 2` |
+| `x %= 3` | `x = x % 3` |
+| `x **= 2` | `x = x ** 2` |
+
+```python
+saldo = 2500
+saldo += 900    # ingreso: 3400
+saldo -= 380    # gasto fijo: 3020
+saldo *= 1.02   # intereses del 2 %: 3080.4
+```
+
+Python **no tiene** `x++` ni `x--`. `x++` da un error de sintaxis, y `++x` no da error, pero no hace nada: son dos signos `+` seguidos.
+
+Con listas hay una diferencia sutil: `lista += [4]` modifica la lista en su sitio (como `extend`, que añade todos los elementos de lo que pongas a la derecha), mientras que `lista = lista + [4]` crea una lista nueva. Si otro nombre apuntaba a la misma lista, en el primer caso verá el cambio y en el segundo no. Es lo mismo que viste sobre mutabilidad en el [tema 2](/estudio-ia/pia-a/02-variables-y-tipos/#identidad-y-mutabilidad).
+
+<ExerciseBlock tema="pia-a/03-operadores" id="ahorro" />
+
+## Comparaciones
+
+Comparan dos valores y, con los tipos básicos, devuelven `True` o `False`. (Con los arrays de NumPy y las tablas de pandas, que verás más adelante, comparan elemento a elemento y devuelven otro array.)
+
+| Operador | Pregunta |
+|---|---|
+| `==` | ¿son iguales? |
+| `!=` | ¿son distintos? |
+| `<`, `>` | ¿menor que?, ¿mayor que? |
+| `<=`, `>=` | ¿menor o igual?, ¿mayor o igual? |
+
+El error más frecuente es confundir `=` (asignar) con `==` (comparar). `x = 5` guarda el 5; `x == 5` pregunta si `x` vale 5. Dentro de un `if`, Python te avisa: `if x = 5:` es un `SyntaxError` (en C sería un fallo silencioso).
+
+Python permite **encadenar** comparaciones como en matemáticas: `16 <= edad < 18` significa `16 <= edad and edad < 18`, y `edad` se calcula una sola vez. Es más legible y menos propenso a errores que escribir la condición doble.
+
+Detalles que conviene saber:
+
+- Se pueden comparar números de tipos distintos: `1 == 1.0` es `True`.
+- Los textos se comparan **carácter a carácter**, como en un diccionario, pero según el **código Unicode** de cada carácter, no según el alfabeto. Así, `"Zorro" < "abeja"` es `True`, porque todas las mayúsculas van antes que las minúsculas; `"ábaco" < "zorro"` es `False`, porque las letras con tilde van después de la z; y `"10" < "9"` es `True`, porque se compara `"1"` con `"9"`. Si son números escritos como texto, conviértelos antes de compararlos.
+- Comparar un número con un texto con `<` da `TypeError`. Con `==` no da error: simplemente son distintos.
+- Y lo del tema anterior: nunca `==` con decimales calculados; mejor `math.isclose`.
+
+## Operadores lógicos
+
+Combinan condiciones:
+
+- `a and b` es verdadero si **las dos** lo son.
+- `a or b` es verdadero si **al menos una** lo es.
+- `not a` invierte el valor: verdadero pasa a falso y al revés.
+
+| `a` | `b` | `a and b` | `a or b` | `not a` |
+|---|---|---|---|---|
+| True | True | True | True | False |
+| True | False | False | True | False |
+| False | True | False | True | True |
+| False | False | False | False | True |
+
+<PythonCell client:visible codigo={`edad = 17
+con_permiso = True
+
+print("adulto:", edad >= 18)
+print("puede entrar:", edad >= 18 or con_permiso)
+print("menor sin permiso:", edad < 18 and not con_permiso)
+print("entre 16 y 18:", 16 <= edad < 18)      # comparación encadenada
+
+# Cortocircuito: si la izquierda ya decide, la derecha no se evalúa
+divisor = 0
+print("seguro:", divisor != 0 and 10 / divisor > 1)   # no llega a dividir entre 0
+
+# and / or devuelven uno de los dos operandos, no siempre True/False
+nombre = ""
+print("saludo a:", nombre or "invitado")
+print(3 and 7, 0 and 7, 0 or 7, "" or None)`} />
+
+### Cortocircuito
+
+Python evalúa de izquierda a derecha y **se para en cuanto sabe el resultado**. En `a and b`, si `a` es falso, el resultado ya es falso y `b` ni se mira. En `a or b`, si `a` es verdadero, `b` tampoco. Esto se usa a propósito para proteger la segunda condición: `divisor != 0 and total / divisor > 1` nunca divide entre cero.
+
+### and y or devuelven un operando
+
+En rigor, `and` y `or` no devuelven `True` o `False`, sino **uno de los dos operandos**: el que decidió el resultado. `"" or "invitado"` da `"invitado"`, y `0 and 7` da `0`. Dentro de un `if` da igual, porque se interpreta como verdadero o falso. Pero permite atajos como `nombre = nombre_escrito or "invitado"` para poner un valor por defecto.
+
+`not`, en cambio, siempre devuelve un booleano: `not ""` es `True`.
+
+Recuerda qué valores cuentan como falsos: `False`, `None`, `0`, `0.0`, `""` y cualquier colección vacía. Todo lo demás es verdadero.
+
+<ExerciseBlock tema="pia-a/03-operadores" id="acceso" />
+
+## Pertenencia e identidad
+
+`in` pregunta si algo **está dentro** de una colección o de un texto, y `not in` lo contrario. Funciona con textos (buscan un trozo), listas, tuplas, conjuntos y diccionarios (en un diccionario busca entre las **claves**).
+
+<PythonCell client:visible codigo={`vocales = "aeiou"
+print("'e' in vocales:", "e" in vocales)
+print("'IA' in 'Programación de IA':", "IA" in "Programación de IA")
+
+admitidos = ["ana", "luis", "marta"]
+usuario = "pedro"
+print(usuario, "está admitido:", usuario in admitidos)
+print(usuario, "no está:", usuario not in admitidos)
+
+resultado = None
+print("sin resultado:", resultado is None)   # la forma correcta de comparar con None`} />
+
+`is` e `is not` comparan **identidad**: si dos nombres apuntan al mismo objeto, como viste en el [tema 2](/estudio-ia/pia-a/02-variables-y-tipos/#identidad-y-mutabilidad). En la práctica se usan casi solo para comparar con `None`: `if resultado is None:`. Para comparar valores, siempre `==`.
+
+## Prioridad de los operadores
+
+¿Cuánto da `4 + 3 * 5`? Si se suma primero, 35; si se multiplica primero, 19. No es cuestión de gustos: Python sigue un orden fijo, el mismo de las matemáticas para la aritmética, y da **19**. De más prioridad (se hace antes) a menos:
+
+| Prioridad | Operadores |
+|---|---|
+| 1 | `( )` paréntesis; también llamadas `f(x)`, índices `a[i]` y atributos `a.b` |
+| 2 | `**` potencia |
+| 3 | `+x`, `-x` signo (y `~`, el no a nivel de bits) |
+| 4 | `*`, `/`, `//`, `%` |
+| 5 | `+`, `-` suma y resta |
+| 6 | operadores de bits: `<<` `>>`, luego `&`, luego `^`, luego `\|` |
+| 7 | **todas** las comparaciones, al mismo nivel: `==` `!=` `<` `<=` `>` `>=` `in` `not in` `is` `is not` |
+| 8 | `not` |
+| 9 | `and` |
+| 10 | `or` |
+| 11 | `x if c else y`, `lambda` y `:=` (los verás más adelante) |
+
+Si dos operadores tienen la misma prioridad, se resuelven de **izquierda a derecha**: `10 - 4 - 3` es `(10 - 4) - 3 = 3`. Hay dos excepciones:
+
+- `**` va de derecha a izquierda: `2 ** 3 ** 2` es `2 ** 9 = 512`. Y su exponente puede llevar signo: `2 ** -1` es `0.5`.
+- Las comparaciones no se agrupan, se **encadenan**: `3 > 2 > 1` es `3 > 2 and 2 > 1`, que da `True`, mientras que `(3 > 2) > 1` compara `True > 1` y da `False`.
+
+Los operadores de bits de la fila 6 (`&`, `|`, `^`, `~`, `<<`, `>>`) trabajan con la representación binaria de los enteros. En este curso apenas se usan, pero conviene reconocerlos para no confundir `^` con una potencia.
+
+<PythonCell client:visible codigo={`print(4 + 3 * 5)          # * antes que +
+print((4 + 3) * 5)        # los paréntesis mandan
+print(2 ** 3 ** 2)        # ** agrupa de derecha a izquierda: 2 ** 9
+print(-2 ** 2)            # ** antes que el signo menos: -(2 ** 2)
+print(10 - 4 - 3)         # - agrupa de izquierda a derecha: (10 - 4) - 3
+print(not True or True)   # not antes que or: (not True) or True
+print(True or True and False)   # and antes que or`} />
+
+Escribe cualquier expresión en el simulador y mira qué parte resuelve Python en cada paso. Prueba los ejemplos con `and` y `or`: verás el cortocircuito en acción.
+
+<Simuladores tema="operadores" solo={0} />
+
+<Aside type="caution" title="Correcciones a otras tablas de prioridad">
+Circulan tablas que ponen `not`, `and` y `or` en el mismo nivel, o las comparaciones repartidas en dos niveles. No es así: `not` va antes que `and`, y `and` antes que `or`, por eso `True or True and False` es `True`. Las comparaciones e `in`/`is` comparten **un mismo** nivel. Tampoco `=` y `+=` aparecen en la tabla: en Python no forman parte de una expresión, son instrucciones. (La excepción es `:=`, el operador morsa, que sí asigna dentro de una expresión.) Y `^` es el o exclusivo a nivel de bits; el o normal a nivel de bits es `|`.
+</Aside>
+
+### Errores típicos
+
+- **`-2 ** 2` da `-4`.** La potencia va antes que el signo: es `-(2 ** 2)`. Si quieres el cuadrado de −2, escribe `(-2) ** 2`.
+- **`a / b * c` no es `a / (b * c)`.** Mismo nivel, de izquierda a derecha: primero se divide y luego se multiplica.
+- **`not x == y`** se lee como `not (x == y)`, porque las comparaciones van antes que `not`. Está bien, pero `x != y` es más claro.
+
+La regla práctica: si dudas, **pon paréntesis**. No cuestan nada y hacen el código más fácil de leer.
+
+<ExerciseBlock tema="pia-a/03-operadores" id="parentesis" />
+
+## Fechas y horas
+
+Las fechas parecen números, pero no lo son: hay meses de 28 a 31 días, años bisiestos, husos horarios y varias formas de escribirlas (¿`06/01` es el 6 de enero o el 1 de junio?). Por eso no son un tipo básico. Vienen en el módulo `datetime`, que es parte de Python: no hay que instalarlo, solo importarlo.
+
+El módulo y su clase principal se llaman igual, `datetime`, y eso confunde. Hay dos formas de importarlos:
+
+```python
+import datetime                   # el módulo entero
+datetime.datetime.now()           # módulo.clase.método
+datetime.date(2027, 1, 6)
+
+from datetime import date, datetime, timedelta   # solo las clases
+datetime.now()                    # aquí datetime ya es la clase
+date(2027, 1, 6)
+```
+
+En el tema 2 se usó la primera. Aquí se usa la segunda, que es más corta.
+
+| Clase | Guarda | Ejemplo |
+|---|---|---|
+| `date` | una fecha | `date(2027, 1, 6)` |
+| `datetime` | fecha y hora | `datetime(2026, 12, 29, 19, 10)` |
+| `timedelta` | una duración | `timedelta(days=7, hours=3)` |
+
+Las fechas se pueden comparar (`<`, `==`) y combinar con operadores:
+
+- `fecha - fecha` da un `timedelta`, la distancia entre las dos. Su atributo `.days` es el número de días.
+- `fecha + timedelta(days=30)` da otra fecha, y el módulo se encarga de los cambios de mes y de año.
+- `date.today()` da la fecha de hoy y `datetime.now()`, la fecha y la hora actuales.
+- `.year`, `.month`, `.day`, `.hour`, `.minute` dan cada parte por separado, y `.weekday()` el día de la semana (lunes = 0).
+
+Para pasar a texto se usa `strftime` (*string format time*) con códigos que empiezan por `%`: `%d` día, `%m` mes, `%Y` año con cuatro cifras, `%H` hora, `%M` minutos. Para leer un texto y convertirlo en fecha, `datetime.strptime(texto, formato)` con los mismos códigos.
+
+<PythonCell client:visible codigo={`from datetime import date, datetime, timedelta
+
+entrega = date(2027, 1, 6)
+hoy = date(2026, 12, 29)          # en un programa real: date.today()
+
+quedan = entrega - hoy            # restar fechas da un timedelta
+print("Quedan", quedan.days, "días para la entrega")
+print("Aviso una semana antes:", entrega - timedelta(days=7))
+
+momento = datetime(2026, 12, 29, 19, 10)
+print(momento.year, momento.month, momento.day, momento.hour, momento.minute)
+print(momento.strftime("%H:%M del %d-%m-%Y"))
+print("Día de la semana (0 = lunes):", momento.weekday(), "->", momento.strftime("%A"))
+
+# De texto a fecha: strptime, con el mismo código de formato
+leida = datetime.strptime("17/11/2026", "%d/%m/%Y")
+print("El examen fue un", ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"][leida.weekday()])`} />
+
+<Simuladores tema="operadores" solo={2} />
+
+### Errores típicos
+
+- **Confundir el módulo con la clase.** Con `import datetime`, `datetime.now()` da `AttributeError: module 'datetime' has no attribute 'now'` (falta un `datetime.`). Con `from datetime import datetime`, `datetime.datetime` también da `AttributeError`, porque ya tienes la clase.
+- **Confundir `%m` y `%M`**: `%m` es el mes y `%M` los minutos.
+- **`%A` y `%B` en inglés.** Python escribe los nombres de días y meses en el idioma de la configuración regional, que por defecto es el inglés. Cambiarla con el módulo `locale` depende del sistema operativo. Lo más fiable es una lista propia de nombres con `weekday()`.
+- **Mezclar `date` y `datetime`.** Restar un `datetime` de un `date` da `TypeError`. Usa el mismo tipo en las dos partes, o `datetime.date()` para quedarte solo con la fecha.
+- **Olvidar los husos horarios.** `datetime.now()` da la hora local del ordenador, sin indicar cuál es. Para datos que vienen de varios países, se trabaja en UTC (`datetime.now(timezone.utc)`).
+
+<ExerciseBlock tema="pia-a/03-operadores" id="dias-entrega" />
+
+## Cuestionario
+
+<QuizBlock tema="pia-a/03-operadores" />
+
+<Fuentes />

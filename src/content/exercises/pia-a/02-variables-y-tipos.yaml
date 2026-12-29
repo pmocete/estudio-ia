@@ -15,7 +15,6 @@ ejercicios:
       candidatos = ["precio_medio", "3d", "valor-maximo", "año", "class", "_total", "nota final", "True", "dato2"]
 
       validos = ...
-      print(validos)
     solucion: |
       import keyword
 
@@ -46,7 +45,6 @@ ejercicios:
 
       es_igual = total == 0.3
       texto = ...
-      print(total, es_igual, texto)
     solucion: |
       import math
 
@@ -75,8 +73,6 @@ ejercicios:
       prueba = notas
       prueba.append(10.0)
 
-      print("notas:", notas)
-      print("prueba:", prueba)
     solucion: |
       notas = [6.5, 8.0, 7.25]
 
@@ -109,7 +105,6 @@ ejercicios:
       peso = ...
       imc = ...
       texto_imc = ...
-      print(altura, peso, texto_imc)
     solucion: |
       texto_altura = "  1,75 "
       texto_peso = "68"
@@ -141,7 +136,6 @@ ejercicios:
       precio = 24.5
 
       linea = ...
-      print("[" + str(linea) + "]")
     solucion: |
       producto = "Teclado"
       precio = 24.5

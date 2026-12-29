@@ -21,6 +21,8 @@ const PAGINAS: Record<string, number> = {
   '/estudio-ia/mia/10-proyecto-integrador/': 6,
   '/estudio-ia/pia-a/01-entornos-de-desarrollo/': 4,
   '/estudio-ia/pia-a/02-variables-y-tipos/': 4,
+  '/estudio-ia/pia-a/03-operadores/': 3,
+  '/estudio-ia/pia-a/04-condiciones/': 3,
 };
 
 for (const [url, n] of Object.entries(PAGINAS)) {
@@ -40,7 +42,7 @@ for (const [url, n] of Object.entries(PAGINAS)) {
       await expect(p.locator('.ei-sim__error')).toHaveCount(0);
       await expect(p.locator('h3')).not.toHaveText(/Cargando/);
       // Algo visible que manipular: un lienzo o una tabla, y controles
-      expect(await p.locator('canvas, table, .ei-ter, .ei-reglas, .ei-formato, .ei-pasos').count()).toBeGreaterThan(0);
+      expect(await p.locator('canvas, table, .ei-ter, .ei-reglas, .ei-formato, .ei-pasos, .ei-codigo').count()).toBeGreaterThan(0);
       expect(await p.locator('button, input, select').count()).toBeGreaterThan(0);
       // Pulsar el primer botón del simulador no debe romper nada
       const boton = p.locator('.sim button:not([disabled])').first();
@@ -623,3 +625,58 @@ test('PIA·A 2: decimales, nombres y objetos, conversiones y f-strings', async (
   await expect(p.locator('[data-formato]')).toHaveText('-8');
 });
 
+test('PIA·A 3: división entera, expresión paso a paso y fechas', async ({ page }) => {
+  const url = '/estudio-ia/pia-a/03-operadores/';
+  const sim = async (i: number) => { const q = page.locator('[data-sim-tema="operadores"]').nth(i); await q.scrollIntoViewIfNeeded(); await expect(q).toHaveAttribute('data-sim-listo', ''); return q; };
+  // 0: // y % (primero en la página)
+  let p = await panel(page, url, 'operadores', 0);
+  await expect(p.locator('[data-cociente]')).toHaveText('3');
+  await expect(p.locator('[data-resto]')).toHaveText('2');
+  await p.getByRole('slider', { name: 'Dividendo a' }).fill('-7');
+  await p.getByRole('slider', { name: 'Divisor b' }).fill('2');
+  await expect(p.locator('[data-cociente]')).toHaveText('-4');
+  await expect(p.locator('[data-resto]')).toHaveText('1');
+  // 1: paso a paso
+  p = await sim(1);
+  await expect(p.locator('[data-valor]')).toHaveText('19');
+  await p.getByRole('combobox', { name: 'Ejemplo' }).selectOption({ label: '2 ** 3 ** 2' });
+  await expect(p.locator('[data-valor]')).toHaveText('512');
+  await p.getByRole('textbox', { name: /Expresión/ }).fill('0 and 1 / 0');
+  await expect(p.locator('[data-valor]')).toHaveText('0');
+  await expect(p.locator('.ei-pasos')).toContainText('cortocircuito');
+  await p.getByRole('textbox', { name: /Expresión/ }).fill('"5" + 3');
+  await expect(p.locator('[data-valor]')).toContainText('TypeError');
+  // 2: fechas
+  p = await sim(2);
+  await expect(p.locator('[data-fila="1"]')).toHaveText('8');
+  await expect(p.locator('[data-fila="2"]')).toHaveText('2026-12-30');
+  await p.getByRole('combobox', { name: 'Formato de strftime' }).selectOption('%A %d %B %Y');
+  await expect(p.locator('[data-fila="4"]')).toHaveText("'Wednesday 06 January 2027'");
+});
+
+test('PIA·A 4: orden de las ramas, match-case y validar', async ({ page }) => {
+  const url = '/estudio-ia/pia-a/04-condiciones/';
+  const sim = async (i: number) => { const q = page.locator('[data-sim-tema="condiciones"]').nth(i); await q.scrollIntoViewIfNeeded(); await expect(q).toHaveAttribute('data-sim-listo', ''); return q; };
+  let p = await panel(page, url, 'condiciones', 0);
+  await expect(p.locator('[data-resultado]')).toHaveText('Bien');
+  await p.getByRole('slider', { name: 'nota' }).fill('9.5');
+  await p.getByRole('combobox', { name: 'Versión del programa' }).selectOption('mayores');
+  await expect(p.locator('[data-resultado]')).toHaveText('Suficiente');
+  await p.getByRole('combobox', { name: 'Versión del programa' }).selectOption('sueltos');
+  await expect(p.locator('[data-resultado]')).toHaveText('Sobresaliente');
+  p = await sim(1);
+  await expect(p.locator('[data-caso]')).toHaveText('2');
+  await expect(p.locator('[data-capturas]')).toContainText("x = '3'");
+  await p.getByRole('combobox', { name: 'Valor que se compara' }).selectOption({ label: '"girar mucho"' });
+  await expect(p.locator('[data-salida-match]')).toContainText('solo con cifras');
+  await p.getByRole('combobox', { name: 'Programa' }).selectOption('lecturas');
+  await p.getByRole('combobox', { name: 'Valor que se compara' }).selectOption({ index: 3 });
+  await expect(p.locator('[data-salida-match]')).toHaveText('Lectura no reconocida');
+  p = await sim(2);
+  await expect(p.locator('[data-isdigit]')).toHaveText('False');
+  await expect(p.locator('[data-int]')).toHaveText('25');
+  await p.getByRole('button', { name: '"veinte"' }).click();
+  await expect(p.locator('[data-veredicto]')).toContainText('no es un número');
+  await p.getByRole('button', { name: '"150"' }).click();
+  await expect(p.locator('[data-veredicto]')).toContainText('fuera de rango');
+});

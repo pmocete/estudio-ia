@@ -1,0 +1,297 @@
+---
+title: '4. Condiciones: if y match'
+description: Cómo toma decisiones un programa. if, else y bloques por sangrado; varias ramas con elif y por qué importa su orden; condiciones anidadas y combinadas; el operador ternario; match-case con patrones, capturas y guardas; y cómo validar lo que escribe el usuario.
+tema: pia-a/04-condiciones
+sidebar:
+  order: 4
+conceptos:
+  - { id: if-else-y-bloques, nombre: 'if, else y bloques' }
+  - { id: varias-ramas-con-elif, nombre: Varias ramas con elif }
+  - { id: condiciones-anidadas-y-combinadas, nombre: Condiciones anidadas y combinadas }
+  - { id: el-operador-ternario, nombre: El operador ternario }
+  - { id: match-case, nombre: match-case }
+  - { id: validar-la-entrada, nombre: Validar la entrada }
+fuentes:
+  - 'UD3. Control de flujo: estructuras condicionales'
+  - 'UD3. Control de flujo: estructuras match-case'
+---
+
+import ConceptList from '../../../components/ConceptList.astro';
+import QuizBlock from '../../../components/QuizBlock.astro';
+import ExerciseBlock from '../../../components/ExerciseBlock.astro';
+import PythonCell from '../../../components/PythonCell';
+import Fuentes from '../../../components/Fuentes.astro';
+import Simuladores from '../../../components/Simuladores.astro';
+import { Aside } from '@astrojs/starlight/components';
+
+Hasta ahora, los programas se ejecutaban de arriba abajo, una línea tras otra. Eso es una **secuencia**. Pero un programa útil tiene que reaccionar: si la batería está baja, volver a la base; si la nota es un 4, decir «insuficiente». Para eso existen las estructuras de control. Hay dos: las **condiciones**, que eligen qué bloque se ejecuta, y los **bucles**, que repiten un bloque y llegan en el tema siguiente.
+
+Un agente inteligente, como los de [Modelos de IA](/estudio-ia/mia/01-introduccion/), es en el fondo una gran decisión que se repite: percibe, evalúa condiciones y actúa. Un sistema basado en reglas es, literalmente, una lista de `if`.
+
+<ConceptList />
+
+## if, else y bloques
+
+`if` ejecuta un bloque **solo si** una condición es verdadera. `else`, que es opcional, ejecuta otro bloque si no lo es.
+
+```python
+if condicion:
+    # se ejecuta si condicion es True
+else:
+    # se ejecuta si condicion es False
+```
+
+<PythonCell client:visible codigo={`bateria = 14          # porcentaje de batería del robot
+
+if bateria < 20:
+    print("Batería baja: vuelvo a la base")   # dentro del if (sangrado)
+    print("Modo ahorro activado")             # también dentro
+else:
+    print("Sigo con la tarea")                # solo si la condición es False
+
+print("Fin de la comprobación")               # fuera: se ejecuta siempre`} />
+
+### El sangrado define el bloque
+
+En muchos lenguajes, los bloques van entre llaves `{ }`. En Python, el bloque es **todo lo que está sangrado** (con *indentación*) después de los dos puntos `:`. La primera línea que vuelve al margen anterior ya está fuera. No es una cuestión de estilo: si cambias el sangrado, cambias lo que hace el programa.
+
+Reglas prácticas:
+
+- **4 espacios** por nivel, como recomienda la guía de estilo PEP 8. Los editores lo hacen solos al pulsar Tab.
+- No mezcles tabuladores y espacios: Python 3 puede dar `TabError` (y aunque no lo dé, lo que ves en el editor puede no ser lo que entiende Python).
+- Todas las líneas de un bloque llevan el mismo sangrado. Si una se desalinea, da `IndentationError`.
+- Un bloque no puede estar vacío. Si aún no sabes qué poner, escribe `pass`, que no hace nada.
+
+La condición no tiene por qué ser una comparación: vale cualquier valor, que se interpreta como verdadero o falso igual que con `and` y `or` en el [tema 3](/estudio-ia/pia-a/03-operadores/#operadores-lógicos). `if nombre:` entra si el texto no está vacío, e `if lecturas:`, si la lista tiene algo.
+
+### Errores típicos
+
+- **Olvidar los dos puntos** del final: `if bateria < 20` da `SyntaxError`.
+- **Usar `=` en lugar de `==`** en la condición. Python lo detecta: `if x = 5:` da `SyntaxError`.
+- **Una línea fuera del bloque sin querer.** El programa no da error, pero esa línea se ejecuta siempre. Es el fallo más difícil de ver.
+
+## Varias ramas con elif
+
+Cuando hay más de dos casos, se encadenan con `elif` (contracción de *else if*). Python evalúa las condiciones **de arriba abajo** y ejecuta **solo la primera que se cumple**. Las demás ni se miran. El `else` final, si está, recoge todo lo que no ha encajado en ninguna.
+
+Por eso, para clasificar en tramos no hace falta escribir los dos extremos de cada uno. Si llegas al `elif nota < 6`, ya sabes que la nota **no** es menor que 5, porque si no habrías entrado en la rama anterior.
+
+<PythonCell client:visible codigo={`# for repite el bloque con cada nota de la lista (los bucles llegan en el tema 5)
+for nota in [3.5, 5, 6.9, 8.75, 9, 10]:
+    if nota < 5:
+        texto = "Insuficiente"
+    elif nota < 6:          # aquí ya sabemos que nota >= 5
+        texto = "Suficiente"
+    elif nota < 7:          # y aquí, que nota >= 6
+        texto = "Bien"
+    elif nota < 9:
+        texto = "Notable"
+    else:                   # todo lo que queda: 9 o más
+        texto = "Sobresaliente"
+    print(f"{nota:>5} -> {texto}")`} />
+
+El orden de las ramas es lo que más errores provoca. Prueba las cuatro versiones del simulador: dos son correctas y dos no, aunque las cuatro «parecen» razonables.
+
+<Simuladores tema="condiciones" solo={0} />
+
+- **Con `<`, se empieza por el tramo más bajo; con `>=`, por el más alto.** Si empiezas con `if nota >= 5`, un 9 entra ahí, se queda en «Suficiente» y nunca llega a `>= 9`.
+- **`elif`, no `if` sueltos.** Con varios `if` independientes se evalúan todos, y cada uno que se cumple sobrescribe el resultado del anterior.
+- **Los bordes.** ¿Un 5 es «Insuficiente» o «Suficiente»? Decide si cada límite lleva `<` o `<=` y prueba justo los valores frontera: 5, 6, 7 y 9.
+
+<Aside type="caution" title="Un tramo mal descrito">
+Al describir los tramos con palabras es fácil dejar huecos. Si se dice «menos de 5000, la comisión es 0» y «más de 5000, es del 5 %», ¿qué pasa con 5000 justos? El código tiene que decidirlo (`< 5000` o `<= 5000`), y la descripción también debería. Y en Python un porcentaje no se escribe `5%`, porque `%` es el operador resto: se escribe `0.05`.
+</Aside>
+
+<ExerciseBlock tema="pia-a/04-condiciones" id="comision" />
+
+## Condiciones anidadas y combinadas
+
+Dentro de un bloque puede haber otro `if`. Es lo que se llama **anidar**. Sirve cuando una decisión solo tiene sentido después de otra. Pero cada nivel añade sangrado y el código se vuelve difícil de seguir. A menudo se puede **aplanar**: combinar las condiciones con `and`, `or` y `not`, o descartar primero los casos que impiden seguir.
+
+<PythonCell client:visible codigo={`edad = 17
+tiene_entrada = True
+acompanado = False
+
+# Versión anidada: un if dentro de otro
+if tiene_entrada:
+    if edad >= 18:
+        print("Anidado: pasa")
+    elif acompanado:
+        print("Anidado: pasa acompañado")
+    else:
+        print("Anidado: menor sin acompañante")
+else:
+    print("Anidado: sin entrada no se entra")
+
+# La misma lógica, plana: primero se descartan los casos que impiden entrar
+if not tiene_entrada:
+    print("Plano: sin entrada no se entra")
+elif edad < 18 and not acompanado:
+    print("Plano: menor sin acompañante")
+elif edad < 18:
+    print("Plano: pasa acompañado")
+else:
+    print("Plano: pasa")`} />
+
+Las dos versiones hacen lo mismo en todos los casos (puedes cambiar los tres valores y comprobarlo). La plana se lee de corrido: primero lo que impide entrar, luego los casos especiales y al final el caso normal.
+
+Dos herramientas del [tema 3](/estudio-ia/pia-a/03-operadores/) son muy útiles aquí:
+
+- **`in`** sustituye cadenas de `or`: `if mes in (12, 1, 2):` en lugar de `if mes == 12 or mes == 1 or mes == 2:`.
+- **Comparaciones encadenadas**: `if 0 <= nota <= 10:`.
+
+### Errores típicos
+
+- **`if mes == 12 or 1 or 2:`** siempre es verdadero. Python lo lee como `(mes == 12) or 1 or 2`, y `1` cuenta como verdadero. Hay que repetir la comparación o usar `in`.
+- **Comprobar lo mismo dos veces**: `if x > 0: ... elif x <= 0 and x > -10:`. Si llegas al `elif`, ya sabes que `x <= 0`.
+
+<ExerciseBlock tema="pia-a/04-condiciones" id="estacion" />
+
+## El operador ternario
+
+Cuando un `if`/`else` solo sirve para elegir **un valor**, se puede escribir en una línea:
+
+```python
+valor = si_verdadero if condicion else si_falso
+```
+
+No es una estructura de bloques, sino una **expresión**: devuelve un valor, así que se puede poner dentro de una asignación, de un `print` o de una f-string.
+
+<PythonCell client:visible codigo={`temperatura = 31
+estado = "calor" if temperatura > 28 else "normal"
+print(estado)
+
+unidades = 1
+print(f"{unidades} {'archivo' if unidades == 1 else 'archivos'}")
+
+# Equivale a:
+if temperatura > 28:
+    estado = "calor"
+else:
+    estado = "normal"
+print(estado)`} />
+
+Úsalo para elecciones cortas entre dos valores. Si necesitas ejecutar varias instrucciones o hay más de dos casos, un `if` normal se lee mejor. Encadenar ternarios (`a if x else b if y else c`) funciona, pero nadie lo entiende a la primera.
+
+<ExerciseBlock tema="pia-a/04-condiciones" id="par-impar" />
+
+## match-case
+
+`match` (desde Python 3.10) evalúa el valor una sola vez y lo compara con una lista de **patrones** y ejecuta el primero que encaja. Para casos simples se parece al `switch` de otros lenguajes, pero va mucho más allá: no solo compara valores, también **mira la forma** de los datos (una lista de 3 elementos, un diccionario con una clave concreta) y **extrae** partes en variables.
+
+```python
+match sujeto:
+    case patron_1:
+        ...
+    case patron_2:
+        ...
+    case _:
+        ...   # cualquier otra cosa
+```
+
+Los tipos de patrón más útiles:
+
+| Patrón | Encaja con | Ejemplo |
+|---|---|---|
+| Literal | un valor exacto | `case 404:` · `case "salir":` |
+| Alternativas | cualquiera de varios | `case 500 \| 502 \| 503:` |
+| Captura | cualquier valor, y lo guarda en un nombre | `case otro:` |
+| Comodín | cualquier valor, sin guardarlo | `case _:` |
+| Secuencia | una lista o tupla con esa forma | `case ["mover", x, y]:` |
+| Mapeo | un diccionario que tenga esas claves (puede tener más) | `case {"tipo": "temp"}:` |
+| Clase | un valor de ese tipo | `case int():` · `case str():` |
+| Con guarda | el patrón y además una condición | `case t if t >= 100:` |
+
+<PythonCell client:visible codigo={`comando = "mover 3 4"
+partes = comando.split()          # ["mover", "3", "4"]
+
+match partes:
+    case ["salir"] | ["q"]:
+        print("Hasta luego")
+    case ["mover", x, y]:
+        print(f"Me muevo a ({x}, {y})")
+    case ["girar", angulo] if angulo.isdigit():
+        print(f"Giro {angulo} grados")
+    case ["girar", _]:
+        print("El ángulo tiene que escribirse solo con cifras")
+    case []:
+        print("No has escrito nada")
+    case _:
+        print("Comando no reconocido:", comando)
+
+estado = 3                        # código que envía un robot
+match estado:
+    case 0:
+        print("Todo correcto")
+    case 1:
+        print("Obstáculo delante")
+    case 2 | 3 | 4:
+        print("Fallo en un motor")
+    case otro:
+        print("Estado desconocido:", otro)`} />
+
+Con los patrones de clase también se pueden extraer atributos de objetos propios (`case Punto(x=0):`), algo que tendrá sentido cuando veas clases.
+
+<Simuladores tema="condiciones" solo={1} />
+
+### Errores típicos
+
+- **Un nombre suelto captura, no compara.** `case limite:` no compara con una variable `limite` que ya tuvieras: encaja con **cualquier** valor y lo guarda en `limite`. Para comparar con una constante, usa un nombre con punto (`case Config.LIMITE:`), un literal o una guarda (`case x if x == limite:`).
+- **El comodín, al final.** Un `case _:` o un `case nombre:` **sin guarda** encajan con todo. Si no son el último, Python da `SyntaxError`, porque los casos de debajo nunca se alcanzarían.
+- **Si nada encaja, no pasa nada**: no hay error, simplemente no se ejecuta ningún bloque. Si eso no debería ocurrir, pon un `case _:` que lo avise.
+- **Un texto no encaja con patrones de secuencia.** `match "ab":` con `case [a, b]:` no encaja, aunque un texto sea una secuencia de letras. Por eso, para separar las palabras de un comando, primero se hace `split()`.
+- **`match` no sustituye a todo `if`.** Para comprobar rangos numéricos, un `if`/`elif` es más directo que una cadena de guardas. `match` brilla cuando hay que mirar la **estructura** de los datos.
+
+<ExerciseBlock tema="pia-a/04-condiciones" id="comandos" />
+
+## Validar la entrada
+
+Todo lo que escribe una persona puede estar mal: letras donde iba un número, un espacio de más o una edad de 250 años. Un programa robusto **comprueba antes de usar**. Si no, `int("veinte")` lo detiene con un `ValueError`.
+
+Hay dos estrategias:
+
+1. **Mirar antes de convertir.** `texto.isdigit()` dice si todos los caracteres son cifras. Es sencillo, pero rechaza cosas válidas, como `"-3"` o `" 25 "`, que `int()` sí acepta.
+2. **Intentarlo y capturar el error**, con `try`/`except`. Es lo habitual en Python. Si la conversión falla, el programa salta al bloque `except` en lugar de pararse.
+
+```python
+try:
+    edad = int(texto)          # puede fallar
+except ValueError:
+    print("Eso no es un número")
+```
+
+Que sea un número no basta: después hay que comprobar el **rango** (una edad entre 0 y 120, una nota entre 0 y 10).
+
+<PythonCell client:visible codigo={`for texto in ["25", " 25 ", "-3", "veinte", "25.5", ""]:
+    # Opción 1: comprobar antes con isdigit (solo cifras: rechaza negativos y espacios)
+    con_isdigit = int(texto) if texto.isdigit() else None
+
+    # Opción 2: intentar la conversión y capturar el error
+    try:
+        edad = int(texto)
+        if edad < 0 or edad > 120:
+            resultado = f"{edad} está fuera de rango"
+        else:
+            resultado = f"edad válida: {edad}"
+    except ValueError:
+        resultado = "no es un número entero"
+
+    print(f"{texto!r:>10}  isdigit -> {con_isdigit!s:<5}  try -> {resultado}")`} />
+
+<Simuladores tema="condiciones" solo={2} />
+
+### Errores típicos
+
+- **Capturar todo con `except:` a secas.** Ocultaría cualquier otro fallo, incluso una errata en el nombre de una variable. Captura solo el error que esperas: `except ValueError:`.
+- **Fiarse de `isdigit()`.** Además de rechazar negativos, da `True` con caracteres como `"²"`, que `int()` no acepta.
+- **Validar el tipo y olvidar el rango.** `-3` es un entero perfecto y una edad imposible.
+
+En el tema de bucles verás cómo **volver a preguntar** hasta que el dato sea válido.
+
+<ExerciseBlock tema="pia-a/04-condiciones" id="validar-nota" />
+
+## Cuestionario
+
+<QuizBlock tema="pia-a/04-condiciones" />
+
+<Fuentes />

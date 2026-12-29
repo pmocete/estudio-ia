@@ -1,0 +1,204 @@
+{
+  "tema": "pia-a/04-condiciones",
+  "preguntas": [
+    {
+      "id": "bloque",
+      "concepto": "if-else-y-bloques",
+      "tipo": "unica",
+      "enunciado": "En Python, ¿qué indica qué líneas forman parte del bloque de un `if`?",
+      "opciones": [
+        "Las llaves `{ }`",
+        "El sangrado de las líneas que siguen a los dos puntos",
+        "La palabra `end`",
+        "Un punto y coma al final"
+      ],
+      "correcta": 1,
+      "explicacion": "El bloque es todo lo que está sangrado tras los `:`. La primera línea que vuelve al margen anterior ya está fuera. Cambiar el sangrado cambia lo que hace el programa."
+    },
+    {
+      "id": "fuera",
+      "concepto": "if-else-y-bloques",
+      "tipo": "unica",
+      "enunciado": "Con `x = 3`, ¿qué imprime esto?\n\n```python\nif x > 5:\n    print(\"A\")\nprint(\"B\")\n```",
+      "opciones": [
+        "A y B",
+        "Solo A",
+        "Solo B",
+        "Nada"
+      ],
+      "correcta": 2,
+      "explicacion": "`x > 5` es falso, así que no se ejecuta `print(\"A\")`. `print(\"B\")` no está sangrado: está fuera del `if` y se ejecuta siempre."
+    },
+    {
+      "id": "pass",
+      "concepto": "if-else-y-bloques",
+      "tipo": "vf",
+      "enunciado": "Si todavía no sabes qué poner dentro de un `if`, puedes dejar el bloque vacío.",
+      "correcta": false,
+      "explicacion": "Un bloque vacío da `IndentationError`. Se escribe `pass`, una instrucción que no hace nada y sirve para reservar el sitio."
+    },
+    {
+      "id": "primera-rama",
+      "concepto": "varias-ramas-con-elif",
+      "tipo": "unica",
+      "enunciado": "Con `t = 35`, ¿qué imprime esto?\n\n```python\nif t > 10:\n    print(\"templado\")\nelif t > 30:\n    print(\"calor\")\nelse:\n    print(\"frío\")\n```",
+      "opciones": [
+        "templado",
+        "calor",
+        "templado y calor",
+        "frío"
+      ],
+      "correcta": 0,
+      "explicacion": "Python entra en la **primera** rama que se cumple: `35 > 10` ya es verdadero, así que imprime «templado» y no mira las demás. Para que funcione, la condición más restrictiva (`t > 30`) tiene que ir antes."
+    },
+    {
+      "id": "if-sueltos",
+      "concepto": "varias-ramas-con-elif",
+      "tipo": "unica",
+      "enunciado": "Con `nota = 9`, ¿qué vale `c` al final?\n\n```python\nif nota >= 5:\n    c = \"aprobado\"\nif nota >= 7:\n    c = \"notable\"\nif nota >= 9:\n    c = \"sobresaliente\"\n```",
+      "opciones": [
+        "\"aprobado\"",
+        "\"notable\"",
+        "\"sobresaliente\"",
+        "Da error"
+      ],
+      "correcta": 2,
+      "explicacion": "Son `if` sueltos: se evalúan los tres y los tres se cumplen, así que cada uno sobrescribe al anterior y queda el último. Aquí funciona por casualidad, porque el más restrictivo va al final. Con el orden contrario fallaría. Con `elif`, solo se ejecuta una rama."
+    },
+    {
+      "id": "or-mal",
+      "concepto": "condiciones-anidadas-y-combinadas",
+      "tipo": "unica",
+      "enunciado": "Con `mes = 5`, ¿qué da la condición `mes == 12 or 1 or 2`?",
+      "opciones": [
+        "False, porque 5 no es 12, 1 ni 2",
+        "Un valor verdadero (1), así que el if entraría",
+        "Da error de sintaxis",
+        "None"
+      ],
+      "correcta": 1,
+      "explicacion": "Python lo lee como `(mes == 12) or 1 or 2`. `mes == 12` es False, así que `or` pasa a `1`, que es verdadero y es lo que devuelve. Lo correcto es `mes in (12, 1, 2)`, o repetir `mes ==` en cada parte."
+    },
+    {
+      "id": "aplanar",
+      "concepto": "condiciones-anidadas-y-combinadas",
+      "tipo": "unica",
+      "enunciado": "¿Qué condición equivale a este anidamiento?\n\n```python\nif llueve:\n    if tengo_paraguas:\n        print(\"salgo\")\n```",
+      "opciones": [
+        "`if llueve or tengo_paraguas:`",
+        "`if llueve and tengo_paraguas:`",
+        "`if not llueve and tengo_paraguas:`",
+        "`if llueve and not tengo_paraguas:`"
+      ],
+      "correcta": 1,
+      "explicacion": "Solo se llega al `print` si se cumplen las dos condiciones a la vez: un `if` dentro de otro, sin `else`, equivale a unirlas con `and`."
+    },
+    {
+      "id": "ternario",
+      "concepto": "el-operador-ternario",
+      "tipo": "unica",
+      "enunciado": "¿Cuál es la sintaxis correcta del operador ternario en Python?",
+      "opciones": [
+        "`estado = edad >= 18 ? \"adulto\" : \"menor\"`",
+        "`estado = \"adulto\" if edad >= 18 else \"menor\"`",
+        "`estado = if edad >= 18 \"adulto\" else \"menor\"`",
+        "`estado = (edad >= 18, \"adulto\", \"menor\")`"
+      ],
+      "correcta": 1,
+      "explicacion": "En Python va primero el valor si se cumple, luego `if condición`, y luego `else` con el otro valor. La forma `? :` es de C, Java o JavaScript."
+    },
+    {
+      "id": "ternario-expr",
+      "concepto": "el-operador-ternario",
+      "tipo": "vf",
+      "enunciado": "El operador ternario es una expresión: devuelve un valor y se puede poner dentro de un `print` o de una f-string.",
+      "correcta": true,
+      "explicacion": "A diferencia del `if` de bloque, el ternario produce un valor, así que puede ir donde vaya cualquier expresión: `print(\"par\" if n % 2 == 0 else \"impar\")`."
+    },
+    {
+      "id": "match-captura",
+      "concepto": "match-case",
+      "tipo": "unica",
+      "enunciado": "¿Qué imprime esto?\n\n```python\npedido = [\"té\", 3]\nmatch pedido:\n    case [\"café\", 1]:\n        print(\"un café\")\n    case [\"café\", n]:\n        print(n, \"cafés\")\n    case [producto, n]:\n        print(n, \"de\", producto)\n```",
+      "opciones": [
+        "un café",
+        "3 cafés",
+        "3 de té",
+        "No imprime nada"
+      ],
+      "correcta": 2,
+      "explicacion": "Los dos primeros patrones exigen que el primer elemento sea \"café\", y es \"té\". El tercero encaja con cualquier lista de dos elementos: `producto` captura \"té\" y `n` captura 3. Se ejecuta solo ese caso."
+    },
+    {
+      "id": "match-comodin",
+      "concepto": "match-case",
+      "tipo": "multiple",
+      "enunciado": "¿Qué es cierto sobre `match-case`?",
+      "opciones": [
+        "`case _:` encaja con cualquier valor y, si está, tiene que ser el último",
+        "Si ningún caso encaja, Python da un error",
+        "`case 500 | 502:` encaja con 500 o con 502",
+        "Un patrón de diccionario como `{\"rol\": \"admin\"}` encaja aunque el diccionario tenga más claves"
+      ],
+      "correcta": [
+        0,
+        2,
+        3
+      ],
+      "explicacion": "`_` es el comodín y, si está, tiene que ser el último. `|` separa alternativas. Los patrones de mapeo solo exigen las claves que nombran. Si ningún caso encaja, no pasa nada: simplemente no se ejecuta ningún bloque."
+    },
+    {
+      "id": "match-nombre",
+      "concepto": "match-case",
+      "tipo": "unica",
+      "enunciado": "Con `LIMITE = 100` definido antes, ¿qué hace `case LIMITE:` dentro de un `match`?",
+      "opciones": [
+        "Compara el valor con 100",
+        "Encaja con cualquier valor y lo guarda en LIMITE (y si no es el último caso, da SyntaxError)",
+        "Da NameError",
+        "Solo encaja si el valor es el texto \"LIMITE\""
+      ],
+      "correcta": 1,
+      "explicacion": "Un nombre suelto en un patrón es una **captura**, no una comparación: encaja con todo y sobrescribe la variable. Para comparar con una constante se usa un nombre con punto (`Config.LIMITE`), un literal o una guarda: `case x if x == LIMITE:`."
+    },
+    {
+      "id": "try-except",
+      "concepto": "validar-la-entrada",
+      "tipo": "unica",
+      "enunciado": "Con `texto = \"doce\"`, ¿qué imprime esto?\n\n```python\ntry:\n    n = int(texto)\n    print(\"leído\", n)\nexcept ValueError:\n    print(\"no es un número\")\n```",
+      "opciones": [
+        "leído doce",
+        "no es un número",
+        "Se para con ValueError",
+        "leído y no es un número"
+      ],
+      "correcta": 1,
+      "explicacion": "`int(\"doce\")` lanza `ValueError`. En lugar de parar el programa, Python salta al bloque `except` y se salta el resto del `try` (el `print(\"leído\", n)` no llega a ejecutarse)."
+    },
+    {
+      "id": "isdigit",
+      "concepto": "validar-la-entrada",
+      "tipo": "multiple",
+      "enunciado": "¿Para cuáles de estos textos `texto.isdigit()` da `False` aunque `int(texto)` funcione?",
+      "opciones": [
+        "`\"42\"`",
+        "`\"-5\"`",
+        "`\" 7 \"`",
+        "`\"3.5\"`"
+      ],
+      "correcta": [
+        1,
+        2
+      ],
+      "explicacion": "`isdigit()` solo es cierto si **todos** los caracteres son cifras, así que rechaza el signo y los espacios, que `int()` sí acepta. `\"42\"` pasa las dos pruebas. `\"3.5\"` falla en las dos: `int()` no acepta decimales."
+    },
+    {
+      "id": "rango",
+      "concepto": "validar-la-entrada",
+      "tipo": "vf",
+      "enunciado": "Si `int(texto)` funciona sin error, el dato ya está validado.",
+      "correcta": false,
+      "explicacion": "Solo sabes que es un entero. También hay que comprobar que tenga sentido: `-3` o `250` son enteros perfectos y edades imposibles. Primero el tipo, luego el rango."
+    }
+  ]
+}

@@ -1,0 +1,174 @@
+tema: pia-a/04-condiciones
+ejercicios:
+  - id: comision
+    concepto: varias-ramas-con-elif
+    titulo: Comisión por ventas
+    enunciado: |
+      Una tienda paga a su personal una comisión según las ventas del mes:
+
+      | Ventas | Comisión | Categoría |
+      |---|---|---|
+      | menos de 4000 € | 0 % | `"baja"` |
+      | de 4000 € a menos de 8000 € | 4 % | `"media"` |
+      | de 8000 € a menos de 15000 € | 7 % | `"alta"` |
+      | 15000 € o más | 12 % | `"top"` |
+
+      Con un `if`/`elif`/`else`, asigna `categoria` (texto) y `tasa` (en tanto por uno: 4 % es `0.04`), y calcula
+      `comision = ventas * tasa`. Comprueba tu código con varios valores, sobre todo con los límites exactos.
+    inicial: |
+      ventas = 8000
+
+      categoria = ...
+      tasa = ...
+      comision = ...
+    solucion: |
+      ventas = 8000
+
+      if ventas < 4000:
+          categoria = "baja"
+          tasa = 0
+      elif ventas < 8000:
+          categoria = "media"
+          tasa = 0.04
+      elif ventas < 15000:
+          categoria = "alta"
+          tasa = 0.07
+      else:
+          categoria = "top"
+          tasa = 0.12
+
+      comision = ventas * tasa
+      print(categoria, comision)
+    comprobaciones: |
+      import math
+      assert isinstance(categoria, str), "categoria tiene que ser un texto, como \"alta\""
+      assert categoria == "alta", "Con 8000 € justos debe salir \"alta\": revisa el orden de las ramas y si cada límite lleva < o <="
+      assert isinstance(tasa, (int, float)) and math.isclose(tasa, 0.07), "La tasa de \"alta\" es el 7 %, que se escribe 0.07"
+      assert isinstance(comision, (int, float)), "comision tiene que ser un número: ventas * tasa"
+      assert math.isclose(comision, 560), "La comisión es 8000 * 0.07 = 560"
+
+  - id: estacion
+    concepto: condiciones-anidadas-y-combinadas
+    titulo: La estación del año con in
+    enunciado: |
+      Dado el número de un mes (1-12), guarda en `estacion` el texto `"invierno"` (12, 1, 2), `"primavera"`
+      (3, 4, 5), `"verano"` (6, 7, 8) u `"otoño"` (9, 10, 11). Si el número no es un mes válido, guarda
+      `"mes no válido"`.
+
+      Usa `in` con una tupla en lugar de cadenas de `or`.
+    inicial: |
+      mes = 4
+
+      estacion = ...
+    solucion: |
+      mes = 4
+
+      if mes in (12, 1, 2):
+          estacion = "invierno"
+      elif mes in (3, 4, 5):
+          estacion = "primavera"
+      elif mes in (6, 7, 8):
+          estacion = "verano"
+      elif mes in (9, 10, 11):
+          estacion = "otoño"
+      else:
+          estacion = "mes no válido"
+      print(estacion)
+    comprobaciones: |
+      assert isinstance(estacion, str), "estacion tiene que ser un texto"
+      assert estacion.lower() == estacion, "Escribe las estaciones en minúsculas, como en el enunciado"
+      assert estacion != "invierno", "Abril no es invierno. ¿Has escrito mes == 12 or 1 or 2? Eso siempre es verdadero: usa mes in (12, 1, 2)"
+      assert estacion == "primavera", "Abril (4) está en primavera"
+
+  - id: par-impar
+    concepto: el-operador-ternario
+    titulo: Un ternario para el plural
+    enunciado: |
+      Con **operadores ternarios** (una línea cada uno, sin `if` de bloque):
+
+      - `paridad`: `"par"` si `n` es par y `"impar"` si no.
+      - `mensaje`: `"1 alumno"` si `alumnos` vale 1, y `"N alumnos"` en otro caso (por ejemplo `"3 alumnos"`). Prueba también con otros valores.
+    inicial: |
+      n = 7
+      alumnos = 1
+
+      paridad = ...
+      mensaje = ...
+    solucion: |
+      n = 7
+      alumnos = 1
+
+      paridad = "par" if n % 2 == 0 else "impar"
+      mensaje = f"{alumnos} alumno" if alumnos == 1 else f"{alumnos} alumnos"
+      print(paridad, "|", mensaje)
+    comprobaciones: |
+      assert isinstance(paridad, str), "paridad tiene que ser el texto \"par\" o \"impar\""
+      assert paridad == "impar", "7 % 2 es 1, así que 7 es impar"
+      assert isinstance(mensaje, str), "mensaje tiene que ser un texto"
+      assert mensaje == "1 alumno", "Con 1 alumno, el mensaje va en singular: \"1 alumno\""
+
+  - id: comandos
+    concepto: match-case
+    titulo: Un intérprete de comandos con match
+    enunciado: |
+      Un robot recibe órdenes escritas. Con `match` sobre `partes` (la orden partida en palabras), guarda en
+      `respuesta`:
+
+      - `"parado"` si la orden es `"stop"` o `"para"`.
+      - `"avanzo N"` si es `"avanza"` seguida de una palabra N (por ejemplo `"avanzo 5"`).
+      - `"no entiendo"` en cualquier otro caso.
+
+      Pruébalo con `"para"`, `"stop"`, `"avanza 5"` y `"salta"`.
+    inicial: |
+      orden = "para"
+      partes = orden.split()
+
+      respuesta = ...
+    solucion: |
+      orden = "para"
+      partes = orden.split()
+
+      match partes:
+          case ["stop"] | ["para"]:
+              respuesta = "parado"
+          case ["avanza", pasos]:
+              respuesta = f"avanzo {pasos}"
+          case _:
+              respuesta = "no entiendo"
+      print(respuesta)
+    comprobaciones: |
+      assert isinstance(respuesta, str), "respuesta tiene que ser un texto"
+      assert respuesta != "no entiendo", "Con \"para\", partes es la lista [\"para\"]: el patrón es [\"stop\"] | [\"para\"], no \"stop\" | \"para\" (un texto no encaja con una lista)"
+      assert respuesta == "parado", "Con la orden \"para\" la respuesta es \"parado\""
+
+  - id: validar-nota
+    concepto: validar-la-entrada
+    titulo: Validar una nota escrita a mano
+    enunciado: |
+      `texto` es lo que ha escrito alguien como nota (podría venir de `input`). Guarda en `resultado`:
+
+      - el número como `float` si es un número entre 0 y 10 (ambos incluidos);
+      - `"fuera de rango"` si es un número pero no está entre 0 y 10;
+      - `"no es un número"` si no se puede convertir.
+
+      Usa `try`/`except ValueError` para la conversión. Prueba también con `"7.5"`, `" 10 "`, `"12"` y `"siete"`.
+    inicial: |
+      texto = "-0.5"
+
+      resultado = ...
+    solucion: |
+      texto = "-0.5"
+
+      try:
+          nota = float(texto)
+          if 0 <= nota <= 10:
+              resultado = nota
+          else:
+              resultado = "fuera de rango"
+      except ValueError:
+          resultado = "no es un número"
+      print(resultado)
+    comprobaciones: |
+      assert resultado is not Ellipsis, "Falta calcular resultado"
+      assert resultado != "no es un número", "\"-0.5\" sí es un número: float(\"-0.5\") da -0.5"
+      assert resultado == "fuera de rango", "-0.5 es un número, pero menor que 0: la condición tiene que comprobar los dos límites, 0 <= nota <= 10"

@@ -146,3 +146,10 @@
 .ei-sim .ei-formato__celdas { display: flex; flex-wrap: wrap; }
 .ei-sim .ei-formato__celdas span { display: inline-flex; justify-content: center; align-items: center; width: 22px; height: 30px; border: 1px solid var(--line); margin-left: -1px; font-family: var(--sl-font-mono); font-size: 15px; background: var(--card); }
 .ei-sim .ei-formato__celdas span.ei-esp { color: var(--muted); background: var(--mist); }
+/* PIA·A tema 3: pasos de evaluación */
+.ei-sim .ei-pasos { margin: 8px 0; padding-left: 1.6em; display: flex; flex-direction: column; gap: 4px; }
+.ei-sim .ei-pasos li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
+.ei-sim .ei-pasos code { font-size: 15px; }
+.ei-sim .ei-pasos mark { background: color-mix(in srgb, var(--c2) 35%, transparent); color: inherit; border-radius: 3px; padding: 0 2px; }
+.ei-sim .ei-pasos small { color: var(--muted); }
+.ei-sim input[type='date'] { font: inherit; min-height: 44px; padding: 8px 10px; border-radius: 10px; border: 1.5px solid var(--line); background: var(--card); color: var(--ink); width: 100%; }

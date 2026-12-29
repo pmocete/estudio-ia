@@ -1,0 +1,195 @@
+{
+  "tema": "pia-a/03-operadores",
+  "preguntas": [
+    {
+      "id": "resto",
+      "concepto": "expresiones-y-operadores-aritméticos",
+      "tipo": "numerica",
+      "enunciado": "¿Cuánto vale `23 % 7`?",
+      "correcta": 2,
+      "tolerancia": 0,
+      "explicacion": "`%` es el resto de la división entera. En 23 caben 3 grupos de 7 (`23 // 7 = 3`), que suman 21, y sobran **2**. Se cumple `7 * 3 + 2 == 23`."
+    },
+    {
+      "id": "division-entera",
+      "concepto": "expresiones-y-operadores-aritméticos",
+      "tipo": "unica",
+      "enunciado": "¿Qué dan `13 / 2` y `13 // 2`?",
+      "opciones": [
+        "6.5 y 6.5",
+        "6.5 y 6",
+        "6 y 6",
+        "6.5 y 7"
+      ],
+      "correcta": 1,
+      "explicacion": "`/` es la división normal y siempre da un float (6.5). `//` da el cociente entero, redondeando hacia abajo (6)."
+    },
+    {
+      "id": "negativo",
+      "concepto": "expresiones-y-operadores-aritméticos",
+      "tipo": "unica",
+      "enunciado": "¿Qué devuelve `-7 // 2` en Python?",
+      "opciones": [
+        "-3",
+        "-4",
+        "-3.5",
+        "3"
+      ],
+      "correcta": 1,
+      "explicacion": "`//` redondea hacia abajo (hacia menos infinito), no hacia el cero: −3,5 baja a **−4**. Por eso `-7 % 2` es 1, para que siga cumpliéndose `2 * (-4) + 1 == -7`. En C o Java el resultado sería −3."
+    },
+    {
+      "id": "compuesta",
+      "concepto": "asignación-compuesta",
+      "tipo": "numerica",
+      "enunciado": "¿Cuánto vale `x` al final? `x = 10`, luego `x -= 4`, luego `x *= 3`, luego `x //= 4`.",
+      "correcta": 4,
+      "tolerancia": 0,
+      "explicacion": "10 − 4 = 6; 6 × 3 = 18; 18 // 4 = **4** (el cociente entero de 4,5)."
+    },
+    {
+      "id": "mas-mas",
+      "concepto": "asignación-compuesta",
+      "tipo": "vf",
+      "enunciado": "En Python se puede escribir `contador++` para sumar 1 a una variable.",
+      "correcta": false,
+      "explicacion": "Python no tiene `++` ni `--`. `contador++` es un error de sintaxis; se escribe `contador += 1`."
+    },
+    {
+      "id": "asignar-comparar",
+      "concepto": "comparaciones",
+      "tipo": "unica",
+      "enunciado": "¿Qué diferencia hay entre `vidas = 0` y `vidas == 0`?",
+      "opciones": [
+        "Ninguna, las dos comparan",
+        "La primera guarda 0 en vidas; la segunda pregunta si vidas vale 0 y da True o False",
+        "La primera compara y la segunda asigna",
+        "`==` solo sirve para textos"
+      ],
+      "correcta": 1,
+      "explicacion": "`=` es una asignación: guarda un valor. `==` es una comparación: no cambia nada y devuelve un booleano. Confundirlos dentro de una condición es uno de los errores más comunes."
+    },
+    {
+      "id": "textos",
+      "concepto": "comparaciones",
+      "tipo": "vf",
+      "enunciado": "`\"10\" < \"9\"` es `False`, porque 10 es mayor que 9.",
+      "correcta": false,
+      "explicacion": "Es `True`. Al ser textos, se comparan carácter a carácter: `\"1\"` va antes que `\"9\"` y ahí se decide. Para comparar números escritos como texto, conviértelos antes: `int(\"10\") < int(\"9\")` es `False`."
+    },
+    {
+      "id": "encadenada",
+      "concepto": "comparaciones",
+      "tipo": "unica",
+      "enunciado": "¿A qué equivale `0 < x <= 10`?",
+      "opciones": [
+        "`(0 < x) <= 10`",
+        "`0 < x and x <= 10`",
+        "`0 < x or x <= 10`",
+        "Da error de sintaxis"
+      ],
+      "correcta": 1,
+      "explicacion": "Python encadena las comparaciones como en matemáticas: cada tramo se une con `and`, y `x` se evalúa una sola vez. No es `(0 < x) <= 10`, que compararía un booleano con 10."
+    },
+    {
+      "id": "cortocircuito",
+      "concepto": "operadores-lógicos",
+      "tipo": "unica",
+      "enunciado": "Con `d = 0`, ¿qué pasa al evaluar `d != 0 and 10 / d > 1`?",
+      "opciones": [
+        "ZeroDivisionError",
+        "Devuelve False sin llegar a dividir",
+        "Devuelve True",
+        "Devuelve None"
+      ],
+      "correcta": 1,
+      "explicacion": "Cortocircuito: `d != 0` es False, así que el `and` ya es falso y Python no evalúa la parte derecha. Por eso se pone primero la comprobación que protege a la segunda."
+    },
+    {
+      "id": "or-devuelve",
+      "concepto": "operadores-lógicos",
+      "tipo": "unica",
+      "enunciado": "¿Qué devuelve `\"\" or \"invitado\"`?",
+      "opciones": [
+        "True",
+        "False",
+        "'invitado'",
+        "''"
+      ],
+      "correcta": 2,
+      "explicacion": "`or` devuelve el primer operando verdadero o, si ninguno lo es, el último. `\"\"` cuenta como falso, así que devuelve `\"invitado\"`. Es un atajo habitual para poner un valor por defecto."
+    },
+    {
+      "id": "in-dict",
+      "concepto": "pertenencia-e-identidad",
+      "tipo": "multiple",
+      "enunciado": "¿Cuáles de estas expresiones dan `True`?",
+      "opciones": [
+        "`\"IA\" in \"Programación de IA\"`",
+        "`3 in [1, 2, 3]`",
+        "`\"ana\" not in [\"ana\", \"luis\"]`",
+        "`\"edad\" in {\"nombre\": \"Ana\", \"edad\": 20}`"
+      ],
+      "correcta": [
+        0,
+        1,
+        3
+      ],
+      "explicacion": "`in` busca un trozo dentro de un texto, un elemento en una lista y una **clave** en un diccionario (por eso la cuarta es `True`). La tercera es `False`, porque \"ana\" sí está en la lista."
+    },
+    {
+      "id": "is-none",
+      "concepto": "pertenencia-e-identidad",
+      "tipo": "unica",
+      "enunciado": "¿Cuál es la forma recomendada de comprobar si `resultado` no tiene valor?",
+      "opciones": [
+        "`resultado == None`",
+        "`resultado is None`",
+        "`resultado = None`",
+        "`not resultado`"
+      ],
+      "correcta": 1,
+      "explicacion": "`None` es un objeto único, así que se compara su identidad con `is`. `== None` suele funcionar, pero es menos fiable. `not resultado` también sería cierto con 0 o \"\", que sí son valores. Y `= None` es una asignación."
+    },
+    {
+      "id": "prioridad-or-and",
+      "concepto": "prioridad-de-los-operadores",
+      "tipo": "unica",
+      "enunciado": "¿Qué da `True or True and False`?",
+      "opciones": [
+        "True",
+        "False",
+        "Da error",
+        "None"
+      ],
+      "correcta": 0,
+      "explicacion": "`and` tiene más prioridad que `or`, así que es `True or (True and False)`. Además, por cortocircuito, el primer `True` ya decide el `or` y la parte derecha ni se evalúa."
+    },
+    {
+      "id": "potencia-signo",
+      "concepto": "prioridad-de-los-operadores",
+      "tipo": "numerica",
+      "enunciado": "¿Qué devuelve `-2 ** 2 + 2 ** 3 ** 0`?",
+      "correcta": -2,
+      "tolerancia": 0,
+      "explicacion": "La potencia va antes que el signo: `-2 ** 2` es `-(2 ** 2) = -4`. Y `**` va de derecha a izquierda: `2 ** 3 ** 0` es `2 ** (3 ** 0) = 2 ** 1 = 2`. En total, −4 + 2 = **−2**."
+    },
+    {
+      "id": "fechas",
+      "concepto": "fechas-y-horas",
+      "tipo": "multiple",
+      "enunciado": "Con `from datetime import date, timedelta`, ¿qué es cierto?",
+      "opciones": [
+        "`date(2027, 1, 6) - date(2026, 12, 29)` da un timedelta de 8 días",
+        "`date(2026, 12, 29) + timedelta(days=3)` es el 1 de enero de 2027",
+        "`%M` en strftime es el mes",
+        "Hay que instalar datetime con pip antes de usarlo"
+      ],
+      "correcta": [
+        0,
+        1
+      ],
+      "explicacion": "Restar fechas da un `timedelta`, y sumar un `timedelta` cambia de mes y de año sin que tengas que hacer nada. `%M` son los **minutos** (el mes es `%m`). datetime viene con Python: solo hay que importarlo."
+    }
+  ]
+}
