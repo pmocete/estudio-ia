@@ -1,0 +1,206 @@
+{
+  "tema": "pia-a/01-entornos-de-desarrollo",
+  "preguntas": [
+    {
+      "id": "que-es-ia",
+      "concepto": "qué-significa-programar-ia",
+      "tipo": "unica",
+      "enunciado": "¿Qué distingue al **aprendizaje automático**, la rama que domina hoy la IA, de un programa con reglas escritas a mano?",
+      "opciones": [
+        "Que está escrito en Python",
+        "Que su comportamiento se aprende a partir de ejemplos (datos) en lugar de programarse regla a regla",
+        "Que siempre usa un modelo de lenguaje como ChatGPT",
+        "Que nunca se equivoca"
+      ],
+      "correcta": 1,
+      "explicacion": "El aprendizaje automático **aprende** de datos: nadie escribe la regla «si estos píxeles, es un gato». Ojo: la IA es más amplia. Un sistema experto o el rival de un videojuego siguen reglas escritas a mano y también son IA. El lenguaje da igual, no todo usa LLMs y los modelos se equivocan, sobre todo con datos distintos de los de entrenamiento."
+    },
+    {
+      "id": "pipeline",
+      "concepto": "qué-significa-programar-ia",
+      "tipo": "unica",
+      "enunciado": "Ordena las fases del pipeline de un proyecto de IA. ¿Cuál es el orden correcto?",
+      "opciones": [
+        "Modelo → datos → uso → evaluación",
+        "Datos → modelo → evaluación → uso",
+        "Evaluación → datos → modelo → uso",
+        "Uso → modelo → datos → evaluación"
+      ],
+      "correcta": 1,
+      "explicacion": "Primero se consiguen y preparan los **datos**, luego se entrena el **modelo**, se **evalúa** con datos que no ha visto y, si funciona, se pone en **uso** para predecir con datos nuevos. En la práctica se vuelve atrás muchas veces, pero el orden lógico es ese."
+    },
+    {
+      "id": "gigo-20",
+      "concepto": "basura-entra-basura-sale",
+      "tipo": "vf",
+      "enunciado": "En la celda del tema (media de 20 repeticiones), con un 20 % de etiquetas mal puestas el modelo de vecinos se hunde por debajo del 50 % de exactitud.",
+      "correcta": false,
+      "explicacion": "No. Con un 20 % de errores la exactitud media apenas baja (de 1,00 a 0,93): cada flor se decide por votación entre sus 5 vecinas, y las bien etiquetadas suelen ganar. Con un 40 % baja a 0,76, porque en algunas zonas las malas ganan la votación por azar, y con un 60 % cae a 0,40."
+    },
+    {
+      "id": "no-representativo",
+      "concepto": "basura-entra-basura-sale",
+      "tipo": "unica",
+      "enunciado": "Entrenas un clasificador de especies de flores solo con flores de pétalo corto, entre las que no hay ninguna de la tercera especie. ¿Qué hará con las flores de esa especie?",
+      "opciones": [
+        "Nada: el algoritmo generaliza a cualquier flor",
+        "Las clasificará como alguna de las especies que sí ha visto, aunque sean de otra",
+        "Dirá que no sabe qué especie es",
+        "Aprenderá la especie nueva al verla"
+      ],
+      "correcta": 1,
+      "explicacion": "Un clasificador solo puede responder con las clases que vio al entrenar, y lo hace con la misma seguridad aunque se equivoque. No avisa de que «no sabe» ni aprende solo al predecir. Es el problema de los datos **no representativos**."
+    },
+    {
+      "id": "por-que-librerias",
+      "concepto": "python-y-sus-librerías",
+      "tipo": "multiple",
+      "enunciado": "¿Qué carencias de Python «plano» cubren librerías como NumPy o scikit-learn?",
+      "opciones": [
+        "Los bucles de Python son lentos para millones de números",
+        "Python no tiene vectores ni matrices con operaciones matemáticas",
+        "Python no sabe leer ficheros de texto",
+        "Programar desde cero algoritmos como un bosque aleatorio llevaría muchísimo trabajo"
+      ],
+      "correcta": [
+        0,
+        1,
+        3
+      ],
+      "explicacion": "Las librerías de IA están programadas por dentro en C, C++ o Fortran (velocidad), aportan arrays y álgebra lineal (matemáticas) y traen algoritmos ya probados. Leer ficheros de texto sí lo hace Python sin librerías externas, con `open()`."
+    },
+    {
+      "id": "interpretado",
+      "concepto": "python-y-sus-librerías",
+      "tipo": "vf",
+      "enunciado": "Que Python sea «interpretado» quiere decir que el ordenador lee tu código fuente letra a letra cada vez que ejecuta una línea, sin ningún paso de traducción.",
+      "correcta": false,
+      "explicacion": "Python traduce automáticamente cada fichero a un código intermedio (*bytecode*) y es ese código el que se ejecuta. Se le llama interpretado porque **tú** no tienes que compilar nada antes de ejecutar, no porque no haya traducción."
+    },
+    {
+      "id": "matlab",
+      "concepto": "python-y-sus-librerías",
+      "tipo": "unica",
+      "enunciado": "¿Cuál de estas herramientas **no** es una librería que se importe desde Python?",
+      "opciones": [
+        "pandas",
+        "scikit-learn",
+        "MATLAB",
+        "Matplotlib"
+      ],
+      "correcta": 2,
+      "explicacion": "MATLAB es otro lenguaje de programación y un programa comercial con su propio entorno. Existe un puente (`matlab.engine`), pero exige tener MATLAB instalado y con licencia. Matplotlib sí es una librería de Python (para gráficas), y su nombre viene de que imita el estilo de gráficas de MATLAB."
+    },
+    {
+      "id": "para-que-entorno",
+      "concepto": "entornos-virtuales",
+      "tipo": "unica",
+      "enunciado": "Tu práctica antigua necesita `numpy<2` y la nueva `numpy>=2`. ¿Qué es lo correcto?",
+      "opciones": [
+        "Instalar las dos versiones en el Python del sistema",
+        "Crear un entorno virtual para cada práctica, cada uno con su versión",
+        "Desinstalar y reinstalar NumPy cada vez que cambias de práctica",
+        "Usar siempre la versión más nueva, que es compatible con todo"
+      ],
+      "correcta": 1,
+      "explicacion": "En un mismo entorno solo puede haber **una** versión de cada librería: instalar la segunda sustituye a la primera. Con un entorno por proyecto, cada uno guarda sus versiones. Reinstalar cada vez funciona pero es lento y propenso a errores, y las versiones nuevas no siempre son compatibles con código antiguo."
+    },
+    {
+      "id": "activar",
+      "concepto": "entornos-virtuales",
+      "tipo": "unica",
+      "enunciado": "Instalas TensorFlow con `pip install tensorflow`, pero tu proyecto dice que no lo encuentra. ¿Cuál es la causa más probable?",
+      "opciones": [
+        "TensorFlow no se puede instalar con pip",
+        "Lo instalaste sin activar el entorno del proyecto, así que fue a parar a otro Python",
+        "Hay que reiniciar el ordenador después de instalar",
+        "El proyecto necesita conexión a internet para usar TensorFlow"
+      ],
+      "correcta": 1,
+      "explicacion": "pip instala en el Python que está activo. Si no activaste el entorno (`conda activate pia` o `source .venv/bin/activate`), la librería se instaló en otro sitio. Antes de instalar, comprueba que el nombre del entorno aparece en la línea de la terminal."
+    },
+    {
+      "id": "requirements",
+      "concepto": "entornos-virtuales",
+      "tipo": "unica",
+      "enunciado": "¿Para qué sirve `pip freeze > requirements.txt`?",
+      "opciones": [
+        "Para congelar el entorno y que no se pueda instalar nada más",
+        "Para guardar la lista exacta de librerías y versiones, y que otra persona reproduzca el entorno con `pip install -r requirements.txt`",
+        "Para actualizar todas las librerías a su última versión",
+        "Para borrar las librerías que no se usan"
+      ],
+      "correcta": 1,
+      "explicacion": "`pip freeze` escribe una línea `paquete==versión` por cada librería instalada con pip. Ese fichero es la receta del entorno: con él se instalan las mismas versiones en otro ordenador. No bloquea ni actualiza nada, y no guarda la versión de Python. En conda, la receta equivalente es `conda env export > environment.yml`."
+    },
+    {
+      "id": "estado-oculto",
+      "concepto": "cuadernos-jupyter-y-colab",
+      "tipo": "numerica",
+      "enunciado": "En un cuaderno ejecutas `precio = 100`, luego **dos veces** la celda `precio = precio * 1.21`, luego `descuento = 10` y por último `print(precio - descuento)`. ¿Qué se imprime?",
+      "correcta": 136.41,
+      "tolerancia": 0.005,
+      "explicacion": "La memoria recuerda cada ejecución: 100 × 1,21 = 121 y, la segunda vez, 121 × 1,21 = 146,41. Menos 10 da **136,41**, aunque leyendo el código esperarías 111. Por eso antes de fiarte de un cuaderno se hace *Reiniciar y ejecutar todo*."
+    },
+    {
+      "id": "colab-temporal",
+      "concepto": "cuadernos-jupyter-y-colab",
+      "tipo": "multiple",
+      "enunciado": "¿Qué es cierto de Google Colab?",
+      "opciones": [
+        "Los cuadernos se guardan en tu Google Drive",
+        "Los ficheros que subes con `files.upload()` se conservan para siempre en la máquina",
+        "Una línea que empieza por `!` se ejecuta en la terminal de la máquina virtual, como `!pip install`",
+        "En la versión gratuita se puede pedir una GPU, aunque su disponibilidad no está garantizada"
+      ],
+      "correcta": [
+        0,
+        2,
+        3
+      ],
+      "explicacion": "El cuaderno queda en Drive, pero la máquina virtual es **temporal**: al reciclarse tras un rato sin uso o unas horas, se pierden los ficheros subidos y las variables. Los datos que quieras conservar, guárdalos en Drive o descárgalos."
+    },
+    {
+      "id": "gpu",
+      "concepto": "cuadernos-jupyter-y-colab",
+      "tipo": "unica",
+      "enunciado": "¿Por qué una GPU acelera el entrenamiento de una red neuronal y no tanto un programa pequeño?",
+      "opciones": [
+        "Porque sus núcleos son más rápidos que los de la CPU",
+        "Porque tiene miles de núcleos sencillos que hacen la misma operación sobre muchos datos a la vez; lanzar el cálculo y copiar los datos a su memoria cuesta tiempo, y solo compensa cuando se hace mucho cálculo con cada dato",
+        "Porque la GPU ejecuta Python más rápido",
+        "Porque la CPU no sabe multiplicar números decimales"
+      ],
+      "correcta": 1,
+      "explicacion": "Cada núcleo de una GPU es más lento que uno de CPU, pero hay miles. Antes de calcular hay que lanzar el trabajo y copiar los datos, y la copia crece con la cantidad de datos. Una red neuronal hace muchas operaciones con cada número (productos de matrices) y mantiene los datos en la GPU durante el entrenamiento, así que gana. Con poco cálculo por dato, la copia se come la ventaja."
+    },
+    {
+      "id": "nan-float",
+      "concepto": "cargar-un-dataset-y-echarle-un-primer-vistazo",
+      "tipo": "unica",
+      "enunciado": "Una columna de enteros (256, 512, 1024) con un valor vacío aparece en `df.info()` como `float64`. ¿Por qué?",
+      "opciones": [
+        "Porque pandas siempre lee los números como decimales",
+        "Porque el valor que falta se marca como `NaN`, que es un número decimal, y obliga a toda la columna a ser decimal",
+        "Porque el CSV está mal escrito",
+        "Porque `info()` redondea los tipos"
+      ],
+      "correcta": 1,
+      "explicacion": "`NaN` (*Not a Number*) es un valor especial de los números decimales. Para guardar un hueco en una columna numérica, pandas pasa la columna entera a `float64`. Las columnas sin huecos, como `ram_gb`, se quedan en `int64`."
+    },
+    {
+      "id": "raw",
+      "concepto": "cargar-un-dataset-y-echarle-un-primer-vistazo",
+      "tipo": "unica",
+      "enunciado": "Quieres leer con `pd.read_csv` un CSV que está en GitHub. ¿Qué URL usas?",
+      "opciones": [
+        "La de la página del fichero en github.com, la que se ve al navegar",
+        "La que da el botón *Raw*, en raw.githubusercontent.com, que devuelve el texto del fichero tal cual",
+        "Cualquiera de las dos, pandas las distingue",
+        "Ninguna: pandas no puede leer de internet"
+      ],
+      "correcta": 1,
+      "explicacion": "La página normal de GitHub es una web en HTML con el fichero dentro; `read_csv` descargaría ese HTML y fallaría o daría una tabla absurda. El botón *Raw* lleva al texto del CSV sin nada más. pandas sí lee URLs (en Colab funciona; en las celdas de esta web no, porque no descargan de internet)."
+    }
+  ]
+}

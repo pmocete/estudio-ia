@@ -19,6 +19,8 @@ const PAGINAS: Record<string, number> = {
   '/estudio-ia/mia/08-vision-por-computador/': 11,
   '/estudio-ia/mia/09-robotica/': 10,
   '/estudio-ia/mia/10-proyecto-integrador/': 6,
+  '/estudio-ia/pia-a/01-entornos-de-desarrollo/': 4,
+  '/estudio-ia/pia-a/02-variables-y-tipos/': 4,
 };
 
 for (const [url, n] of Object.entries(PAGINAS)) {
@@ -38,7 +40,7 @@ for (const [url, n] of Object.entries(PAGINAS)) {
       await expect(p.locator('.ei-sim__error')).toHaveCount(0);
       await expect(p.locator('h3')).not.toHaveText(/Cargando/);
       // Algo visible que manipular: un lienzo o una tabla, y controles
-      expect(await p.locator('canvas, table, .ei-ter, .ei-reglas').count()).toBeGreaterThan(0);
+      expect(await p.locator('canvas, table, .ei-ter, .ei-reglas, .ei-formato, .ei-pasos').count()).toBeGreaterThan(0);
       expect(await p.locator('button, input, select').count()).toBeGreaterThan(0);
       // Pulsar el primer botón del simulador no debe romper nada
       const boton = p.locator('.sim button:not([disabled])').first();
@@ -542,3 +544,82 @@ test('MIA 10: triaje, búsqueda, sistema completo, umbral, inyección y rúbrica
   p = await sim(5);
   await expect(p.locator('[data-nota]')).toHaveText('75,0 / 100');
 });
+
+test('PIA·A 1: basura entra, entornos virtuales, estado oculto y CPU frente a GPU', async ({ page }) => {
+  const url = '/estudio-ia/pia-a/01-entornos-de-desarrollo/';
+  const sim = async (i: number) => { const q = page.locator('[data-sim-tema="entornos"]').nth(i); await q.scrollIntoViewIfNeeded(); await expect(q).toHaveAttribute('data-sim-listo', ''); return q; };
+  // 0: basura entra, basura sale (en la página va primero)
+  let p = await panel(page, url, 'entornos', 0);
+  const limpia = await p.locator('[data-exactitud]').textContent();
+  await p.getByRole('combobox', { name: 'Datos de entrenamiento' }).selectOption('izq');
+  await expect(p.locator('[data-exactitud]')).not.toHaveText(limpia!);
+  // 1: entornos virtuales
+  p = await sim(1);
+  await p.getByRole('button', { name: /Preparar A/ }).click();
+  await p.getByRole('button', { name: /Preparar B/ }).click();
+  await p.getByRole('button', { name: 'Ejecutar A' }).click();
+  await expect(p.locator('[data-a]')).toHaveText('error: necesita numpy<2 y encuentra 2.4');
+  await p.getByRole('combobox', { name: 'Dónde se instalan las librerías' }).selectOption('entornos');
+  await p.getByRole('button', { name: /Preparar A/ }).click();
+  await p.getByRole('button', { name: /Preparar B/ }).click();
+  await p.getByRole('button', { name: 'Ejecutar A' }).click();
+  await p.getByRole('button', { name: 'Ejecutar B' }).click();
+  await expect(p.locator('[data-a]')).toHaveText('funciona con NumPy 1.26');
+  await expect(p.locator('[data-b]')).toHaveText('funciona con NumPy 2.4');
+  // 2: el cuaderno y su estado oculto
+  p = await sim(2);
+  await p.getByRole('button', { name: 'Ejecutar la celda 4' }).click();
+  await expect(p.locator('[data-salida="3"]')).toContainText('NameError');
+  await p.getByRole('button', { name: 'Reiniciar y ejecutar todo' }).click();
+  await expect(p.locator('[data-salida="3"]')).toHaveText('111.0');
+  await p.getByRole('button', { name: 'Ejecutar la celda 2' }).click();
+  await p.getByRole('button', { name: 'Ejecutar la celda 4' }).click();
+  await expect(p.locator('[data-salida="3"]')).toHaveText('136.41');
+  await expect(p.locator('[data-var="precio"]')).toHaveText('146.41');
+  // 3: CPU frente a GPU
+  p = await sim(3);
+  await expect(p.locator('[data-gana]')).toHaveText('CPU');
+  await p.getByRole('slider', { name: 'Multiplicaciones independientes' }).fill('22');
+  await expect(p.locator('[data-gana]')).toHaveText('GPU');
+  await p.getByRole('combobox', { name: 'Operaciones por cada dato copiado' }).selectOption('1');
+  await expect(p.locator('[data-gana]')).toHaveText('CPU');
+});
+
+test('PIA·A 2: decimales, nombres y objetos, conversiones y f-strings', async ({ page }) => {
+  const url = '/estudio-ia/pia-a/02-variables-y-tipos/';
+  const sim = async (i: number) => { const q = page.locator('[data-sim-tema="variables"]').nth(i); await q.scrollIntoViewIfNeeded(); await expect(q).toHaveAttribute('data-sim-listo', ''); return q; };
+  // 0: 0.1 + 0.2 (primero en la página)
+  let p = await panel(page, url, 'variables', 0);
+  await expect(p.locator('[data-suma]')).toHaveText('0.9999999999999999');
+  await expect(p.locator('[data-igual]')).toHaveText('False');
+  await p.getByRole('combobox', { name: 'Sumar' }).selectOption('0.5');
+  await expect(p.locator('[data-suma]')).toHaveText('5.0');
+  await expect(p.locator('[data-igual]')).toHaveText('True');
+  // 1: nombres y objetos
+  p = await sim(1);
+  const sig = p.getByRole('button', { name: 'Ejecutar la siguiente línea' });
+  await sig.click(); await sig.click();
+  await expect(p.locator('[data-is]')).toHaveText('True');
+  await sig.click(); await sig.click();
+  await expect(p.locator('[data-is]')).toHaveText('False');
+  await expect(p.locator('[data-salida]')).toHaveText('1001 1000');
+  await p.getByRole('combobox', { name: 'Programa' }).selectOption('listas');
+  for (let i = 0; i < 6; i++) await sig.click();
+  await expect(p.locator('[data-salida]')).toHaveText('[7, 8, 10]');
+  await expect(p.locator('[data-is]')).toHaveText('True');
+  // 2: conversiones
+  p = await sim(2);
+  await expect(p.locator('[data-resultado]')).toContainText('ValueError');
+  await p.getByRole('combobox', { name: 'Función' }).selectOption('float');
+  await expect(p.locator('[data-resultado]')).toHaveText('12.8');
+  await p.getByRole('combobox', { name: 'Valor' }).selectOption({ label: '"False"' });
+  await p.getByRole('combobox', { name: 'Función' }).selectOption('bool');
+  await expect(p.locator('[data-resultado]')).toHaveText('True');
+  // 3: f-strings
+  p = await sim(3);
+  await expect(p.locator('[data-formato]')).toHaveText('3.14');
+  await p.getByRole('combobox', { name: 'Número' }).selectOption('-7.5');
+  await p.getByRole('combobox', { name: 'Formato' }).selectOption('2');
+  await expect(p.locator('[data-formato]')).toHaveText('-8');
+});
+

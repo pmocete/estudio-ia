@@ -1,0 +1,155 @@
+tema: pia-a/02-variables-y-tipos
+ejercicios:
+  - id: identificadores
+    concepto: variables-constantes-e-identificadores
+    titulo: ¿Qué nombres acepta Python?
+    enunciado: |
+      Python trae dos herramientas para comprobar nombres: el método `nombre.isidentifier()` dice si un texto cumple
+      las reglas de un identificador, y `keyword.iskeyword(nombre)` dice si es una palabra reservada.
+
+      Crea la lista `validos` con los nombres de `candidatos` que se pueden usar como variable: los que
+      cumplen las reglas **y** no son palabras reservadas, en el mismo orden.
+    inicial: |
+      import keyword
+
+      candidatos = ["precio_medio", "3d", "valor-maximo", "año", "class", "_total", "nota final", "True", "dato2"]
+
+      validos = ...
+      print(validos)
+    solucion: |
+      import keyword
+
+      candidatos = ["precio_medio", "3d", "valor-maximo", "año", "class", "_total", "nota final", "True", "dato2"]
+
+      validos = [n for n in candidatos if n.isidentifier() and not keyword.iskeyword(n)]
+      print(validos)
+    comprobaciones: |
+      assert isinstance(validos, list), "validos tiene que ser una lista con los nombres que valen"
+      assert "class" not in validos and "True" not in validos, "class y True cumplen las reglas, pero son palabras reservadas: usa keyword.iskeyword"
+      assert "3d" not in validos and "valor-maximo" not in validos and "nota final" not in validos, "Algún nombre de la lista no cumple las reglas: usa isidentifier()"
+      assert validos == ["precio_medio", "año", "_total", "dato2"], "Deberían quedar 4 nombres, en el orden de candidatos"
+
+  - id: comparar-decimales
+    concepto: tipos-de-datos
+    titulo: Comparar decimales sin caer en la trampa
+    enunciado: |
+      Una báscula suma tres pesadas de 0.1 kg y el programa comprueba si el total es 0.3 kg con `==`. Falla.
+
+      `total` ya está calculado: no lo toques. Arregla la comparación: guarda en `es_igual` si el total es 0.3 kg
+      **con una tolerancia**, usando `math.isclose`. Guarda también en `texto` el total escrito con **2 decimales**
+      usando una f-string.
+    inicial: |
+      import math
+
+      pesadas = [0.1, 0.1, 0.1]
+      total = pesadas[0] + pesadas[1] + pesadas[2]
+
+      es_igual = total == 0.3
+      texto = ...
+      print(total, es_igual, texto)
+    solucion: |
+      import math
+
+      pesadas = [0.1, 0.1, 0.1]
+      total = pesadas[0] + pesadas[1] + pesadas[2]
+
+      es_igual = math.isclose(total, 0.3)
+      texto = f"{total:.2f}"
+      print(total, es_igual, texto)
+    comprobaciones: |
+      assert es_igual is True, "Con == sale False porque 0.1 no es exacto en binario: usa math.isclose(total, 0.3)"
+      assert texto == "0.30", 'texto tiene que ser el total con dos decimales: f"{total:.2f}"'
+      assert total != 0.3, "No cambies total: el problema está en cómo se compara, no en la suma"
+
+  - id: copia-de-verdad
+    concepto: identidad-y-mutabilidad
+    titulo: Una copia que no estropee el original
+    enunciado: |
+      Queremos probar una nota extra en una copia de la lista, sin tocar las notas reales. El código de abajo
+      modifica también `notas`, porque `prueba = notas` no copia la lista: le pone otro nombre.
+
+      Cambia **solo** la línea de `prueba` para que sea una copia de verdad (con `.copy()` o `list(notas)`).
+    inicial: |
+      notas = [6.5, 8.0, 7.25]
+
+      prueba = notas
+      prueba.append(10.0)
+
+      print("notas:", notas)
+      print("prueba:", prueba)
+    solucion: |
+      notas = [6.5, 8.0, 7.25]
+
+      prueba = notas.copy()
+      prueba.append(10.0)
+
+      print("notas:", notas)
+      print("prueba:", prueba)
+    comprobaciones: |
+      assert notas == [6.5, 8.0, 7.25], "notas ha cambiado: prueba y notas siguen siendo la misma lista. Usa notas.copy()"
+      assert prueba == [6.5, 8.0, 7.25, 10.0], "prueba tiene que tener las notas originales y la nota extra"
+      assert prueba is not notas, "prueba y notas tienen que ser objetos distintos (is debe dar False)"
+
+  - id: imc
+    concepto: conversión-de-tipos
+    titulo: Convertir lo que escribe el usuario
+    enunciado: |
+      Estos dos textos son lo que devolvería `input()` si el usuario escribiera su altura y su peso. Fíjate en
+      que la altura trae espacios y usa **coma** decimal.
+
+      1. `altura`: la altura como `float` (quita los espacios con `.strip()` y cambia la coma por un punto con `.replace(",", ".")`).
+      2. `peso`: el peso como `int`.
+      3. `imc`: peso / altura², **sin redondear** (se redondea al mostrar, no al calcular).
+      4. `texto_imc`: el IMC escrito con **1 decimal** con una f-string, para mostrarlo.
+    inicial: |
+      texto_altura = "  1,75 "
+      texto_peso = "68"
+
+      altura = ...
+      peso = ...
+      imc = ...
+      texto_imc = ...
+      print(altura, peso, texto_imc)
+    solucion: |
+      texto_altura = "  1,75 "
+      texto_peso = "68"
+
+      altura = float(texto_altura.strip().replace(",", "."))
+      peso = int(texto_peso)
+      imc = peso / altura ** 2
+      texto_imc = f"{imc:.1f}"
+      print(altura, peso, texto_imc)
+    comprobaciones: |
+      assert isinstance(altura, float) and altura == 1.75, "altura tiene que ser el float 1.75: quita espacios, cambia la coma por punto y convierte con float()"
+      assert isinstance(peso, int) and peso == 68, "peso tiene que ser el int 68: int(texto_peso)"
+      import math
+      assert isinstance(imc, float), "imc tiene que ser un número: peso / altura ** 2"
+      assert math.isclose(imc, 68 / 1.75 ** 2), "imc = peso / altura ** 2, sin redondear: el redondeo va en texto_imc"
+      assert texto_imc == "22.2", "texto_imc es el IMC con un decimal: una f-string con :.1f"
+
+  - id: ticket
+    concepto: entrada-y-salida
+    titulo: Una línea de ticket bien alineada
+    enunciado: |
+      En un ticket cada línea tiene el producto alineado a la izquierda en **12** caracteres y el precio alineado a la
+      derecha en **8**, con **2** decimales, seguido de un espacio y el símbolo €.
+
+      Construye `linea` con una f-string para que, con los datos dados, salga exactamente:
+      `"Teclado        24.50 €"`.
+    inicial: |
+      producto = "Teclado"
+      precio = 24.5
+
+      linea = ...
+      print("[" + str(linea) + "]")
+    solucion: |
+      producto = "Teclado"
+      precio = 24.5
+
+      linea = f"{producto:<12}{precio:>8.2f} €"
+      print("[" + linea + "]")
+    comprobaciones: |
+      assert isinstance(linea, str), "linea tiene que ser un texto: usa una f-string"
+      assert linea.startswith("Teclado"), "Empieza por el nombre del producto: {producto:<12}"
+      assert len(linea) == 22, "Tiene que medir 12 + 8 caracteres más ' €' (22 en total): revisa los anchos"
+      assert linea == "Teclado        24.50 €", "Revisa el formato del precio: {precio:>8.2f}"

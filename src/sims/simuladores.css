@@ -121,3 +121,28 @@
 .ei-sim .ei-tabla th { color: var(--muted); font-weight: 600; font-size: 13px; }
 .ei-sim .ei-tabla td:first-child { white-space: nowrap; color: var(--muted); width: 1%; }
 .ei-sim .ei-tabla small { color: var(--muted); }
+/* Cuaderno de juguete (PIA·A tema 1) */
+.ei-sim .ei-nb { display: flex; flex-direction: column; gap: 6px; margin: 6px 0 10px; }
+.ei-sim .ei-nb__celda { display: grid; grid-template-columns: auto auto 1fr; align-items: center; gap: 4px 10px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); }
+.ei-sim .ei-nb__celda button { min-width: 38px; }
+.ei-sim .ei-nb__n { font-family: var(--sl-font-mono); color: var(--muted); white-space: pre; }
+.ei-sim .ei-nb__celda code { font-size: 14px; overflow-wrap: anywhere; }
+.ei-sim .ei-nb__out { grid-column: 2 / -1; margin: 0; padding: 4px 8px; font-size: 14px; background: var(--mist); border-radius: 6px; white-space: pre-wrap; }
+.ei-sim .ei-nb__err { color: var(--bad); }
+/* PIA·A tema 2: código paso a paso, tablas de conversiones y formatos */
+.ei-sim .ei-codigo { margin: 8px 0; padding: 8px 10px; background: var(--mist); border-radius: 8px; font-size: 14px; line-height: 1.6; overflow-x: auto; }
+.ei-sim .ei-codigo span { display: inline-block; min-width: 100%; color: var(--muted); }
+.ei-sim .ei-codigo .ei-codigo__hecha { color: var(--ink); }
+.ei-sim .ei-codigo .ei-codigo__act { color: var(--ink); background: color-mix(in srgb, var(--sig) 22%, transparent); border-radius: 4px; font-weight: 600; }
+.ei-sim .ei-scroll { overflow-x: auto; }
+.ei-sim .ei-tabla--centro td, .ei-sim .ei-tabla--centro th { text-align: center; }
+.ei-sim .ei-tabla--centro td:first-child { text-align: left; }
+.ei-sim .ei-tabla td[data-f] { cursor: pointer; }
+.ei-sim .ei-tabla td.ei-mal { color: var(--bad); }
+.ei-sim .ei-tabla td.ei-sel { outline: 2px solid var(--sig); outline-offset: -2px; background: color-mix(in srgb, var(--sig) 12%, transparent); }
+.ei-sim .ei-tabla td.ei-largo { white-space: normal; overflow-wrap: anywhere; }
+.ei-sim .ei-formato { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin: 10px 0; }
+.ei-sim .ei-formato__expr { font-size: 16px; }
+.ei-sim .ei-formato__celdas { display: flex; flex-wrap: wrap; }
+.ei-sim .ei-formato__celdas span { display: inline-flex; justify-content: center; align-items: center; width: 22px; height: 30px; border: 1px solid var(--line); margin-left: -1px; font-family: var(--sl-font-mono); font-size: 15px; background: var(--card); }
+.ei-sim .ei-formato__celdas span.ei-esp { color: var(--muted); background: var(--mist); }

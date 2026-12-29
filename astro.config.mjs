@@ -27,6 +27,10 @@ export default defineConfig({
           label: 'Modelos de Inteligencia Artificial',
           items: [{ autogenerate: { directory: 'mia' } }],
         },
+        {
+          label: 'Programación de IA (A)',
+          items: [{ autogenerate: { directory: 'pia-a' } }],
+        },
       ],
     }),
     preact(),

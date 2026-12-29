@@ -41,8 +41,8 @@ export const asignaturas: Asignatura[] = [
     id: 'pia-a',
     nombre: 'Programación de IA (A)',
     sigla: 'PIA·A',
-    descripcion: 'Python para IA: tipos, estructuras de datos, diccionarios, funciones, JSON y NumPy.',
-    disponible: false,
+    descripcion: 'Python para IA: entornos, tipos, control de flujo, estructuras de datos, diccionarios, JSON, funciones, NumPy y grafos.',
+    disponible: true,
   },
   {
     id: 'pia-b',

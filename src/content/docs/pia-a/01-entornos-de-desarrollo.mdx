@@ -1,0 +1,367 @@
+---
+title: 1. Introducción y entornos de desarrollo
+description: Qué significa programar IA, por qué los datos importan más que el algoritmo, el ecosistema de librerías de Python, los entornos virtuales con conda o venv, los cuadernos Jupyter y Colab, y cómo cargar y mirar un dataset.
+tema: pia-a/01-entornos-de-desarrollo
+sidebar:
+  order: 1
+conceptos:
+  - { id: qué-significa-programar-ia, nombre: Qué significa programar IA }
+  - { id: basura-entra-basura-sale, nombre: 'Basura entra, basura sale' }
+  - { id: python-y-sus-librerías, nombre: Python y sus librerías }
+  - { id: entornos-virtuales, nombre: Entornos virtuales }
+  - { id: cuadernos-jupyter-y-colab, nombre: 'Cuadernos: Jupyter y Colab' }
+  - { id: cargar-un-dataset-y-echarle-un-primer-vistazo, nombre: Cargar un dataset y echarle un primer vistazo }
+fuentes:
+  - 'UD1. Introducción. Entornos de desarrollo para IA'
+  - 'Presentación del módulo'
+---
+
+import ConceptList from '../../../components/ConceptList.astro';
+import QuizBlock from '../../../components/QuizBlock.astro';
+import ExerciseBlock from '../../../components/ExerciseBlock.astro';
+import PythonCell from '../../../components/PythonCell';
+import Fuentes from '../../../components/Fuentes.astro';
+import Simuladores from '../../../components/Simuladores.astro';
+import { Aside } from '@astrojs/starlight/components';
+
+Antes de escribir una línea de IA hay que tener **dónde** escribirla y entender **qué** se va a construir. Este tema prepara las dos cosas: aclara qué es (y qué no es) programar inteligencia artificial, y monta el puesto de trabajo con Python, sus librerías, un entorno aislado por proyecto y un cuaderno donde ejecutar código y ver los resultados.
+
+Todo el código de esta web se ejecuta **en tu navegador**: no necesitas instalar nada para seguirla. Pero para las prácticas de clase necesitarás uno de los dos entornos de verdad que se explican aquí: Anaconda en tu ordenador o Google Colab en la nube.
+
+<ConceptList />
+
+## Qué significa programar IA
+
+La **inteligencia artificial** es el campo que intenta que una máquina haga cosas que llamaríamos inteligentes: reconocer una cara, recomendar una película, planificar una ruta o decidir el siguiente movimiento en una partida. Es un campo amplio. Incluye algoritmos de búsqueda, sistemas con reglas escritas por expertos y planificadores, y también **aprendizaje automático** (*machine learning*), la parte que aprende a partir de ejemplos en lugar de seguir reglas escritas a mano.
+
+Hoy la mayoría de los sistemas de IA que se construyen usan aprendizaje automático, y en él se centra buena parte de este módulo. Pero no todo es aprendizaje: el rival de un videojuego o un sistema experto suelen seguir reglas escritas a mano, y también son IA.
+
+La forma clásica de describirlo es el **agente inteligente**: algo que **percibe** su entorno (con sensores o con datos), **decide** qué hacer para cumplir un objetivo y **actúa**. Si además mejora con la experiencia, decimos que **aprende**. En [Modelos de IA](/estudio-ia/mia/01-introduccion/) se estudian los agentes con detalle; aquí nos interesa la parte de programación.
+
+### Más allá del chat
+
+Desde que existen asistentes como ChatGPT, Gemini o Claude, mucha gente identifica la IA con escribirle a uno de ellos. Construir IA es otro oficio. Un modelo de ese tamaño lo entrenan unas pocas empresas, durante meses, con miles de procesadores especializados y cantidades de texto enormes. El día a día de quien desarrolla IA se parece más a esto:
+
+| Fase | Qué se hace | Herramientas del módulo |
+|---|---|---|
+| **Datos** | Conseguirlos, limpiarlos, transformarlos en números | Python, NumPy, pandas |
+| **Modelo** | Elegir un algoritmo, entrenarlo, ajustarlo | scikit-learn, Keras/TensorFlow, PyTorch |
+| **Evaluación** | Medir si funciona con datos que no ha visto | métricas, validación |
+| **Uso** | Predecir con datos nuevos, integrarlo en una aplicación | APIs, LLMs como una pieza más |
+
+A esa cadena completa se la llama **pipeline**. Este módulo la construye desde abajo: primero el lenguaje (Python), luego las librerías, y después el aprendizaje automático, las redes neuronales y la integración de LLMs.
+
+### Errores típicos
+
+- Pensar que la IA «entiende» o «sabe». Un modelo encuentra regularidades en los datos con los que se entrenó; fuera de ellos, se equivoca con la misma seguridad con la que acierta.
+- Confundir **IA** con **LLM**. Un filtro de spam, un recomendador o el rival de un videojuego también son IA, y la mayoría no tienen nada que ver con el lenguaje.
+
+## Basura entra, basura sale
+
+La regla de oro del oficio tiene nombre en inglés: **garbage in, garbage out** (GIGO). Un modelo aprende **lo que hay en los datos**, también sus errores. Si las etiquetas están mal, si faltan casos o si los datos no se parecen a los del mundo real, el mejor algoritmo dará predicciones malas.
+
+Por eso la mayor parte del trabajo de un proyecto de IA se va en los datos y no en el modelo. Se suele decir que es un 80 % del tiempo.
+
+<Aside type="caution" title="El famoso 80 %">
+La cifra es orientativa: sale de encuestas a profesionales, no de una medida exacta, y varía mucho de un proyecto a otro. La idea que transmite sí es correcta: preparar los datos ocupa mucho más que elegir y entrenar el modelo.
+</Aside>
+
+Hay tres formas típicas de basura:
+
+1. **Etiquetas erróneas**: la foto de un gato marcada como «perro». El modelo aprende la confusión.
+2. **Datos no representativos**: entrenar un detector de matrículas solo con fotos de día y usarlo de noche. Lo que no ha visto, no lo sabe.
+3. **Datos sucios**: valores que faltan, filas repetidas, unidades mezcladas (kilos y gramos en la misma columna).
+
+En la celda siguiente se entrena el **mismo** algoritmo varias veces sobre el dataset Iris (150 flores de tres especies), estropeando los datos de entrenamiento de dos maneras. La exactitud se mide siempre con flores de prueba bien etiquetadas.
+
+<PythonCell client:visible paquetes={["scikit-learn"]} codigo={`import numpy as np
+from sklearn.datasets import load_iris
+from sklearn.model_selection import train_test_split
+from sklearn.neighbors import KNeighborsClassifier
+
+X, y = load_iris(return_X_y=True)
+X_tr, X_te, y_tr, y_te = train_test_split(X, y, test_size=0.3, random_state=0, stratify=y)
+
+def exactitud(X_ent, y_ent):
+    modelo = KNeighborsClassifier(n_neighbors=5).fit(X_ent, y_ent)
+    return modelo.score(X_te, y_te)   # siempre se evalúa con datos de prueba LIMPIOS
+
+print("1) Etiquetas mal puestas en el entrenamiento (media de 20 repeticiones)")
+for porcentaje in [0, 20, 40, 60]:
+    resultados = []
+    for semilla in range(20):
+        rng = np.random.default_rng(semilla)
+        y_sucio = y_tr.copy()
+        n_mal = int(len(y_sucio) * porcentaje / 100)
+        cuales = rng.choice(len(y_sucio), n_mal, replace=False)
+        y_sucio[cuales] = (y_sucio[cuales] + rng.integers(1, 3, n_mal)) % 3   # otra especie
+        resultados.append(exactitud(X_tr, y_sucio))
+    print(f"   {porcentaje:>2} % mal etiquetadas -> exactitud media {np.mean(resultados):.2f} (peor {min(resultados):.2f})")
+
+print("2) Datos que no representan el problema")
+cortos = X_tr[:, 2] < 4.5        # solo flores con el pétalo corto
+print(f"   entrenando solo con pétalos cortos ({cortos.sum()} flores) -> exactitud {exactitud(X_tr[cortos], y_tr[cortos]):.2f}")
+print("   especies que ha visto:", sorted(set(y_tr[cortos].tolist())), "de [0, 1, 2]")`} />
+
+Como el resultado depende de qué etiquetas se estropean, cada porcentaje se repite 20 veces con errores distintos y se da la media. Fíjate en tres cosas:
+
+- Con un 20 % de etiquetas mal puestas, el modelo **apenas lo nota**. Cada flor se decide por votación entre sus 5 vecinas, y las bien etiquetadas suelen ganar.
+- Con un 40 %, la exactitud **baja claramente**. En algunas zonas, por azar, las etiquetas malas suman más votos que las buenas. Y le afecta más a las dos especies que se parecen entre sí.
+- Si entrenas solo con flores de pétalo corto, el modelo **nunca ha visto** la tercera especie y no puede predecirla: falla en todas las de esa especie.
+
+<Simuladores tema="entornos" solo={2} />
+
+### Errores típicos
+
+- Evaluar con los mismos datos sucios con los que se entrenó. El modelo parecería «acertar» sus propios errores. La evaluación se hace siempre con datos que no ha visto y en los que confías.
+- Creer que más datos lo arreglan todo. Muchos datos con el mismo sesgo solo dan un modelo más seguro de lo mismo.
+
+<ExerciseBlock tema="pia-a/01-entornos-de-desarrollo" id="limpiar" />
+
+## Python y sus librerías
+
+Python es hoy el lenguaje de la IA por tres motivos: se lee casi como pseudocódigo, se puede probar línea a línea sin un paso de compilación y, sobre todo, tiene **el ecosistema de librerías** más completo para datos y aprendizaje automático.
+
+<PythonCell client:visible codigo={`import sys
+
+print("Hola desde Python", sys.version.split()[0])
+
+# Cada instrucción se ejecuta en orden, de arriba abajo
+precio = 899.0          # un número con decimales (float)
+iva = 0.21
+total = precio * (1 + iva)
+print("Precio con IVA:", round(total, 2))
+
+# Python decide el tipo de cada valor al ejecutar, no hay que declararlo
+print(type(precio), type("portátil"), type(16))`} />
+
+<Aside type="note" title="¿Interpretado?">
+Se dice que Python es **interpretado** porque ejecutas el código directamente, sin compilarlo tú antes, como sí ocurre en C o Java. Por dentro, Python traduce cada fichero a un código intermedio (*bytecode*) y luego lo ejecuta; ese paso es automático y no lo ves. Esta comodidad tiene un precio: un bucle de Python es lento comparado con el mismo bucle en C.
+</Aside>
+
+### Por qué hacen falta librerías
+
+Una **librería** es código ya escrito y probado que importas con `import`. Las de IA están programadas por dentro en C, C++ o Fortran, así que hacen las cuentas a velocidad de lenguaje compilado aunque tú las llames desde Python. Python «plano» tiene tres carencias para IA:
+
+1. **Velocidad**: un bucle que recorre millones de números es lento.
+2. **Matemáticas**: no tiene vectores ni matrices; una lista de listas no sabe multiplicarse.
+3. **Algoritmos**: programar desde cero un bosque aleatorio o una red neuronal llevaría semanas, y no tendría ni la velocidad ni las pruebas de una librería.
+
+<PythonCell client:visible codigo={`import time
+import numpy as np
+import pandas as pd
+import sklearn
+
+print("NumPy", np.__version__, "| pandas", pd.__version__, "| scikit-learn", sklearn.__version__)
+
+n = 1_000_000
+numeros = list(range(n))
+
+# Python "plano": un bucle que recorre el millón de números uno a uno
+t0 = time.perf_counter()
+suma = 0
+for x in numeros:
+    suma += x * x
+t_bucle = time.perf_counter() - t0
+
+# NumPy: la misma cuenta sobre un array, hecha por código compilado
+a = np.arange(n, dtype=np.int64)
+t0 = time.perf_counter()
+suma_np = int((a * a).sum())
+t_numpy = time.perf_counter() - t0
+
+print("Mismo resultado:", suma == suma_np)
+print(f"Bucle de Python: {t_bucle * 1000:.0f} ms")
+print(f"NumPy:           {t_numpy * 1000:.1f} ms  (unas {t_bucle / t_numpy:.0f} veces más rápido)")`} />
+
+El resultado exacto depende de tu ordenador, pero NumPy suele ser decenas de veces más rápido. Las librerías que irán apareciendo en el módulo:
+
+| Librería | Para qué sirve |
+|---|---|
+| **NumPy** | Arrays y cálculo numérico rápido. Es la base de casi todas las demás |
+| **pandas** | Tablas (DataFrames): leer CSV, limpiar, filtrar, agrupar |
+| **Matplotlib** / **seaborn** | Gráficas |
+| **scikit-learn** | Aprendizaje automático clásico: regresión, árboles, clustering, métricas |
+| **TensorFlow** / **Keras** y **PyTorch** | Redes neuronales y *deep learning* |
+
+<Aside type="caution" title="MATLAB no es una librería de Python">
+A veces aparece en las listas de herramientas de IA, y con razón, pero MATLAB es **otro lenguaje** y un programa comercial con su propio entorno. Existe un puente para llamarlo desde Python (`matlab.engine`), pero exige tener MATLAB instalado y con licencia; no es una librería que se instale con pip. La que sí es de Python es Matplotlib, cuyo nombre se inspira en las gráficas de MATLAB.
+</Aside>
+
+<ExerciseBlock tema="pia-a/01-entornos-de-desarrollo" id="numpy-iva" />
+
+## Entornos virtuales
+
+Cada proyecto necesita **sus** librerías, y a veces en versiones que chocan: una práctica antigua funciona con NumPy 1.26 y la nueva necesita NumPy 2. En un mismo Python solo puede haber **una** versión de cada librería, así que instalar la de un proyecto rompe el otro.
+
+La solución es un **entorno virtual**: una carpeta con su propio Python y sus propias librerías, separada de todo lo demás. Cada proyecto tiene la suya, con las versiones que necesita, y un proyecto no puede romper a otro. Además es desechable: si un entorno se estropea, lo borras y lo vuelves a crear desde la lista de librerías.
+
+<Simuladores tema="entornos" solo={1} />
+
+### Con Anaconda (conda)
+
+**Anaconda** es una distribución que trae Python, el gestor de entornos y paquetes **conda**, Jupyter y cientos de librerías científicas ya instaladas. Se maneja con una interfaz gráfica (**Anaconda Navigator**: botón *Create* en la pestaña *Environments*) o desde la terminal: **Anaconda Prompt** en Windows, la terminal normal en macOS y Linux.
+
+```bash
+conda create -n pia python=3.13     # crea el entorno "pia" con Python 3.13
+conda activate pia                  # lo activa: a partir de aquí, todo se instala en él
+conda install numpy pandas jupyter  # instala librerías desde los repositorios de conda
+python -m pip install tensorflow    # o con pip, el instalador estándar de Python
+conda env list                      # lista los entornos
+conda remove -n pia --all           # borra el entorno entero
+conda env export > environment.yml  # guarda la receta del entorno (versiones incluidas)
+```
+
+El nombre del entorno va sin espacios. Y conviene elegir una versión de Python que no sea la última recién salida: las librerías grandes (TensorFlow, sobre todo) tardan unos meses en publicar versiones compatibles.
+
+### Sin Anaconda (venv)
+
+Python ya trae su propio módulo de entornos, `venv`. Es más ligero y no instala nada extra:
+
+```bash
+python -m venv .venv            # crea el entorno en la carpeta .venv (en Windows, también py -m venv .venv)
+.venv\Scripts\activate          # lo activa en Windows
+source .venv/bin/activate       # lo activa en Linux o macOS
+pip install numpy pandas        # instala dentro del entorno
+pip freeze > requirements.txt   # guarda las versiones exactas
+pip install -r requirements.txt # otra persona reproduce el mismo entorno
+```
+
+El fichero `requirements.txt` es la receta del entorno: con él, cualquiera instala las mismas versiones de las librerías. No guarda la versión de Python, así que conviene apuntarla aparte. En un entorno de conda, la receta equivalente es `environment.yml`.
+
+Dos tropiezos frecuentes con `venv`: en Linux (Debian, Ubuntu) puede hacer falta instalar antes el paquete `python3-venv`, y en la PowerShell de Windows la activación puede estar bloqueada por la política de ejecución de scripts. Se permite para tu usuario con `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
+
+### Errores típicos
+
+- **Instalar sin activar el entorno.** Se instala en otro sitio y luego el proyecto «no encuentra» la librería. Antes de instalar, mira que el nombre del entorno aparece al principio de la línea de la terminal.
+- **Mezclar conda y pip a lo loco.** Se puede, pero lo más seguro es instalar primero todo lo posible con conda y usar pip solo para lo que no está en conda.
+- **Esperar GPU sin comprobarla.** Que tengas una tarjeta gráfica no significa que la librería la use: hacen falta los controladores y una versión de la librería compatible. Por ejemplo, TensorFlow dejó de usar la GPU en Windows a partir de la versión 2.11; ahí hay que trabajar desde WSL2 (un Linux dentro de Windows). PyTorch, en cambio, sí la usa directamente en Windows.
+
+<Aside type="note" title="Licencia de Anaconda">
+Anaconda es gratuita para uso personal, pero desde 2020 sus condiciones exigen una licencia de pago a las organizaciones de 200 o más personas que usen **sus repositorios** de paquetes, y en 2024 empezó a aplicarlas con más rigor, también en universidades. La restricción afecta a los repositorios, no a conda. Por eso es habitual usar **Miniforge**, que trae conda configurado con el repositorio comunitario conda-forge, o directamente `venv`.
+</Aside>
+
+<ExerciseBlock tema="pia-a/01-entornos-de-desarrollo" id="requirements" />
+
+## Cuadernos: Jupyter y Colab
+
+Un **cuaderno** (*notebook*, ficheros `.ipynb`) mezcla en un mismo documento **celdas de código**, que se ejecutan y muestran su resultado debajo, y **celdas de texto** en Markdown, con títulos, explicaciones y fórmulas en LaTeX. Es la forma habitual de explorar datos y entrenar modelos, porque ves cada paso y su salida.
+
+- **Jupyter** (JupyterLab o Jupyter Notebook) se ejecuta en tu ordenador. Para un entorno local basta un ordenador normal; para entrenar redes neuronales con soltura conviene una GPU y bastante memoria (16-32 GB de RAM). Lo arrancas con `jupyter lab` desde el entorno activado y se abre en el navegador, en `http://localhost:8888`.
+- **Google Colab** (`colab.research.google.com`) es un Jupyter en la nube de Google. Solo necesitas una cuenta de Google: no hay que instalar nada, trae NumPy, pandas, scikit-learn, TensorFlow y PyTorch, y los cuadernos se guardan en tu Drive, en la carpeta *Colab Notebooks*.
+
+### Ejecutar celdas
+
+| Atajo | Qué hace |
+|---|---|
+| `Mayús + Intro` | Ejecuta la celda y pasa a la siguiente |
+| `Ctrl + Intro` | Ejecuta la celda y se queda en ella |
+| *Ejecutar todo* | Ejecuta todas las celdas de arriba abajo, **sin** borrar la memoria |
+| *Reiniciar y ejecutar todo* | Vacía la memoria y ejecuta todo en orden |
+
+La idea más importante de un cuaderno, y la que más errores causa: **el cuaderno recuerda lo que has ejecutado, no lo que ves escrito**. Todas las celdas comparten una misma memoria (el *kernel*). Si ejecutas una celda dos veces, o en otro orden, o borras una celda que ya ejecutaste, la memoria guarda el resultado y la pantalla no lo muestra. El número entre corchetes, `[5]`, dice en qué orden se ejecutó cada celda.
+
+<Simuladores tema="entornos" solo={0} />
+
+Antes de entregar un cuaderno o de fiarte de un resultado, haz **Reiniciar y ejecutar todo**. Si funciona así, funciona de verdad.
+
+Otro detalle de los cuadernos: si la última línea de una celda es una expresión (por ejemplo `df.head()`), su valor se muestra solo, sin `print`, y con formato de tabla. Para mostrar algo así en medio de una celda se usa `display(df.head())`.
+
+<Aside type="note" title="Las celdas de esta web">
+Aquí cada celda se ejecuta en una memoria **nueva**, sin nada de las anteriores. Por eso cada una incluye sus propios `import` y sus datos: así siempre dan el mismo resultado, en el orden que las ejecutes.
+</Aside>
+
+### Lo propio de Colab
+
+- **Hardware.** Al ejecutar la primera celda, Colab te asigna una máquina virtual. En *Entorno de ejecución → Cambiar tipo de entorno de ejecución* puedes pedir una **GPU** (en la versión gratuita, normalmente una T4) o una **TPU**, un procesador de Google diseñado para redes neuronales. Aceleran mucho el entrenamiento, pero en la versión gratuita su disponibilidad no está garantizada.
+- **Comandos del sistema.** Una línea que empieza por `!` se ejecuta en la terminal Linux de esa máquina: `!ls -la`. Cada `!` abre una terminal nueva, así que `!cd carpeta` no se conserva; para eso está `%cd carpeta`. Las líneas que empiezan por `%` son **comandos mágicos** de Jupyter, como `%timeit`, que mide cuánto tarda una línea.
+- **Instalar librerías.** `%pip install librería` instala en el mismo Python que ejecuta el cuaderno. `!pip install` funciona en Colab, pero en un Jupyter local puede instalar en otro Python distinto, el mismo problema que instalar sin activar el entorno.
+- **Ficheros.** `from google.colab import files` da `files.upload()`, que abre un selector para subir ficheros de tu ordenador (después se leen con `pd.read_csv("penguins.csv")`), y `files.download("grafica.png")`, que los descarga.
+- **Todo es temporal.** La máquina se recicla tras un rato sin uso o unas horas de sesión, y con ella **se borran** los ficheros subidos y las variables en memoria. El cuaderno sí se queda en Drive. Para conservar datos, monta tu Drive en la máquina con `from google.colab import drive` y `drive.mount("/content/drive")`, y guárdalos en esa carpeta.
+- **Compartir.** Un cuaderno se comparte por enlace, como un documento de Drive. Pero cada persona que lo abre ejecuta el código en **su propia** máquina: no compartís variables ni ejecución.
+
+### Por qué una GPU
+
+Una CPU tiene pocos núcleos muy rápidos y versátiles. Una GPU tiene miles de núcleos más sencillos y lentos, pensados para hacer **la misma operación sobre muchos datos a la vez**. Pero antes de calcular hay que lanzar el trabajo y **copiar los datos** a la memoria de la GPU, y esa copia tarda más cuantos más datos haya.
+
+Por eso la GPU gana cuando hay **mucho cálculo por cada dato copiado**. Es lo que pasa en una red neuronal: los productos de matrices hacen muchas operaciones con cada número, y los datos se quedan en la GPU durante todo el entrenamiento. Si solo haces una operación por dato, la copia se come la ventaja y suele ganar la CPU.
+
+<Simuladores tema="entornos" solo={3} />
+
+### Errores típicos
+
+- Ejecutar celdas sueltas y fiarse del resultado. Ya lo has visto: el orden importa.
+- Subir un dataset a Colab y volver al día siguiente esperando encontrarlo.
+- Pedir GPU para todo. Si tu código no usa una librería que la aproveche (TensorFlow, PyTorch), la GPU no hace nada.
+
+## Cargar un dataset y echarle un primer vistazo
+
+El primer paso de cualquier práctica es cargar los datos y mirarlos **antes** de hacer nada con ellos. Con pandas se lee un CSV en una línea, tanto de un fichero local como de una URL pública:
+
+```python
+import pandas as pd
+df = pd.read_csv("https://raw.githubusercontent.com/mwaskom/seaborn-data/master/tips.csv")
+```
+
+Luego se mira con cuatro herramientas:
+
+| Instrucción | Qué te dice |
+|---|---|
+| `df.shape` | Cuántas filas y columnas hay |
+| `df.head()` / `df.tail()` | Las 5 primeras / últimas filas |
+| `df.info()` | Columnas, tipo de cada una y cuántos valores **no** faltan |
+| `df.isna().sum()` y `df.duplicated().sum()` | Valores que faltan por columna y filas repetidas |
+
+La celda usa un CSV pequeño inventado y escrito dentro del código, porque las celdas de esta web no descargan nada de internet:
+
+<PythonCell client:visible codigo={`import io
+import pandas as pd
+
+# En Colab leerías el fichero de una URL o de tu disco: pd.read_csv("https://...") o pd.read_csv("portatiles.csv").
+# Aquí el CSV va escrito dentro del código, para que funcione sin conexión.
+csv = """modelo,ram_gb,ssd_gb,peso_kg,precio
+Aula-14,8,256,1.6,549
+Aula-14,8,256,1.6,549
+Pro-15,16,512,1.9,899
+Pro-15X,32,1024,2.1,1399
+Lite-13,8,,1.2,479
+Max-17,64,2048,2.8,2499
+"""
+df = pd.read_csv(io.StringIO(csv))
+
+print("Filas y columnas:", df.shape)
+print(df.head(3))
+print()
+df.info()
+print()
+print("Valores que faltan por columna:")
+print(df.isna().sum())
+print("Filas duplicadas:", df.duplicated().sum())`} />
+
+Ya has encontrado dos problemas sin hacer nada más: una fila repetida (el `Aula-14` dos veces) y un SSD que falta. Fíjate también en un detalle: la columna `ssd_gb` sale como `float64` (con decimales) aunque todos los valores son enteros. Es porque pandas marca el valor que falta como `NaN`, que es un número decimal especial, y obliga a toda la columna a ser decimal.
+
+En `df.info()`, las columnas de texto aparecen como `str` en pandas 3 y como `object` en versiones anteriores. En los dos casos es una columna de texto: pandas 3 usa un tipo específico para texto, y antes usaba `object`, el tipo genérico que admite cualquier objeto de Python.
+
+Y un detalle de esta web: las celdas usan la versión de Python que trae el navegador (la 3.14 en el momento de escribir esto). Para tu entorno de trabajo, lo prudente es una versión algo anterior, como la 3.13, que ya tiene todas las librerías disponibles.
+
+### Dónde encontrar datos para practicar
+
+- **seaborn-data** (`github.com/mwaskom/seaborn-data`): datasets clásicos y pequeños, como *tips*, *penguins*, *titanic* o *iris*. En GitHub, el botón *Raw* da la URL directa del CSV.
+- **Kaggle** (`kaggle.com`): miles de datasets reales; pide una cuenta gratuita.
+- **UCI Machine Learning Repository** (`archive.ics.uci.edu`): el repositorio académico clásico.
+- **datos.gob.es**: datos abiertos de las administraciones españolas, en CSV y JSON.
+
+Antes de usar un dataset, mira su **licencia** y su **origen**: de dónde salen los datos, quién los recogió y qué representan. Es la primera defensa contra la basura.
+
+### Errores típicos
+
+- Ponerse a entrenar sin haber mirado los datos. Una columna de precios leída como texto, o con la mitad vacía, te la encuentras después, cuando el modelo ya da resultados raros.
+- Copiar la URL de la página de GitHub en lugar de la del botón *Raw*. `read_csv` descarga entonces una página web y da un error de formato o una tabla absurda.
+
+<ExerciseBlock tema="pia-a/01-entornos-de-desarrollo" id="primer-vistazo" />
+
+## Cuestionario
+
+<QuizBlock tema="pia-a/01-entornos-de-desarrollo" />
+
+<Fuentes />

@@ -1,0 +1,351 @@
+---
+title: '2. Python: variables, tipos y entrada/salida'
+description: Cómo se ejecuta un programa de Python, qué es de verdad una variable, los tipos básicos (int, float, str, bool, None), identidad y mutabilidad, conversiones entre tipos, print, input y f-strings, y por qué 0.1 + 0.2 no da 0.3.
+tema: pia-a/02-variables-y-tipos
+sidebar:
+  order: 2
+conceptos:
+  - { id: ejecutar-python-intérprete-y-scripts, nombre: 'Ejecutar Python: intérprete y scripts' }
+  - { id: variables-constantes-e-identificadores, nombre: 'Variables, constantes e identificadores' }
+  - { id: tipos-de-datos, nombre: Tipos de datos }
+  - { id: identidad-y-mutabilidad, nombre: Identidad y mutabilidad }
+  - { id: conversión-de-tipos, nombre: Conversión de tipos }
+  - { id: entrada-y-salida, nombre: Entrada y salida }
+fuentes:
+  - 'UD2.1. Lenguajes de programación para IA. Python (instalación, variables y tipos)'
+  - 'UD2.1. Presentación: variables y tipos de datos'
+---
+
+import ConceptList from '../../../components/ConceptList.astro';
+import QuizBlock from '../../../components/QuizBlock.astro';
+import ExerciseBlock from '../../../components/ExerciseBlock.astro';
+import PythonCell from '../../../components/PythonCell';
+import Fuentes from '../../../components/Fuentes.astro';
+import Simuladores from '../../../components/Simuladores.astro';
+import { Aside } from '@astrojs/starlight/components';
+
+Un programa recibe datos, hace algo con ellos y devuelve resultados. Este tema trata de la primera pieza: **cómo guarda Python los datos** y cómo entran y salen del programa. Parece lo más fácil, y por eso aquí se cometen los errores que más tiempo hacen perder después, como un número que en realidad es texto, una «copia» que no es una copia o un decimal que no es exacto.
+
+<ConceptList />
+
+## Ejecutar Python: intérprete y scripts
+
+Hay dos formas de darle código a Python.
+
+**El intérprete interactivo** (también llamado *REPL*). Escribes `python` en una terminal y aparece el indicador `>>>`. Cada línea que escribes se ejecuta al pulsar Intro y ves el resultado al momento. Sirve para probar una idea rápida. Se sale con `exit()` (o `exit` a secas desde Python 3.13), o con Ctrl+Z e Intro en Windows y Ctrl+D en Linux y macOS.
+
+```text
+>>> 2 + 3
+5
+>>> print("Hola")
+Hola
+```
+
+**Un script**, que es un fichero de texto con extensión `.py`. Lo escribes en un editor y lo ejecutas entero con `python hola.py` (en macOS y Linux suele ser `python3 hola.py`), desde la carpeta donde está el fichero. Es lo que se usa para cualquier programa de más de unas pocas líneas. Los cuadernos del [tema 1](/estudio-ia/pia-a/01-entornos-de-desarrollo/) son un punto intermedio: ejecutas trozos, pero se guardan en un fichero.
+
+Para escribir scripts, el editor más usado es **Visual Studio Code**, con la extensión *Python* de Microsoft. Esta trae autocompletado, avisos de errores (*linting*) y depurador. Abre la carpeta del proyecto, crea `hola.py` y ejecútalo con el botón ▶ o desde la terminal integrada.
+
+### Instalar Python en Windows
+
+Se descarga de `python.org`. Desde Python 3.14 la vía recomendada en Windows es el **Python install manager**, que instala y gestiona versiones con los comandos `py` y `python`. Sigue existiendo el instalador clásico. Si usas este, en su primera pantalla hay una casilla que conviene marcar: **Add python.exe to PATH**.
+
+El `PATH` es la lista de carpetas donde el sistema busca los programas que escribes en la terminal. Si Python no está en él, `python --version` dice que el comando no existe. En Windows 10 y 11 a veces pasa otra cosa: se abre la Microsoft Store, por un acceso directo del sistema. Para arreglarlo, vuelve a ejecutar el instalador clásico y elige *Modify*, o añade a mano la carpeta de Python y su subcarpeta `Scripts` a la variable `Path`, en *Variables de entorno* de Windows. El lanzador `py` funciona aunque Python no esté en el `PATH`.
+
+<Aside type="note" title="Multiplataforma">
+El mismo script funciona en Windows, macOS y Linux sin cambios, siempre que en cada sistema haya un Python instalado con las mismas librerías. Las diferencias aparecen en lo que toca al sistema: rutas de ficheros (`C:\datos` frente a `/home/datos`), comandos de la terminal o la activación de entornos.
+</Aside>
+
+<PythonCell client:visible codigo={`print("Hola desde un script")
+print("2 + 3 =", 2 + 3)`} />
+
+## Variables, constantes e identificadores
+
+Un programa necesita **recordar** datos: la edad que escribió el usuario, el total de una compra, el número de errores. Una **variable** es un nombre que le das a un dato para poder usarlo después.
+
+```python
+edad = 21          # crea el nombre edad y lo asocia al valor 21
+edad = edad + 1    # ahora edad vale 22
+```
+
+El `=` no es una igualdad matemática, es una **asignación**: «calcula lo de la derecha y ponle el nombre de la izquierda». Por eso `edad = edad + 1` tiene sentido.
+
+En Python no hace falta declarar una variable ni su tipo antes de usarla. Existe desde la primera vez que le asignas un valor. Si usas un nombre que no existe, el programa se para con un `NameError`.
+
+### Constantes
+
+Una **constante** es un valor que no debe cambiar durante el programa: el IVA, un factor de conversión, la ruta de un fichero. Python **no tiene constantes de verdad**. Lo que hay es una convención: se escriben en MAYÚSCULAS y nadie las reasigna.
+
+```python
+IVA = 0.21
+BYTES_POR_KB = 1024
+```
+
+La ventaja es práctica. Si `1024` aparece escrito en 40 sitios del programa y un día quieres usar `1000`, tendrás que cambiarlo en los 40 y seguramente se te escapará alguno. Con una constante, lo cambias en una sola línea. Además, `BYTES_POR_KB` explica qué es ese número; un `1024` suelto no lo explica.
+
+### Identificadores
+
+Los nombres de variables, funciones y clases se llaman **identificadores**. Sus reglas:
+
+- Pueden llevar letras, cifras y guion bajo `_`.
+- **No pueden empezar por una cifra**: `3d` no vale, `d3` sí.
+- No pueden llevar espacios ni símbolos como `-`, `$`, `.`, `@` o `%`.
+- No pueden ser una **palabra reservada** del lenguaje: `if`, `for`, `class`, `True`, `None`, `def`, `return`…
+- Distinguen mayúsculas: `edad`, `Edad` y `EDAD` son tres nombres distintos.
+- Se admiten letras con tilde, la ñ y otros caracteres que Unicode considera letras, incluso `º` (`año`, `Árbol`, `nº`). Aun así, es mejor evitarlos, porque dan problemas con algunos teclados y herramientas.
+
+| Válidos | No válidos | Por qué |
+|---|---|---|
+| `nota_final` | `nota final` | espacio |
+| `num_alumnos` | `num-alumnos` | el guion se lee como una resta |
+| `capa2` | `2capa` | empieza por cifra |
+| `coste_eur` | `coste€` | símbolo no permitido |
+| `clase_` | `class` | palabra reservada |
+
+La guía de estilo oficial, **PEP 8**, recomienda escribir las variables y funciones en `snake_case` (minúsculas con guiones bajos), las constantes en `MAYUSCULAS_CON_GUIONES_BAJOS` y las clases en `CamelCase`. El objetivo es que los nombres sean **cortos pero con significado**: `t` no dice nada; `temperatura_sala` lo dice todo.
+
+<ExerciseBlock tema="pia-a/02-variables-y-tipos" id="identificadores" />
+
+## Tipos de datos
+
+Cada valor tiene un **tipo**, que decide qué operaciones admite. Dos números se suman; dos textos se unen con `+`; un número y un texto no se pueden sumar. Python asigna el tipo él solo al ejecutar, según el valor. Es lo que se llama **tipado dinámico**: una misma variable puede contener un número y luego un texto. Se puede, pero conviene no hacerlo.
+
+| Tipo | Qué guarda | Ejemplos |
+|---|---|---|
+| `int` | Enteros, de cualquier tamaño | `21`, `-3`, `1_000_000` |
+| `float` | Números con decimales | `3.14`, `1.0`, `2e-3` |
+| `str` | Texto, entre comillas simples o dobles | `"Ana"`, `'IA'` |
+| `bool` | Verdadero o falso | `True`, `False` (con mayúscula) |
+| `NoneType` | La ausencia de valor | `None` (con mayúscula) |
+| `complex` | Números complejos | `2 + 3j` |
+
+Además están las **colecciones**, que guardan varios valores y tienen sus propios temas: `list` (`[1, 2, 3]`), `tuple` (`(1, 2)`), `set` (`{1, 2}`) y `dict` (`{"nombre": "Ana"}`).
+
+Para saber el tipo de un valor se usa `type()`:
+
+<PythonCell client:visible codigo={`edad = 21                 # int: entero, sin límite de tamaño
+altura = 1.75             # float: número con decimales
+nombre = "Lucía"          # str: texto
+matriculada = True        # bool: True o False, con mayúscula
+beca = None               # None: "no hay valor"
+
+for valor in [edad, altura, nombre, matriculada, beca]:
+    print(repr(valor), "->", type(valor).__name__)
+
+print()
+print("2 elevado a 100 =", 2 ** 100)        # los int de Python no se desbordan
+print("True + True =", True + True)         # un bool es un int disfrazado: True vale 1
+print("10 / 2 =", 10 / 2, "(la división / siempre da float)")`} />
+
+Cuatro detalles que conviene saber:
+
+- La división `/` entre números **siempre** devuelve un `float`, aunque sea exacta: `10 / 2` da `5.0`.
+- Un `int` de Python no tiene tamaño máximo: crece lo que haga falta, hasta llenar la memoria. En otros lenguajes, y en NumPy, los enteros tienen un límite y pueden desbordarse.
+- `bool` es un subtipo de `int`: `True` se comporta como 1 y `False` como 0, así que `True + True` da 2. Sirve para contar: sumar una lista de `True`/`False` da cuántos `True` hay.
+- Las fechas no son un tipo básico, pero no hace falta instalar nada: el módulo `datetime` viene con Python y basta con importarlo (`import datetime`).
+
+<Aside type="caution" title="true, none y otras erratas">
+En Python se escribe `True`, `False` y `None`, con la primera letra en mayúscula. `true` o `none` en minúscula son nombres que no existen y dan `NameError`. Es un error muy habitual al venir de JavaScript, Java o JSON.
+</Aside>
+
+<Aside type="caution" title="nota = 7,23 no es un decimal">
+En el código, el separador decimal es **siempre el punto**: `7.23`. Si escribes `nota = 7,23`, Python no da ningún error, pero no guarda un decimal: crea en silencio la **tupla** `(7, 23)`, porque la coma separa valores. El fallo aparece más tarde, en otro sitio, y cuesta encontrarlo.
+</Aside>
+
+### Los decimales no son exactos
+
+Un `float` guarda el número en **binario** y con una precisión fija (unas 15-16 cifras significativas). Los números como 0.5 o 0.25 tienen una representación binaria exacta. Pero 0.1 en binario tiene infinitas cifras, igual que 1/3 en decimal (0,333…), y se guarda redondeado. El resultado sorprende:
+
+<PythonCell client:visible codigo={`import math
+
+print(0.1 + 0.2)                     # no da exactamente 0.3
+print(0.1 + 0.2 == 0.3)              # por eso esta comparación falla
+
+# Comparar decimales con una tolerancia
+print(math.isclose(0.1 + 0.2, 0.3))
+print(abs((0.1 + 0.2) - 0.3) < 1e-9)
+
+# El error se acumula al sumar muchas veces
+total = 0.0
+for _ in range(10):
+    total += 0.1
+print(total, round(total, 2))`} />
+
+<Simuladores tema="variables" solo={3} />
+
+La regla práctica: **nunca compares decimales con `==`**. Usa `math.isclose(a, b)` o mira si la diferencia es menor que una tolerancia. Para comparar con cero, `math.isclose` necesita una tolerancia absoluta: `math.isclose(x, 0, abs_tol=1e-9)`. Para mostrarlos, dales formato al escribirlos, con una f-string como `f"{x:.2f}"`. Ni siquiera `round` es exacto: `round(2.675, 2)` da `2.67`, porque 2.675 se guarda como 2.67499999… Y para dinero, donde un céntimo importa, se usan enteros de céntimos o el módulo `decimal`.
+
+No es un fallo de Python: le pasa a cualquier lenguaje que use el estándar de coma flotante IEEE 754, es decir, a casi todos.
+
+<ExerciseBlock tema="pia-a/02-variables-y-tipos" id="comparar-decimales" />
+
+## Identidad y mutabilidad
+
+Hasta ahora hemos dicho que una variable «guarda» un valor. Es más exacto decir que **es una etiqueta pegada a un objeto**. Los objetos (el número 1000, la lista `[7, 8]`) viven en la memoria, y cada uno tiene tres cosas:
+
+- Un **tipo**, que no cambia nunca.
+- Un **valor**, que puede cambiar o no, según el tipo.
+- Una **identidad**, que es un número único mientras el objeto exista. Se consulta con `id(objeto)` y en CPython (el Python normal) coincide con su dirección de memoria.
+
+Asignar no copia el objeto: pega otra etiqueta al mismo. Esto tiene una consecuencia enorme según el tipo de objeto:
+
+- **Inmutables** (`int`, `float`, `str`, `bool`, `tuple`, `None`): su valor no se puede cambiar. `a = a + 1` hace que la etiqueta `a` pase a **otro** objeto; si `b` apuntaba al de antes, sigue ahí. Ojo: una tupla no se puede cambiar, pero si contiene una lista, esa lista sí.
+- **Mutables** (`list`, `dict`, `set`): se pueden modificar en su sitio. Si dos nombres apuntan a la misma lista y la cambias desde uno, el cambio se ve desde los dos.
+
+<Simuladores tema="variables" solo={0} />
+
+<PythonCell client:visible codigo={`# Con números (inmutables): reasignar crea un objeto nuevo
+a = 1000
+b = a
+print("a is b:", a is b)        # las dos etiquetas apuntan al mismo objeto
+a = a + 1                       # a pasa a apuntar a OTRO objeto (1001)
+print("a =", a, "| b =", b, "| a is b:", a is b)
+
+# Con listas (mutables): dos nombres, una sola lista
+notas = [7, 8]
+copia = notas                   # no copia nada: es otro nombre para la misma lista
+copia.append(10)
+print("notas:", notas)          # ¡también ha cambiado!
+print("notas is copia:", notas is copia)
+
+# Una copia de verdad
+otra = notas.copy()
+otra.append(5)
+print("notas:", notas, "| otra:", otra, "| notas == otra:", notas == otra)
+
+# == compara valores; is compara si es el mismo objeto
+x = [1, 2]
+y = [1, 2]
+print("x == y:", x == y, "| x is y:", x is y)`} />
+
+Para distinguirlo, hay dos comparaciones:
+
+- `==` compara **valores**: ¿contienen lo mismo?
+- `is` compara **identidad**: ¿son el mismo objeto? Equivale a `id(x) == id(y)`.
+
+`is` se usa casi solo para comparar con `None` (`if resultado is None:`). Para todo lo demás, `==`.
+
+### Crear y destruir
+
+Una variable nace al asignarla por primera vez. `del nombre` (una instrucción, no una función: va sin paréntesis) quita la etiqueta: el nombre deja de existir y usarlo da `NameError`. El objeto no tiene por qué desaparecer en ese momento. Python lo libera cuando ya **nada** apunta a él, ni un nombre ni, por ejemplo, el elemento de una lista. CPython lleva la cuenta de las referencias de cada objeto y lo libera en cuanto llegan a cero, y un **recolector de basura** se ocupa de los casos raros de objetos que se apuntan entre sí. Tú no tienes que hacer nada.
+
+### Ámbito: dónde existe un nombre
+
+Un nombre creado dentro de una función es **local**: solo existe mientras se ejecuta esa función y no choca con otro nombre igual de fuera. Uno creado fuera de toda función es **global** y se puede leer desde cualquier parte del fichero. Lo verás con detalle en el tema de funciones.
+
+<Aside type="caution" title="La identidad es del objeto, no de la variable">
+A veces se dice que «la identidad de una variable nunca cambia». No es así: la identidad es del **objeto**. Si reasignas una variable, la etiqueta pasa a otro objeto y `id(variable)` cambia, como se ve en la celda con `a = a + 1`. Tampoco conviene usar `is` para comparar números o textos: Python reutiliza algunos objetos pequeños (los enteros entre −5 y 256, por ejemplo), y `is` puede dar `True` o `False` según detalles internos.
+</Aside>
+
+<ExerciseBlock tema="pia-a/02-variables-y-tipos" id="copia-de-verdad" />
+
+## Conversión de tipos
+
+Muchas veces un dato llega con el tipo equivocado. Todo lo que escribe el usuario por teclado es texto, igual que lo que se lee de un fichero CSV sin procesar. Por ejemplo, `"25"` no se puede sumar a `2`. Para cambiar el tipo se llama a una función con el nombre del tipo que quieres. Esto se llama **conversión** o ***casting***:
+
+| Función | Convierte a | Ejemplo |
+|---|---|---|
+| `int(x)` | entero | `int("42")` → `42`; `int(7.9)` → `7` |
+| `float(x)` | decimal | `float("1.75")` → `1.75` |
+| `str(x)` | texto | `str(16)` → `'16'` |
+| `bool(x)` | booleano | `bool(0)` → `False` |
+
+<PythonCell client:visible codigo={`print(int(7.9), int(-7.9))       # int() corta los decimales (hacia el cero), no redondea
+print(round(7.9), round(2.5), round(3.5))   # round() redondea; los .5 van al par más cercano
+print(int("42") + 1, float("1.75") * 2, str(16) + " GB")
+print(int(" 42 "))               # los espacios de los lados se ignoran
+print(bool(0), bool(3), bool(""), bool("False"))   # cualquier texto no vacío es True
+
+# Conversiones que fallan: try/except captura el error para poder verlo
+for texto in ["3.5", "3,5", "", "doce"]:
+    try:
+        print(repr(texto), "->", int(texto))
+    except ValueError as error:
+        print(repr(texto), "-> ValueError:", error)`} />
+
+<Simuladores tema="variables" solo={1} />
+
+### Errores típicos
+
+- **`int()` no redondea, trunca**: quita los decimales hacia el cero. `int(7.9)` da 7 e `int(-7.9)` da −7. Para redondear, `round()`. Y ojo con `round()`, que lleva los .5 exactos al **par** más cercano: `round(2.5)` da 2 y `round(3.5)` da 4. Es lo que se llama redondeo del banquero, y evita que los errores se acumulen siempre hacia arriba.
+- **`int("12.8")` da error.** `int()` solo acepta textos que sean enteros. Para pasar de `"12.8"` a 12 hacen falta dos pasos: `int(float("12.8"))`.
+- **La coma decimal**: `float("3,5")` da error, porque en Python el separador decimal es el punto. Si los datos vienen con coma, primero `texto.replace(",", ".")`.
+- **`bool("False")` es `True`.** Cualquier texto no vacío es verdadero. Para leer un sí o un no hay que comparar el texto: `respuesta == "s"`.
+
+<ExerciseBlock tema="pia-a/02-variables-y-tipos" id="imc" />
+
+## Entrada y salida
+
+### Salida: `print`
+
+`print()` escribe en pantalla uno o varios valores separados por comas, y añade un espacio entre ellos y un salto de línea al final. Los dos se pueden cambiar con `sep` y `end`.
+
+Dentro de un texto, la barra invertida `\` introduce **caracteres especiales**:
+
+| Secuencia | Significa |
+|---|---|
+| `\n` | salto de línea |
+| `\t` | tabulador |
+| `\"` y `\'` | una comilla dentro de un texto con las mismas comillas |
+| `\\` | una barra invertida |
+| `\xNN` y `\uNNNN` | un carácter por su código en hexadecimal: `\x41` es `A`, `\u00f1` es `ñ` |
+
+Las rutas de Windows llevan barras invertidas y causan problemas: en `"C:\nuevos"`, el `\n` se convierte en un salto de línea. Y una combinación que no es una secuencia válida, como `\d`, da un aviso (`SyntaxWarning`) desde Python 3.12. Puedes escribir `"C:\\nuevos"`, usar una **cadena cruda** `r"C:\nuevos"` (la `r` desactiva las secuencias especiales, aunque no puede acabar en una sola `\`) o usar `/`, que Windows también entiende.
+
+### Juntar texto y números
+
+Hay varias formas de juntarlos. La más usada hoy son las **f-strings**: se pone una `f` antes de las comillas y cada expresión entre llaves `{}` se sustituye por su valor.
+
+<PythonCell client:visible codigo={`SEGUNDOS_POR_MINUTO = 60            # constante: en MAYÚSCULAS por convención
+
+modelo = "clasificador_v2"
+segundos = 4537.8                   # lo que ha tardado el entrenamiento
+
+minutos = segundos / SEGUNDOS_POR_MINUTO
+
+# Tres maneras de juntar texto y números
+print("Modelo:", modelo, "-", minutos, "min")                        # comas: añade espacios
+print("Modelo: " + modelo + " - " + str(round(minutos, 1)) + " min")  # +: todo tiene que ser str
+print(f"Modelo: {modelo} - {minutos:.1f} min ({segundos:,.0f} s)")   # f-string: la más cómoda
+
+# Especificadores de formato después de los dos puntos
+precio = 1234.5
+print(f"[{precio:.2f}] [{precio:>12.2f}] [{precio:<12.2f}] [{precio:,.2f}]")
+print(f"[{0.0756:.1%}] [{42:05d}] [{'IA':^8}]")
+
+# sep y end cambian lo que print pone entre los valores y al final
+print("2026", "12", "29", sep="-", end=" <- fecha")
+print()`} />
+
+- Con **comas** en `print`, no hace falta convertir nada, pero no controlas el formato.
+- Con **`+`**, todo tiene que ser texto. `"Faltan " + 3 + " días"` da `TypeError: can only concatenate str (not "int") to str`, así que hay que escribir `str(3)`.
+- Con **f-strings**, después de dos puntos va el **formato**: `{x:.2f}` da dos decimales, `{x:>10}` alinea a la derecha en 10 caracteres, `{x:,}` pone separador de miles y `{x:.1%}` lo escribe como porcentaje.
+
+Existen otras dos formas más antiguas, que verás en código ajeno: `"%d GB" % 16` y `"{} GB".format(16)`. Hacen lo mismo que una f-string con otra sintaxis. Y los textos tienen métodos para alinear sin f-string: `"IA".rjust(6)`, `"IA".ljust(6)` y `"IA".center(6)`.
+
+<Simuladores tema="variables" solo={2} />
+
+### Entrada: `input`
+
+`input("mensaje")` muestra el mensaje, **para el programa** hasta que el usuario escribe algo y pulsa Intro, y devuelve lo escrito. Lo importante es que **siempre devuelve un `str`**, aunque escribas un número:
+
+```python
+minutos = int(input("Minutos de vídeo: "))   # se convierte nada más leerlo
+segundos = minutos * 60
+print(f"Son {segundos} segundos")
+```
+
+Si el usuario escribe algo que no es un número, `int()` dará `ValueError`. En el tema de condiciones verás cómo comprobarlo antes. Las celdas de esta web no pueden pedirte datos por teclado, así que en los ejemplos el valor va escrito en una variable, como si viniera de `input`.
+
+### Errores típicos
+
+- Olvidar la `f` de la f-string: `"Hola {nombre}"` escribe las llaves tal cual.
+- Hacer cuentas con lo que devuelve `input` sin convertirlo: `input("Edad: ") + 1` da `TypeError`.
+- Formatear demasiado pronto: `round(x, 2)` cambia el número que guardas; `f"{x:.2f}"` solo cambia cómo se escribe. Redondea al **mostrar**, no al calcular.
+
+<ExerciseBlock tema="pia-a/02-variables-y-tipos" id="ticket" />
+
+## Cuestionario
+
+<QuizBlock tema="pia-a/02-variables-y-tipos" />
+
+<Fuentes />

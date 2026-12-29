@@ -1,0 +1,158 @@
+tema: pia-a/01-entornos-de-desarrollo
+ejercicios:
+  - id: limpiar
+    concepto: basura-entra-basura-sale
+    titulo: Quitar la basura más evidente
+    enunciado: |
+      La tabla `df` tiene lecturas de temperatura de varios sensores, con dos problemas: una fila está **repetida**
+      y otra tiene la temperatura **vacía**.
+
+      Crea `df_limpio` sin filas duplicadas y sin filas con valores que falten. Usa `drop_duplicates()` y
+      `dropna()`, que devuelven una tabla nueva sin tocar la original.
+    inicial: |
+      import io
+      import pandas as pd
+
+      csv = """sensor,hora,temperatura
+      S1,08:00,21.5
+      S2,08:00,22.1
+      S2,08:00,22.1
+      S3,08:00,
+      S1,09:00,23.0
+      """
+      df = pd.read_csv(io.StringIO(csv))
+
+      df_limpio = ...
+    solucion: |
+      import io
+      import pandas as pd
+
+      csv = """sensor,hora,temperatura
+      S1,08:00,21.5
+      S2,08:00,22.1
+      S2,08:00,22.1
+      S3,08:00,
+      S1,09:00,23.0
+      """
+      df = pd.read_csv(io.StringIO(csv))
+
+      df_limpio = df.drop_duplicates().dropna()
+      print(df_limpio)
+    comprobaciones: |
+      assert isinstance(df_limpio, pd.DataFrame), "df_limpio tiene que ser una tabla (DataFrame): aplica drop_duplicates() y dropna() a df"
+      assert df_limpio.duplicated().sum() == 0, "Todavía hay filas repetidas: usa drop_duplicates()"
+      assert df_limpio.isna().sum().sum() == 0, "Todavía falta algún valor: usa dropna()"
+      assert len(df_limpio) == 3, "Deberían quedar 3 filas: has quitado de más o de menos"
+      assert len(df) == 5, "No modifiques df: crea la tabla nueva en df_limpio"
+
+  - id: numpy-iva
+    concepto: python-y-sus-librerías
+    titulo: Una operación sobre todo el array a la vez
+    enunciado: |
+      Tienes los precios sin IVA de cinco componentes en una lista. Con NumPy no hace falta un bucle: una
+      operación entre un array y un número se aplica a **todos** los elementos.
+
+      1. Convierte la lista en un array: `precios = np.array(lista)`.
+      2. Calcula `con_iva`, el array de precios con un 21 % de IVA (multiplica por `1.21`).
+      3. Calcula `total`, la suma de `con_iva`, con `.sum()`.
+    inicial: |
+      import numpy as np
+
+      lista = [120.0, 85.5, 59.9, 310.0, 45.0]
+
+      precios = ...
+      con_iva = ...
+      total = ...
+    solucion: |
+      import numpy as np
+
+      lista = [120.0, 85.5, 59.9, 310.0, 45.0]
+
+      precios = np.array(lista)
+      con_iva = precios * 1.21
+      total = con_iva.sum()
+      print(con_iva, round(total, 2))
+    comprobaciones: |
+      assert isinstance(precios, np.ndarray), "precios tiene que ser un array de NumPy: np.array(lista)"
+      assert isinstance(con_iva, np.ndarray) and con_iva.shape == (5,), "con_iva tiene que ser un array de 5 precios: precios * 1.21"
+      assert np.allclose(con_iva, np.array(lista) * 1.21), "Cada precio se multiplica por 1.21"
+      assert abs(float(total) - 750.684) < 1e-6, "total es la suma de con_iva: con_iva.sum()"
+
+  - id: requirements
+    concepto: entornos-virtuales
+    titulo: La receta de un entorno
+    enunciado: |
+      `pip freeze` escribe una línea `paquete==versión` por cada librería instalada, y esas líneas se guardan en
+      `requirements.txt` para que otra persona reproduzca el entorno.
+
+      A partir del diccionario `instalados`, crea la lista `lineas` con una línea `"nombre==versión"` por paquete,
+      **ordenadas alfabéticamente** por nombre. Por ejemplo, `"numpy==2.4.6"`.
+    inicial: |
+      instalados = {"pandas": "3.0.2", "numpy": "2.4.6", "scikit-learn": "1.8.0", "matplotlib": "3.10.8"}
+
+      lineas = ...
+    solucion: |
+      instalados = {"pandas": "3.0.2", "numpy": "2.4.6", "scikit-learn": "1.8.0", "matplotlib": "3.10.8"}
+
+      lineas = [nombre + "==" + version for nombre, version in sorted(instalados.items())]
+      for l in lineas:
+          print(l)
+    comprobaciones: |
+      assert isinstance(lineas, list), "lineas tiene que ser una lista de textos"
+      assert len(lineas) == 4, "Tiene que haber una línea por paquete (4)"
+      assert all(isinstance(l, str) and "==" in l for l in lineas), "Cada línea tiene la forma nombre==versión"
+      assert "numpy==2.4.6" in lineas, "Revisa el formato: numpy==2.4.6, sin espacios"
+      assert sorted(lineas) == sorted(n + "==" + v for n, v in instalados.items()), "Cada paquete tiene que ir con SU versión: recorre instalados.items()"
+      assert lineas == sorted(lineas), "Las líneas tienen que ir ordenadas alfabéticamente: usa sorted()"
+
+  - id: primer-vistazo
+    concepto: cargar-un-dataset-y-echarle-un-primer-vistazo
+    titulo: El primer vistazo a un dataset
+    enunciado: |
+      Carga el CSV de alumnos en `df` con `pd.read_csv(io.StringIO(csv))` y responde con código, sin contar a mano:
+
+      - `filas` y `columnas`: el tamaño de la tabla (usa `df.shape`).
+      - `faltan`: cuántos valores faltan en **toda** la tabla (`df.isna().sum().sum()`).
+      - `columna_incompleta`: el nombre de la columna que tiene más valores vacíos.
+    inicial: |
+      import io
+      import pandas as pd
+
+      csv = """nombre,edad,nota_python,nota_numpy
+      Ana,19,8.5,7.0
+      Bruno,22,,6.5
+      Carla,20,9.0,
+      David,,6.0,
+      Elena,21,7.5,8.0
+      """
+
+      df = ...
+      filas = ...
+      columnas = ...
+      faltan = ...
+      columna_incompleta = ...
+    solucion: |
+      import io
+      import pandas as pd
+
+      csv = """nombre,edad,nota_python,nota_numpy
+      Ana,19,8.5,7.0
+      Bruno,22,,6.5
+      Carla,20,9.0,
+      David,,6.0,
+      Elena,21,7.5,8.0
+      """
+
+      df = pd.read_csv(io.StringIO(csv))
+      filas, columnas = df.shape
+      faltan = int(df.isna().sum().sum())
+      columna_incompleta = df.isna().sum().idxmax()
+      print(filas, columnas, faltan, columna_incompleta)
+    comprobaciones: |
+      import numpy as np
+      assert isinstance(df, pd.DataFrame), "df tiene que ser la tabla leída con pd.read_csv(io.StringIO(csv))"
+      assert (filas, columnas) == (5, 4), "df.shape da (filas, columnas): aquí son 5 alumnos y 4 columnas"
+      assert np.ndim(faltan) == 0, "faltan tiene que ser un solo número: df.isna().sum() da uno por columna; súmalos otra vez con .sum()"
+      assert faltan == 4, "Cuenta todos los huecos de la tabla: df.isna().sum().sum()"
+      assert isinstance(columna_incompleta, str), "columna_incompleta tiene que ser el nombre de una columna: df.isna().sum().idxmax()"
+      assert columna_incompleta == "nota_numpy", "df.isna().sum() da los huecos por columna; .idxmax() el nombre de la que tiene más"

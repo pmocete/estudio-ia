@@ -1,0 +1,204 @@
+{
+  "tema": "pia-a/02-variables-y-tipos",
+  "preguntas": [
+    {
+      "id": "repl-script",
+      "concepto": "ejecutar-python-intérprete-y-scripts",
+      "tipo": "unica",
+      "enunciado": "Escribes `python` en la terminal y aparece `>>>`. ¿Dónde estás?",
+      "opciones": [
+        "En un script .py, que se ejecutará al cerrar la terminal",
+        "En el intérprete interactivo: cada línea se ejecuta al pulsar Intro",
+        "En Visual Studio Code",
+        "En un entorno virtual nuevo"
+      ],
+      "correcta": 1,
+      "explicacion": "`>>>` es el indicador del intérprete interactivo (REPL): ejecuta cada línea al momento y muestra el resultado. Sirve para probar cosas rápidas; para programas de verdad se escribe un fichero `.py` y se ejecuta con `python fichero.py`."
+    },
+    {
+      "id": "path",
+      "concepto": "ejecutar-python-intérprete-y-scripts",
+      "tipo": "unica",
+      "enunciado": "Acabas de instalar Python en Windows con el instalador clásico, pero `python --version` dice que el comando no existe (o abre la Microsoft Store). ¿Qué es lo más probable?",
+      "opciones": [
+        "Que la instalación ha fallado y hay que formatear",
+        "Que no se marcó la casilla para añadir Python al PATH, la lista de carpetas donde Windows busca los programas",
+        "Que hay que escribir el comando en mayúsculas",
+        "Que Python solo funciona dentro de VS Code"
+      ],
+      "correcta": 1,
+      "explicacion": "Python está instalado, pero la terminal no lo encuentra. En Windows 10 y 11, en lugar del error puede abrirse la Microsoft Store, por un acceso directo del sistema. Se arregla volviendo a ejecutar el instalador (opción *Modify*) y marcando *Add python.exe to PATH*, o añadiendo la carpeta a la variable `Path`. El lanzador `py` funciona aunque Python no esté en el PATH."
+    },
+    {
+      "id": "identificador-valido",
+      "concepto": "variables-constantes-e-identificadores",
+      "tipo": "multiple",
+      "enunciado": "¿Cuáles de estos nombres se pueden usar como variable en Python?",
+      "opciones": [
+        "humedad_sala",
+        "2x",
+        "_contador",
+        "max-valor",
+        "None",
+        "capa3"
+      ],
+      "correcta": [
+        0,
+        2,
+        5
+      ],
+      "explicacion": "Un identificador puede llevar letras, cifras y `_`, pero no puede empezar por cifra (`2x`), ni llevar `-` (se leería como una resta), ni ser una palabra reservada como `None`."
+    },
+    {
+      "id": "constantes",
+      "concepto": "variables-constantes-e-identificadores",
+      "tipo": "vf",
+      "enunciado": "Si escribes `IVA = 0.21` en mayúsculas, Python impedirá que otra línea del programa cambie su valor.",
+      "correcta": false,
+      "explicacion": "Python no tiene constantes de verdad. Escribir el nombre en MAYÚSCULAS es una **convención** que avisa a las personas de que no se debe reasignar, pero `IVA = 0.5` funcionaría sin error."
+    },
+    {
+      "id": "division",
+      "concepto": "tipos-de-datos",
+      "tipo": "unica",
+      "enunciado": "¿Qué tipo tiene el resultado de `10 / 2`?",
+      "opciones": [
+        "int",
+        "float",
+        "str",
+        "Depende del ordenador"
+      ],
+      "correcta": 1,
+      "explicacion": "El operador `/` siempre devuelve un `float`, aunque la división sea exacta: `10 / 2` da `5.0`. Para una división entera está `//` (`10 // 2` da `5`)."
+    },
+    {
+      "id": "float-exacto",
+      "concepto": "tipos-de-datos",
+      "tipo": "unica",
+      "enunciado": "`0.1 + 0.2 == 0.3` da `False`. ¿Por qué?",
+      "opciones": [
+        "Es un fallo de Python que se arreglará en una versión futura",
+        "0.1 y 0.2 no tienen representación binaria exacta y se guardan redondeados; la suma queda un poco por encima de 0.3",
+        "Porque `==` no sirve para números",
+        "Porque hay que escribir 0.10 + 0.20"
+      ],
+      "correcta": 1,
+      "explicacion": "Un float guarda el número en binario con precisión fija. 0.1 en binario tiene infinitas cifras, como 1/3 en decimal, y se redondea. Pasa en casi todos los lenguajes (estándar IEEE 754). Por eso los decimales se comparan con `math.isclose`."
+    },
+    {
+      "id": "true-mas-true",
+      "concepto": "tipos-de-datos",
+      "tipo": "numerica",
+      "enunciado": "¿Qué devuelve `True + True + False`?",
+      "correcta": 2,
+      "tolerancia": 0,
+      "explicacion": "`bool` es un subtipo de `int`: `True` se comporta como 1 y `False` como 0. La suma da **2**. Por eso sumar una lista de condiciones cuenta cuántas se cumplen."
+    },
+    {
+      "id": "alias",
+      "concepto": "identidad-y-mutabilidad",
+      "tipo": "unica",
+      "enunciado": "Tras `a = [1, 2]`, `b = a` y `b.append(3)`, ¿qué vale `a`?",
+      "opciones": [
+        "[1, 2]",
+        "[1, 2, 3]",
+        "[3]",
+        "Da error"
+      ],
+      "correcta": 1,
+      "explicacion": "`b = a` no copia la lista: pega otra etiqueta al **mismo** objeto. Como las listas son mutables, `append` la cambia en su sitio y el cambio se ve desde los dos nombres. Para copiar: `b = a.copy()`."
+    },
+    {
+      "id": "inmutable",
+      "concepto": "identidad-y-mutabilidad",
+      "tipo": "unica",
+      "enunciado": "Tras `a = 1000`, `b = a` y `a = a + 1`, ¿qué vale `b`?",
+      "opciones": [
+        "1000",
+        "1001",
+        "Da error",
+        "None"
+      ],
+      "correcta": 0,
+      "explicacion": "Los enteros son inmutables: `a + 1` crea un objeto nuevo (1001) y la etiqueta `a` pasa a él. `b` sigue pegada al 1000 de antes."
+    },
+    {
+      "id": "is-vs-igual",
+      "concepto": "identidad-y-mutabilidad",
+      "tipo": "unica",
+      "enunciado": "Con `x = [1, 2]` e `y = [1, 2]`, ¿qué dan `x == y` y `x is y`?",
+      "opciones": [
+        "True y True",
+        "True y False",
+        "False y True",
+        "False y False"
+      ],
+      "correcta": 1,
+      "explicacion": "`==` compara valores, y las dos listas contienen lo mismo. `is` compara identidad, y son dos listas distintas creadas por separado. `is` se reserva casi solo para `is None`."
+    },
+    {
+      "id": "int-trunca",
+      "concepto": "conversión-de-tipos",
+      "tipo": "unica",
+      "enunciado": "¿Qué dan `int(-7.9)` y `round(2.5)`?",
+      "opciones": [
+        "-8 y 3",
+        "-7 y 2",
+        "-7 y 3",
+        "-8 y 2"
+      ],
+      "correcta": 1,
+      "explicacion": "`int()` corta los decimales hacia el cero, así que -7.9 da **-7**. `round()` redondea, y los .5 exactos van al número par más cercano, así que 2.5 da **2** (y 3.5 daría 4)."
+    },
+    {
+      "id": "int-texto-decimal",
+      "concepto": "conversión-de-tipos",
+      "tipo": "unica",
+      "enunciado": "¿Qué pasa con `int(\"12.8\")`?",
+      "opciones": [
+        "Devuelve 12",
+        "Devuelve 13",
+        "Da ValueError: `int()` solo acepta textos que sean enteros",
+        "Devuelve 12.8"
+      ],
+      "correcta": 2,
+      "explicacion": "Desde un texto, `int()` solo acepta un entero escrito con cifras (y espacios a los lados). Para llegar a 12 hacen falta dos pasos: `int(float(\"12.8\"))`."
+    },
+    {
+      "id": "bool-false",
+      "concepto": "conversión-de-tipos",
+      "tipo": "vf",
+      "enunciado": "`bool(\"False\")` devuelve `False`.",
+      "correcta": false,
+      "explicacion": "Devuelve `True`. `bool()` de un texto solo mira si está vacío: `\"\"` es `False` y cualquier otro texto, incluido `\"False\"` o `\"0\"`, es `True`."
+    },
+    {
+      "id": "input-str",
+      "concepto": "entrada-y-salida",
+      "tipo": "unica",
+      "enunciado": "El usuario escribe `5` en `n = input(\"Número: \")`. ¿Qué da `n * 3`?",
+      "opciones": [
+        "15",
+        "'555'",
+        "TypeError",
+        "5"
+      ],
+      "correcta": 1,
+      "explicacion": "`input()` devuelve **siempre** un texto: `n` es `\"5\"`. Multiplicar un texto por un entero lo repite: `\"5\" * 3` es `\"555\"`. Para operar hay que convertir: `int(input(...))`."
+    },
+    {
+      "id": "fstring-formato",
+      "concepto": "entrada-y-salida",
+      "tipo": "unica",
+      "enunciado": "Con `precio = 1234.5`, ¿qué escribe `print(f\"{precio:,.2f}\")`?",
+      "opciones": [
+        "1234.5",
+        "1,234.50",
+        "1.234,50",
+        "1234.50"
+      ],
+      "correcta": 1,
+      "explicacion": "`,` añade separador de miles y `.2f` fija dos decimales. Python usa el estilo inglés: coma para los miles y punto para los decimales. Para el formato español hay que cambiar los separadores a mano o usar el módulo `locale`."
+    }
+  ]
+}
