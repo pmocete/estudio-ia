@@ -162,3 +162,12 @@ h1#_top { font-size: clamp(2rem, 4vw, 2.75rem); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
 }
+
+/* «En esta página» pegado a la derecha, con su ancho justo, y el contenido centrado en el resto. */
+@media (min-width: 72rem) {
+  .right-sidebar-container { width: var(--sl-sidebar-width); }
+  [data-has-sidebar][data-has-toc] .main-pane {
+    width: calc(100% - var(--sl-sidebar-width));
+    --sl-content-margin-inline: auto;
+  }
+}

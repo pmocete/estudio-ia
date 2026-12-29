@@ -1,11 +1,10 @@
 ---
 // Páginas solo para tests e2e: se generan únicamente con PUBLIC_PRUEBAS=1.
 import PythonCell from '../../components/PythonCell';
-import Simuladores from '../../components/Simuladores.astro';
 import '../../styles/theme.css';
 
 export function getStaticPaths() {
-  return import.meta.env.PUBLIC_PRUEBAS ? [{ params: { pagina: 'python' } }, { params: { pagina: 'juegos' } }] : [];
+  return import.meta.env.PUBLIC_PRUEBAS ? [{ params: { pagina: 'python' } }] : [];
 }
 ---
 <html lang="es">
@@ -14,6 +13,5 @@ export function getStaticPaths() {
     {Astro.params.pagina === 'python' && (
       <PythonCell client:load codigo={'import pandas as pd\nprint(pd.read_csv("mini.csv").shape)'} datasets={['test/mini.csv']} />
     )}
-    {Astro.params.pagina === 'juegos' && <Simuladores tema="juegos" />}
   </body>
 </html>

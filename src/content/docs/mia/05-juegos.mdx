@@ -1,0 +1,539 @@
+---
+title: 5. Juegos
+description: Buscar cuando hay un adversario. Minimax, poda alfa-beta, funciones de evaluación, juegos con azar y búsqueda de Monte Carlo en árboles.
+tema: mia/05-juegos
+sidebar:
+  order: 5
+conceptos:
+  - { id: juegos-como-problemas-de-búsqueda, nombre: Juegos como problemas de búsqueda }
+  - { id: minimax, nombre: Minimax }
+  - { id: poda-alfa-beta, nombre: Poda alfa-beta }
+  - { id: funciones-de-evaluación, nombre: Funciones de evaluación }
+  - { id: juegos-con-azar-expectiminimax, nombre: 'Juegos con azar: expectiminimax' }
+  - { id: búsqueda-de-monte-carlo-en-árboles, nombre: Búsqueda de Monte Carlo en árboles }
+fuenteUrl: https://lawer.github.io/mia/apunts/1.-primer_trimestre/5.-Jocs/jocs-es.html
+fuentes:
+  - '5. Juegos (contenidos)'
+  - 'Ejemplo: el juego de Nim'
+---
+
+import ConceptList from '../../../components/ConceptList.astro';
+import QuizBlock from '../../../components/QuizBlock.astro';
+import ExerciseBlock from '../../../components/ExerciseBlock.astro';
+import PythonCell from '../../../components/PythonCell';
+import Fuentes from '../../../components/Fuentes.astro';
+import Simuladores from '../../../components/Simuladores.astro';
+import { Aside } from '@astrojs/starlight/components';
+
+En los temas [3](/estudio-ia/mia/03-busqueda-en-espacios-de-estados/) y [4](/estudio-ia/mia/04-busqueda-local-y-restricciones/) el agente estaba solo: el mundo no hacía nada en su contra. En un juego hay **otro agente que también decide**, y quiere justo lo contrario. Ya no basta con encontrar un camino hasta la meta, porque el rival elige la mitad de los pasos. Hace falta una **estrategia**: qué hacer ante cada respuesta posible del contrario. Este tema cuenta cómo se calcula, desde el tres en raya, que se resuelve entero en menos de un segundo, hasta el Go, donde hay que muestrear.
+
+<ConceptList />
+
+## Juegos como problemas de búsqueda
+
+Empezamos por los juegos más sencillos de analizar, los que reúnen cuatro condiciones:
+
+- **Dos jugadores** que mueven por turnos. Los llamaremos **MAX** (el que empieza, el nuestro) y **MIN**.
+- **Suma cero:** lo que gana uno lo pierde el otro. No hay forma de que los dos salgan ganando.
+- **Información perfecta:** los dos ven todo el estado del juego (no hay cartas ocultas).
+- **Deterministas:** no interviene el azar (no hay dados).
+
+El ajedrez, las damas, el Go o el tres en raya cumplen las cuatro. El póquer no (información oculta) y el parchís tampoco (dados): los veremos al final.
+
+Un juego así se define como un problema de búsqueda con algunas piezas nuevas:
+
+| Pieza | Qué es | En el tres en raya |
+|---|---|---|
+| Estado inicial | Cómo empieza la partida | Tablero vacío |
+| `jugador(s)` | A quién le toca mover en el estado $s$ | X si hay tantas X como O; si no, O |
+| `acciones(s)` | Jugadas legales en $s$ | Las casillas libres |
+| `resultado(s, a)` | El estado tras hacer la jugada $a$ | El tablero con la nueva ficha |
+| `terminal(s)` | ¿Ha acabado la partida? | Tres en raya o tablero lleno |
+| `utilidad(s)` | Cuánto vale un estado terminal **para MAX** | $+1$ si gana X, $-1$ si gana O, $0$ si empatan |
+
+Con estas piezas se puede dibujar el **árbol de juego**: la raíz es el estado inicial, sus hijos son los estados tras cada jugada de MAX, los nietos tras cada respuesta de MIN, y así hasta los estados terminales, las hojas. Un **nivel** del árbol (una jugada de uno de los dos) se suele llamar **capa** (*ply*).
+
+¿Cuánto mide ese árbol? En el tres en raya se puede contar todo:
+
+<PythonCell client:visible codigo={`import math
+
+LINEAS = [(0, 1, 2), (3, 4, 5), (6, 7, 8), (0, 3, 6), (1, 4, 7), (2, 5, 8), (0, 4, 8), (2, 4, 6)]
+
+def ganador(t):
+    for a, b, c in LINEAS:
+        if t[a] != "." and t[a] == t[b] == t[c]:
+            return t[a]
+    return None
+
+def terminal(t):
+    return ganador(t) is not None or "." not in t
+
+def turno(t):
+    return "X" if t.count("X") == t.count("O") else "O"
+
+def hijos(t):
+    j = turno(t)
+    return [t[:i] + j + t[i + 1:] for i in range(9) if t[i] == "."]
+
+def partidas(t):                     # hojas del árbol: partidas completas distintas
+    if terminal(t):
+        return 1
+    return sum(partidas(h) for h in hijos(t))
+
+def posiciones(t, vistas):           # estados distintos (sin repetir)
+    if t in vistas:
+        return
+    vistas.add(t)
+    if not terminal(t):
+        for h in hijos(t):
+            posiciones(h, vistas)
+
+vacio = "." * 9
+vistas = set()
+posiciones(vacio, vistas)
+print("Partidas completas distintas:", partidas(vacio))
+print("Posiciones distintas:", len(vistas))
+print(f"Ajedrez, unas 35 jugadas posibles y 100 capas: 35^100 = 10^{100 * math.log10(35):.1f}")
+print(f"Go, unas 250 jugadas posibles y 150 capas: 250^150 = 10^{150 * math.log10(250):.1f}")`} />
+
+El tres en raya tiene 255 168 partidas distintas, pero solo 5 478 posiciones: a una misma posición se llega por muchos órdenes de jugadas. En el ajedrez, con unas 35 jugadas legales por turno (el **factor de ramificación**, $b$) y partidas de unas 100 capas ($m$), el árbol tiene del orden de $b^m = 35^{100} \approx 10^{154}$ nodos. El Go, con unos 250 movimientos por turno y partidas de unas 150 capas, llega a $250^{150} \approx 10^{360}$. Para comparar: se estima que el universo observable tiene unos $10^{80}$ átomos. Ningún ordenador puede recorrer esos árboles; el reto de este tema es **decidir bien sin mirarlos enteros**.
+
+<Aside type="caution" title="Si lo has visto en los apuntes">
+En los apuntes, el árbol del ajedrez aparece con unos $10^{54}$ nodos. Con $b \approx 35$ y $m \approx 100$, la cuenta da $35^{100} \approx 10^{154}$: cien órdenes de magnitud más. (El número de **posiciones** legales distintas del ajedrez sí es mucho menor, del orden de $10^{44}$, pero, si no se recuerda qué posiciones ya se han visto, hay que recorrer el árbol entero).
+</Aside>
+
+## Minimax
+
+Supongamos que el rival **juega perfecto**: siempre elige lo mejor para él. Entonces cada estado tiene un **valor minimax**, la utilidad que obtendrá MAX desde ahí si los dos juegan lo mejor posible:
+
+$$
+\text{minimax}(s) =
+\begin{cases}
+\text{utilidad}(s) & \text{si } s \text{ es terminal} \\
+\max_{a} \ \text{minimax}(\text{resultado}(s, a)) & \text{si le toca a MAX} \\
+\min_{a} \ \text{minimax}(\text{resultado}(s, a)) & \text{si le toca a MIN}
+\end{cases}
+$$
+
+MAX quiere el valor más alto y MIN el más bajo. El algoritmo **minimax** lo calcula con una búsqueda en profundidad: baja hasta las hojas, y al volver **sube los valores**, tomando el máximo en los nodos de MAX y el mínimo en los de MIN. La jugada que elige MAX en la raíz es la del hijo con mayor valor.
+
+### Un ejemplo: el Nim
+
+En nuestra versión del **Nim** hay un montón de fichas. Por turnos, cada jugador coge 1, 2 o 3. **Gana quien coge la última.** El código calcula el valor minimax para distintos tamaños del montón y cuenta los nodos que visita:
+
+<PythonCell client:visible codigo={`def minimax(fichas, le_toca_a_max, cuenta):
+    cuenta[0] += 1
+    if fichas == 0:
+        # el jugador anterior se ha llevado la última ficha: ha ganado él
+        return -1 if le_toca_a_max else 1
+    valores = [minimax(fichas - k, not le_toca_a_max, cuenta) for k in (1, 2, 3) if k <= fichas]
+    return max(valores) if le_toca_a_max else min(valores)
+
+for n in [10, 15, 20]:
+    cuenta = [0]
+    v = minimax(n, True, cuenta)
+    print(f"{n} fichas: valor {v:+d}, {cuenta[0]} nodos visitados")
+
+perdedoras = [n for n in range(1, 21) if minimax(n, True, [0]) == -1]
+print("Montones en los que pierde quien mueve:", perdedoras)`} />
+
+Con 10 o 15 fichas, MAX gana (valor $+1$); con 20, pierde ($-1$) haga lo que haga, si MIN no se equivoca. Los montones perdedores son los múltiplos de 4: con 4 fichas, cojas lo que cojas (1, 2 o 3), el rival se lleva el resto; y desde 8, 12… el rival siempre te puede devolver a un múltiplo de 4. La estrategia ganadora es dejar siempre al rival un múltiplo de 4. Minimax la descubre sin que nadie se la cuente.
+
+Fíjate también en el coste: 600 nodos para 10 fichas, 12 640 para 15 y 266 079 para 20. Cada ficha más multiplica el trabajo: el árbol crece de forma exponencial.
+
+<Aside type="caution" title="Si lo has visto en los apuntes">
+El ejemplo del Nim de los apuntes tiene dos despistes. La aritmética de una de las partidas no cuadra: tras las jugadas que describe quedan 15 fichas, no las que indica. Y la regla de quién gana no queda clara: en el Nim **normal** gana quien coge la última ficha; en la variante **misère**, quien la coge pierde. Cambia qué posiciones son perdedoras (en la misère, las de $4k + 1$ fichas), así que conviene fijar la regla antes de hacer cuentas. Aquí usamos la normal.
+</Aside>
+
+### Tres en raya contra minimax
+
+En el tres en raya el árbol completo es pequeño, y minimax se puede calcular entero antes de cada jugada. Juega contra él. Activa los valores para ver qué pasaría en cada casilla libre si los dos jugarais perfecto desde ahí:
+
+<Simuladores tema="juegos" solo={0} />
+
+Al empezar, todas las casillas valen 0: el tres en raya, bien jugado, siempre acaba en **empate**. Por eso la máquina nunca pierde. Pero sí puede ganar si te equivocas: por ejemplo, si X empieza en el centro y O contesta en un lado (no en una esquina), el valor pasa a $+1$ y X gana.
+
+### Propiedades
+
+- **Completo**, si el árbol es finito.
+- **Óptimo contra un rival óptimo.** Si el rival se equivoca, minimax no lo aprovecha al máximo: supone siempre lo peor.
+- **Tiempo:** $O(b^m)$, porque recorre el árbol entero. En el tres en raya, desde el tablero vacío, son 549 946 nodos.
+- **Memoria:** $O(bm)$, como cualquier búsqueda en profundidad.
+
+El tiempo es el problema: en el ajedrez, $O(b^m)$ es imposible. Las dos ideas siguientes lo atacan desde dos lados: **no mirar las ramas que no pueden cambiar la decisión** (la poda alfa-beta) y **no bajar hasta el final** (las funciones de evaluación).
+
+<ExerciseBlock tema="mia/05-juegos" id="nim-minimax" />
+
+## Poda alfa-beta
+
+Mira este árbol de dos capas, el ejemplo clásico de Russell y Norvig. MAX elige entre tres jugadas, A, B y C; tras cada una, MIN elige entre tres respuestas:
+
+- **A:** las hojas valen 3, 12 y 8. MIN elegiría 3, así que A vale 3. MAX ya tiene **garantizado** al menos 3.
+- **B:** la primera hoja vale 2. MIN, en B, puede conseguir 2 o menos. Como MAX ya tiene 3 con A, **nunca elegirá B**, valgan lo que valgan las otras dos hojas. No hace falta mirarlas.
+- **C:** 14 (podría ser buena), 5 (ya es como mucho 5), 2. C vale 2.
+
+El valor de la raíz es $\max(3, \le 2, 2) = 3$, igual que con minimax, pero solo se han mirado 7 de las 9 hojas. Eso es la **poda alfa-beta**: se lleva la cuenta de dos cotas a lo largo del camino que se está explorando,
+
+- $\alpha$: el **mejor valor que MAX tiene ya asegurado** (el más alto) en algún punto del camino. Empieza en $-\infty$.
+- $\beta$: el **mejor valor que MIN tiene ya asegurado** (el más bajo). Empieza en $+\infty$.
+
+y en cuanto un nodo queda fuera del intervalo, cuando $\alpha \ge \beta$, el resto de sus hijos se poda: el jugador que decide más arriba nunca dejará que la partida llegue ahí.
+
+Míralo paso a paso. Compara los tres árboles: tienen las mismas hojas en distinto orden, y el valor de la raíz es siempre 3, pero no se poda lo mismo:
+
+<Simuladores tema="juegos" solo={1} />
+
+<Aside type="caution" title="Si lo has visto en los apuntes">
+En los apuntes, las definiciones de $\alpha$ y $\beta$ aparecen intercambiadas. $\alpha$ es la cota de **MAX** (el mejor valor, el más alto, que MAX ya se ha asegurado, y solo sube) y $\beta$ es la de **MIN** (el más bajo que MIN ya se ha asegurado, y solo baja). Si se intercambian, el código poda donde no debe.
+</Aside>
+
+En código es minimax con dos parámetros más. En el tres en raya:
+
+<PythonCell client:visible codigo={`LINEAS = [(0, 1, 2), (3, 4, 5), (6, 7, 8), (0, 3, 6), (1, 4, 7), (2, 5, 8), (0, 4, 8), (2, 4, 6)]
+
+def ganador(t):
+    for a, b, c in LINEAS:
+        if t[a] != "." and t[a] == t[b] == t[c]:
+            return t[a]
+    return None
+
+def terminal(t):
+    return ganador(t) is not None or "." not in t
+
+def utilidad(t):
+    g = ganador(t)
+    return 1 if g == "X" else -1 if g == "O" else 0
+
+def turno(t):
+    return "X" if t.count("X") == t.count("O") else "O"
+
+def hijos(t, orden=range(9)):
+    j = turno(t)
+    return [t[:i] + j + t[i + 1:] for i in orden if t[i] == "."]
+
+def minimax(t, cuenta):
+    cuenta[0] += 1
+    if terminal(t):
+        return utilidad(t)
+    valores = [minimax(h, cuenta) for h in hijos(t)]
+    return max(valores) if turno(t) == "X" else min(valores)
+
+def alfabeta(t, alfa, beta, cuenta, orden=range(9)):
+    cuenta[0] += 1
+    if terminal(t):
+        return utilidad(t)
+    if turno(t) == "X":                      # MAX
+        v = -2
+        for h in hijos(t, orden):
+            v = max(v, alfabeta(h, alfa, beta, cuenta, orden))
+            alfa = max(alfa, v)
+            if alfa >= beta:
+                break                        # MIN no dejará llegar aquí: poda
+        return v
+    v = 2                                    # MIN
+    for h in hijos(t, orden):
+        v = min(v, alfabeta(h, alfa, beta, cuenta, orden))
+        beta = min(beta, v)
+        if alfa >= beta:
+            break                            # MAX no dejará llegar aquí: poda
+    return v
+
+vacio = "." * 9
+for nombre, f in [("minimax", lambda c: minimax(vacio, c)),
+                  ("alfa-beta", lambda c: alfabeta(vacio, -2, 2, c)),
+                  ("alfa-beta, centro y esquinas primero", lambda c: alfabeta(vacio, -2, 2, c, [4, 0, 2, 6, 8, 1, 3, 5, 7]))]:
+    cuenta = [0]
+    print(f"{nombre}: valor {f(cuenta)}, {cuenta[0]} nodos")`} />
+
+El mismo valor (0, empate) con 18 297 nodos en lugar de 549 946: treinta veces menos. Y con un solo cambio, mirar primero el centro y las esquinas, bastan 7 275.
+
+### El orden importa
+
+La poda depende de en qué orden se miran los hijos. Si cada jugador encuentra **primero su mejor jugada**, todo lo demás se poda enseguida:
+
+- Con el **orden perfecto**, alfa-beta mira unos $O(b^{m/2})$ nodos en vez de $O(b^m)$. Es como si el factor de ramificación pasara de $b$ a $\sqrt{b}$: con el mismo tiempo se puede mirar **el doble de profundo**.
+- Con un **orden aleatorio**, unos $O(b^{3m/4})$.
+- Con el **peor orden**, no se poda nada: es minimax.
+
+El orden perfecto no se conoce (si se supiera cuál es la mejor jugada, no habría que buscar), pero se puede aproximar: en ajedrez se prueban antes las capturas y las amenazas, o las jugadas que provocaron una poda en otras ramas a la misma profundidad (la **heurística del asesino**, *killer heuristic*). Una búsqueda de **profundización iterativa** (profundidad 1, luego 2, luego 3…) da, de paso, un buen orden para la siguiente iteración.
+
+### Tablas de transposición
+
+En el tres en raya hay 549 946 nodos en el árbol pero solo 5 478 posiciones distintas: la misma posición aparece por muchos caminos (una **transposición**). Si se guarda el valor de cada posición ya calculada en un diccionario (una **tabla de transposición**), cada una se calcula una sola vez. Es la misma idea que la lista de cerrados de la búsqueda en grafo, y en ajedrez se combina con alfa-beta guardando, además del valor, la profundidad a la que se calculó.
+
+<ExerciseBlock tema="mia/05-juegos" id="alfabeta-arbol" />
+
+## Funciones de evaluación
+
+Ni con alfa-beta se llega al final de una partida de ajedrez. La solución de Claude Shannon (1950) sigue en uso: **cortar la búsqueda** a cierta profundidad y, en los nodos del corte, en vez de la utilidad real (que no se conoce), usar una **función de evaluación** $\text{eval}(s)$ que **estime** cuánto vale el estado para MAX.
+
+$$
+\text{minimax}_d(s) =
+\begin{cases}
+\text{eval}(s) & \text{si } s \text{ es terminal o } d = 0 \\
+\max_a \ / \ \min_a \ \text{minimax}_{d-1}(\text{resultado}(s, a)) & \text{en otro caso}
+\end{cases}
+$$
+
+Una buena función de evaluación:
+
+- **Ordena los estados terminales igual que la utilidad** (victoria > empate > derrota): una victoria real tiene que valer más que cualquier estimación.
+- **Es rápida de calcular**, porque se llama en cada hoja del corte, que son muchísimas.
+- **Ordena bien los estados no terminales:** cuanto más alta, más probable es que MAX acabe ganando.
+
+Lo habitual es una **suma ponderada de características**: $\text{eval}(s) = w_1 f_1(s) + w_2 f_2(s) + \dots$. En ajedrez, la más conocida es el material: peón 1, caballo y alfil 3, torre 5, dama 9, y se resta el material del rival. Se le añaden la movilidad, la seguridad del rey, la estructura de peones…
+
+En el tres en raya, una función sencilla es contar las **líneas abiertas**: las filas, columnas y diagonales donde X todavía puede hacer tres en raya (no hay ninguna O), menos las de O. Una victoria vale $\pm 100$, para que pese más que cualquier estimación:
+
+<PythonCell client:visible codigo={`import random
+
+LINEAS = [(0, 1, 2), (3, 4, 5), (6, 7, 8), (0, 3, 6), (1, 4, 7), (2, 5, 8), (0, 4, 8), (2, 4, 6)]
+
+def ganador(t):
+    for a, b, c in LINEAS:
+        if t[a] != "." and t[a] == t[b] == t[c]:
+            return t[a]
+    return None
+
+def terminal(t):
+    return ganador(t) is not None or "." not in t
+
+def turno(t):
+    return "X" if t.count("X") == t.count("O") else "O"
+
+def hijos(t):
+    j = turno(t)
+    return [t[:i] + j + t[i + 1:] for i in range(9) if t[i] == "."]
+
+def evalua(t):
+    g = ganador(t)
+    if g:
+        return 100 if g == "X" else -100
+    if "." not in t:
+        return 0                                         # empate
+    abiertas_x = sum(all(t[i] != "O" for i in l) for l in LINEAS)
+    abiertas_o = sum(all(t[i] != "X" for i in l) for l in LINEAS)
+    return abiertas_x - abiertas_o
+
+def minimax_limitado(t, d):
+    if terminal(t) or d == 0:
+        return evalua(t)
+    valores = [minimax_limitado(h, d - 1) for h in hijos(t)]
+    return max(valores) if turno(t) == "X" else min(valores)
+
+def jugador_limitado(d):
+    def jugar(t):
+        mejor = max if turno(t) == "X" else min
+        return mejor(hijos(t), key=lambda h: minimax_limitado(h, d - 1))
+    return jugar
+
+def jugador_azar(rng):
+    return lambda t: rng.choice(hijos(t))
+
+def partida(jx, jo):
+    t = "." * 9
+    while not terminal(t):
+        t = jx(t) if turno(t) == "X" else jo(t)
+    g = ganador(t)
+    return 1 if g == "X" else -1 if g == "O" else 0
+
+print("eval: vacío", evalua("." * 9), "| X en el centro", evalua("....X...."),
+      "| en una esquina", evalua("X........"), "| en un lado", evalua(".X......."))
+for d in [1, 2, 3]:
+    rng = random.Random(0)
+    como_x = [partida(jugador_limitado(d), jugador_azar(rng)) for _ in range(100)]
+    como_o = [partida(jugador_azar(rng), jugador_limitado(d)) for _ in range(100)]
+    print(f"profundidad {d}: como X gana {como_x.count(1)}, empata {como_x.count(0)}, pierde {como_x.count(-1)}"
+          f" | como O gana {como_o.count(-1)}, empata {como_o.count(0)}, pierde {como_o.count(1)}")`} />
+
+Con X en el centro la evaluación vale 4 (el centro está en cuatro líneas), en una esquina 3 y en un lado 2: la función ya "sabe", sin buscar nada, que el centro es la casilla que deja más formas de ganar. Contra un jugador que mueve al azar, cuanto más profundo se busca, mejor se juega: mirando una sola jugada todavía se pierden partidas; mirando tres, como X, se ganan las 100.
+
+<Aside type="caution" title="Si lo has visto en los apuntes">
+La función de evaluación del tres en raya de los apuntes da casi siempre el mismo valor, porque cuenta las líneas de forma que se compensan, y además depende de **a quién le toca** en lugar de evaluar siempre para MAX. Una evaluación tiene que medir lo bueno que es el estado para MAX, sea quien sea el que mueve, y distinguir unos estados de otros (si todo vale igual, la búsqueda no tiene en qué apoyarse). Y en el cuaderno del Nim, la "heurística" devuelve 0 al llegar al límite de profundidad: eso no es una función de evaluación, sino declarar empate todo lo que no se ha mirado.
+</Aside>
+
+### El efecto horizonte
+
+Cortar a una profundidad fija tiene un riesgo: lo que pasa justo después del corte es invisible. Si en la capa 6 el programa ve que puede comer una torre, la evaluación dice "¡muy bien!", aunque en la capa 7 el rival le coma la dama. Peor aún: un programa puede ir retrasando con jugadas inútiles una pérdida inevitable, para empujarla **más allá del horizonte** y no verla. Es el **efecto horizonte**.
+
+Las defensas habituales:
+
+- **Búsqueda de quietud** (*quiescence search*): no cortar en posiciones "agitadas" (con capturas o jaques pendientes) y seguir solo por esas jugadas hasta llegar a una posición tranquila.
+- **Extensiones singulares:** bajar un poco más por las jugadas que son claramente mejores que las demás.
+
+<ExerciseBlock tema="mia/05-juegos" id="evaluacion-lineas" />
+
+## Juegos con azar: expectiminimax
+
+En el backgammon o el parchís, antes de cada jugada se tiran dados: MAX no sabe qué jugadas tendrá MIN, ni MIN las de MAX. El árbol gana un tercer tipo de nodo, los **nodos de azar**, y en ellos no se maximiza ni se minimiza: se calcula la **media ponderada** de los hijos por su probabilidad, el **valor esperado**. Es el algoritmo **expectiminimax**:
+
+$$
+\text{expectiminimax}(s) = \sum_{r} P(r) \cdot \text{expectiminimax}(\text{resultado}(s, r)) \quad \text{en un nodo de azar}
+$$
+
+(y en los nodos de MAX y MIN, máximo y mínimo como siempre).
+
+Un ejemplo: MAX elige entre dos jugadas, y tras cada una se tira una moneda trucada que sale cara con probabilidad 0,9:
+
+<PythonCell client:visible codigo={`def esperado(resultados):
+    return sum(p * v for p, v in resultados)
+
+P = 0.9
+jugadas = {"A": [(P, 2), (1 - P, 3)], "B": [(P, 1), (1 - P, 4)]}
+for j, r in jugadas.items():
+    print(f"{j}: {esperado(r):.1f}")
+
+# Las mismas jugadas, con utilidades que conservan el orden (1 < 2 < 3 < 4) pero no las distancias
+jugadas = {"A": [(P, 20), (1 - P, 30)], "B": [(P, 1), (1 - P, 400)]}
+for j, r in jugadas.items():
+    print(f"{j}: {esperado(r):.1f}")`} />
+
+Con las primeras utilidades, A vale 2,1 y B 1,3: MAX elige A. Con las segundas, el orden de las hojas es el mismo (la peor es la de 1 y la mejor la de 400, como antes la de 4), pero ahora B vale 40,9 y A 21: la decisión cambia. En minimax solo importa el **orden** de los valores; con azar, importan también las **distancias**, porque se promedian. Por eso, en un juego con azar, la función de evaluación tiene que ser una transformación lineal positiva de la probabilidad de ganar (o de la utilidad esperada), no basta con que ordene bien.
+
+El coste también crece: con $n$ resultados posibles del azar en cada turno, el árbol pasa a $O(b^m n^m)$. En el backgammon, con 21 tiradas distintas de dos dados y unas 20 jugadas legales por tirada, solo se pueden mirar unas pocas capas.
+
+## Búsqueda de Monte Carlo en árboles
+
+En el Go, alfa-beta fracasó durante décadas por dos motivos: con unos 250 movimientos por turno, ni podando se llega lejos, y nadie sabía escribir una buena función de evaluación (en el Go no hay "material" que contar). La solución, la **búsqueda de Monte Carlo en árboles** (*Monte Carlo tree search*, MCTS), cambia la evaluación por **estadística**: para saber lo buena que es una posición, juega muchas partidas al azar desde ella y mira qué proporción gana.
+
+MCTS construye el árbol poco a poco, repitiendo cuatro fases:
+
+1. **Selección:** desde la raíz, baja por el árbol ya construido eligiendo en cada nodo un hijo, con un criterio que equilibra lo que ya ha ido bien con lo poco explorado.
+2. **Expansión:** al llegar a un nodo con jugadas sin probar, añade un hijo nuevo.
+3. **Simulación** (*playout*): desde ese hijo, juega una partida entera con jugadas al azar hasta el final.
+4. **Retropropagación:** sube por el camino recorrido y apunta en cada nodo una visita más y el resultado de la partida.
+
+Cuando se acaba el tiempo, se juega la jugada de la raíz **más visitada**.
+
+### Explotar o explorar: UCB1
+
+En la selección hay un dilema que ya salió con el recocido simulado: ¿ir por la jugada que mejor ha ido hasta ahora (**explotar**) o probar las poco visitadas, que quizá son mejores (**explorar**)? La fórmula **UCB1** (*upper confidence bound*) lo resuelve sumando las dos cosas:
+
+$$
+\text{UCB1}(n) = \frac{V(n)}{N(n)} + c \sqrt{\frac{\ln N(\text{padre})}{N(n)}}
+$$
+
+donde $V(n)$ es lo ganado desde el nodo, $N(n)$ cuántas veces se ha visitado y $c$ una constante (en teoría $\sqrt 2$). El primer término es la proporción de victorias; el segundo crece para los hijos poco visitados. Con un padre visitado 50 veces, un hijo que ha ganado 6 de 10 partidas da $0{,}6 + 0{,}885 = 1{,}485$, y uno que ha ganado 1 de 2 da $0{,}5 + 1{,}978 = 2{,}478$: aunque su proporción sea peor, se elige el segundo, porque con solo 2 partidas todavía no se sabe lo que vale. A esta versión de MCTS se la llama **UCT** (UCB aplicado a árboles).
+
+<PythonCell client:visible codigo={`import math, random
+
+LINEAS = [(0, 1, 2), (3, 4, 5), (6, 7, 8), (0, 3, 6), (1, 4, 7), (2, 5, 8), (0, 4, 8), (2, 4, 6)]
+
+def ganador(t):
+    for a, b, c in LINEAS:
+        if t[a] != "." and t[a] == t[b] == t[c]:
+            return t[a]
+    return None
+
+def terminal(t):
+    return ganador(t) is not None or "." not in t
+
+def turno(t):
+    return "X" if t.count("X") == t.count("O") else "O"
+
+def hijos(t):
+    j = turno(t)
+    return [t[:i] + j + t[i + 1:] for i in range(9) if t[i] == "."]
+
+def ucb(v, n, n_padre, c=math.sqrt(2)):
+    return v / n + c * math.sqrt(math.log(n_padre) / n)
+
+class Nodo:
+    def __init__(self, t, padre=None):
+        self.t, self.padre = t, padre
+        self.hijos = []
+        self.sin_probar = [] if terminal(t) else hijos(t)
+        self.n, self.v = 0, 0.0
+
+def mcts(t, iteraciones, rng):
+    raiz = Nodo(t)
+    for _ in range(iteraciones):
+        nodo = raiz
+        while not nodo.sin_probar and nodo.hijos:                       # 1. selección
+            nodo = max(nodo.hijos, key=lambda h: ucb(h.v, h.n, nodo.n))
+        if nodo.sin_probar:                                             # 2. expansión
+            nuevo = nodo.sin_probar.pop(rng.randrange(len(nodo.sin_probar)))
+            nodo.hijos.append(Nodo(nuevo, nodo))
+            nodo = nodo.hijos[-1]
+        s = nodo.t                                                      # 3. simulación
+        while not terminal(s):
+            s = rng.choice(hijos(s))
+        g = ganador(s)
+        while nodo:                                                     # 4. retropropagación
+            movio = "O" if turno(nodo.t) == "X" else "X"                # quien hizo la jugada que lleva aquí
+            nodo.n += 1
+            nodo.v += 1 if g == movio else 0.5 if g is None else 0
+            nodo = nodo.padre
+    return raiz
+
+print("UCB1:", round(ucb(6, 10, 50), 3), round(ucb(1, 2, 50), 3))
+for it in [100, 1000, 5000]:
+    raiz = mcts("." * 9, it, random.Random(1))
+    visitas = {h.t.index("X"): h.n for h in raiz.hijos}
+    elegida = max(visitas, key=visitas.get)
+    print(f"{it} iteraciones: elige la casilla {elegida}; visitas por casilla {visitas}")
+
+# Contra un jugador perfecto (minimax completo con memoria), 20 partidas: 10 empezando cada uno
+memo = {}
+def valor(t):
+    if t not in memo:
+        g = ganador(t)
+        if terminal(t):
+            memo[t] = 1 if g == "X" else -1 if g == "O" else 0
+        else:
+            vs = [valor(h) for h in hijos(t)]
+            memo[t] = max(vs) if turno(t) == "X" else min(vs)
+    return memo[t]
+
+def perfecto(t):
+    return (max if turno(t) == "X" else min)(hijos(t), key=valor)
+
+def jugador_mcts(it, rng):
+    return lambda t: max(mcts(t, it, rng).hijos, key=lambda h: h.n).t
+
+def partida(jx, jo):
+    t = "." * 9
+    while not terminal(t):
+        t = jx(t) if turno(t) == "X" else jo(t)
+    return ganador(t)
+
+for it in [50, 200, 1000]:
+    rng = random.Random(2)
+    res = [partida(jugador_mcts(it, rng), perfecto) for _ in range(10)] + [partida(perfecto, jugador_mcts(it, rng)) for _ in range(10)]
+    print(f"{it} iteraciones contra el perfecto: {res.count(None)} empates, {20 - res.count(None)} derrotas")`} />
+
+Las casillas van numeradas de 0 a 8 por filas: la 4 es el centro. Con pocas iteraciones la elección es casi al azar; con más, las visitas se concentran en el centro, la apertura que deja más formas de ganar (con juego perfecto, todas empatan), sin que el programa sepa nada del juego salvo sus reglas.
+
+Al final, la celda juega 20 partidas contra el jugador perfecto (minimax completo), la mitad empezando cada uno:
+
+| Iteraciones por jugada | Empates | Derrotas |
+|---|---|---|
+| 50 | 12 | 8 |
+| 200 | 15 | 5 |
+| 1000 | 20 | 0 |
+
+Cuantas más iteraciones, mejor juega. Con 1000 no pierde ninguna de estas 20, aunque no es infalible: en series de 400 partidas pierde alrededor del 4 %, y con 5000 iteraciones ya no perdió ninguna.
+
+Sus ventajas:
+
+- **No necesita función de evaluación**, solo poder simular partidas.
+- **Es un algoritmo "en cualquier momento"** (*anytime*): se puede parar cuando se quiera y da la mejor jugada encontrada hasta entonces.
+- **Crece el árbol de forma asimétrica**, por las ramas prometedoras, que es lo que conviene con factores de ramificación enormes.
+
+Su punto débil son las **trampas tácticas**: una jugada que pierde por una única respuesta concreta del rival puede parecer buena si casi todas las simulaciones al azar la ganan. AlphaGo, el programa que en 2016 venció a Lee Sedol, uno de los mejores jugadores de Go del mundo, combinó MCTS con dos redes neuronales: una para orientar la selección hacia las jugadas prometedoras y otra para evaluar posiciones, que combinaba con simulaciones rápidas. AlphaGo Zero (2017) aprendió solo, jugando contra sí mismo, y prescindió de las simulaciones; AlphaZero aplicó el mismo método al ajedrez y al shogi.
+
+<ExerciseBlock tema="mia/05-juegos" id="ucb" />
+
+### Resumen
+
+| Técnica | Idea | Cuándo usarla |
+|---|---|---|
+| Minimax | Recorrer todo el árbol suponiendo un rival perfecto | Juegos pequeños (tres en raya, Nim) |
+| Poda alfa-beta | No mirar lo que no puede cambiar la decisión | Siempre que se use minimax; con buen orden, el doble de profundidad |
+| Función de evaluación | Cortar a una profundidad y estimar | Juegos grandes con buenas características (ajedrez, damas) |
+| Expectiminimax | Promediar en los nodos de azar | Juegos con dados (backgammon) |
+| MCTS | Estimar con partidas al azar y crecer el árbol por lo prometedor | Ramificación enorme o sin buena evaluación (Go) |
+
+<QuizBlock tema="mia/05-juegos" />
+
+<Fuentes />

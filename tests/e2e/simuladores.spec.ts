@@ -10,7 +10,7 @@ const PAGINAS: Record<string, number> = {
   '/estudio-ia/saa/07-metricas/': 4,
   '/estudio-ia/mia/03-busqueda-en-espacios-de-estados/': 1,
   '/estudio-ia/mia/04-busqueda-local-y-restricciones/': 4,
-  '/estudio-ia/pruebas/juegos/': 1,
+  '/estudio-ia/mia/05-juegos/': 2,
 };
 
 for (const [url, n] of Object.entries(PAGINAS)) {
@@ -133,10 +133,11 @@ test.describe('simulador de búsqueda', () => {
 });
 
 test.describe('simulador de juegos', () => {
-  const URL = '/estudio-ia/pruebas/juegos/';
+  const URL = '/estudio-ia/mia/05-juegos/';
   test('al empezar todas las jugadas empatan y se cuentan los nodos', async ({ page }) => {
     await page.goto(URL);
-    const p = page.locator('[data-sim-tema="juegos"]');
+    const p = page.locator('[data-sim-tema="juegos"]').first();
+    await p.scrollIntoViewIfNeeded();
     await expect(p).toHaveAttribute('data-sim-listo', '');
     await expect(p.locator('[data-nodos-minimax]')).toHaveText('549.946');
     await expect(p.locator('[data-nodos-ab]')).toHaveText('18.297');
@@ -145,7 +146,8 @@ test.describe('simulador de juegos', () => {
   });
   test('la máquina responde, nunca pierde, y la partida termina', async ({ page }) => {
     await page.goto(URL);
-    const p = page.locator('[data-sim-tema="juegos"]');
+    const p = page.locator('[data-sim-tema="juegos"]').first();
+    await p.scrollIntoViewIfNeeded();
     await expect(p).toHaveAttribute('data-sim-listo', '');
     for (let n = 0; n < 5; n++) {
       const libre = p.locator('[data-celda]:not([disabled])').first();
@@ -157,16 +159,17 @@ test.describe('simulador de juegos', () => {
   });
   test('jugando con O empieza la máquina por el centro', async ({ page }) => {
     await page.goto(URL);
-    const p = page.locator('[data-sim-tema="juegos"]');
+    const p = page.locator('[data-sim-tema="juegos"]').first();
+    await p.scrollIntoViewIfNeeded();
     await expect(p).toHaveAttribute('data-sim-listo', '');
     await p.getByLabel('Juegas con').selectOption('O');
     await expect(p.locator('[data-celda="4"]')).toHaveAttribute('data-ficha', 'X');
   });
   test('alfa-beta en el árbol del libro mira 7 de 9 hojas y da 3; sin poda, 9', async ({ page }) => {
     await page.goto(URL);
-    const p = page.locator('[data-sim-tema="juegos"]');
+    const p = page.locator('[data-sim-tema="juegos"]').nth(1);
+    await p.scrollIntoViewIfNeeded();
     await expect(p).toHaveAttribute('data-sim-listo', '');
-    await p.getByRole('tab', { name: 'Poda alfa-beta' }).click();
     await p.getByRole('button', { name: 'Hasta el final' }).click();
     await expect(p.locator('[data-hojas]')).toHaveText('7 de 9');
     await expect(p.locator('[data-raiz]')).toHaveText('3');

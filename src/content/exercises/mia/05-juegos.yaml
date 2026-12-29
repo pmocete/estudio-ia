@@ -1,0 +1,237 @@
+tema: mia/05-juegos
+ejercicios:
+  - id: nim-minimax
+    concepto: minimax
+    titulo: Minimax en el Nim
+    enunciado: |
+      En el Nim del tema, cada jugador coge 1, 2 o 3 fichas y **gana quien coge la última**. `valor(fichas, le_toca_a_max)`
+      debería devolver el valor minimax para MAX: `1` si MAX gana jugando perfecto, `-1` si pierde.
+
+      1. Arregla `valor`: ahora mismo los dos jugadores se quedan con el máximo. MAX debe quedarse con el **máximo**
+         de los valores de sus hijos y MIN con el **mínimo**.
+      2. Completa `mejor_jugada(fichas)`: cuántas fichas (1, 2 o 3) debe coger MAX para asegurarse la victoria, o
+         `None` si pierde haga lo que haga. Pista: tras coger `k` fichas, le toca a MIN, así que mira `valor(fichas - k, False)`.
+    inicial: |
+      def valor(fichas, le_toca_a_max):
+          if fichas == 0:
+              # el jugador anterior se ha llevado la última ficha: ha ganado él
+              return -1 if le_toca_a_max else 1
+          hijos = [valor(fichas - k, not le_toca_a_max) for k in (1, 2, 3) if k <= fichas]
+          return max(hijos)   # cámbialo: max si le toca a MAX, min si le toca a MIN
+
+      def mejor_jugada(fichas):
+          return None   # complétalo
+
+      print([valor(n, True) for n in range(1, 13)])
+      print("Con 10 fichas, coge:", mejor_jugada(10))
+    solucion: |
+      def valor(fichas, le_toca_a_max):
+          if fichas == 0:
+              return -1 if le_toca_a_max else 1
+          hijos = [valor(fichas - k, not le_toca_a_max) for k in (1, 2, 3) if k <= fichas]
+          return max(hijos) if le_toca_a_max else min(hijos)
+
+      def mejor_jugada(fichas):
+          for k in (1, 2, 3):
+              if k <= fichas and valor(fichas - k, False) == 1:
+                  return k
+          return None
+
+      print([valor(n, True) for n in range(1, 13)])
+      print("Con 10 fichas, coge:", mejor_jugada(10))
+    comprobaciones: |
+      assert valor(4, True) == -1, f"Con 4 fichas, MAX pierde (coja lo que coja, MIN se lleva el resto), pero `valor(4, True)` da {valor(4, True)!r}. ¿Usa MIN el mínimo de sus hijos?"
+      assert valor(4, False) == 1, "Con 4 fichas y le toca a MIN, quien pierde es MIN: el valor para MAX es 1."
+      assert [n for n in range(1, 17) if valor(n, True) == -1] == [4, 8, 12, 16], "Los montones en los que pierde MAX deberían ser los múltiplos de 4: 4, 8, 12 y 16."
+      assert mejor_jugada(10) == 2, f"Con 10 fichas hay que coger 2 y dejar 8 (un múltiplo de 4), pero `mejor_jugada(10)` da {mejor_jugada(10)!r}."
+      assert mejor_jugada(7) == 3 and mejor_jugada(1) == 1, "Con 7 fichas hay que coger 3 (y dejar 4); con 1, cogerla."
+      assert mejor_jugada(8) is None, "Con 8 fichas MAX pierde haga lo que haga: `mejor_jugada(8)` debe devolver None."
+
+  - id: alfabeta-arbol
+    concepto: poda-alfa-beta
+    titulo: La poda que falta
+    enunciado: |
+      `alfabeta` recorre un árbol escrito como listas anidadas: una lista es un nodo interno y un número es una hoja.
+      Lleva la cuenta de alfa y beta y apunta en `vistas` cada hoja que mira, pero **nunca poda**: mira las 9
+      hojas del árbol del libro.
+
+      Añade la poda: en los dos bucles, en cuanto `alfa >= beta`, corta con `break`. Debería mirar 7 de las 9 hojas
+      (`3, 12, 8, 2, 14, 5, 2`) y dar el mismo valor, 3.
+    inicial: |
+      import math
+
+      def alfabeta(nodo, es_max, alfa, beta, vistas):
+          if isinstance(nodo, int):
+              vistas.append(nodo)
+              return nodo
+          if es_max:
+              v = -math.inf
+              for hijo in nodo:
+                  v = max(v, alfabeta(hijo, False, alfa, beta, vistas))
+                  alfa = max(alfa, v)
+                  # falta la poda
+              return v
+          v = math.inf
+          for hijo in nodo:
+              v = min(v, alfabeta(hijo, True, alfa, beta, vistas))
+              beta = min(beta, v)
+              # falta la poda
+          return v
+
+      arbol = [[3, 12, 8], [2, 4, 6], [14, 5, 2]]
+      vistas = []
+      print("valor:", alfabeta(arbol, True, -math.inf, math.inf, vistas), "| hojas vistas:", vistas)
+    solucion: |
+      import math
+
+      def alfabeta(nodo, es_max, alfa, beta, vistas):
+          if isinstance(nodo, int):
+              vistas.append(nodo)
+              return nodo
+          if es_max:
+              v = -math.inf
+              for hijo in nodo:
+                  v = max(v, alfabeta(hijo, False, alfa, beta, vistas))
+                  alfa = max(alfa, v)
+                  if alfa >= beta:
+                      break
+              return v
+          v = math.inf
+          for hijo in nodo:
+              v = min(v, alfabeta(hijo, True, alfa, beta, vistas))
+              beta = min(beta, v)
+              if alfa >= beta:
+                  break
+          return v
+
+      arbol = [[3, 12, 8], [2, 4, 6], [14, 5, 2]]
+      vistas = []
+      print("valor:", alfabeta(arbol, True, -math.inf, math.inf, vistas), "| hojas vistas:", vistas)
+    comprobaciones: |
+      import random as _random
+      _v = []
+      _r = alfabeta([[3, 12, 8], [2, 4, 6], [14, 5, 2]], True, -math.inf, math.inf, _v)
+      assert _r == 3, f"El valor minimax del árbol es 3, y `alfabeta` da {_r!r}."
+      assert _v == [3, 12, 8, 2, 14, 5, 2], f"Deberías mirar las hojas 3, 12, 8, 2, 14, 5, 2 (7 de 9), y miras {_v}. ¿Cortas con `break` cuando `alfa >= beta`, en los dos bucles?"
+      _v = []
+      _r = alfabeta([[[5, 6], [7, 4]], [[3, 1], [9, 9]]], True, -math.inf, math.inf, _v)
+      assert _r == 6, f"En el árbol [[[5, 6], [7, 4]], [[3, 1], [9, 9]]] el valor minimax es 6, y `alfabeta` da {_r!r}."
+      assert _v == [5, 6, 7, 3, 1], f"En ese árbol (tres niveles) deberías mirar las hojas 5, 6, 7, 3, 1 y miras {_v}. ¿También cortas en el bucle de MAX?"
+      def _minimax(n, es_max):
+          if isinstance(n, int):
+              return n
+          vs = [_minimax(h, not es_max) for h in n]
+          return max(vs) if es_max else min(vs)
+      _rng = _random.Random(5)
+      for _ in range(30):
+          _arbol = [[[_rng.randint(0, 20) for _ in range(3)] for _ in range(3)] for _ in range(3)]
+          _v = []
+          _a = alfabeta(_arbol, True, -math.inf, math.inf, _v)
+          assert _a == _minimax(_arbol, True), f"En el árbol {_arbol}, alfa-beta da {_a} y minimax {_minimax(_arbol, True)}: la poda no debe cambiar el valor."
+          assert len(_v) <= 27, "Alfa-beta no puede mirar más hojas que minimax."
+
+  - id: evaluacion-lineas
+    concepto: funciones-de-evaluación
+    titulo: Contar líneas abiertas
+    enunciado: |
+      Escribe la función de evaluación del tema para el tres en raya. El tablero es una cadena de 9 caracteres
+      (`'X'`, `'O'` o `'.'`), por filas. `evalua(t)` debe devolver, **siempre para X** (MAX):
+
+      - `100` si X ha hecho tres en raya y `-100` si lo ha hecho O.
+      - `0` si el tablero está lleno sin ganador (empate).
+      - Si no, las líneas abiertas para X (las de `LINEAS` en las que no hay ninguna O) **menos** las abiertas para O
+        (las que no tienen ninguna X).
+    inicial: |
+      LINEAS = [(0, 1, 2), (3, 4, 5), (6, 7, 8), (0, 3, 6), (1, 4, 7), (2, 5, 8), (0, 4, 8), (2, 4, 6)]
+
+      def ganador(t):
+          for a, b, c in LINEAS:
+              if t[a] != "." and t[a] == t[b] == t[c]:
+                  return t[a]
+          return None
+
+      def evalua(t):
+          return 0   # complétalo
+
+      for t in ["." * 9, "....X....", "X........", ".X.......", "X...O...."]:
+          print(t, evalua(t))
+    solucion: |
+      LINEAS = [(0, 1, 2), (3, 4, 5), (6, 7, 8), (0, 3, 6), (1, 4, 7), (2, 5, 8), (0, 4, 8), (2, 4, 6)]
+
+      def ganador(t):
+          for a, b, c in LINEAS:
+              if t[a] != "." and t[a] == t[b] == t[c]:
+                  return t[a]
+          return None
+
+      def evalua(t):
+          g = ganador(t)
+          if g:
+              return 100 if g == "X" else -100
+          if "." not in t:
+              return 0
+          abiertas_x = sum(all(t[i] != "O" for i in l) for l in LINEAS)
+          abiertas_o = sum(all(t[i] != "X" for i in l) for l in LINEAS)
+          return abiertas_x - abiertas_o
+
+      for t in ["." * 9, "....X....", "X........", ".X.......", "X...O...."]:
+          print(t, evalua(t))
+    comprobaciones: |
+      assert evalua("....X....") == 4, f"Con una X en el centro, X tiene 8 líneas abiertas y O solo 4: debería dar 4, y da {evalua('....X....')!r}."
+      assert evalua("X........") == 3 and evalua(".X.......") == 2, "Una X en una esquina debería valer 3, y en un lado, 2."
+      assert evalua("....O....") == -4, "Una O en el centro debería valer −4: la evaluación es siempre para X."
+      assert evalua("." * 9) == 0, "El tablero vacío está igualado: 8 − 8 = 0."
+      assert evalua("X...O....") == -1, f"Con X en una esquina y O en el centro, X tiene 4 líneas abiertas y O 5: debería dar −1, y da {evalua('X...O....')!r}."
+      assert evalua("XXX.OO...") == 100 and evalua("XX.OOOX..") == -100, "Una victoria vale 100 para X y −100 para O, más que cualquier estimación."
+      assert evalua("XOXXOOOXX") == 0, "Un tablero lleno sin ganador es un empate: vale 0."
+
+  - id: ucb
+    concepto: búsqueda-de-monte-carlo-en-árboles
+    titulo: Explorar o explotar
+    enunciado: |
+      En la fase de selección de MCTS se elige el hijo con mayor UCB1:
+
+      `UCB1 = v / n + c * sqrt(ln(n_padre) / n)`
+
+      donde `v` es lo ganado desde el hijo, `n` sus visitas y `n_padre` las del padre.
+
+      1. Completa `ucb`: ahora solo calcula la proporción de victorias, sin el término de exploración.
+      2. Completa `elegir(hijos, n_padre)`, que recibe una lista de pares `(v, n)` y devuelve la **posición** del hijo
+         con mayor UCB1. Un hijo que **no se ha visitado nunca** (`n == 0`) se elige antes que cualquier otro (su UCB1
+         sería infinito: no dividas entre 0).
+    inicial: |
+      import math
+
+      def ucb(v, n, n_padre, c=math.sqrt(2)):
+          return v / n   # falta el término de exploración
+
+      def elegir(hijos, n_padre):
+          return 0   # complétalo
+
+      print(round(ucb(6, 10, 50), 3), round(ucb(1, 2, 50), 3))
+      print(elegir([(6, 10), (1, 2)], 50))
+    solucion: |
+      import math
+
+      def ucb(v, n, n_padre, c=math.sqrt(2)):
+          return v / n + c * math.sqrt(math.log(n_padre) / n)
+
+      def elegir(hijos, n_padre):
+          for i, (v, n) in enumerate(hijos):
+              if n == 0:
+                  return i
+          return max(range(len(hijos)), key=lambda i: ucb(hijos[i][0], hijos[i][1], n_padre))
+
+      print(round(ucb(6, 10, 50), 3), round(ucb(1, 2, 50), 3))
+      print(elegir([(6, 10), (1, 2)], 50))
+    comprobaciones: |
+      assert abs(ucb(6, 10, 50) - 1.485) < 1e-3, f"`ucb(6, 10, 50)` debería ser 0,6 + √2·√(ln 50 / 10) ≈ 1,485, y da {ucb(6, 10, 50):.3f}. ¿Has sumado el término de exploración?"
+      assert abs(ucb(1, 2, 50) - 2.478) < 1e-3, f"`ucb(1, 2, 50)` debería ser ≈ 2,478, y da {ucb(1, 2, 50):.3f}."
+      assert ucb(6, 10, 50, c=0) == 0.6, "Con c = 0 solo queda la proporción de victorias: 6 / 10 = 0,6."
+      assert elegir([(6, 10), (1, 2)], 50) == 1, "Entre (6, 10) y (1, 2), con el padre visitado 50 veces, gana el segundo: su UCB1 es mayor."
+      try:
+          _e = elegir([(6, 10), (0, 0), (1, 2)], 50)
+      except ZeroDivisionError:
+          _e = None
+      assert _e == 1, "Un hijo con n = 0 se elige directamente, antes que ninguno y sin calcular su UCB1 (dividirías entre 0)."
+      assert elegir([(9, 10), (5, 10)], 20) == 0, "Con las mismas visitas, gana el que más ha ganado."

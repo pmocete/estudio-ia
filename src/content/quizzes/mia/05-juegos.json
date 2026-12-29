@@ -1,0 +1,184 @@
+{
+  "tema": "mia/05-juegos",
+  "preguntas": [
+    {
+      "id": "tipos-de-juego",
+      "concepto": "juegos-como-problemas-de-búsqueda",
+      "tipo": "multiple",
+      "enunciado": "¿Cuáles de estos juegos son de dos jugadores, suma cero, **información perfecta** y **deterministas**, los que se resuelven con minimax tal cual? (Marca todos.)",
+      "opciones": [
+        "Ajedrez",
+        "Póquer",
+        "Go",
+        "Backgammon"
+      ],
+      "correcta": [
+        0,
+        2
+      ],
+      "explicacion": "El póquer tiene información oculta (las cartas del rival) y el backgammon tiene azar (los dados). El ajedrez y el Go cumplen las cuatro condiciones."
+    },
+    {
+      "id": "arbol-ajedrez",
+      "concepto": "juegos-como-problemas-de-búsqueda",
+      "tipo": "numerica",
+      "enunciado": "Con un factor de ramificación de 35 y partidas de 100 capas, el árbol del ajedrez tiene unos $35^{100}$ nodos. Si $35^{100} \\approx 10^x$, ¿cuánto vale $x$, redondeado a un entero?",
+      "correcta": 154,
+      "tolerancia": 0,
+      "explicacion": "$\\log_{10}(35^{100}) = 100 \\cdot \\log_{10} 35 \\approx 100 \\cdot 1{,}544 = 154{,}4$. Es decir, unos $10^{154}$ nodos: imposible de recorrer."
+    },
+    {
+      "id": "nim-perdedoras",
+      "concepto": "minimax",
+      "tipo": "unica",
+      "enunciado": "En el Nim en el que cada jugador coge 1, 2 o 3 fichas y **gana quien coge la última**, ¿con cuántas fichas pierde el que mueve, si el rival juega perfecto?",
+      "opciones": [
+        "Con un número impar de fichas",
+        "Con un múltiplo de 3",
+        "Con un múltiplo de 4",
+        "Nunca: el que mueve siempre puede ganar"
+      ],
+      "correcta": 2,
+      "explicacion": "Con 4 fichas, cojas 1, 2 o 3, el rival se lleva el resto. Y desde 8, 12, 16… el rival siempre puede devolverte a un múltiplo de 4. Minimax da valor −1 justo a esos montones."
+    },
+    {
+      "id": "minimax-valor",
+      "concepto": "minimax",
+      "tipo": "numerica",
+      "enunciado": "La raíz es de MAX y tiene dos hijos de MIN. Las hojas del primero valen 4 y 7; las del segundo, 2 y 9. ¿Cuál es el valor minimax de la raíz?",
+      "correcta": 4,
+      "tolerancia": 0,
+      "explicacion": "Cada nodo MIN se queda con su mínimo: $\\min(4, 7) = 4$ y $\\min(2, 9) = 2$. La raíz, MAX, con el máximo: $\\max(4, 2) = 4$. El 9 no le sirve a MAX, porque MIN nunca le dejaría llegar a él."
+    },
+    {
+      "id": "minimax-rival-malo",
+      "concepto": "minimax",
+      "tipo": "vf",
+      "enunciado": "Si el rival juega mal, minimax sigue obteniendo **al menos** su valor minimax, aunque no siempre aproveche todos los errores del rival.",
+      "correcta": true,
+      "explicacion": "El valor minimax es lo que MAX se asegura contra el **peor** rival posible, el perfecto. Contra uno peor no puede salir peor parado; pero como supone siempre lo peor, puede dejar escapar jugadas que habrían castigado mejor un error."
+    },
+    {
+      "id": "alfa-que-es",
+      "concepto": "poda-alfa-beta",
+      "tipo": "unica",
+      "enunciado": "En la poda alfa-beta, ¿qué es $\\alpha$?",
+      "opciones": [
+        "El mejor valor (el más bajo) que MIN ya tiene asegurado en el camino actual",
+        "El mejor valor (el más alto) que MAX ya tiene asegurado en el camino actual",
+        "La profundidad a la que se corta la búsqueda",
+        "La probabilidad de que una rama se pode"
+      ],
+      "correcta": 1,
+      "explicacion": "$\\alpha$ es la cota de MAX: empieza en $-\\infty$ y solo sube. $\\beta$ es la de MIN: empieza en $+\\infty$ y solo baja. Cuando $\\alpha \\ge \\beta$, el resto de hijos del nodo se poda."
+    },
+    {
+      "id": "alfabeta-mismo-valor",
+      "concepto": "poda-alfa-beta",
+      "tipo": "vf",
+      "enunciado": "La poda alfa-beta puede devolver en la raíz un valor distinto del de minimax si el orden de los hijos es malo.",
+      "correcta": false,
+      "explicacion": "Alfa-beta da **siempre** el mismo valor que minimax en la raíz: solo descarta ramas que no pueden cambiar la decisión. El orden solo cambia **cuánto** se poda (de no podar nada, en el peor caso, a mirar solo unos $O(b^{m/2})$ nodos, en el mejor)."
+    },
+    {
+      "id": "orden-perfecto",
+      "concepto": "poda-alfa-beta",
+      "tipo": "unica",
+      "enunciado": "Con el orden perfecto de las jugadas, alfa-beta mira unos $O(b^{m/2})$ nodos. ¿Qué significa eso en la práctica?",
+      "opciones": [
+        "Que la búsqueda es la mitad de rápida",
+        "Que, con el mismo tiempo, se puede buscar el doble de profundo",
+        "Que solo se mira la mitad de las jugadas de cada nodo",
+        "Que el valor obtenido es la mitad del de minimax"
+      ],
+      "correcta": 1,
+      "explicacion": "$b^{m/2} = (\\sqrt b)^m$: es como si el factor de ramificación bajara de $b$ a $\\sqrt b$. El tiempo que minimax gasta en llegar a la profundidad $m/2$ le basta a alfa-beta para llegar a $m$."
+    },
+    {
+      "id": "evaluacion-requisitos",
+      "concepto": "funciones-de-evaluación",
+      "tipo": "multiple",
+      "enunciado": "¿Qué debe cumplir una buena función de evaluación? (Marca todas.)",
+      "opciones": [
+        "Ser rápida de calcular",
+        "Valorar una victoria real por encima de cualquier estimación",
+        "Medir lo bueno que es el estado para el jugador al que le toca mover",
+        "Ordenar bien los estados: más alta cuanto más probable es que MAX gane"
+      ],
+      "correcta": [
+        0,
+        1,
+        3
+      ],
+      "explicacion": "La evaluación se mide **siempre para MAX**, como la utilidad, le toque a quien le toque. Si dependiera del turno, los valores de los nodos de MAX y de MIN no serían comparables."
+    },
+    {
+      "id": "lineas-abiertas",
+      "concepto": "funciones-de-evaluación",
+      "tipo": "numerica",
+      "enunciado": "Evaluación del tres en raya = líneas abiertas para X − líneas abiertas para O. Con una sola X en el **centro** y nada más en el tablero, ¿cuánto vale?",
+      "correcta": 4,
+      "tolerancia": 0,
+      "explicacion": "X tiene abiertas las 8 líneas. O solo las que no pasan por el centro: las 4 de los bordes (fila de arriba, de abajo, columna izquierda, derecha). $8 - 4 = 4$."
+    },
+    {
+      "id": "horizonte",
+      "concepto": "funciones-de-evaluación",
+      "tipo": "unica",
+      "enunciado": "Un programa de ajedrez que busca a profundidad 6 ve que puede comer una torre y la come, sin ver que en la jugada siguiente pierde la dama. ¿Cómo se llama el problema y cómo se suele mitigar?",
+      "opciones": [
+        "Efecto horizonte; con búsqueda de quietud, que sigue explorando las posiciones con capturas pendientes",
+        "Sobreajuste; con validación cruzada",
+        "Transposición; con una tabla de transposición",
+        "Poda excesiva; desactivando alfa-beta"
+      ],
+      "correcta": 0,
+      "explicacion": "Lo que pasa justo después del corte es invisible. La búsqueda de quietud no corta en posiciones agitadas y sigue por las capturas y jaques hasta una posición tranquila."
+    },
+    {
+      "id": "expectiminimax",
+      "concepto": "juegos-con-azar-expectiminimax",
+      "tipo": "numerica",
+      "enunciado": "En un nodo de azar, una moneda sale cara con probabilidad 0,9 (y el estado vale 2) y cruz con probabilidad 0,1 (y vale 3). ¿Cuál es su valor expectiminimax?",
+      "correcta": 2.1,
+      "tolerancia": 0.001,
+      "explicacion": "En los nodos de azar se calcula el valor esperado: $0{,}9 \\cdot 2 + 0{,}1 \\cdot 3 = 2{,}1$."
+    },
+    {
+      "id": "escala-azar",
+      "concepto": "juegos-con-azar-expectiminimax",
+      "tipo": "vf",
+      "enunciado": "En un juego con azar, cambiar la función de evaluación por otra que ordena los estados igual (pero con otras distancias entre valores) puede cambiar la jugada elegida.",
+      "correcta": true,
+      "explicacion": "Minimax solo compara valores, así que basta con que el orden sea el mismo. Expectiminimax los **promedia**, y la media depende de las distancias: en el ejemplo del tema, pasar de 2, 3 / 1, 4 a 20, 30 / 1, 400 cambia la decisión de A a B."
+    },
+    {
+      "id": "mcts-fases",
+      "concepto": "búsqueda-de-monte-carlo-en-árboles",
+      "tipo": "unica",
+      "enunciado": "¿Cuál es el orden de las cuatro fases de cada iteración de MCTS?",
+      "opciones": [
+        "Simulación, selección, expansión, retropropagación",
+        "Selección, expansión, simulación, retropropagación",
+        "Expansión, selección, retropropagación, simulación",
+        "Selección, simulación, expansión, retropropagación"
+      ],
+      "correcta": 1,
+      "explicacion": "Se baja por el árbol ya construido (selección), se añade un hijo nuevo (expansión), se juega desde él una partida al azar (simulación) y se apunta el resultado en todo el camino (retropropagación)."
+    },
+    {
+      "id": "ucb-eleccion",
+      "concepto": "búsqueda-de-monte-carlo-en-árboles",
+      "tipo": "unica",
+      "enunciado": "Un padre visitado 50 veces tiene dos hijos: uno ha ganado 6 de 10 partidas (UCB1 ≈ 1,485) y el otro 1 de 2 (UCB1 ≈ 2,478). ¿Cuál elige la fase de selección, y por qué?",
+      "opciones": [
+        "El primero, porque su proporción de victorias (0,6) es mayor",
+        "El segundo, porque con solo 2 visitas el término de exploración es grande: todavía no se sabe lo que vale",
+        "Cualquiera de los dos al azar",
+        "Ninguno: se expande un hijo nuevo"
+      ],
+      "correcta": 1,
+      "explicacion": "UCB1 suma la proporción de victorias (explotar) y un término que crece para los hijos poco visitados (explorar). Gana el de mayor UCB1, el segundo."
+    }
+  ]
+}

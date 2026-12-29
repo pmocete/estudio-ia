@@ -36,7 +36,7 @@ registerTopic({
 
     const ro = SIM.readout(el);
     ro.setAttribute('aria-live', 'polite');
-    SIM.note(el, 'La máquina juega con minimax completo: no puede perder. Activa los valores para ver, en cada casilla libre, qué pasaría si jugaras ahí y luego los dos jugarais perfecto: <b style="color:var(--good)">gana</b>, <b style="color:var(--mid)">empate</b> o <b style="color:var(--bad)">pierde</b> (siempre desde tu punto de vista). Fíjate en los nodos: alfa-beta llega a la misma decisión mirando muchos menos.');
+    SIM.note(el, 'La máquina juega con minimax completo: no puede perder. Activa los valores para ver, en cada casilla libre, qué pasaría si jugaras ahí y luego los dos jugarais perfecto: <b style="color:var(--good)">gana</b>, <b style="color:var(--mid)">empata</b> o <b style="color:var(--bad)">pierde</b> (siempre desde tu punto de vista). Fíjate en los nodos: alfa-beta llega a la misma decisión mirando muchos menos.');
 
     function nueva() {
       clearTimeout(S.espera);
@@ -72,7 +72,7 @@ registerTopic({
           b.dataset.valor = String(vals.get(i));
           if (S.valores) {
             b.dataset.para = v > 0 ? 'gana' : v < 0 ? 'pierde' : 'empate';
-            b.textContent = v > 0 ? 'gana' : v < 0 ? 'pierde' : '=';
+            b.textContent = v > 0 ? 'gana' : v < 0 ? 'pierde' : 'empata';
           }
         }
         b.setAttribute('aria-label', `Casilla ${i + 1}: ${f === '.' ? 'libre' : f}${b.dataset.para ? ', ' + b.dataset.para : ''}`);
@@ -221,7 +221,8 @@ addSims('juegos', [{
         tri(ctx, xM[m], yM, r, false, f.activo === m ? C.mist : C.bg, C.c1);
         ctx.fillStyle = C.ink;
         ctx.font = `700 ${Math.round(r * 0.7)}px system-ui, sans-serif`;
-        ctx.fillText(f.minVal[m] ?? '?', xM[m], yM - 3);
+        const podado = f.podadas.some(([a]) => a === m);
+        ctx.fillText(f.minVal[m] == null ? '?' : (podado ? '≤' : '') + f.minVal[m], xM[m], yM - 3);
         ctx.font = `13px system-ui, sans-serif`;
         ctx.fillStyle = C.muted;
         ctx.fillText('ABC'[m], xM[m] - r - 10, yM - r);
