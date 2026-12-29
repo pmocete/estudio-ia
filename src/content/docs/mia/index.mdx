@@ -1,0 +1,23 @@
+---
+title: Modelos de Inteligencia Artificial
+description: Qué es la IA y cómo se construyen agentes que buscan, juegan, razonan con reglas, entienden texto e imágenes y actúan.
+sidebar:
+  label: Inicio de la asignatura
+  order: 0
+---
+
+import TemaList from '../../../components/TemaList.astro';
+import { LinkCard, Aside } from '@astrojs/starlight/components';
+import { url as aUrl } from '../../../lib/url';
+
+Esta asignatura recorre las **grandes familias de técnicas de la inteligencia artificial**: cómo se busca una solución en un espacio enorme de posibilidades, cómo juega una máquina contra un rival, cómo razona un sistema experto con reglas y cómo se trabaja con lenguaje e imágenes. Cada tema tiene una explicación, código Python que puedes ejecutar aquí mismo y un cuestionario que te dice qué repasar.
+
+<LinkCard title="Mi progreso" description="Qué conceptos dominas y cuáles tienes flojos." href={aUrl('/mia/progreso/')} />
+
+## Temas
+
+<TemaList asignatura="mia" />
+
+<Aside type="note" title="De dónde sale">
+Los temas adaptan y amplían los [apuntes abiertos de Carles Gonzàlez](https://lawer.github.io/mia/), publicados con licencia [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/deed.es). Estas páginas se comparten con la misma licencia.
+</Aside>

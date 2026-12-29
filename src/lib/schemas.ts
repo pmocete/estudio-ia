@@ -47,4 +47,6 @@ export const temaFrontmatter = {
   tema: z.string().optional(),
   conceptos: z.array(conceptoSchema).optional(),
   fuentes: z.array(z.string()).optional(),
+  /** Página concreta de la fuente abierta que adapta el tema (para la atribución de la licencia). */
+  fuenteUrl: z.string().url().optional(),
 };

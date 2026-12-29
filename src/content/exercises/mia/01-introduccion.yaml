@@ -1,0 +1,199 @@
+tema: mia/01-introduccion
+ejercicios:
+  - id: aspiradora-reflejo
+    concepto: agentes-inteligentes
+    titulo: Una aspiradora que sabe cuándo parar
+    enunciado: |
+      La aspiradora reactiva del ejemplo seguía yendo y viniendo cuando ya estaba todo limpio. Vas a darle **memoria**.
+
+      Completa `agente(percepcion, memoria)`. Recibe la percepción `(posicion, estado)` (por ejemplo `("A", "sucio")`) y un
+      diccionario `memoria` donde el agente apunta el último estado que conoce de cada casilla. Debe devolver una de estas
+      acciones: `"Aspirar"`, `"Derecha"`, `"Izquierda"` o `"Nada"`.
+
+      1. Primero apunta en `memoria` lo que ve: `memoria[posicion] = estado`.
+      2. Si la casilla está sucia: apunta que va a quedar `"limpio"` y devuelve `"Aspirar"`.
+      3. Si sabe que **las dos** casillas, `"A"` y `"B"`, están limpias: `"Nada"`.
+      4. Si no, que vaya a la otra casilla: `"Derecha"` desde `A`, `"Izquierda"` desde `B`.
+
+      La función `simular` ya está hecha: hace actuar al agente durante 6 pasos y cuenta los movimientos. ¿Cuántos se
+      ahorra respecto a la aspiradora sin memoria?
+    inicial: |
+      def agente(percepcion, memoria):
+          posicion, estado = percepcion
+          # 1. Apunta lo que ves
+          ...
+          # 2, 3 y 4. Decide la acción
+          return ...
+
+      def simular(agente, mundo, posicion="A", pasos=6):
+          memoria = {}
+          movimientos = 0
+          for _ in range(pasos):
+              accion = agente((posicion, mundo[posicion]), memoria)
+              if accion == "Aspirar":
+                  mundo[posicion] = "limpio"
+              elif accion in ("Derecha", "Izquierda"):
+                  posicion = "B" if accion == "Derecha" else "A"
+                  movimientos += 1
+              elif accion != "Nada":
+                  print("Acción no válida:", accion)
+                  break
+          return mundo, movimientos
+
+      mundo, movimientos = simular(agente, {"A": "sucio", "B": "sucio"})
+      print("Mundo final:", mundo, "| movimientos:", movimientos)
+    solucion: |
+      def agente(percepcion, memoria):
+          posicion, estado = percepcion
+          # 1. Apunta lo que ves
+          memoria[posicion] = estado
+          # 2. Si está sucio, aspira (y recuerda que queda limpio)
+          if estado == "sucio":
+              memoria[posicion] = "limpio"
+              return "Aspirar"
+          # 3. Si sabe que las dos están limpias, no hace nada
+          if memoria.get("A") == "limpio" and memoria.get("B") == "limpio":
+              return "Nada"
+          # 4. Si no, va a la otra casilla
+          return "Derecha" if posicion == "A" else "Izquierda"
+
+      def simular(agente, mundo, posicion="A", pasos=6):
+          memoria = {}
+          movimientos = 0
+          for _ in range(pasos):
+              accion = agente((posicion, mundo[posicion]), memoria)
+              if accion == "Aspirar":
+                  mundo[posicion] = "limpio"
+              elif accion in ("Derecha", "Izquierda"):
+                  posicion = "B" if accion == "Derecha" else "A"
+                  movimientos += 1
+              elif accion != "Nada":
+                  print("Acción no válida:", accion)
+                  break
+          return mundo, movimientos
+
+      mundo, movimientos = simular(agente, {"A": "sucio", "B": "sucio"})
+      print("Mundo final:", mundo, "| movimientos:", movimientos)   # 1 movimiento; sin memoria eran 4
+    comprobaciones: |
+      _validas = {"Aspirar", "Derecha", "Izquierda", "Nada"}
+      _r = agente(("A", "sucio"), {})
+      assert _r in _validas, f"`agente` debe devolver una de {sorted(_validas)}, y ahora devuelve {_r!r}."
+      assert _r == "Aspirar", "Si la casilla está sucia, la acción debe ser \"Aspirar\"."
+      _m = {}
+      agente(("B", "limpio"), _m)
+      assert _m.get("B") == "limpio", "El agente tiene que apuntar en `memoria` lo que ve: `memoria[posicion] = estado`."
+      assert agente(("A", "limpio"), {}) == "Derecha", "Desde A, si no sabe cómo está B, debe ir a la \"Derecha\"."
+      assert agente(("B", "limpio"), {}) == "Izquierda", "Desde B, si no sabe cómo está A, debe ir a la \"Izquierda\"."
+      assert agente(("A", "limpio"), {"B": "limpio"}) == "Nada", "Si sabe que A y B están limpias, debe devolver \"Nada\"."
+      _m = {}
+      agente(("A", "sucio"), _m)
+      assert _m.get("A") == "limpio", "Al aspirar, apunta que la casilla queda limpia (`memoria[posicion] = \"limpio\"`); si no, al volver creería que sigue sucia."
+      _mundo, _mov = simular(agente, {"A": "sucio", "B": "sucio"})
+      assert _mundo == {"A": "limpio", "B": "limpio"}, "Al final de la simulación las dos casillas deberían quedar limpias."
+      assert _mov == 1, f"Con memoria basta con 1 movimiento (A → B); tu agente hace {_mov}."
+      _mundo, _mov = simular(agente, {"A": "limpio", "B": "sucio"})
+      assert _mundo == {"A": "limpio", "B": "limpio"} and _mov == 1, "Prueba con A ya limpia y B sucia: debe ir a B, aspirar y parar (1 movimiento)."
+
+  - id: ruta-racional
+    concepto: racionalidad
+    titulo: La ruta racional depende de lo que midas
+    enunciado: |
+      El robot de reparto tiene ahora tres rutas. Para cada una sabes el tiempo normal, la probabilidad de atasco y los
+      minutos que se pierden si hay atasco.
+
+      1. Calcula en el diccionario `esperados` el **tiempo esperado** de cada ruta:
+         `normal + p_atasco * extra`.
+      2. Guarda en `mejor` el nombre de la ruta con **menor tiempo esperado**.
+      3. Construye un diccionario `peor_caso` con el tiempo de cada ruta **en el peor caso** (`normal + extra`) y guarda en
+         `mejor_peor_caso` el nombre de la ruta con el menor.
+
+      Pista: `min(esperados, key=esperados.get)` devuelve la clave con el valor más pequeño. ¿Coinciden `mejor` y
+      `mejor_peor_caso`? ¿Qué ruta elegirías si llevaras un medicamento urgente?
+    inicial: |
+      rutas = {
+          "pasillo": {"normal": 9,  "p_atasco": 0.40, "extra": 12},
+          "patio":   {"normal": 12, "p_atasco": 0.10, "extra": 10},
+          "sótano":  {"normal": 14, "p_atasco": 0.00, "extra": 0},
+      }
+
+      esperados = {}
+      for nombre, r in rutas.items():
+          esperados[nombre] = ...
+
+      peor_caso = ...   # diccionario: nombre → normal + extra
+
+      mejor = ...
+      mejor_peor_caso = ...
+    solucion: |
+      rutas = {
+          "pasillo": {"normal": 9,  "p_atasco": 0.40, "extra": 12},
+          "patio":   {"normal": 12, "p_atasco": 0.10, "extra": 10},
+          "sótano":  {"normal": 14, "p_atasco": 0.00, "extra": 0},
+      }
+
+      esperados = {}
+      for nombre, r in rutas.items():
+          esperados[nombre] = r["normal"] + r["p_atasco"] * r["extra"]
+
+      peor_caso = {nombre: r["normal"] + r["extra"] for nombre, r in rutas.items()}
+
+      mejor = min(esperados, key=esperados.get)
+      mejor_peor_caso = min(peor_caso, key=peor_caso.get)
+
+      print("Tiempo esperado:", esperados)       # pasillo 13.8, patio 13.0, sótano 14.0
+      print("Peor caso:", peor_caso)              # pasillo 21, patio 22, sótano 14
+      print("Mejor en promedio:", mejor, "| mejor en el peor caso:", mejor_peor_caso)
+    comprobaciones: |
+      _rutas = {
+          "pasillo": {"normal": 9,  "p_atasco": 0.40, "extra": 12},
+          "patio":   {"normal": 12, "p_atasco": 0.10, "extra": 10},
+          "sótano":  {"normal": 14, "p_atasco": 0.00, "extra": 0},
+      }
+      assert isinstance(esperados, dict) and set(esperados) == set(_rutas), "`esperados` debe tener una entrada por ruta: pasillo, patio y sótano."
+      for _n, _r in _rutas.items():
+          _e = _r["normal"] + _r["p_atasco"] * _r["extra"]
+          assert isinstance(esperados[_n], (int, float)), f"El tiempo esperado de «{_n}» debe ser un número (ahora es {esperados[_n]!r})."
+          assert abs(esperados[_n] - _e) < 1e-9, f"El tiempo esperado de «{_n}» no cuadra: es normal + p_atasco · extra."
+      assert mejor == "patio", "`mejor` debe ser el nombre (la clave) de la ruta con menor tiempo esperado."
+      assert mejor_peor_caso == "sótano", "`mejor_peor_caso` es la clave de `peor_caso` con el valor más pequeño (el menor `normal + extra`)."
+
+  - id: pertenencia-difusa
+    concepto: técnicas-de-ia
+    titulo: Un conjunto difuso para «templado»
+    enunciado: |
+      Escribe la función `templado(t)`, que devuelve el **grado de pertenencia** (entre 0 y 1) de una temperatura `t` al
+      conjunto difuso «templado», con forma de triángulo:
+
+      - Vale 0 a 15 °C o menos, y a 29 °C o más.
+      - Sube en línea recta de 15 °C a 22 °C, donde vale 1.
+      - Baja en línea recta de 22 °C a 29 °C.
+
+      Por ejemplo, a 18,5 °C (a mitad de la subida) vale 0,5. Después mira la tabla que se imprime: ¿qué temperaturas son
+      «algo templadas» y cuáles «muy templadas»? ¿Es lo mismo que una probabilidad?
+    inicial: |
+      def templado(t):
+          if t <= 15 or t >= 29:
+              return 0.0
+          if t <= 22:
+              return ...   # subida de 15 a 22
+          return ...       # bajada de 22 a 29
+
+      # Cuando la tengas, descomenta:
+      # for t in [14, 17, 20, 22, 25, 28, 30]:
+      #     print(f"{t} °C → {templado(t):.2f}")
+    solucion: |
+      def templado(t):
+          if t <= 15 or t >= 29:
+              return 0.0
+          if t <= 22:
+              return (t - 15) / 7   # subida de 15 a 22
+          return (29 - t) / 7       # bajada de 22 a 29
+
+      for t in [14, 17, 20, 22, 25, 28, 30]:
+          print(f"{t} °C → {templado(t):.2f}")
+    comprobaciones: |
+      for _t in [10, 18.5, 22, 25.5]:
+          assert isinstance(templado(_t), (int, float)), f"`templado({_t})` debe devolver un número, y devuelve {templado(_t)!r}."
+      _casos = [(10, 0.0), (15, 0.0), (18.5, 0.5), (22, 1.0), (25.5, 0.5), (29, 0.0), (35, 0.0), (20, 5 / 7), (27, 2 / 7)]
+      for _t, _esp in _casos:
+          assert abs(templado(_t) - _esp) < 1e-9, f"`templado({_t})` debería valer {_esp:.3f} y vale {templado(_t):.3f}. La subida es (t − 15) / 7 y la bajada (29 − t) / 7."

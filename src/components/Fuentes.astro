@@ -1,11 +1,34 @@
 ---
-const fuentes: string[] = Astro.locals.starlightRoute?.entry?.data?.fuentes ?? [];
+import { asignaturas } from '../data/asignaturas';
+
+const data = Astro.locals.starlightRoute?.entry?.data ?? {};
+const fuentes: string[] = data.fuentes ?? [];
+const asignaturaId = typeof data.tema === 'string' ? data.tema.split('/')[0] : undefined;
+const abierta = asignaturas.find((a) => a.id === asignaturaId)?.fuenteAbierta;
+// Solo una fuente con licencia que permita adaptar (p. ej. CC BY-NC-SA) se presenta como "adaptado de".
+const adaptable = abierta?.licencia ? abierta : undefined;
+const origenUrl: string | undefined = data.fuenteUrl ?? adaptable?.url;
+const licenciaUrl = adaptable?.licencia === 'CC BY-NC-SA 4.0' ? 'https://creativecommons.org/licenses/by-nc-sa/4.0/deed.es' : undefined;
 ---
 {fuentes.length > 0 && (
   <aside class="ei-fuentes not-content" aria-label="Fuentes">
-    <p class="ei-eyebrow">Basado en el material de clase</p>
-    <ul>{fuentes.map((f) => <li>{f}</li>)}</ul>
-    <p class="ei-fuentes__nota">Explicaciones, ejemplos y ejercicios redactados de nuevo para esta web. El material original no se publica.</p>
+    {adaptable ? (
+      <>
+        <p class="ei-eyebrow">Fuentes</p>
+        <ul>{fuentes.map((f) => <li>{f}</li>)}</ul>
+        <p class="ei-fuentes__nota">
+          Adaptado y ampliado a partir de <a href={origenUrl}>la versión original de este tema</a> ({adaptable.nombre}),
+          publicada con licencia {licenciaUrl ? <a href={licenciaUrl}>{adaptable.licencia}</a> : adaptable.licencia}. Esta
+          página se comparte con la misma licencia: puedes reutilizarla citando la fuente, sin uso comercial.
+        </p>
+      </>
+    ) : (
+      <>
+        <p class="ei-eyebrow">Basado en el material de clase</p>
+        <ul>{fuentes.map((f) => <li>{f}</li>)}</ul>
+        <p class="ei-fuentes__nota">Explicaciones, ejemplos y ejercicios redactados de nuevo para esta web. El material original no se publica.</p>
+      </>
+    )}
   </aside>
 )}
 <style>

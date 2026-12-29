@@ -1,0 +1,352 @@
+---
+title: 1. Introducción y fundamentos de la IA
+description: Qué es la inteligencia artificial, qué es un agente racional, de dónde viene la IA y qué familias de técnicas usa.
+tema: mia/01-introduccion
+sidebar:
+  order: 1
+conceptos:
+  - { id: qué-es-la-inteligencia-artificial, nombre: Qué es la inteligencia artificial }
+  - { id: agentes-inteligentes, nombre: Agentes inteligentes }
+  - { id: racionalidad, nombre: Racionalidad }
+  - { id: un-poco-de-historia, nombre: Un poco de historia }
+  - { id: ia-estrecha-general-y-fuerte, nombre: 'IA estrecha, general y fuerte' }
+  - { id: paradigmas-de-la-ia, nombre: Paradigmas de la IA }
+  - { id: técnicas-de-ia, nombre: Técnicas de IA }
+  - { id: aplicaciones-de-la-ia, nombre: Aplicaciones de la IA }
+fuenteUrl: https://lawer.github.io/mia/apunts/1.-primer_trimestre/1.-Introducci%C3%B3/introduccio-es.html
+fuentes:
+  - '1. Introducción y fundamentos de la IA (contenidos)'
+  - 'Ficha de ejercicios 1.1'
+---
+
+import ConceptList from '../../../components/ConceptList.astro';
+import QuizBlock from '../../../components/QuizBlock.astro';
+import ExerciseBlock from '../../../components/ExerciseBlock.astro';
+import PythonCell from '../../../components/PythonCell';
+import Fuentes from '../../../components/Fuentes.astro';
+import { Aside } from '@astrojs/starlight/components';
+
+"Inteligencia artificial" se usa hoy para casi todo: un chatbot, el filtro de spam, el robot aspirador, el coche que aparca solo… Antes de estudiar cada técnica conviene tener claro **qué tienen en común todas esas cosas**, qué se puede esperar de ellas y qué no. Este tema da el vocabulario que usaremos durante todo el curso.
+
+<ConceptList />
+
+## ¿Qué es la inteligencia artificial?
+
+No hay una definición única de *inteligencia*, ni humana ni artificial. Una definición de trabajo razonable:
+
+| Término | Idea |
+|---|---|
+| **Inteligencia** | Lo que nos permite aprender de la experiencia, entender situaciones nuevas y salir adelante ante un problema. |
+| **Inteligencia artificial** | La rama de la informática que diseña sistemas que **perciben, razonan, aprenden o actúan** para lograr un objetivo. |
+| **Máquina inteligente** | Un sistema que, a partir de lo que capta de su entorno, decide qué hacer para acercarse a su objetivo. |
+
+Fíjate en que la definición habla de **objetivos** y de **acciones**, no de "pensar como una persona". Es una decisión deliberada. A lo largo de la historia se han propuesto cuatro maneras de entender la IA, según dos preguntas: ¿nos fijamos en cómo *piensa* el sistema o en cómo *actúa*? ¿Lo comparamos con *una persona* o con *lo que sería correcto*?
+
+| | Comparado con una persona | Comparado con lo correcto (racional) |
+|---|---|---|
+| **Pensar** | Pensar como un humano (modelar la mente: ciencia cognitiva) | Pensar racionalmente (razonar con lógica) |
+| **Actuar** | Actuar como un humano (pasar por humano: el test de Turing) | **Actuar racionalmente** (hacer lo que mejor cumple el objetivo) |
+
+Esta clasificación es la del manual clásico de Russell y Norvig, *Artificial Intelligence: A Modern Approach*. La IA moderna se mueve casi siempre en la última casilla: queremos sistemas que **hagan bien su trabajo**, no que imiten nuestros defectos. Un navegador GPS no tiene que dudar como un conductor humano; tiene que encontrar una buena ruta.
+
+La IA es una disciplina de la **informática** que toma ideas de las matemáticas (lógica, probabilidad, optimización), la estadística, la psicología, la neurociencia, la lingüística o la teoría de control.
+
+<Aside type="caution" title="Error típico">
+Confundir "resuelve la tarea" con "lo hace como nosotros". Un sistema puede traducir un texto, ganar al ajedrez o reconocer una cara **con mecanismos que no se parecen en nada** a los de una persona. Que el resultado sea bueno no dice nada sobre si el sistema "entiende" o tiene conciencia.
+</Aside>
+
+## Agentes inteligentes
+
+La forma más útil de pensar en cualquier sistema de IA es como un **agente**: algo que está en un **entorno**, lo **percibe** con **sensores** y actúa sobre él con **actuadores**.
+
+- Un robot aspirador percibe con sensores de choque, de suciedad y de desnivel, y actúa con las ruedas, los cepillos y el aspirador.
+- Un filtro de spam percibe el texto y los datos del correo que llega, y actúa moviéndolo (o no) a la carpeta de spam.
+- Un programa de ajedrez percibe la posición del tablero y actúa eligiendo una jugada.
+
+Matemáticamente, un agente es una **función** que recibe lo que ha percibido hasta ahora y devuelve una acción. Diseñar un agente es decidir qué función es la buena.
+
+Para describir un agente sin dejarse nada se usa la plantilla **REAS** (en inglés, PEAS: *Performance, Environment, Actuators, Sensors*):
+
+| | Robot aspirador | Filtro de spam |
+|---|---|---|
+| **R**endimiento (cómo se juzga) | Superficie limpia, tiempo, batería gastada, no chocar | Spam bloqueado, correos buenos que **no** se pierden |
+| **E**ntorno | Casa: suelos, muebles, escaleras, personas | El buzón de correo y quien escribe |
+| **A**ctuadores | Ruedas, cepillos, aspirador | Mover a spam, marcar, dejar pasar |
+| **S**ensores | Choque, desnivel, suciedad, batería | Texto, remitente, enlaces, cabeceras |
+
+Distingue dos cosas que se confunden mucho:
+
+- El **objetivo** es *lo que se quiere*: "que la casa esté limpia".
+- La **medida de rendimiento** es *cómo se juzga el resultado*: "metros cuadrados limpios por hora, con penalización por cada choque". Es lo que de verdad decide qué agente es mejor.
+
+Las medidas pueden **entrar en conflicto**. Un aspirador que limpia muy rápido gasta más batería; un filtro muy estricto bloquea más spam pero también se come algún correo legítimo. Elegir cuánto pesa cada cosa es una decisión de diseño, no algo que el agente descubra solo.
+
+El agente más sencillo posible es un **agente reactivo simple**: decide mirando solo lo que percibe *ahora*, con reglas del tipo "si pasa esto, haz aquello". Aquí tienes uno, en un mundo diminuto de dos casillas, `A` y `B`:
+
+<PythonCell client:visible codigo={`def agente_reflejo(percepcion):
+    posicion, estado = percepcion
+    if estado == "sucio":
+        return "Aspirar"
+    elif posicion == "A":
+        return "Derecha"
+    else:
+        return "Izquierda"
+
+mundo = {"A": "sucio", "B": "sucio"}
+posicion = "A"
+puntos = 0
+for paso in range(1, 7):
+    accion = agente_reflejo((posicion, mundo[posicion]))
+    if accion == "Aspirar":
+        mundo[posicion] = "limpio"
+    elif accion == "Derecha":
+        posicion = "B"
+    else:
+        posicion = "A"
+    limpias = sum(1 for c in mundo.values() if c == "limpio")
+    puntos += limpias
+    print(f"Paso {paso}: {accion:9} → en {posicion}, mundo={mundo}, +{limpias} punto(s)")
+
+print("Medida de rendimiento (casillas limpias sumadas en cada paso):", puntos)`} />
+
+El agente limpia las dos casillas en tres pasos y suma 10 puntos en seis. Pero mira los pasos 4, 5 y 6: **sigue yendo y viniendo** aunque ya no queda nada que limpiar, porque no recuerda nada. Si la medida de rendimiento penalizara cada movimiento (por la batería), este agente sería malo. Para hacerlo mejor necesitaría **memoria** (un modelo de cómo está el mundo): eso es un agente *basado en modelo*. Por encima están los agentes que planifican para alcanzar un **objetivo**, los que comparan opciones con una **utilidad** y los que **aprenden** de la experiencia. Los iremos viendo a lo largo del curso.
+
+<ExerciseBlock tema="mia/01-introduccion" id="aspiradora-reflejo" />
+
+## Racionalidad
+
+Un agente es **racional** si, en cada momento, hace lo que en promedio le dará la mejor puntuación según su medida de rendimiento, con lo que sabe en ese momento. Dicho de forma compacta: elige la acción que **maximiza el rendimiento esperado** dada su información. Tres palabras de esa frase son importantes:
+
+- **Esperado:** el mundo es incierto. No sabemos qué va a pasar, pero podemos estimar probabilidades y costes y elegir lo que sale mejor *en promedio*.
+- **Dada la información que tiene:** no se le puede pedir que use lo que no sabe.
+- **Rendimiento:** depende de la medida que hayamos elegido. Con otra medida, la acción racional cambia.
+
+Un ejemplo con números. Un robot de reparto tiene que llegar a un aula y solo le importa el **tiempo esperado**:
+
+- Ruta A, por el pasillo: 10 minutos normalmente, pero hay un 30 % de probabilidad de que esté atascado, y entonces tarda 15 minutos más.
+- Ruta B, por el patio: 13 minutos, con solo un 5 % de probabilidad de atasco (también 15 minutos más).
+
+El tiempo esperado es el tiempo normal más la probabilidad de atasco por el retraso:
+
+$$
+E[\text{tiempo}] = t_\text{normal} + P(\text{atasco}) \cdot t_\text{extra}
+$$
+
+<PythonCell client:visible codigo={`rutas = {
+    "A (por el pasillo)": {"normal": 10, "p_atasco": 0.30, "extra": 15},
+    "B (por el patio)":   {"normal": 13, "p_atasco": 0.05, "extra": 15},
+}
+for nombre, r in rutas.items():
+    esperado = r["normal"] + r["p_atasco"] * r["extra"]
+    print(f"Ruta {nombre}: {esperado:.2f} min esperados (peor caso {r['normal'] + r['extra']} min)")`} />
+
+La ruta A tiene un tiempo esperado de 14,5 minutos y la B de 13,75: **la B es la decisión racional** con este criterio, aunque *casi siempre* (el 70 % de las veces) la A habría sido más rápida. Si además nos importaran la batería, la seguridad o el peor caso, la respuesta podría cambiar.
+
+Ahora supón que el robot toma la ruta B y justo ese día hay atasco en el patio: tarda 28 minutos. **¿Se equivocó?** No. Con la información que tenía, era la mejor elección. Esta es la idea más importante del apartado:
+
+<Aside type="tip" title="Racional no es omnisciente">
+Racionalidad significa decidir bien **con lo que se sabe**, no acertar siempre. Una buena decisión puede tener un mal resultado por mala suerte, y una mala decisión puede salir bien. Para juzgar a un agente se mira **cómo decide en promedio**, no un caso suelto.
+</Aside>
+
+Errores típicos:
+
+- Pensar que "racional" significa "perfecto" o "que lo sabe todo".
+- Olvidar que la decisión racional **depende de la medida de rendimiento**. Si la medida está mal definida (por ejemplo, solo la velocidad, sin seguridad), el agente "racional" hará cosas absurdas o peligrosas con total coherencia.
+- Confundir lo **más probable** con lo **mejor en promedio**: la ruta A es la más rápida en la mayoría de los días, pero no en promedio.
+
+<ExerciseBlock tema="mia/01-introduccion" id="ruta-racional" />
+
+## Un poco de historia
+
+La IA tiene menos de un siglo, y su historia es una sucesión de **grandes expectativas, decepciones y resurgimientos**. Conocerla ayuda a desconfiar de las promesas exageradas.
+
+**1950. La pregunta de Turing.** Alan Turing publica *Computing Machinery and Intelligence*. Como "¿pueden pensar las máquinas?" es una pregunta imposible de contestar sin definir "pensar", propone cambiarla por un juego: el **juego de la imitación**, hoy llamado **test de Turing**. Una persona conversa por escrito con dos interlocutores que no ve, un humano y una máquina, y tiene que adivinar cuál es la máquina. Si no lo consigue mejor que al azar, la máquina "pasa" la prueba. Es un criterio sobre el **comportamiento observable** en una situación concreta: no mide conciencia, y el resultado depende mucho de las preguntas, del tiempo y de quién juzga.
+
+**1955-1956. Nace el nombre.** John McCarthy, junto con Marvin Minsky, Nathaniel Rochester y Claude Shannon, escribe la propuesta de un encuentro de verano en Dartmouth y usa por primera vez el término *artificial intelligence*. El encuentro de 1956 se considera el nacimiento de la disciplina.
+
+**1958. El perceptrón.** Frank Rosenblatt presenta el **perceptrón**, una neurona artificial que aprende a clasificar ajustando sus pesos a partir de ejemplos. Es el antepasado de las redes neuronales actuales.
+
+**1974-1993. Inviernos y sistemas expertos.** Las primeras demostraciones crearon expectativas que la tecnología de la época no podía cumplir. Llegaron los **inviernos de la IA**: periodos de decepción y recorte de financiación (el primero, a mediados de los 70; el segundo, a finales de los 80). Entre medias, en los años 80, vivieron su auge comercial los **sistemas expertos**, programas basados en reglas escritas por especialistas (su precursor fue DENDRAL, en los 60, que deducía la estructura de moléculas orgánicas a partir de datos de espectrometría de masas). Funcionaban en su dominio, pero recoger y mantener el conocimiento de los expertos resultó caro y frágil.
+
+**1997. Deep Blue.** El ordenador de IBM gana un enfrentamiento a seis partidas al campeón del mundo de ajedrez, Garri Kaspárov. Combinaba **búsqueda** masiva de jugadas, una **función de evaluación** de posiciones y hardware especializado. Demostró un nivel sobrehumano en una tarea muy acotada; no demostró inteligencia general.
+
+**2002. Roomba.** El robot aspirador de iRobot populariza los robots domésticos: un agente con sensores y actuadores muy simples que funciona en un entorno real, aunque hay que preparárselo (recoger cables, cerrar escaleras…).
+
+**2004-2005. DARPA Grand Challenge.** Una competición de vehículos autónomos por el desierto. En 2004, de los 15 vehículos que salieron a un recorrido de unos 229 km, **ninguno terminó**. Solo un año después, en 2005, cinco equipos completaron un recorrido de unos 212 km. Fue un empujón enorme para integrar **percepción, planificación y control**.
+
+**2011. Watson.** El sistema de IBM gana el concurso de televisión *Jeopardy!* a dos de sus mejores campeones, Ken Jennings y Brad Rutter. Analizaba la pregunta en lenguaje natural, buscaba respuestas candidatas, combinaba pruebas y estimaba su confianza.
+
+**2016-2017. AlphaGo y AlphaGo Zero.** El Go se consideraba mucho más difícil que el ajedrez por su enorme número de posiciones. AlphaGo, de DeepMind, gana 4-1 a Lee Sedol combinando **redes neuronales, aprendizaje y búsqueda**: primero aprendió imitando partidas de humanos (supervisado) y después mejoró jugando contra sí mismo (refuerzo); su jugada 37 de la segunda partida desconcertó a los expertos. Un año después, **AlphaGo Zero** aprende partiendo solo de las reglas, jugando contra sí mismo, y tras tres días de entrenamiento gana 100-0 a la versión que venció a Lee Sedol.
+
+**2020-2023. Los grandes modelos generativos.** GPT-3 (2020) es un modelo de lenguaje basado en la arquitectura **Transformer**, con 175 000 millones de parámetros, que genera texto prediciendo la siguiente pieza de texto (*token*) a partir del contexto. Sin reentrenarlo, puede traducir o responder siguiendo instrucciones y ejemplos dentro de la propia pregunta. DALL·E (2021) genera imágenes a partir de descripciones: es un Transformer de 12 000 millones de parámetros entrenado con parejas de texto e imagen (los parámetros son los números que se ajustan al entrenar, no una base de datos de imágenes guardadas). ChatGPT (finales de 2022) lleva estos modelos al gran público, y GPT-4 (2023) acepta texto e imágenes como entrada y responde con texto; su número de parámetros no se ha publicado. Todos pueden equivocarse o inventar datos con total aplomo.
+
+<Aside type="caution" title="Qué demuestra un hito (y qué no)">
+Cada hito demuestra un nivel alto **en una tarea concreta, con unas condiciones concretas**. Ganar al ajedrez no implica saber conducir; ganar un concurso de preguntas no implica entender como una persona; un modelo de lenguaje puede escribir una respuesta convincente **e inventada**. Ante cualquier sistema, pregunta: ¿qué tarea hace exactamente, con qué datos y en qué condiciones se ha probado?
+</Aside>
+
+¿Y el trabajo? La IA puede **automatizar** tareas, **complementar** a quien las hace o **reorganizar** cómo se reparten. Que una ocupación esté *expuesta* a la IA no significa que vaya a desaparecer: según la OIT (2025), aproximadamente uno de cada cuatro trabajadores del mundo está en una ocupación con algún grado de exposición a la IA generativa, y lo más probable es que esos trabajos **se transformen** más que desaparecer. La OCDE propone mirarlo **tarea a tarea**: comparar lo que sabe hacer la IA con las tareas concretas de cada ocupación. Lo que pase de verdad depende también de cómo se adopte la tecnología, de la regulación y de las decisiones de cada organización. Para valorar un caso, pregúntate qué tareas cambian, a quién afectan las consecuencias y qué habilidades o controles hacen falta.
+
+## IA estrecha, general y fuerte
+
+Tres etiquetas que aparecen en todas partes y que se mezclan con demasiada facilidad:
+
+| Término | Qué afirma | ¿Existe hoy? |
+|---|---|---|
+| **IA estrecha** (específica) | Un sistema muy bueno en una tarea o dominio acotado | Sí: es **toda** la IA que usamos |
+| **IA general** (AGI) | Un sistema que aprende y transfiere lo aprendido a una gama muy amplia de tareas, como una persona | No hay consenso: ni sobre cómo definirla ni sobre cómo comprobarla |
+| **IA fuerte** (en sentido filosófico) | La tesis de que un sistema computacional puede **comprender de verdad** o tener estados mentales, no solo simularlos | Es una pregunta filosófica abierta |
+
+Las dos primeras hablan de **amplitud**: cuántas cosas distintas sabe hacer el sistema. La tercera habla de la **naturaleza** de lo que ocurre dentro: si hay comprensión real o solo manipulación de símbolos. Son ejes distintos. Un sistema podría ser muy general sin que eso resuelva si "entiende" de verdad.
+
+El argumento más famoso contra la IA fuerte es la **habitación china** del filósofo John Searle (1980): una persona encerrada en una habitación recibe papeles con caracteres chinos y, siguiendo un enorme libro de reglas, devuelve otros caracteres. Desde fuera parece que habla chino perfectamente, pero ella no entiende ni una palabra. Searle concluye que seguir reglas sobre símbolos, por bien que se haga, no basta para comprender. El debate sigue abierto.
+
+<Aside type="caution" title="Error típico">
+Usar "IA general" e "IA fuerte" como sinónimos. Y ojo con "IA débil": en el habla corriente se usa como sinónimo de *estrecha*, pero en el sentido de Searle es lo contrario de la IA fuerte: la tesis de que las máquinas solo **simulan** pensar. Ninguno de los dos sentidos significa "IA mala": la IA estrecha puede ser **sobrehumana** en su tarea: AlphaGo es IA estrecha y juega al Go mejor que cualquier persona.
+</Aside>
+
+## Paradigmas de la IA
+
+Un **paradigma** es una manera de abordar los problemas: cómo se representa el conocimiento y cómo se usa para decidir. En IA se suelen distinguir tres:
+
+| Paradigma | Cómo representa el conocimiento | Cómo llega a una respuesta | Ejemplos |
+|---|---|---|---|
+| **Simbólico** | Símbolos explícitos: hechos, relaciones, reglas escritas por personas | Manipulando esos símbolos: inferencia lógica, planificación | Sistemas expertos, planificadores, demostradores lógicos |
+| **Conexionista** | Repartido en los **pesos** de una red de neuronas artificiales | Propagando la entrada por la red; aprende ajustando los pesos con datos | Reconocimiento de imágenes, modelos de lenguaje |
+| **Estadístico** | Modelos estadísticos o probabilísticos con parámetros estimados a partir de datos | Calculando lo más probable y cuantificando la incertidumbre | Regresión, clasificación, clustering, filtros de spam bayesianos |
+
+La gran diferencia práctica:
+
+- En el simbólico, **alguien escribe el conocimiento** y se puede leer y explicar ("lo he deducido de la regla 7"). Pero escribirlo y mantenerlo es caro, y le cuesta manejar lo que no encaja en reglas claras.
+- En el conexionista y el estadístico, **el conocimiento se aprende de los datos**. Escalan mejor y manejan percepción y ruido, pero dependen de la calidad de los datos y suelen ser más difíciles de explicar.
+
+La división es **aproximada**. Una red neuronal se entrena con métodos estadísticos, y muchos sistemas actuales combinan paradigmas: AlphaGo une la búsqueda clásica (explorar jugadas posibles) con redes neuronales; un asistente puede combinar un modelo de lenguaje con reglas que comprueban sus respuestas.
+
+## Técnicas de IA
+
+Si los paradigmas son la filosofía, las **técnicas** son las herramientas concretas. Este es el mapa de lo que veremos en el curso.
+
+### Algoritmos de búsqueda
+
+Exploran sistemáticamente **estados** y **acciones** hasta encontrar una secuencia que lleve al objetivo: la ruta más corta en un mapa, la solución de un puzle. Hay dos grandes grupos:
+
+- **No informada**: no sabe cuánto le falta para llegar. Anchura, profundidad, profundidad limitada, profundización iterativa y coste uniforme (que expande primero lo que menos ha costado hasta ahora).
+- **Informada (heurística)**: usa una **estimación** de lo que falta para guiarse. La búsqueda voraz va hacia lo que *parece* más cercano; **A\*** suma lo que ya ha costado más lo que estima que falta.
+
+Se estudian a fondo en el tema 3, y los juegos con rival en el tema 5.
+
+### Sistemas expertos
+
+Usan el conocimiento de especialistas para resolver problemas de un dominio concreto: diagnóstico, control de procesos, apoyo a decisiones. Tienen dos piezas: una **base de conocimiento** y un **motor de inferencia** que la aplica. Hay varias variantes:
+
+**Basados en reglas.** La base contiene **hechos** ("la tierra está seca") y **reglas** del tipo `SI condiciones ENTONCES conclusión`. El motor busca reglas cuyas condiciones se cumplan y añade sus conclusiones como hechos nuevos, una y otra vez, hasta que ya no sale nada nuevo. Eso se llama **encadenamiento hacia delante**:
+
+<PythonCell client:visible codigo={`hechos = {"tierra seca", "es de día"}
+reglas = [
+    ({"tierra seca"}, "hay que regar"),
+    ({"hay que regar", "es de día"}, "regar por goteo"),
+    ({"hay que regar", "es de noche"}, "regar por aspersión"),
+]
+
+ronda = 0
+cambio = True
+while cambio:
+    cambio = False
+    ronda += 1
+    for condiciones, conclusion in reglas:
+        # <= entre conjuntos: ¿están todas las condiciones entre los hechos?
+        if condiciones <= hechos and conclusion not in hechos:
+            hechos.add(conclusion)
+            print(f"Ronda {ronda}: {sorted(condiciones)} → {conclusion}")
+            cambio = True
+
+print("Hechos finales:", sorted(hechos))`} />
+
+La primera regla produce "hay que regar", y eso permite que se dispare la segunda. La tercera nunca se cumple, porque "es de noche" no es un hecho. Cada conclusión **se puede rastrear** hasta las reglas que la produjeron: es la gran ventaja de este enfoque.
+
+<Aside type="note">
+Inferir **no es aprender**. El motor solo deduce lo que ya estaba implícito en los hechos y las reglas; no inventa reglas nuevas. Si una regla está mal escrita, el sistema se equivocará siempre, con total seguridad. Lo veremos en el tema 6.
+</Aside>
+
+**Basados en casos.** Resuelven un problema nuevo buscando **casos parecidos ya resueltos** y adaptando su solución. Una vez resuelto y revisado, el nuevo caso se guarda para el futuro. Es lo que hace un mecánico experimentado: "esto se parece a la avería de la semana pasada".
+
+**Basados en lógica difusa.** En la vida real muchos conceptos son de grado: "hace calor", "va rápido". La lógica difusa (Lotfi Zadeh, 1965) asigna a cada valor un **grado de pertenencia** entre 0 y 1 a un conjunto. Por ejemplo, si definimos "calor" como 0 por debajo de 20 °C, 1 por encima de 30 °C y una subida en línea recta entre medias:
+
+<PythonCell client:visible codigo={`def calor(t):
+    if t <= 20:
+        return 0.0
+    if t >= 30:
+        return 1.0
+    return (t - 20) / 10   # sube en línea recta entre 20 y 30 °C
+
+for t in [18, 22, 25, 28, 31]:
+    print(f"{t} °C → grado de 'calor' = {calor(t):.1f}")`} />
+
+A 28 °C el grado es 0,8. Ojo: eso **no** es un 80 % de probabilidad de que haga calor. No hay ninguna incertidumbre: sabemos exactamente la temperatura. El 0,8 dice **hasta qué punto** 28 °C encaja en el concepto "calor" tal como lo hemos definido. Con estos grados, las reglas ("si hace calor, sube el ventilador") se activan **de forma gradual**, sin saltos bruscos: por eso se usa en climatización, electrodomésticos y control.
+
+<ExerciseBlock tema="mia/01-introduccion" id="pertenencia-difusa" />
+
+### Redes neuronales
+
+Unidades de cálculo sencillas (**neuronas artificiales**) conectadas con **pesos** que se ajustan durante el entrenamiento. En una red **hacia delante** (*feedforward*) la información va de la entrada a la salida, capa a capa, sin ciclos; el ejemplo típico es el **perceptrón multicapa**. Tipos que irás oyendo:
+
+| Tipo | Idea |
+|---|---|
+| **Perceptrón** | Una sola neurona: clasifica separando las clases con una frontera lineal |
+| **Redes profundas** | Muchas capas, que aprenden representaciones cada vez más abstractas |
+| **Redes recurrentes** | Mantienen un estado que se actualiza al leer una secuencia (texto, audio) |
+| **Redes convolucionales** | Filtros que se repiten por toda la imagen para detectar patrones locales (bordes, texturas) |
+
+Las categorías se solapan: una red convolucional suele ser también profunda.
+
+### Algoritmos de aprendizaje
+
+Ajustan un modelo a partir de datos o de la experiencia:
+
+- **Supervisado**: aprende de ejemplos con la respuesta conocida. Clasificación y regresión.
+- **No supervisado**: busca estructura en datos sin etiquetas. Clustering, reducción de dimensionalidad.
+- **Por refuerzo**: aprende qué acciones tomar a partir de **recompensas** que recibe al actuar. Por ejemplo, Q-learning, o AlphaGo Zero jugando contra sí mismo.
+
+### Otras técnicas
+
+- **Algoritmos genéticos**: técnica de optimización inspirada en la evolución. Una **población** de soluciones candidatas se combina (cruce) y se altera al azar (mutación), y sobreviven más las que puntúan mejor en una **función de aptitud** (*fitness*) definida para el problema.
+- **Sistemas multiagente**: varios agentes que interactúan, cooperan o compiten en un mismo entorno (robots de un almacén, tráfico, mercados). Cada agente puede ser **reactivo** (responde a lo que percibe), **deliberativo** (planifica antes de actuar) o **social** (se coordina y negocia con los demás).
+- **Planificación**: encontrar una secuencia de acciones que lleve de una situación inicial a un objetivo, a menudo con recursos y tiempos.
+
+Elegir técnica es, sobre todo, mirar **qué información tienes**:
+
+| Si tienes… | Técnica natural |
+|---|---|
+| Un mapa con costes y un destino | Búsqueda (coste uniforme, A\*) |
+| Conocimiento experto que se puede escribir como reglas claras | Sistema basado en reglas |
+| Muchos ejemplos con la respuesta correcta | Aprendizaje supervisado |
+| Muchos datos sin etiquetar y quieres ver qué grupos hay | Aprendizaje no supervisado |
+| Un entorno donde probar acciones y recibir una recompensa | Aprendizaje por refuerzo |
+| Documentos y quieres respuestas que citen el pasaje en que se apoyan | Modelo de lenguaje con recuperación de fuentes (lo verás como RAG) |
+| Un cálculo exacto (sumar un ticket) | **Ninguna**: un programa normal. No todo necesita IA |
+
+## Aplicaciones de la IA
+
+Los grandes campos en los que se aplican esas técnicas. Los cuatro primeros tienen tema propio en el curso.
+
+- **Robótica**: diseño y control de sistemas físicos programables que actúan sobre su entorno, de forma autónoma o teleoperada. Industria, medicina, exploración espacial, hogar.
+- **Procesamiento del lenguaje natural (PLN)**: analizar, representar y generar lenguaje humano: traducción, resúmenes, clasificación de documentos, asistentes conversacionales. La dificultad es la **ambigüedad**: la misma frase admite varias lecturas según el contexto.
+- **Visión por computador**: extraer información de imágenes y vídeo. **Clasificar** (qué hay en la imagen), **detectar** (dónde está cada objeto) y **segmentar** (a qué objeto pertenece cada píxel). Se usa en inspección industrial, seguimiento de objetos o reconstrucción 3D. Los resultados cambian con la luz, el ángulo y la calidad de la imagen.
+- **Juegos**: tienen reglas claras y resultados medibles, así que son un banco de pruebas perfecto para la búsqueda y el aprendizaje (ajedrez, Go, póquer, videojuegos de estrategia).
+- **Sistemas de recomendación**: proponen productos, música, películas o noticias a cada usuario a partir de su comportamiento y del de usuarios parecidos.
+- **Otros**: medicina (apoyo al diagnóstico, cirugía asistida), finanzas (detección de fraude, riesgo), transporte (conducción autónoma, rutas), industria (control de procesos, mantenimiento predictivo), hogar (asistentes de voz, domótica).
+
+<Aside type="caution" title="Técnica no es lo mismo que dominio">
+"Procesamiento del lenguaje natural", "visión por computador" o "robótica" son **campos de aplicación**: dicen *sobre qué* trabaja el sistema. "Aprendizaje supervisado", "búsqueda" o "reglas" son **técnicas**: dicen *cómo* lo resuelve. Un traductor es PLN (dominio) y usa una red neuronal Transformer entrenada de forma supervisada (técnicas).
+</Aside>
+
+Para analizar cualquier aplicación con cabeza, recórrela con estas preguntas:
+
+1. **Problema y usuario**: ¿qué resuelve y para quién?
+2. **Entradas**: ¿qué datos o percepciones usa?
+3. **Técnica**: ¿qué hay dentro? (reglas, búsqueda, aprendizaje supervisado…)
+4. **Salida o acción**: ¿qué devuelve o qué hace?
+5. **Pruebas**: ¿qué resultados medidos hay, en qué condiciones, y qué **no** demuestran? Separa los datos de las frases publicitarias.
+
+<QuizBlock tema="mia/01-introduccion" />
+
+<Fuentes />

@@ -1,3 +1,4 @@
+import { asignaturas } from '../../src/data/asignaturas';
 import { test, expect } from '@playwright/test';
 import { leerQuiz, esperarIsla } from './helpers';
 
@@ -38,12 +39,12 @@ test('un concepto con todo acertado sale verde y se puede borrar', async ({ page
   await expect(page.locator(`[data-tema="${TEMA}"]`)).toHaveAttribute('data-color', 'gris');
 });
 
-test('la portada muestra 6 asignaturas, 5 próximamente sin enlace', async ({ page }) => {
+test('la portada muestra las 6 asignaturas; las no disponibles, como próximamente y sin enlace', async ({ page }) => {
   await page.goto('/estudio-ia/');
   const tarjetas = page.locator('[data-asignatura]');
-  await expect(tarjetas).toHaveCount(6);
+  await expect(tarjetas).toHaveCount(asignaturas.length);
   const prox = page.locator('[data-asignatura][data-disponible="false"]');
-  await expect(prox).toHaveCount(5);
+  await expect(prox).toHaveCount(asignaturas.filter((a) => !a.disponible).length);
   for (const t of await prox.all()) {
     await expect(t).toContainText('Próximamente');
     await expect(t.locator('a')).toHaveCount(0);

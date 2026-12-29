@@ -43,26 +43,31 @@ for (const t of temas) {
   });
 }
 
-const esperados = temas.map((t) => t.tema).sort();
+const asignaturasConTemas = [...new Set(temas.map((t) => t.tema.split('/')[0]))].sort();
 
-test('el índice de SAA lista los temas en orden numérico con sus conceptos', async ({ page }) => {
-  await page.goto('/estudio-ia/saa/');
-  const items = page.locator('.ei-temas li');
-  await expect(items).toHaveCount(esperados.length);
-  const hrefs = await items.locator('a').evaluateAll((as) => as.map((a) => a.getAttribute('href')));
-  expect(hrefs).toEqual(esperados.map(ruta));
-  for (const [i, t] of temas.slice().sort((a, b) => a.tema.localeCompare(b.tema)).entries()) {
-    await expect(items.nth(i).locator('.ei-temas__conceptos')).toContainText(t.conceptos[0].nombre);
-  }
-});
+for (const asig of asignaturasConTemas) {
+  const deAsig = temas.filter((t) => t.tema.startsWith(`${asig}/`)).sort((a, b) => a.tema.localeCompare(b.tema));
+  const esperados = deAsig.map((t) => t.tema);
 
-test('Mi progreso lista los temas en orden numérico, cada uno con su número de conceptos', async ({ page }) => {
-  await page.goto('/estudio-ia/saa/progreso/');
-  await esperarIsla(page, '[data-tema]');
-  const filas = page.locator('[data-tema]');
-  await expect(filas).toHaveCount(esperados.length);
-  expect(await filas.evaluateAll((f) => f.map((e) => e.getAttribute('data-tema')))).toEqual(esperados);
-  for (const [i, t] of temas.slice().sort((a, b) => a.tema.localeCompare(b.tema)).entries()) {
-    await expect(filas.nth(i)).toContainText(new RegExp(`0/${t.conceptos.length} conceptos`));
-  }
-});
+  test(`el índice de ${asig} lista sus temas en orden numérico con sus conceptos`, async ({ page }) => {
+    await page.goto(`/estudio-ia/${asig}/`);
+    const items = page.locator('.ei-temas li');
+    await expect(items).toHaveCount(esperados.length);
+    const hrefs = await items.locator('a').evaluateAll((as) => as.map((a) => a.getAttribute('href')));
+    expect(hrefs).toEqual(esperados.map(ruta));
+    for (const [i, t] of deAsig.entries()) {
+      await expect(items.nth(i).locator('.ei-temas__conceptos')).toContainText(t.conceptos[0].nombre);
+    }
+  });
+
+  test(`Mi progreso de ${asig} lista sus temas en orden numérico, cada uno con su número de conceptos`, async ({ page }) => {
+    await page.goto(`/estudio-ia/${asig}/progreso/`);
+    await esperarIsla(page, '[data-tema]');
+    const filas = page.locator('[data-tema]');
+    await expect(filas).toHaveCount(esperados.length);
+    expect(await filas.evaluateAll((f) => f.map((e) => e.getAttribute('data-tema')))).toEqual(esperados);
+    for (const [i, t] of deAsig.entries()) {
+      await expect(filas.nth(i)).toContainText(new RegExp(`0/${t.conceptos.length} conceptos`));
+    }
+  });
+}

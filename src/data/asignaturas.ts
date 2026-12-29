@@ -20,7 +20,7 @@ export const asignaturas: Asignatura[] = [
     nombre: 'Modelos de Inteligencia Artificial',
     sigla: 'MIA',
     descripcion: 'Búsqueda en espacios de estados, juegos, sistemas basados en reglas, NLP, visión por computador y robótica.',
-    disponible: false,
+    disponible: true,
     fuenteAbierta: { nombre: 'Apuntes de Carles Gonzàlez', url: 'https://lawer.github.io/mia/', licencia: 'CC BY-NC-SA 4.0' },
   },
   {

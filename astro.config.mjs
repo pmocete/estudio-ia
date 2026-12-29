@@ -23,6 +23,10 @@ export default defineConfig({
           label: 'Sistemas de Aprendizaje Automático',
           items: [{ autogenerate: { directory: 'saa' } }],
         },
+        {
+          label: 'Modelos de Inteligencia Artificial',
+          items: [{ autogenerate: { directory: 'mia' } }],
+        },
       ],
     }),
     preact(),

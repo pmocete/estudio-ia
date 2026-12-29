@@ -1,0 +1,206 @@
+{
+  "tema": "mia/01-introduccion",
+  "preguntas": [
+    {
+      "id": "actuar-racionalmente",
+      "concepto": "qué-es-la-inteligencia-artificial",
+      "tipo": "unica",
+      "enunciado": "De las cuatro formas clásicas de entender la IA (pensar o actuar, como un humano o racionalmente), ¿cuál es la que sigue casi toda la IA moderna?",
+      "opciones": [
+        "Pensar como un humano: reproducir cómo funciona la mente",
+        "Actuar como un humano: que no se distinga de una persona",
+        "Actuar racionalmente: hacer lo que mejor cumple el objetivo",
+        "Pensar racionalmente: deducirlo todo con lógica formal"
+      ],
+      "correcta": 2,
+      "explicacion": "Queremos sistemas que **hagan bien su trabajo**, no que imiten a una persona ni que lo deduzcan todo con lógica (gran parte del mundo es incierto y no cabe en reglas lógicas). Un GPS no tiene que dudar como un conductor: tiene que encontrar una buena ruta. Por eso el curso gira alrededor del **agente racional**."
+    },
+    {
+      "id": "resultado-no-es-mecanismo",
+      "concepto": "qué-es-la-inteligencia-artificial",
+      "tipo": "vf",
+      "enunciado": "Si un sistema traduce textos tan bien como un traductor profesional, eso demuestra que entiende el idioma de la misma forma que una persona.",
+      "correcta": false,
+      "explicacion": "Que el **resultado** sea igual de bueno no dice nada del **mecanismo**. Un sistema puede resolver una tarea con procedimientos que no se parecen a los humanos, y el rendimiento observable no prueba comprensión ni conciencia."
+    },
+    {
+      "id": "peas-aspirador",
+      "concepto": "agentes-inteligentes",
+      "tipo": "unica",
+      "enunciado": "En la descripción REAS (PEAS) de un robot aspirador, ¿qué es el **sensor de desnivel** que le impide caer por las escaleras?",
+      "opciones": [
+        "Un actuador, porque hace que el robot se pare",
+        "Un sensor: es una forma de percibir el entorno",
+        "Parte de la medida de rendimiento",
+        "Parte del entorno"
+      ],
+      "correcta": 1,
+      "explicacion": "Los **sensores** son por donde el agente percibe; los **actuadores**, por donde actúa (ruedas, cepillos). Que el robot se pare es una *acción* que decide la función del agente a partir de lo que percibe; el sensor solo le da la información. Las escaleras sí forman parte del **entorno**."
+    },
+    {
+      "id": "objetivo-vs-rendimiento",
+      "concepto": "agentes-inteligentes",
+      "tipo": "unica",
+      "enunciado": "Un equipo define su aspirador así: «queremos la casa limpia» y «puntuamos m² limpios por hora, restando 5 puntos por cada choque». ¿Qué es cada frase?",
+      "opciones": [
+        "La primera es la medida de rendimiento y la segunda el objetivo",
+        "Las dos son el objetivo, dicho de dos formas",
+        "La primera es el objetivo; la segunda, la medida de rendimiento",
+        "La segunda describe los actuadores"
+      ],
+      "correcta": 2,
+      "explicacion": "El **objetivo** es lo que se quiere; la **medida de rendimiento**, cómo se juzga el resultado. La segunda es la que de verdad decide qué agente es mejor: con ella, un aspirador que limpia rápido pero choca mucho puede salir perdiendo."
+    },
+    {
+      "id": "ruta-esperada",
+      "concepto": "racionalidad",
+      "tipo": "numerica",
+      "enunciado": "Una ruta tarda 10 minutos, pero hay un 30 % de probabilidad de atasco, que añade 15 minutos. ¿Cuál es su tiempo esperado, en minutos?",
+      "correcta": 14.5,
+      "tolerancia": 0.01,
+      "explicacion": "$E[\\text{tiempo}] = t_\\text{normal} + P(\\text{atasco}) \\cdot t_\\text{extra} = 10 + 0{,}3 \\cdot 15 = 14{,}5$ minutos. Ojo: en cada viaje se tarda 10 o 25 minutos, nunca 14,5. El 14,5 es el **promedio** a largo plazo, que es lo que compara un agente racional."
+    },
+    {
+      "id": "racional-no-omnisciente",
+      "concepto": "racionalidad",
+      "tipo": "vf",
+      "enunciado": "Si un agente elige la ruta con menor tiempo esperado y ese día hay un atasco y llega tarde, su decisión no fue racional.",
+      "correcta": false,
+      "explicacion": "Racional **no es omnisciente**. La decisión se juzga con la información que había al tomarla: si era la mejor en promedio, fue racional aunque saliera mal por mala suerte. Un agente se evalúa por cómo decide en general, no por un caso suelto."
+    },
+    {
+      "id": "racionalidad-depende-medida",
+      "concepto": "racionalidad",
+      "tipo": "multiple",
+      "enunciado": "¿Cuáles de estas afirmaciones sobre un agente racional son correctas? (Marca todas las que lo sean.)",
+      "opciones": [
+        "La acción racional depende de la medida de rendimiento elegida",
+        "Un agente racional nunca se equivoca",
+        "Elige la acción que maximiza el rendimiento esperado con la información disponible",
+        "Lo más probable y lo mejor en promedio son siempre lo mismo"
+      ],
+      "correcta": [
+        0,
+        2
+      ],
+      "explicacion": "Esa es la definición, y cambiar la medida (tiempo, batería, seguridad, peor caso) cambia la acción racional. Un agente racional **sí** puede tener malos resultados. Y lo más probable no es lo mejor en promedio: en el ejemplo, la ruta del pasillo es la más rápida el 70 % de los días, pero la del patio tiene menor tiempo esperado."
+    },
+    {
+      "id": "test-turing",
+      "concepto": "un-poco-de-historia",
+      "tipo": "unica",
+      "enunciado": "¿Qué propone Turing en 1950 con su *juego de la imitación*?",
+      "opciones": [
+        "Un método para medir si una máquina tiene conciencia",
+        "Sustituir «¿pueden pensar las máquinas?» por una prueba de comportamiento: ver si un juez, conversando por escrito, distingue a la máquina del humano",
+        "Un algoritmo para que las máquinas aprendan a conversar",
+        "Una competición de ajedrez entre máquinas y humanos"
+      ],
+      "correcta": 1,
+      "explicacion": "Turing cambia una pregunta imposible de contestar sin definir «pensar» por un criterio **observable**: la conversación escrita. Es un test de comportamiento en una situación concreta; no mide conciencia, y el resultado depende de las preguntas, del tiempo y de quién juzga."
+    },
+    {
+      "id": "orden-hitos",
+      "concepto": "un-poco-de-historia",
+      "tipo": "unica",
+      "enunciado": "¿Cuál de estas secuencias está en orden cronológico?",
+      "opciones": [
+        "Perceptrón → Deep Blue → AlphaGo → GPT-3",
+        "Deep Blue → Perceptrón → GPT-3 → AlphaGo",
+        "Dartmouth → AlphaGo → Deep Blue → Watson",
+        "Perceptrón → Watson → Deep Blue → AlphaGo Zero"
+      ],
+      "correcta": 0,
+      "explicacion": "Perceptrón (1958), Deep Blue gana a Kaspárov (1997), AlphaGo gana a Lee Sedol (2016) y GPT-3 (2020). Watson es de 2011, entre Deep Blue y AlphaGo, y el encuentro de Dartmouth (1956), el origen del nombre, va antes que todos."
+    },
+    {
+      "id": "general-vs-fuerte",
+      "concepto": "ia-estrecha-general-y-fuerte",
+      "tipo": "unica",
+      "enunciado": "¿En qué se diferencian la «IA general» y la «IA fuerte»?",
+      "opciones": [
+        "Son sinónimos",
+        "La general habla de la amplitud de tareas que domina un sistema; la fuerte, de si comprende de verdad o tiene estados mentales",
+        "La fuerte es una IA general más potente",
+        "La general es la que existe hoy y la fuerte la del futuro"
+      ],
+      "correcta": 1,
+      "explicacion": "Son **ejes distintos**: la IA general va de *cuántas cosas* sabe hacer el sistema y la IA fuerte (en sentido filosófico) de *qué ocurre dentro*: comprensión real o solo manipulación de símbolos, como plantea la habitación china de Searle. Hoy toda la IA que usamos es **estrecha**."
+    },
+    {
+      "id": "que-demuestra-test",
+      "concepto": "un-poco-de-historia",
+      "tipo": "unica",
+      "enunciado": "Un modelo clasifica radiografías con un 98 % de aciertos en su conjunto de test. ¿Qué **no** demuestra ese resultado por sí solo?",
+      "opciones": [
+        "Que el modelo ha aprendido algo útil sobre esas radiografías",
+        "Que funcionará igual de bien con las radiografías de otro hospital, con otras máquinas y otros pacientes",
+        "Que en ese conjunto de test acierta casi siempre",
+        "Nada: un 98 % lo demuestra todo"
+      ],
+      "correcta": 1,
+      "explicacion": "Un resultado vale **para la tarea y las condiciones en que se midió**. Con otro equipo de rayos, otra población o imágenes de peor calidad, el rendimiento puede caer mucho. Para fiarte pedirías una prueba con datos de otros centros, y saber cuántos casos graves se le escapan (el 98 % puede esconderlos si son pocos). Es lo mismo que con Deep Blue: un nivel altísimo en una tarea acotada no garantiza nada fuera de ella."
+    },
+    {
+      "id": "paradigma-simbolico",
+      "concepto": "paradigmas-de-la-ia",
+      "tipo": "unica",
+      "enunciado": "Un sistema de diagnóstico de averías funciona con 400 reglas escritas por los técnicos de la empresa, y cada diagnóstico indica qué reglas lo produjeron. ¿A qué paradigma pertenece?",
+      "opciones": [
+        "Simbólico",
+        "Conexionista",
+        "Estadístico",
+        "A ninguno: no aprende, así que no es IA"
+      ],
+      "correcta": 0,
+      "explicacion": "El conocimiento está escrito **explícitamente** como símbolos y reglas, y se llega a la respuesta manipulándolos: paradigma **simbólico**. Su gran ventaja es la explicación («lo he deducido de la regla 7»); su gran coste, escribir y mantener las reglas. Que no aprenda no lo saca de la IA: los sistemas expertos son IA clásica."
+    },
+    {
+      "id": "elegir-tecnica",
+      "concepto": "técnicas-de-ia",
+      "tipo": "unica",
+      "enunciado": "Tienes 20 000 correos ya etiquetados como «spam» o «normal» y quieres clasificar los nuevos. ¿Qué técnica es la natural?",
+      "opciones": [
+        "Búsqueda A*",
+        "Aprendizaje supervisado",
+        "Aprendizaje no supervisado (clustering)",
+        "Aprendizaje por refuerzo"
+      ],
+      "correcta": 1,
+      "explicacion": "Tienes **ejemplos con la respuesta correcta**: eso es aprendizaje **supervisado** (clasificación). El clustering serviría si no tuvieras etiquetas y quisieras ver qué grupos salen; el refuerzo, si aprendieras de recompensas al actuar; la búsqueda, para encontrar secuencias de acciones (rutas, puzles)."
+    },
+    {
+      "id": "difusa-no-probabilidad",
+      "concepto": "técnicas-de-ia",
+      "tipo": "unica",
+      "enunciado": "En un sistema de lógica difusa, 28 °C pertenece al conjunto «calor» con grado 0,8. ¿Qué significa?",
+      "opciones": [
+        "Que hay un 80 % de probabilidad de que haga calor",
+        "Que el termómetro acierta el 80 % de las veces",
+        "Que 28 °C encaja en el concepto «calor», tal como se ha definido, en un grado 0,8 sobre 1",
+        "Que el 80 % de las personas dirían que hace calor"
+      ],
+      "correcta": 2,
+      "explicacion": "La pertenencia difusa mide **hasta qué punto** un valor encaja en un concepto de grado, no la incertidumbre sobre él. Aquí no hay nada incierto: sabemos que hace 28 °C. El 0,8 sale de la función que se eligió para «calor» (con otra función saldría otro número)."
+    },
+    {
+      "id": "tecnica-vs-dominio",
+      "concepto": "aplicaciones-de-la-ia",
+      "tipo": "multiple",
+      "enunciado": "¿Cuáles de estos términos nombran un **campo de aplicación** (sobre qué trabaja el sistema) y no una técnica (cómo lo resuelve)?",
+      "opciones": [
+        "Visión por computador",
+        "Aprendizaje supervisado",
+        "Procesamiento del lenguaje natural",
+        "Búsqueda A*",
+        "Robótica"
+      ],
+      "correcta": [
+        0,
+        2,
+        4
+      ],
+      "explicacion": "Visión, PLN y robótica son **dominios**: dicen sobre qué datos o en qué mundo trabaja el sistema. Aprendizaje supervisado y A* son **técnicas**. Un mismo dominio usa varias técnicas: un robot puede usar A* para planificar la ruta y una red neuronal supervisada para reconocer objetos."
+    }
+  ]
+}
