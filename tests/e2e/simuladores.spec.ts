@@ -2,6 +2,9 @@ import { test, expect } from '@playwright/test';
 
 /** Página → número de paneles de simuladores que debe tener. */
 const PAGINAS: Record<string, number> = {
+  '/estudio-ia/saa/01-introduccion/': 5,
+  '/estudio-ia/mia/01-introduccion/': 5,
+  '/estudio-ia/mia/02-conceptos-previos/': 5,
   '/estudio-ia/saa/02-regresion/': 3,
   '/estudio-ia/saa/03-preparacion-de-datos/': 4,
   '/estudio-ia/saa/04-reduccion-de-dimensionalidad/': 4,
@@ -30,7 +33,7 @@ for (const [url, n] of Object.entries(PAGINAS)) {
       await expect(p.locator('.ei-sim__error')).toHaveCount(0);
       await expect(p.locator('h3')).not.toHaveText(/Cargando/);
       // Algo visible que manipular: un lienzo o una tabla, y controles
-      expect(await p.locator('canvas, table, .ei-ter').count()).toBeGreaterThan(0);
+      expect(await p.locator('canvas, table, .ei-ter, .ei-reglas').count()).toBeGreaterThan(0);
       expect(await p.locator('button, input, select').count()).toBeGreaterThan(0);
       // Pulsar el primer botón del simulador no debe romper nada
       const boton = p.locator('.sim button:not([disabled])').first();
@@ -216,4 +219,117 @@ test.describe('simuladores de búsqueda local', () => {
     for (let i = 0; i < 80 && !(await v.locator('[data-resultado]').count()); i++) await v.getByRole('button', { name: '1 paso' }).click();
     await expect(v.locator('[data-resultado]')).toContainText('óptimo local');
   });
+});
+
+/** Abre el panel solo={i} de un tema y lo devuelve ya montado. */
+async function panel(page, url: string, tema: string, i: number) {
+  await page.goto(url);
+  const p = page.locator(`[data-sim-tema="${tema}"]`).nth(i);
+  await p.scrollIntoViewIfNeeded();
+  await expect(p).toHaveAttribute('data-sim-listo', '');
+  return p;
+}
+
+test('SAA 1: indexación, broadcasting, axis y groupby dan lo que dice NumPy', async ({ page }) => {
+  const url = '/estudio-ia/saa/01-introduccion/';
+  let p = await panel(page, url, 'introml', 1);
+  await expect(p.locator('[data-forma]')).toHaveText('(2, 2)');
+  await p.locator('select').selectOption({ label: 'M[1, :]' });
+  await expect(p.locator('[data-forma]')).toHaveText('(6,)');
+  await p.locator('select').selectOption({ label: 'M[M > 20]' });
+  await expect(p.locator('[data-forma]')).toHaveText('(10,)');
+
+  p = page.locator('[data-sim-tema="introml"]').nth(2);
+  await p.scrollIntoViewIfNeeded();
+  await expect(p.locator('[data-resultado]')).toHaveText('(2, 3)');
+  await p.locator('select').nth(1).selectOption({ label: '(2,)' });
+  await expect(p.locator('[data-resultado]')).toContainText('ValueError');
+  await p.locator('select').nth(0).selectOption({ label: '(3, 1)' });
+  await p.locator('select').nth(1).selectOption({ label: '(4,)' });
+  await expect(p.locator('[data-resultado]')).toHaveText('(3, 4)');
+
+  p = page.locator('[data-sim-tema="introml"]').nth(3);
+  await p.scrollIntoViewIfNeeded();
+  await expect(p.locator('[data-resultado]')).toHaveText('[23, 18, 19]');
+  await p.locator('select').nth(1).selectOption('1');
+  await expect(p.locator('[data-resultado]')).toHaveText('[15, 16, 14, 15]');
+  await expect(p.locator('[data-forma]')).toHaveText('(4,)');
+
+  p = page.locator('[data-sim-tema="introml"]').nth(4);
+  await p.scrollIntoViewIfNeeded();
+  for (let k = 0; k < 3; k++) await p.getByRole('button', { name: 'Siguiente fase' }).click();
+  await expect(p.locator('[data-fase]')).toContainText('Combinar');
+  await expect(p.locator('tbody tr')).toHaveCount(3);
+});
+
+test('SAA 1: el ajuste automático baja el error de la recta', async ({ page }) => {
+  const p = await panel(page, '/estudio-ia/saa/01-introduccion/', 'introml', 0);
+  const antes = Number((await p.locator('[data-mse]').textContent())!.replace(/\./g, ''));
+  await p.getByRole('button', { name: 'Que la ajuste el ordenador' }).click();
+  const despues = Number((await p.locator('[data-mse]').textContent())!.replace(/\./g, ''));
+  expect(despues).toBeLessThan(antes);
+});
+
+test('MIA 1: rutas, reglas, lógica difusa y perceptrón', async ({ page }) => {
+  const url = '/estudio-ia/mia/01-introduccion/';
+  let p = await panel(page, url, 'introia', 1);
+  await expect(p.locator('[data-esperado-a]')).toHaveText('14,50 min');
+  await expect(p.locator('[data-esperado-b]')).toHaveText('13,75 min');
+  await expect(p.locator('[data-decision]')).toHaveText('ruta B');
+
+  p = page.locator('[data-sim-tema="introia"]').nth(2);
+  await p.scrollIntoViewIfNeeded();
+  await p.getByRole('button', { name: 'Hasta el final' }).click();
+  await expect(p.locator('[data-disparadas]')).toHaveText('3');
+  await expect(p.locator('[data-hechos]')).toContainText('abrir la válvula del goteo');
+  await expect(p.locator('[data-hechos]')).not.toContainText('aspersión');
+
+  p = page.locator('[data-sim-tema="introia"]').nth(3);
+  await p.scrollIntoViewIfNeeded();
+  await expect(p.locator('[data-grado="calor"]')).toHaveText('0,80');
+
+  p = page.locator('[data-sim-tema="introia"]').nth(4);
+  await p.scrollIntoViewIfNeeded();
+  await p.getByRole('button', { name: /Entrenar/ }).click();
+  await expect(p.locator('[data-errores]')).toHaveText('0 de 4');
+  await p.locator('select').selectOption('xor');
+  await p.getByRole('button', { name: /Entrenar/ }).click();
+  await expect(p.locator('[data-errores]')).not.toHaveText('0 de 4');
+  await expect(p.locator('[data-epocas]')).toHaveText('50');
+});
+
+test('MIA 1: con movimientos caros, el agente con modelo gana al que va y viene', async ({ page }) => {
+  const p = await panel(page, '/estudio-ia/mia/01-introduccion/', 'introia', 0);
+  await p.locator('input[type=range]').nth(1).fill('1.5');
+  const num = async (a: string) => Number((await p.locator(`[data-agente="${a}"]`).textContent())!.replace(/\./g, '').replace(',', '.'));
+  expect(await num('modelo')).toBeGreaterThan(await num('reactivo'));
+});
+
+test('MIA 2: grafo, árbol, cola y pila, y montículo', async ({ page }) => {
+  const url = '/estudio-ia/mia/02-conceptos-previos/';
+  let p = await panel(page, url, 'estructuras', 0);
+  await expect(p.locator('[data-aristas]')).toHaveText('5');
+  await expect(p.locator('[data-entradas]')).toHaveText('10');
+  await p.getByText('Grafo dirigido', { exact: true }).click();
+  await expect(p.locator('[data-entradas]')).toHaveText('5');
+
+  p = page.locator('[data-sim-tema="estructuras"]').nth(1);
+  await p.scrollIntoViewIfNeeded();
+  await p.getByRole('button', { name: '1 a 15 en orden' }).click();
+  await expect(p.locator('[data-altura]')).toHaveText('15');
+  await p.getByRole('button', { name: 'Buscar' }).click();
+  await expect(p.locator('[data-comparaciones]')).toHaveText('15 comparaciones');
+
+  p = page.locator('[data-sim-tema="estructuras"]').nth(2);
+  await p.scrollIntoViewIfNeeded();
+  await p.getByRole('button', { name: 'Sacar' }).click();
+  await expect(p.locator('[data-salida-cola]')).toHaveText('A');
+  await expect(p.locator('[data-salida-pila]')).toHaveText('D');
+
+  p = page.locator('[data-sim-tema="estructuras"]').nth(3);
+  await p.scrollIntoViewIfNeeded();
+  const minimo = await p.locator('[data-minimo]').textContent();
+  await p.getByRole('button', { name: 'Sacar el mínimo' }).click();
+  await expect(p.locator('[data-sacado]')).toHaveText(minimo!);
+  await expect(p.locator('[data-elementos]')).toHaveText('6');
 });

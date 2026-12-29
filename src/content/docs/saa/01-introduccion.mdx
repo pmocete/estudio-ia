@@ -22,6 +22,7 @@ import ConceptList from '../../../components/ConceptList.astro';
 import QuizBlock from '../../../components/QuizBlock.astro';
 import ExerciseBlock from '../../../components/ExerciseBlock.astro';
 import PythonCell from '../../../components/PythonCell';
+import Simuladores from '../../../components/Simuladores.astro';
 import Fuentes from '../../../components/Fuentes.astro';
 import { Aside } from '@astrojs/starlight/components';
 
@@ -90,6 +91,8 @@ Estas palabras aparecen en todos los temas. Piensa en una tabla con datos de flo
 - **Predicción:** usar el modelo ya entrenado con instancias **nuevas**, de las que no conocemos la etiqueta.
 
 Un dataset que incluye la columna $y$ se llama **etiquetado**; uno que solo tiene $X$, **no etiquetado**. Esta diferencia es la que separa los tipos de aprendizaje de la sección siguiente.
+
+<Simuladores tema="introml" solo={0} />
 
 ### Errores típicos
 
@@ -244,6 +247,8 @@ print(temps[templado])
 temps[temps < 10] = 10            # asignar a través de una máscara
 print(temps)`} />
 
+<Simuladores tema="introml" solo={1} />
+
 ### Errores típicos
 
 - **Pasar la forma sin tupla:** `np.zeros(2, 3)` da error (el segundo argumento se interpreta como el tipo). Lo correcto es `np.zeros((2, 3))`.
@@ -330,6 +335,8 @@ except ValueError as e:
 
 Esto se usa constantemente en ML. Por ejemplo, para **estandarizar** las columnas de un dataset (restar a cada columna su media y dividir por su desviación típica, para que todas queden en la misma escala): `(X - X.mean(axis=0)) / X.std(axis=0)`. `X` tiene forma `(filas, columnas)` y `X.mean(axis=0)` tiene forma `(columnas,)`, así que la media de cada columna se resta en todas las filas. Es justo lo que hace `StandardScaler` de scikit-learn, que usaremos en el [tema 3, *Preparación de datos*](/estudio-ia/saa/03-preparacion-de-datos/#estandarizar-y-normalizar).
 
+<Simuladores tema="introml" solo={2} />
+
 ### Agregaciones y el parámetro axis
 
 Las funciones que **resumen** muchos valores en uno se llaman agregaciones: `sum`, `mean`, `std` (desviación típica), `min`, `max`, `median`, `argmin` y `argmax` (la *posición* del mínimo o del máximo). Se pueden usar como método (`M.sum()`) o como función (`np.sum(M)`).
@@ -340,6 +347,8 @@ Sin más argumentos resumen **todo** el array en un número. Con `axis` resumen 
 - `axis=1` recorre las **columnas** (cruza cada fila) y deja **un resultado por fila**.
 
 Una forma de recordarlo: el eje que indicas es el que **desaparece**. Una matriz `(4, 3)` con `axis=0` da forma `(3,)`; con `axis=1`, `(4,)`.
+
+<Simuladores tema="introml" solo={3} />
 
 ### Números aleatorios reproducibles
 
@@ -507,6 +516,8 @@ print(df.groupby("especie").mean().round(2), end="\\n\\n")
 print(df.groupby("especie")["pétalo_largo"].agg(["min", "mean", "max"]))`} />
 
 Con una sola línea se ve que las tres especies se distinguen sobre todo por **el pétalo**: las *setosa* lo tienen mucho más pequeño. Mirar los datos así, antes de entrenar nada, es la mejor forma de saber qué esperar de un modelo.
+
+<Simuladores tema="introml" solo={4} />
 
 ### Errores típicos
 

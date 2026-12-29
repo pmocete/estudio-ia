@@ -22,6 +22,7 @@ import ConceptList from '../../../components/ConceptList.astro';
 import QuizBlock from '../../../components/QuizBlock.astro';
 import ExerciseBlock from '../../../components/ExerciseBlock.astro';
 import PythonCell from '../../../components/PythonCell';
+import Simuladores from '../../../components/Simuladores.astro';
 import Fuentes from '../../../components/Fuentes.astro';
 import { Aside } from '@astrojs/starlight/components';
 
@@ -145,6 +146,8 @@ Las dos dan las mismas respuestas, pero no con el mismo esfuerzo. Con $n$ nodos 
 - Un grafo pequeño en el que casi todos los nodos se conectan con casi todos (**denso**), y en el que preguntas muchas veces "¿están conectados?", va mejor con **matriz**.
 
 Los grafos de estados de la búsqueda son enormes y dispersos. Y a menudo **ni siquiera se guardan**: se generan los vecinos de un estado solo cuando hace falta (los movimientos posibles desde un tablero).
+
+<Simuladores tema="estructuras" solo={0} />
 
 <ExerciseBlock tema="mia/02-conceptos-previos" id="matriz-a-lista" />
 
@@ -287,6 +290,8 @@ Un recorrido **inorden** de un ABB (izquierda, nodo, derecha) devuelve los valor
 Decir que un ABB "busca en $O(\log n)$" sin más. Solo es cierto si está **equilibrado**; si no, puede degenerar hasta $O(n)$. Y otra confusión frecuente: un árbol general no se convierte en un ABB "con la misma forma". Para tener un ABB hay que **reinsertar los valores** respetando la regla de orden, y el árbol resultante tendrá una estructura distinta. Lo que sí se puede es representar cualquier árbol general como un árbol **binario** (el hijo izquierdo apunta al primer hijo y el derecho al siguiente hermano), pero ese árbol binario no es de búsqueda.
 </Aside>
 
+<Simuladores tema="estructuras" solo={1} />
+
 <ExerciseBlock tema="mia/02-conceptos-previos" id="abb-insertar-buscar" />
 
 ## Listas, colas y pilas
@@ -357,6 +362,8 @@ print("Con una PILA (LIFO):", recorrer(grafo, "A", "pila"))`} />
 
 Esta es exactamente la diferencia entre los dos primeros algoritmos del tema 3. La pila también está detrás de la **vuelta atrás** (*backtracking*) y de la propia recursión: cada llamada a una función se apila y se desapila al terminar.
 
+<Simuladores tema="estructuras" solo={2} />
+
 ## Colas de prioridad
 
 A veces no queremos sacar el más antiguo ni el más reciente, sino **el más importante**: la tarea más urgente, el paciente más grave o, en búsqueda, el camino **más barato** hasta ahora. Para eso está la **cola de prioridad**: cada elemento lleva una prioridad y siempre se saca el de **mejor prioridad**, da igual cuándo entró.
@@ -393,6 +400,8 @@ Fíjate en tres cosas:
 También existe `queue.PriorityQueue`, pensada para programas con varios hilos; por dentro usa `heapq`.
 
 Las colas de prioridad son el corazón de la **búsqueda de coste uniforme**, de **Dijkstra** y de **A\***: en cada paso se expande el camino pendiente con menor coste (o menor coste estimado). Con una cola FIFO normal no funcionarían.
+
+<Simuladores tema="estructuras" solo={3} />
 
 <ExerciseBlock tema="mia/02-conceptos-previos" id="planificador-prioridad" />
 
@@ -465,6 +474,8 @@ Las dos últimas filas son las que hacen imposibles muchos problemas de IA por f
 <Aside type="caution" title="O no significa «peor caso»">
 Son dos cosas distintas que se mezclan mucho. El **caso** (mejor, peor, promedio) dice *qué entrada* miras; la **notación** ($O$, $\Omega$, $\Theta$) dice *qué cota* das sobre ella. Puedes decir "en el peor caso, la búsqueda en un ABB es $\Theta(n)$" y "en el mejor caso, $\Theta(1)$" (el valor está en la raíz). Cuando alguien dice solo "es $O(n)$" suele referirse al peor caso, pero conviene decirlo.
 </Aside>
+
+<Simuladores tema="estructuras" solo={4} />
 
 ### Cambiar memoria por tiempo
 

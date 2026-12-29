@@ -62,6 +62,7 @@
 .ei-sim .note b { color: var(--ink); }
 .ei-sim .tblw { overflow-x: auto; }
 .ei-sim table { border-collapse: collapse; }
+.ei-sim .tblw > table th, .ei-sim .tblw > table td, .ei-sim .ei-sim__dos table[data-matriz] th, .ei-sim .ei-sim__dos table[data-matriz] td { padding: 4px 12px; text-align: left; border-bottom: 1px solid var(--line); }
 .ei-sim code { font: 14px/1.4 ui-monospace, Menlo, monospace; background: var(--card); padding: 1px 5px; border-radius: 4px; }
 .ei-sim pre { overflow-x: auto; background: var(--card); padding: 12px; border-radius: 8px; margin: 10px 0; }
 .ei-sim pre code { background: none; padding: 0; }
@@ -78,3 +79,27 @@
 .ei-sim .ei-ter button[data-para='empate'] { color: var(--mid); }
 .ei-sim .ei-ter button[data-para='pierde'] { color: var(--bad); border-color: var(--bad); }
 .ei-sim .ei-sim__check { display: flex; flex-direction: row; align-items: center; gap: 8px; cursor: pointer; }
+.ei-sim .ei-sim__dos { display: flex; gap: 28px; flex-wrap: wrap; align-items: flex-start; }
+.ei-sim .ei-sim__dos > div { min-width: 0; }
+.ei-sim .ei-reglas { list-style: none; padding: 0; margin: 10px 0; display: grid; gap: 6px; }
+.ei-sim .ei-reglas li { padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; font-size: 15px; }
+.ei-sim .ei-reglas li[data-estado='disparada'] { border-color: var(--good); color: var(--good); }
+.ei-sim .ei-reglas li[data-estado='lista'] { border-color: var(--sig); }
+.ei-sim .ei-reglas li[data-estado='no'] { opacity: 0.6; }
+.ei-sim .ei-hechos { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0; }
+.ei-sim .ei-hechos span { padding: 4px 10px; border-radius: 999px; background: var(--mist); font-size: 14px; }
+.ei-sim .ei-hechos span[data-nuevo] { background: var(--good); color: #fff; }
+
+/* Matrices y tablas pequeñas de los simuladores de NumPy y pandas */
+.ei-sim .ei-np { margin: 10px 0; }
+.ei-sim .ei-np__t { font-size: 14px; color: var(--muted); margin: 4px 0; }
+.ei-sim .ei-np table { border-collapse: separate; border-spacing: 3px; width: auto; margin: 0; }
+.ei-sim .ei-np td, .ei-sim .ei-np th { min-width: 2.4em; padding: 5px 8px; text-align: center; border-radius: 6px; border: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.ei-sim .ei-np th { border: none; color: var(--muted); font-weight: 600; }
+.ei-sim .ei-np td.sel { background: var(--sig); color: var(--sigInk); border-color: var(--sig); font-weight: 700; }
+.ei-sim .ei-np td.res { background: var(--c3); color: #fff; border-color: var(--c3); font-weight: 700; }
+.ei-sim .ei-np td.est { background: var(--mist); color: var(--muted); border-style: dashed; }
+.ei-sim .ei-np .g0, .ei-sim .ei-np tr.g0 td { background: color-mix(in srgb, var(--c1) 30%, transparent); }
+.ei-sim .ei-np .g1, .ei-sim .ei-np tr.g1 td { background: color-mix(in srgb, var(--c2) 30%, transparent); }
+.ei-sim .ei-np .g2, .ei-sim .ei-np tr.g2 td { background: color-mix(in srgb, var(--c3) 30%, transparent); }
+.ei-sim .ei-np .g3, .ei-sim .ei-np tr.g3 td { background: color-mix(in srgb, var(--c4) 30%, transparent); }

@@ -23,6 +23,7 @@ import ConceptList from '../../../components/ConceptList.astro';
 import QuizBlock from '../../../components/QuizBlock.astro';
 import ExerciseBlock from '../../../components/ExerciseBlock.astro';
 import PythonCell from '../../../components/PythonCell';
+import Simuladores from '../../../components/Simuladores.astro';
 import Fuentes from '../../../components/Fuentes.astro';
 import { Aside } from '@astrojs/starlight/components';
 
@@ -111,6 +112,8 @@ print("Medida de rendimiento (casillas limpias sumadas en cada paso):", puntos)`
 
 El agente limpia las dos casillas en tres pasos y suma 10 puntos en seis. Pero mira los pasos 4, 5 y 6: **sigue yendo y viniendo** aunque ya no queda nada que limpiar, porque no recuerda nada. Si la medida de rendimiento penalizara cada movimiento (por la batería), este agente sería malo. Para hacerlo mejor necesitaría **memoria** (un modelo de cómo está el mundo): eso es un agente *basado en modelo*. Por encima están los agentes que planifican para alcanzar un **objetivo**, los que comparan opciones con una **utilidad** y los que **aprenden** de la experiencia. Los iremos viendo a lo largo del curso.
 
+<Simuladores tema="introia" solo={0} />
+
 <ExerciseBlock tema="mia/01-introduccion" id="aspiradora-reflejo" />
 
 ## Racionalidad
@@ -153,6 +156,8 @@ Errores típicos:
 - Pensar que "racional" significa "perfecto" o "que lo sabe todo".
 - Olvidar que la decisión racional **depende de la medida de rendimiento**. Si la medida está mal definida (por ejemplo, solo la velocidad, sin seguridad), el agente "racional" hará cosas absurdas o peligrosas con total coherencia.
 - Confundir lo **más probable** con lo **mejor en promedio**: la ruta A es la más rápida en la mayoría de los días, pero no en promedio.
+
+<Simuladores tema="introia" solo={1} />
 
 <ExerciseBlock tema="mia/01-introduccion" id="ruta-racional" />
 
@@ -267,6 +272,8 @@ La primera regla produce "hay que regar", y eso permite que se dispare la segund
 Inferir **no es aprender**. El motor solo deduce lo que ya estaba implícito en los hechos y las reglas; no inventa reglas nuevas. Si una regla está mal escrita, el sistema se equivocará siempre, con total seguridad. Lo veremos en el tema 6.
 </Aside>
 
+<Simuladores tema="introia" solo={2} />
+
 **Basados en casos.** Resuelven un problema nuevo buscando **casos parecidos ya resueltos** y adaptando su solución. Una vez resuelto y revisado, el nuevo caso se guarda para el futuro. Es lo que hace un mecánico experimentado: "esto se parece a la avería de la semana pasada".
 
 **Basados en lógica difusa.** En la vida real muchos conceptos son de grado: "hace calor", "va rápido". La lógica difusa (Lotfi Zadeh, 1965) asigna a cada valor un **grado de pertenencia** entre 0 y 1 a un conjunto. Por ejemplo, si definimos "calor" como 0 por debajo de 20 °C, 1 por encima de 30 °C y una subida en línea recta entre medias:
@@ -283,6 +290,8 @@ for t in [18, 22, 25, 28, 31]:
 
 A 28 °C el grado es 0,8. Ojo: eso **no** es un 80 % de probabilidad de que haga calor. No hay ninguna incertidumbre: sabemos exactamente la temperatura. El 0,8 dice **hasta qué punto** 28 °C encaja en el concepto "calor" tal como lo hemos definido. Con estos grados, las reglas ("si hace calor, sube el ventilador") se activan **de forma gradual**, sin saltos bruscos: por eso se usa en climatización, electrodomésticos y control.
 
+<Simuladores tema="introia" solo={3} />
+
 <ExerciseBlock tema="mia/01-introduccion" id="pertenencia-difusa" />
 
 ### Redes neuronales
@@ -297,6 +306,8 @@ Unidades de cálculo sencillas (**neuronas artificiales**) conectadas con **peso
 | **Redes convolucionales** | Filtros que se repiten por toda la imagen para detectar patrones locales (bordes, texturas) |
 
 Las categorías se solapan: una red convolucional suele ser también profunda.
+
+<Simuladores tema="introia" solo={4} />
 
 ### Algoritmos de aprendizaje
 
