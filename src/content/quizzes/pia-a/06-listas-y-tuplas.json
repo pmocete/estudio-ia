@@ -1,0 +1,149 @@
+{
+  "tema": "pia-a/06-listas-y-tuplas",
+  "preguntas": [
+    {
+      "id": "indice",
+      "concepto": "listas-e-índices",
+      "tipo": "unica",
+      "enunciado": "Con `capas = [\"entrada\", \"oculta1\", \"oculta2\", \"salida\"]`, ¿qué da `capas[1]` y qué da `capas[-1]`?",
+      "opciones": ["\"entrada\" y \"salida\"", "\"oculta1\" y \"salida\"", "\"entrada\" y \"oculta2\"", "\"oculta1\" y IndexError"],
+      "correcta": 1,
+      "explicacion": "Los índices empiezan en 0, así que `capas[1]` es el **segundo** elemento. `-1` cuenta desde el final: es el último."
+    },
+    {
+      "id": "index-error",
+      "concepto": "listas-e-índices",
+      "tipo": "vf",
+      "enunciado": "Con una lista de 5 elementos, `lista[5]` devuelve el último.",
+      "correcta": false,
+      "explicacion": "Las posiciones válidas van de 0 a 4 (o de −5 a −1). `lista[5]` da `IndexError: list index out of range`. El último es `lista[4]` o `lista[-1]`."
+    },
+    {
+      "id": "sum-funcion",
+      "concepto": "listas-e-índices",
+      "tipo": "unica",
+      "enunciado": "¿Cómo se suman los elementos de la lista `ventas`?",
+      "opciones": ["`ventas.sum()`", "`sum(ventas)`", "`ventas.total()`", "`add(ventas)`"],
+      "correcta": 1,
+      "explicacion": "`sum`, `max`, `min` y `len` son funciones a las que se pasa la lista, no métodos. `ventas.sum()` da `AttributeError`. (Los arrays de NumPy sí tienen un método `.sum()`, pero las listas no.)"
+    },
+    {
+      "id": "sort-none",
+      "concepto": "modificar-una-lista",
+      "tipo": "unica",
+      "enunciado": "¿Qué vale `notas` después de `notas = [7, 3, 9]` y `notas = notas.sort()`?",
+      "opciones": ["[3, 7, 9]", "[7, 3, 9]", "None", "Da error"],
+      "correcta": 2,
+      "explicacion": "`sort()` ordena la lista en su sitio y devuelve `None`, y esa es la respuesta que se guarda en `notas`. O se llama `notas.sort()` sin asignar, o se usa `notas = sorted(notas)`."
+    },
+    {
+      "id": "pop",
+      "concepto": "modificar-una-lista",
+      "tipo": "unica",
+      "enunciado": "Con `pila = [\"a\", \"b\", \"c\"]`, ¿qué hace `x = pila.pop()`?",
+      "opciones": [
+        "Quita \"c\" de la lista y guarda \"c\" en x",
+        "Quita \"a\" y guarda \"a\" en x",
+        "Quita \"c\" y x vale None",
+        "Devuelve \"c\" sin quitarlo"
+      ],
+      "correcta": 0,
+      "explicacion": "Sin argumento, `pop` quita el **último** elemento y lo devuelve. Con `pop(0)` quitaría el primero. Es de los pocos métodos que modifican la lista y además devuelven algo útil."
+    },
+    {
+      "id": "append-lista",
+      "concepto": "modificar-una-lista",
+      "tipo": "unica",
+      "enunciado": "¿Qué vale `a` después de `a = [1, 2]` y `a.append([3, 4])`?",
+      "opciones": ["[1, 2, 3, 4]", "[1, 2, [3, 4]]", "[[1, 2], [3, 4]]", "Da error"],
+      "correcta": 1,
+      "explicacion": "`append` añade su argumento como **un** elemento, aunque sea una lista. Para añadir los elementos uno a uno se usa `a.extend([3, 4])` o `a += [3, 4]`."
+    },
+    {
+      "id": "slice",
+      "concepto": "troceado",
+      "tipo": "unica",
+      "enunciado": "Con `d = [10, 20, 30, 40, 50, 60]`, ¿qué da `d[1:4]`?",
+      "opciones": ["[10, 20, 30, 40]", "[20, 30, 40]", "[20, 30, 40, 50]", "[20, 40]"],
+      "correcta": 1,
+      "explicacion": "Empieza en la posición 1 (el 20) y se para antes de la 4: posiciones 1, 2 y 3."
+    },
+    {
+      "id": "slice-fuera",
+      "concepto": "troceado",
+      "tipo": "multiple",
+      "enunciado": "Con `d = [10, 20, 30]`, ¿qué expresiones se evalúan **sin error**?",
+      "opciones": ["`d[1:100]`", "`d[100]`", "`d[5:9]`", "`d[::-1]`"],
+      "correcta": [0, 2, 3],
+      "explicacion": "Un corte nunca da `IndexError`: `d[1:100]` da `[20, 30]` y `d[5:9]` da `[]`. Un índice suelto fuera de rango, como `d[100]`, sí da error. `d[::-1]` es la lista al revés."
+    },
+    {
+      "id": "alias",
+      "concepto": "referencias-y-copias",
+      "tipo": "unica",
+      "enunciado": "¿Qué imprime esto?\n\n```python\na = [1, 2]\nb = a\nb.append(3)\nprint(a)\n```",
+      "opciones": ["[1, 2]", "[1, 2, 3]", "[3]", "Da error"],
+      "correcta": 1,
+      "explicacion": "`b = a` no copia la lista: los dos nombres apuntan al **mismo** objeto. Lo que se añade a través de `b` se ve desde `a`. Para una copia: `b = a[:]`, `list(a)` o `a.copy()`."
+    },
+    {
+      "id": "matriz",
+      "concepto": "referencias-y-copias",
+      "tipo": "unica",
+      "enunciado": "¿Qué imprime esto?\n\n```python\nm = [[0, 0]] * 2\nm[1][0] = 5\nprint(m)\n```",
+      "opciones": ["[[0, 0], [5, 0]]", "[[5, 0], [5, 0]]", "[[0, 5], [0, 0]]", "Da error"],
+      "correcta": 1,
+      "explicacion": "`* 2` repite la **misma** sublista, no crea dos. Las dos casillas de `m` apuntan a la misma fila, así que cambiarla a través de `m[1]` también cambia `m[0]`. Para filas independientes: `[[0, 0] for _ in range(2)]`."
+    },
+    {
+      "id": "tupla-un",
+      "concepto": "tuplas",
+      "tipo": "unica",
+      "enunciado": "¿Cuál de estas crea una tupla de un solo elemento?",
+      "opciones": ["`t = (7)`", "`t = (7,)`", "`t = [7]`", "`t = tuple 7`"],
+      "correcta": 1,
+      "explicacion": "Lo que crea la tupla es la coma. `(7)` es solo el número 7 entre paréntesis; `(7,)` (o simplemente `7,`) es una tupla. `[7]` es una lista."
+    },
+    {
+      "id": "tupla-inmutable",
+      "concepto": "tuplas",
+      "tipo": "multiple",
+      "enunciado": "Con `p = (3, 4)`, ¿qué es cierto?",
+      "opciones": [
+        "`p[0] = 10` da TypeError",
+        "`p.append(5)` funciona",
+        "`p` puede ser clave de un diccionario",
+        "`p[::-1]` da `(4, 3)`"
+      ],
+      "correcta": [0, 2, 3],
+      "explicacion": "Las tuplas son inmutables: no se pueden asignar elementos ni tienen `append`. Al ser inmutables, sí pueden ser claves de diccionario o elementos de un conjunto. Se pueden trocear como las listas, y el resultado es otra tupla."
+    },
+    {
+      "id": "swap",
+      "concepto": "desempaquetado",
+      "tipo": "unica",
+      "enunciado": "Con `x, y = 1, 2`, ¿qué valen después de `x, y = y, x + y`?",
+      "opciones": ["x = 2, y = 4", "x = 2, y = 3", "x = 1, y = 3", "x = 2, y = 2"],
+      "correcta": 1,
+      "explicacion": "Primero se calcula toda la parte derecha con los valores antiguos: `(2, 1 + 2)` = `(2, 3)`. Después se reparte. Por eso `a, b = b, a` intercambia sin variable auxiliar."
+    },
+    {
+      "id": "zip",
+      "concepto": "desempaquetado",
+      "tipo": "unica",
+      "enunciado": "¿Cuántas vueltas da `for a, b in zip([1, 2, 3, 4], [\"x\", \"y\"]):`?",
+      "opciones": ["4", "2", "6", "Da error porque tienen distinta longitud"],
+      "correcta": 1,
+      "explicacion": "`zip` se para al acabarse la lista más corta, sin avisar. Da las parejas (1, 'x') y (2, 'y'). Si quieres que falle cuando las longitudes no coinciden, existe `zip(a, b, strict=True)`."
+    },
+    {
+      "id": "comprension",
+      "concepto": "comprensiones-de-listas",
+      "tipo": "unica",
+      "enunciado": "¿Qué da `[x * 10 for x in [3, -1, 4, -2] if x > 0]`?",
+      "opciones": ["[30, 40]", "[30, -10, 40, -20]", "[30, 0, 40, 0]", "[3, 4]"],
+      "correcta": 0,
+      "explicacion": "El `if` del final filtra: solo pasan 3 y 4. A cada uno se le aplica la expresión `x * 10`."
+    }
+  ]
+}

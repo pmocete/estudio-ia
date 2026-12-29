@@ -24,6 +24,7 @@ const PAGINAS: Record<string, number> = {
   '/estudio-ia/pia-a/03-operadores/': 3,
   '/estudio-ia/pia-a/04-condiciones/': 3,
   '/estudio-ia/pia-a/05-bucles/': 4,
+  '/estudio-ia/pia-a/06-listas-y-tuplas/': 4,
 };
 
 for (const [url, n] of Object.entries(PAGINAS)) {
@@ -719,3 +720,39 @@ test('PIA·A 5: traza, range, while y bucles anidados', async ({ page }) => {
   await expect(p.locator('canvas')).toBeVisible();
 });
 
+test('PIA·A 6: métodos, troceado, referencias y comprensiones', async ({ page }) => {
+  const url = '/estudio-ia/pia-a/06-listas-y-tuplas/';
+  const sim = async (i: number) => { const q = page.locator('[data-sim-tema="listas"]').nth(i); await q.scrollIntoViewIfNeeded(); await expect(q).toHaveAttribute('data-sim-listo', ''); return q; };
+  // 0: métodos (primero en la página)
+  let p = await panel(page, url, 'listas', 0);
+  await expect(p.locator('[data-lista]')).toHaveText('[7, 3, 9, 3]');
+  await p.getByRole('button', { name: 'Ejecutar' }).click();
+  await expect(p.locator('[data-lista]')).toHaveText('[7, 3, 9, 3, 5]');
+  await p.getByRole('combobox', { name: 'Operación' }).selectOption('sort');
+  await p.getByRole('button', { name: 'Ejecutar' }).click();
+  await expect(p.locator('[data-lista]')).toHaveText('[3, 3, 5, 7, 9]');
+  await expect(p.locator('pre.ei-codigo')).toContainText('devuelve None');
+  await p.getByRole('combobox', { name: 'Operación' }).selectOption('remove');
+  await p.getByRole('slider', { name: 'x' }).fill('11');
+  await p.getByRole('button', { name: 'Ejecutar' }).click();
+  await expect(p.locator('pre.ei-codigo')).toContainText('ValueError');
+  // 1: troceado
+  p = await sim(1);
+  await expect(p.locator('[data-corte]')).toHaveText('[10, 11, 12]');
+  await p.getByRole('button', { name: 'horas[::-1]' }).click();
+  await expect(p.locator('[data-corte]')).toHaveText('[17, 16, 15, 14, 13, 12, 11, 10, 9, 8]');
+  await p.getByRole('button', { name: 'horas[7:2]', exact: true }).click();
+  await expect(p.locator('[data-corte]')).toHaveText('[]');
+  // 2: referencias
+  p = await sim(2);
+  await expect(p.locator('[data-objetos]')).toHaveText('1');
+  await p.getByRole('combobox', { name: 'Escena' }).selectOption('matrizMal');
+  await expect(p.locator('[data-salida]')).toHaveText('[[1, 0, 0], [1, 0, 0], [1, 0, 0]]');
+  await expect(p.locator('[data-objetos]')).toHaveText('2');
+  // 3: comprensiones
+  p = await sim(3);
+  await expect(p.locator('[data-resultado]')).toHaveText('[14, 24, 50, 36]');
+  await p.getByRole('combobox', { name: 'Filtro' }).selectOption('par');
+  await p.getByRole('combobox', { name: 'Expresión' }).selectOption('x');
+  await expect(p.locator('[data-resultado]')).toHaveText('[-4, 12, 0, 18]');
+});

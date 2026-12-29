@@ -1,0 +1,141 @@
+tema: pia-a/06-listas-y-tuplas
+ejercicios:
+  - id: cola-tareas
+    concepto: modificar-una-lista
+    titulo: Una cola de tareas
+    enunciado: |
+      `pendientes` es la lista de tareas de un proyecto de IA. Usando métodos de lista (no escribas la lista final
+      a mano), en este orden:
+
+      1. Mete `"descargar"` al **principio**.
+      2. Añade `"evaluar"` al **final**.
+      3. Quita `"limpiar"` (ya está hecha).
+      4. Saca la primera tarea de la lista y guárdala en `hecha`.
+    inicial: |
+      pendientes = ["leer datos", "limpiar", "entrenar"]
+
+      # tus cuatro operaciones aquí
+
+      hecha = ...
+    solucion: |
+      pendientes = ["leer datos", "limpiar", "entrenar"]
+
+      pendientes.insert(0, "descargar")
+      pendientes.append("evaluar")
+      pendientes.remove("limpiar")
+      hecha = pendientes.pop(0)
+      print(hecha, pendientes)
+    comprobaciones: |
+      assert pendientes is not None, "pendientes vale None: los métodos modifican la lista y devuelven None, así que no hagas pendientes = pendientes.append(...)"
+      assert hecha is not None, "hecha vale None: remove devuelve None; para sacar un elemento y quedártelo usa pop(0)"
+      assert hecha != "evaluar", "pop() sin argumento saca el último: para sacar el primero, pop(0)"
+      assert "descargar" not in pendientes, "\"descargar\" sigue en la lista: hecha tiene que salir de ella, con pendientes.pop(0)"
+      assert hecha == "descargar", "La primera tarea, después de las operaciones, es \"descargar\": hecha = pendientes.pop(0)"
+      assert "limpiar" not in pendientes, "Falta quitar \"limpiar\" con remove"
+      assert pendientes == ["leer datos", "entrenar", "evaluar"], "Al final tienen que quedar [\"leer datos\", \"entrenar\", \"evaluar\"]"
+
+  - id: ventana
+    concepto: troceado
+    titulo: Trozos de una serie temporal
+    enunciado: |
+      `lecturas` son 12 medidas de un sensor, una por hora. Con **troceado** (sin bucles), saca:
+
+      - `ultimas3`: las tres últimas.
+      - `primera_mitad`: las seis primeras.
+      - `alternas`: una de cada dos, empezando por la primera.
+      - `al_reves`: toda la lista en orden inverso.
+    inicial: |
+      lecturas = [3, 5, 4, 6, 8, 7, 9, 11, 10, 12, 14, 13]
+
+      ultimas3 = ...
+      primera_mitad = ...
+      alternas = ...
+      al_reves = ...
+    solucion: |
+      lecturas = [3, 5, 4, 6, 8, 7, 9, 11, 10, 12, 14, 13]
+
+      ultimas3 = lecturas[-3:]
+      primera_mitad = lecturas[:6]
+      alternas = lecturas[::2]
+      al_reves = lecturas[::-1]
+      print(ultimas3, primera_mitad, alternas, al_reves)
+    comprobaciones: |
+      for _n, _v in (("ultimas3", ultimas3), ("primera_mitad", primera_mitad), ("alternas", alternas), ("al_reves", al_reves)):
+          assert isinstance(_v, list), _n + " tiene que ser una lista: usa lecturas[inicio:fin:paso]"
+      assert ultimas3 != [13], "Has sacado solo el último elemento: las tres últimas son lecturas[-3:]"
+      assert ultimas3 == [12, 14, 13], "Las tres últimas: lecturas[-3:]"
+      assert primera_mitad != [3, 5, 4, 6, 8], "Faltan una: el fin no se incluye, así que es lecturas[:6]"
+      assert primera_mitad == [3, 5, 4, 6, 8, 7], "Las seis primeras: lecturas[:6]"
+      assert alternas == [3, 4, 8, 9, 10, 14], "Una de cada dos desde la primera: lecturas[::2]"
+      assert al_reves == [13, 14, 12, 10, 11, 9, 7, 8, 6, 4, 5, 3], "Al revés: lecturas[::-1]"
+      assert lecturas == [3, 5, 4, 6, 8, 7, 9, 11, 10, 12, 14, 13], "lecturas no debería cambiar: el troceado no modifica la lista (¿has usado reverse()?)"
+
+  - id: desplazamientos
+    concepto: desempaquetado
+    titulo: Un robot en una cuadrícula
+    enunciado: |
+      Un robot empieza en la casilla `(0, 0)` y recibe una lista de saltos, cada uno una tupla `(dx, dy)`.
+
+      - Con un `for` que **desempaquete** cada salto en `dx, dy`, actualiza `x, y` con **asignación múltiple**
+        (`x, y = x + dx, y + dy`) y añade cada posición nueva, como tupla, a `recorrido`.
+      - Después, intercambia los valores de `a` y `b` en una sola línea, sin variable auxiliar.
+    inicial: |
+      saltos = [(2, 0), (0, 3), (-1, 0), (0, -1), (4, 2)]
+
+      x, y = 0, 0
+      recorrido = [(x, y)]
+      # tu bucle aquí
+
+      a, b = "entrenamiento", "prueba"
+      # intercambio aquí
+    solucion: |
+      saltos = [(2, 0), (0, 3), (-1, 0), (0, -1), (4, 2)]
+
+      x, y = 0, 0
+      recorrido = [(x, y)]
+      for dx, dy in saltos:
+          x, y = x + dx, y + dy
+          recorrido.append((x, y))
+
+      a, b = "entrenamiento", "prueba"
+      a, b = b, a
+      print(recorrido, a, b)
+    comprobaciones: |
+      assert len(recorrido) != 1, "recorrido solo tiene la posición inicial: recorre saltos con for dx, dy in saltos y añade cada posición"
+      assert len(recorrido) == 6, "recorrido tiene que tener 6 posiciones: la inicial y una por salto"
+      assert all(isinstance(p, tuple) for p in recorrido), "Cada posición tiene que ser una tupla: recorrido.append((x, y))"
+      assert recorrido[1] == (2, 0), "Tras el primer salto (2, 0) el robot está en (2, 0)"
+      assert recorrido[-1] == (5, 4), "La posición final tiene que ser (5, 4): ¿sumas dx a x y dy a y en cada vuelta?"
+      assert recorrido == [(0, 0), (2, 0), (2, 3), (1, 3), (1, 2), (5, 4)], "El recorrido no es el esperado: x, y = x + dx, y + dy y luego append((x, y))"
+      assert (x, y) == (5, 4), "x e y tienen que quedar en la posición final (5, 4)"
+      assert (a, b) != ("prueba", "prueba"), "Las dos valen \"prueba\": al hacer a = b primero se pierde el valor de a. Hazlo a la vez: a, b = b, a"
+      assert (a, b) != ("entrenamiento", "entrenamiento"), "Las dos valen \"entrenamiento\": al hacer b = a primero se pierde el valor de b. Hazlo a la vez: a, b = b, a"
+      assert (a, b) == ("prueba", "entrenamiento"), "a y b tienen que quedar intercambiadas: a, b = b, a"
+
+  - id: limpieza
+    concepto: comprensiones-de-listas
+    titulo: Limpiar y convertir con comprensiones
+    enunciado: |
+      En `celsius`, el valor `-999` significa «sensor sin lectura». Con **comprensiones de lista**:
+
+      - `validas`: las temperaturas sin los `-999`.
+      - `kelvin`: las válidas pasadas a kelvin (`c + 273.15`), redondeadas a 2 decimales con `round`.
+    inicial: |
+      celsius = [21.5, -999, 22.0, -1.5, 23.25, -999, 22.75, 24.5]
+
+      validas = ...
+      kelvin = ...
+    solucion: |
+      celsius = [21.5, -999, 22.0, -1.5, 23.25, -999, 22.75, 24.5]
+
+      validas = [c for c in celsius if c != -999]
+      kelvin = [round(c + 273.15, 2) for c in validas]
+      print(validas, kelvin)
+    comprobaciones: |
+      assert isinstance(validas, list), "validas tiene que ser una lista: [c for c in celsius if ...]"
+      assert -999 not in validas, "validas todavía tiene -999: añade el filtro if c != -999"
+      assert -1.5 in validas, "Has quitado -1.5, que es una lectura válida (hace frío): filtra solo el -999, con if c != -999"
+      assert validas == [21.5, 22.0, -1.5, 23.25, 22.75, 24.5], "validas tiene que tener las 6 lecturas buenas, en orden"
+      assert isinstance(kelvin, list), "kelvin tiene que ser una lista"
+      assert len(kelvin) == 6, "kelvin tiene que tener 6 valores: recorre validas, no celsius"
+      assert kelvin == [294.65, 295.15, 271.65, 296.4, 295.9, 297.65], "Cada valor es round(c + 273.15, 2)"

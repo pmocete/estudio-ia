@@ -1,0 +1,324 @@
+---
+title: '6. Listas, tuplas y desempaquetado'
+description: Guardar muchos datos bajo un nombre. Listas e índices, métodos que las modifican, troceado (slicing), referencias y copias, tuplas, asignación múltiple y desempaquetado con zip y enumerate, y comprensiones de listas.
+tema: pia-a/06-listas-y-tuplas
+sidebar:
+  order: 6
+conceptos:
+  - { id: listas-e-índices, nombre: Listas e índices }
+  - { id: modificar-una-lista, nombre: Modificar una lista }
+  - { id: troceado, nombre: Troceado }
+  - { id: referencias-y-copias, nombre: Referencias y copias }
+  - { id: tuplas, nombre: Tuplas }
+  - { id: desempaquetado, nombre: Desempaquetado }
+  - { id: comprensiones-de-listas, nombre: Comprensiones de listas }
+fuentes:
+  - 'UD2.5. Listas de datos'
+  - 'UD3. Estructuras II: asignación múltiple y desempaquetado'
+---
+
+import ConceptList from '../../../components/ConceptList.astro';
+import QuizBlock from '../../../components/QuizBlock.astro';
+import ExerciseBlock from '../../../components/ExerciseBlock.astro';
+import PythonCell from '../../../components/PythonCell';
+import Fuentes from '../../../components/Fuentes.astro';
+import Simuladores from '../../../components/Simuladores.astro';
+import { Aside } from '@astrojs/starlight/components';
+
+Un dataset no son tres variables sueltas, sino cientos o millones de valores: las lecturas de un sensor, las etiquetas de unas imágenes, las palabras de un texto. Para guardarlos hace falta una **colección**: muchos valores bajo un solo nombre, que se pueda recorrer con un bucle. La más usada en Python es la **lista**. Su prima inmutable es la **tupla**. Y casi todo lo que verás después (diccionarios, arrays de NumPy, tablas de pandas) se apoya en las ideas de este tema.
+
+<ConceptList />
+
+## Listas e índices
+
+Una lista se escribe entre corchetes, con los elementos separados por comas. Es **ordenada** (cada elemento tiene una posición) y **mutable** (se puede cambiar después de crearla).
+
+Cada elemento se consigue con su **índice**, su posición, que empieza en **0**. Los índices negativos cuentan desde el final: `-1` es el último y `-2`, el penúltimo.
+
+<PythonCell client:visible codigo={`# Una lista: varios valores bajo un solo nombre, en orden
+etiquetas = ["gato", "perro", "gato", "pájaro", "perro", "gato"]
+
+print(etiquetas[0])      # el primero: posición 0
+print(etiquetas[3])      # el cuarto
+print(etiquetas[-1])     # el último
+print(len(etiquetas), "etiquetas")
+print("pez" in etiquetas, etiquetas.count("gato"), etiquetas.index("perro"))
+
+# Una lista puede mezclar tipos, aunque lo normal es que todos sean del mismo
+fila = [5.1, 3.5, "setosa", True]
+print(type(fila[0]).__name__, type(fila[2]).__name__)
+
+try:
+    etiquetas[6]
+except IndexError as e:
+    print("IndexError:", e)`} />
+
+Herramientas básicas:
+
+- `len(lista)`: cuántos elementos tiene.
+- `x in lista`: si está (lo viste en el [tema 3](/estudio-ia/pia-a/03-operadores/#pertenencia-e-identidad)).
+- `lista.count(x)`: cuántas veces aparece.
+- `lista.index(x)`: la posición de la primera aparición (da `ValueError` si no está).
+- `sum`, `max` y `min`, que son **funciones**, no métodos: se escribe `sum(lista)`, no `lista.sum()`.
+
+Las listas pueden contener otras listas. Así se representa una tabla o una matriz: `m[i]` es la fila `i`, y `m[i][j]` es la casilla de la fila `i` y la columna `j`.
+
+<Aside type="caution" title="sum es una función, no un método">
+En algunos apuntes aparece escrito `.sum(lista)` o `.max(lista)`, con punto delante, como si fueran métodos. Es un error: en Python se escribe `sum(lista)` y `max(lista)`. Con punto, `lista.sum()` da `AttributeError`. Lo que sí tiene un método `.sum()` son los arrays de NumPy, que verás más adelante.
+</Aside>
+
+### Errores típicos
+
+- **Pensar que el primero es el 1.** `lista[1]` es el **segundo**. El último es `lista[len(lista) - 1]`, o mejor `lista[-1]`.
+- **Pedir una posición que no existe**: `IndexError: list index out of range`. Con 6 elementos, las posiciones válidas van de 0 a 5 (o de −6 a −1).
+
+## Modificar una lista
+
+| Operación | Qué hace | Devuelve |
+|---|---|---|
+| `lista[i] = x` | sustituye el elemento i | — |
+| `lista.append(x)` | añade x al final | `None` |
+| `lista.insert(i, x)` | mete x en la posición i, y desplaza los demás | `None` |
+| `lista.extend(otra)` | añade todos los elementos de otra | `None` |
+| `lista.pop()` / `lista.pop(i)` | quita el último (o el de la posición i) | **el elemento quitado** |
+| `lista.remove(x)` | quita la primera aparición de x | `None` |
+| `del lista[i]` | borra por posición | — |
+| `lista.sort()` | ordena la propia lista | `None` |
+| `sorted(lista)` | no toca la lista | **una lista nueva ordenada** |
+
+<PythonCell client:visible codigo={`cola = ["tarea1", "tarea2"]
+
+cola.append("tarea3")            # al final
+cola.insert(0, "urgente")        # en una posición
+cola.extend(["tarea4", "tarea5"])  # varios a la vez
+print(cola)
+
+hecha = cola.pop(0)              # quita y DEVUELVE el de esa posición
+print("Hecha:", hecha, "| quedan:", cola)
+cola.remove("tarea4")            # quita el primero con ese valor
+del cola[-1]                     # borra por posición, sin devolverlo
+cola[0] = "tarea1 (revisada)"    # sustituye
+print(cola)
+
+notas = [6.5, 9.0, 4.25, 7.0]
+ordenadas = sorted(notas)        # devuelve una lista NUEVA ordenada
+print(ordenadas, notas)
+resultado = notas.sort(reverse=True)   # ordena la MISMA lista y devuelve None
+print(notas, resultado)
+
+# + une dos listas en una nueva; * repite una lista
+print([1, 2] + [3, 4], [0] * 3)`} />
+
+Prueba cada método en el simulador y fíjate en dos cosas: cómo queda la lista y qué devuelve la llamada.
+
+<Simuladores tema="listas" solo={1} />
+
+### Errores típicos
+
+- **`lista = lista.sort()`**. `sort` ordena en su sitio y devuelve `None`, así que la lista se pierde. O `lista.sort()` a secas, o `lista = sorted(lista)`.
+- **`append` con una lista** mete la lista entera como **un** elemento: `[1, 2].append([3, 4])` da `[1, 2, [3, 4]]`. Para añadir sus elementos, `extend`.
+- **Confundir `+` con `append`.** `a + b` crea una lista **nueva** con los elementos de las dos (no modifica `a`), y `[0] * 3` repite una lista: `[0, 0, 0]`.
+- **`remove` de algo que no está** da `ValueError`. Compruébalo antes con `in`.
+- **Borrar dentro de un `for` que recorre la misma lista** se salta elementos. Construye una lista nueva con los que quieres conservar (lo verás con las comprensiones).
+
+<ExerciseBlock tema="pia-a/06-listas-y-tuplas" id="cola-tareas" />
+
+## Troceado
+
+El **troceado** (*slicing*) saca un trozo de la lista sin modificarla. Se parece mucho a `range`, con dos diferencias: los índices negativos cuentan desde el final y los extremos que se salen se recortan a la lista.
+
+```python
+lista[inicio:fin:paso]
+```
+
+- Empieza en `inicio` (incluido) y se para **antes** de `fin`.
+- Si falta `inicio`, empieza por el principio; si falta `fin`, llega hasta el final; si falta `paso`, es 1.
+- Con un paso negativo recorre hacia atrás, y entonces los extremos por defecto se invierten: `lista[::-1]` es la lista al revés.
+
+<PythonCell client:visible codigo={`horas = [8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+#  posición: 0  1   2   3   4   5   6   7   8   9
+
+print(horas[2:5])      # de la 2 a la 4 (el fin no se incluye)
+print(horas[:3])       # las tres primeras
+print(horas[-3:])      # las tres últimas
+print(horas[::2])      # una de cada dos
+print(horas[::-1])     # al revés
+print(horas[5:100])    # pasarse del final no da error
+print(horas[7:2])      # vacío: de 7 a 2 hacia delante no hay nada
+
+# Separar datos de entrenamiento y de prueba (80 % / 20 %)
+corte = int(len(horas) * 0.8)
+entrenamiento, prueba = horas[:corte], horas[corte:]
+print(len(entrenamiento), len(prueba))`} />
+
+<Simuladores tema="listas" solo={0} />
+
+A diferencia de un índice suelto, un corte **nunca da `IndexError`**: si los límites se salen, se ajustan, y si no queda nada, devuelve una lista vacía. (Lo único que sí da error es un paso 0: `ValueError`.) Los textos se trocean igual: `"aprendizaje"[:5]` es `"apren"`.
+
+El último ejemplo de la celda es una operación de todos los días en aprendizaje automático: separar los datos en una parte para **entrenar** y otra para **probar**. Normalmente se barajan antes; si no, la parte de prueba serían siempre los últimos datos. La excepción son las series temporales: ahí no se baraja, precisamente para probar con el «futuro».
+
+<ExerciseBlock tema="pia-a/06-listas-y-tuplas" id="ventana" />
+
+## Referencias y copias
+
+Como viste en el [tema 2](/estudio-ia/pia-a/02-variables-y-tipos/#identidad-y-mutabilidad), una variable no contiene el objeto: **apunta** a él. Con las listas esto importa mucho, porque son mutables.
+
+- `b = a` no copia nada: da **otro nombre al mismo objeto**. Lo que cambies a través de `b` se verá en `a`.
+- `a[:]`, `list(a)` y `a.copy()` crean una lista **nueva** con los mismos elementos.
+- Pero esa copia es **superficial**: si los elementos son a su vez listas, las dos listas apuntan a las mismas sublistas.
+
+<PythonCell client:visible codigo={`original = [1, 2, 3]
+alias = original           # el MISMO objeto con otro nombre
+copia = original[:]        # un objeto nuevo con los mismos elementos (también list(original) u original.copy())
+
+alias.append(4)
+print(original, copia)                 # original también ha cambiado
+print(alias is original, copia is original)
+
+# Copia superficial: la lista de fuera es nueva, las de dentro son las mismas
+a = [[1, 2], [3, 4]]
+b = a[:]
+b[0].append(9)
+print(a)
+
+# La trampa de las matrices: * repite la MISMA fila
+mal = [[0] * 3] * 3
+mal[0][0] = 1
+print(mal)
+
+bien = [[0] * 3 for _ in range(3)]     # una fila nueva en cada vuelta
+bien[0][0] = 1
+print(bien)`} />
+
+<Simuladores tema="listas" solo={2} />
+
+`[[0] * 3] * 3` parece una matriz de 3 × 3, pero el `* 3` de fuera repite **la misma fila** tres veces. Al cambiar una casilla, cambian las tres filas. Para crear filas independientes, se hace una nueva en cada vuelta: `[[0] * 3 for _ in range(3)]`. (El `_` es un nombre de variable que, por convención, indica que no se va a usar.) Para copias profundas de estructuras anidadas existe `copy.deepcopy`.
+
+## Tuplas
+
+Una **tupla** es como una lista que **no se puede modificar**: se escribe con paréntesis, `(3, 4)`, se accede por índice y se trocea igual, pero no tiene `append`, `remove` ni asignación de elementos.
+
+<PythonCell client:visible codigo={`punto = (3, 4)                # una tupla: como una lista, pero no se puede modificar
+print(punto[0], len(punto))
+
+try:
+    punto[0] = 10
+except TypeError as e:
+    print("TypeError:", e)
+
+solo = (5,)                   # una tupla de un elemento necesita la coma
+no_tupla = (5)                # esto es solo el número 5 entre paréntesis
+print(type(solo).__name__, type(no_tupla).__name__)
+
+# Las tuplas de valores inmutables sirven en conjuntos y como claves; las listas no
+visitados = {(0, 0), (1, 0), (0, 0)}
+print(len(visitados), (1, 0) in visitados)
+try:
+    {([1, 2], 3)}               # una tupla con una lista dentro tampoco sirve
+except TypeError as e:
+    print("TypeError:", e)`} />
+
+¿Para qué sirve algo que no se puede cambiar?
+
+- Para datos que **van juntos y tienen un tamaño fijo**: unas coordenadas `(x, y)`, un color `(r, g, b)`, una fecha `(año, mes, día)`. La forma de un array de NumPy, `(filas, columnas)`, es una tupla.
+- Como **claves de diccionario** y elementos de **conjuntos**, que exigen objetos inmutables. Una lista no puede serlo, ni tampoco una tupla que contenga una lista.
+- Para devolver **varios valores** desde una función, como verás en el tema de funciones.
+
+En realidad, lo que crea la tupla es la **coma**, no los paréntesis: `t = 3, 4` también es una tupla. Por eso una tupla de un elemento necesita la coma, `(5,)` (la única excepción es la tupla vacía, `()`), y por eso `nota = 7,23` (con coma decimal) crea una tupla sin avisar, como viste en el tema 2.
+
+Ojo: una tupla no se puede modificar, pero si contiene una lista, esa lista sí cambia. La tupla solo garantiza a qué objetos apunta, no lo que hay dentro de ellos. Por eso una tupla con una lista dentro no puede ser clave ni ir en un conjunto.
+
+## Desempaquetado
+
+Si a la izquierda del `=` hay varias variables separadas por comas, Python **reparte** los elementos de la derecha entre ellas. Tiene que haber el mismo número de variables que de elementos (si no, `ValueError`), salvo que una lleve `*`, que recoge «el resto» en una lista.
+
+<PythonCell client:visible codigo={`# Asignación múltiple
+x, y = 3, 4
+x, y = y, x                    # intercambio sin variable auxiliar
+print(x, y)
+
+# Desempaquetar en un for: cada tupla se reparte entre las variables
+muestras = [("ana", 7.5, True), ("luis", 4.0, False), ("eva", 9.25, True)]
+for nombre, nota, entregado in muestras:
+    estado = "entregó" if entregado else "no entregó"
+    print(f"{nombre:<5} {nota:>5}  {estado}")
+
+# Mover un punto por una cuadrícula: cada salto es una tupla (dx, dy)
+x, y = 0, 0
+for dx, dy in [(1, 0), (1, 0), (0, 1), (-1, 0)]:
+    x, y = x + dx, y + dy
+    print("en", (x, y))
+
+# zip recorre dos listas a la vez; enumerate da la posición
+reales = [1, 0, 1, 1, 0]
+predichas = [1, 0, 0, 1, 1]
+aciertos = 0
+for i, (r, p) in enumerate(zip(reales, predichas)):
+    if r == p:
+        aciertos += 1
+    else:
+        print("fallo en la muestra", i)
+print("exactitud:", aciertos / len(reales))
+
+# * recoge "el resto"
+primero, *resto = [10, 20, 30, 40]
+print(primero, resto)`} />
+
+Los usos más habituales:
+
+- **Intercambiar** dos variables: `a, b = b, a`. Python calcula primero la tupla de la derecha con los valores antiguos y luego reparte.
+- **Actualizar varias cosas a la vez**, como una posición: `x, y = x + dx, y + dy`. Recorrer una lista de movimientos `(dx, dy)` así es la base de los problemas de cuadrículas y caminos que verás en el tema de búsqueda.
+- **Recorrer una lista de tuplas** repartiendo cada una en variables: `for nombre, nota, entregado in muestras:`. Es más legible que `fila[0]`, `fila[1]`, `fila[2]`.
+- **`enumerate(lista)`** da parejas `(posición, valor)`.
+- **`zip(a, b)`** recorre dos (o más) listas a la vez y da parejas `(a[i], b[i])`. Si tienen longitudes distintas, se para en la más corta sin avisar.
+
+Comparar etiquetas reales con predicciones, como en la celda, es exactamente lo que hace por dentro una métrica como la **exactitud**.
+
+<ExerciseBlock tema="pia-a/06-listas-y-tuplas" id="desplazamientos" />
+
+## Comprensiones de listas
+
+Construir una lista nueva a partir de otra, transformando o filtrando cada elemento, es tan habitual que Python tiene una sintaxis propia, la **comprensión de lista**:
+
+```python
+nueva = [expresion for x in datos if condicion]
+```
+
+Equivale a un `for` con un `if` y un `append`, pero en una línea. El `if` es opcional.
+
+<PythonCell client:visible codigo={`celsius = [12.5, 31.0, -2.0, 24.5, 38.25]
+
+# Con un bucle
+fahrenheit = []
+for c in celsius:
+    fahrenheit.append(c * 9 / 5 + 32)
+print(fahrenheit)
+
+# Lo mismo con una comprensión de lista
+fahrenheit = [c * 9 / 5 + 32 for c in celsius]
+print(fahrenheit)
+
+# Con filtro: solo los días de calor
+calor = [c for c in celsius if c > 30]
+print(calor)
+
+# Normalizar entre 0 y 1, un preprocesado típico en aprendizaje automático
+lo, hi = min(celsius), max(celsius)
+normal = [round((c - lo) / (hi - lo), 3) for c in celsius]
+print(normal)`} />
+
+<Simuladores tema="listas" solo={3} />
+
+Úsala cuando la operación sea sencilla y quepa en una línea legible. Si necesitas varias instrucciones por elemento, o la línea se vuelve críptica, un `for` normal es mejor.
+
+<Aside type="note" title="Dos if distintos">
+El `if` del final **filtra**: decide qué elementos entran. Un ternario dentro de la expresión **transforma**: decide qué valor se pone, pero entran todos. `[x for x in datos if x > 0]` se queda solo con los positivos; `[x if x > 0 else 0 for x in datos]` mantiene la longitud y cambia los negativos por 0.
+</Aside>
+
+<ExerciseBlock tema="pia-a/06-listas-y-tuplas" id="limpieza" />
+
+## Cuestionario
+
+<QuizBlock tema="pia-a/06-listas-y-tuplas" />
+
+<Fuentes />
