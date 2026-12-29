@@ -1,0 +1,190 @@
+{
+  "tema": "mia/07-procesamiento-del-lenguaje-natural",
+  "preguntas": [
+    {
+      "id": "por-que-dificil",
+      "concepto": "qué-es-el-pln-y-por-qué-es-difícil",
+      "tipo": "multiple",
+      "enunciado": "¿Cuáles de estas son razones de que el lenguaje natural sea difícil de procesar para una máquina?",
+      "opciones": [
+        "Una misma frase puede tener varias interpretaciones",
+        "El significado depende del contexto y de quién habla",
+        "Aparecen palabras y usos nuevos continuamente",
+        "Tiene una gramática exacta, como la de Python"
+      ],
+      "correcta": [
+        0,
+        1,
+        2
+      ],
+      "explicacion": "El lenguaje natural es ambiguo («vi al hombre con el telescopio»), contextual («¡qué bien!» puede ser irónico) y cambiante (jerga, palabras nuevas). Lo de la gramática exacta y una sola interpretación es justo lo que lo distingue de los lenguajes formales como Python."
+    },
+    {
+      "id": "wordnet-limites",
+      "concepto": "qué-es-el-pln-y-por-qué-es-difícil",
+      "tipo": "vf",
+      "enunciado": "WordNet resuelve el problema del significado porque guarda los sinónimos e hiperónimos de cada palabra, y por eso el PLN moderno se basa en él.",
+      "correcta": false,
+      "explicacion": "WordNet es útil, pero tiene los problemas de todo conocimiento escrito a mano: pierde matices, no ve el contexto, cuesta mantenerlo y no conoce la jerga. El PLN moderno aprende el significado de cómo se usan las palabras en millones de textos (embeddings, modelos de lenguaje)."
+    },
+    {
+      "id": "subpalabras",
+      "concepto": "tokens-y-tokenización",
+      "tipo": "unica",
+      "enunciado": "¿Por qué los modelos de lenguaje actuales tokenizan en **subpalabras** (por ejemplo con BPE)?",
+      "opciones": [
+        "Porque cada subpalabra es siempre una raíz o un sufijo con significado",
+        "Porque mantienen un vocabulario de tamaño controlado y pueden formar palabras que nunca vieron a partir de trozos conocidos",
+        "Porque así las secuencias son más largas que con caracteres",
+        "Porque eliminan la necesidad de entrenar el modelo"
+      ],
+      "correcta": 1,
+      "explicacion": "Es el término medio: el vocabulario de palabras completas es enorme y no cubre las palabras nuevas; el de caracteres es minúsculo pero da secuencias larguísimas. BPE fusiona los pares más frecuentes y sus trozos sirven para cualquier palabra. Pero no sabe gramática: los trozos no siempre coinciden con raíces o sufijos de verdad."
+    },
+    {
+      "id": "stopwords-negacion",
+      "concepto": "tokens-y-tokenización",
+      "tipo": "unica",
+      "enunciado": "Antes de un análisis de sentimientos se quitan las palabras vacías con una lista que incluye «no». ¿Qué le pasa a «no me gusta»?",
+      "opciones": [
+        "Nada, las palabras vacías no aportan significado",
+        "Se convierte en «me gusta» (o «gusta»): se ha borrado justo lo que cambiaba el sentido",
+        "Se lematiza a «gustar»",
+        "Se convierte en un bigrama"
+      ],
+      "correcta": 1,
+      "explicacion": "Normalizar reduce el vocabulario, pero tira información. Una negación puede estar en una lista de palabras vacías, y quitarla invierte el sentimiento de la frase. Por eso los modelos modernos apenas normalizan."
+    },
+    {
+      "id": "idf-todos",
+      "concepto": "representar-textos-one-hot-bow-y-tf-idf",
+      "tipo": "numerica",
+      "enunciado": "Con el idf suavizado de scikit-learn, $\\text{idf}(t) = \\ln\\frac{1 + N}{1 + \\text{df}(t)} + 1$, ¿cuánto vale el idf de una palabra que aparece en **los 4** documentos de una colección de 4?",
+      "correcta": 1,
+      "tolerancia": 0.001,
+      "explicacion": "$\\ln\\frac{1+4}{1+4} + 1 = \\ln 1 + 1 = 1$. Es el valor mínimo: una palabra que sale en todos los documentos no ayuda a distinguirlos. Sin el +1 final valdría 0 y desaparecería del todo."
+    },
+    {
+      "id": "bow-orden",
+      "concepto": "representar-textos-one-hot-bow-y-tf-idf",
+      "tipo": "vf",
+      "enunciado": "Con una bolsa de palabras, «el perro muerde al hombre» y «el hombre muerde al perro» se representan con el mismo vector.",
+      "correcta": true,
+      "explicacion": "La bolsa de palabras solo cuenta cuántas veces sale cada palabra; el orden se pierde. Las dos frases tienen exactamente las mismas palabras, así que dan el mismo vector, el mismo TF-IDF y una similitud de 1."
+    },
+    {
+      "id": "distribucional",
+      "concepto": "word-embeddings",
+      "tipo": "unica",
+      "enunciado": "¿En qué idea se basan los word embeddings como Word2Vec o GloVe?",
+      "opciones": [
+        "En que cada dimensión del vector representa un rasgo semántico concreto que se puede leer",
+        "En que las palabras que aparecen en contextos parecidos tienen significados parecidos",
+        "En un diccionario de sinónimos escrito por lingüistas",
+        "En el orden alfabético de las palabras"
+      ],
+      "correcta": 1,
+      "explicacion": "Es la hipótesis distribucional: una palabra se conoce por las que la acompañan. Los vectores se ajustan para que palabras de uso parecido apunten en direcciones parecidas. Lo que tiene sentido son las direcciones y distancias, no cada dimensión por separado."
+    },
+    {
+      "id": "estatico-contextual",
+      "concepto": "word-embeddings",
+      "tipo": "vf",
+      "enunciado": "Word2Vec da a «banco» un vector distinto en «me senté en el banco» y en «abrí una cuenta en el banco».",
+      "correcta": false,
+      "explicacion": "Word2Vec, GloVe y FastText dan un solo vector por palabra, el mismo en cualquier frase: son embeddings estáticos. Los embeddings contextuales, que cambian según la frase, llegaron con ELMo y BERT."
+    },
+    {
+      "id": "levenshtein-valor",
+      "concepto": "similitud-entre-textos",
+      "tipo": "numerica",
+      "enunciado": "¿Cuál es la distancia de Levenshtein entre «casa» y «cosas»?",
+      "correcta": 2,
+      "tolerancia": 0,
+      "explicacion": "Hace falta sustituir la primera *a* por *o* (cosa) e insertar una *s* al final (cosas): 2 ediciones, y no se puede con menos."
+    },
+    {
+      "id": "jaccard-limite",
+      "concepto": "similitud-entre-textos",
+      "tipo": "unica",
+      "enunciado": "«Me encanta esta película» y «adoro este film» tienen índice de Jaccard 0. ¿Qué técnica las reconocería como parecidas?",
+      "opciones": [
+        "La distancia de Levenshtein",
+        "El coseno entre sus vectores de bolsa de palabras",
+        "El coseno entre embeddings de las frases (por ejemplo, de un modelo tipo BERT)",
+        "La distancia de Hamming"
+      ],
+      "correcta": 2,
+      "explicacion": "No comparten ninguna palabra, así que todo lo que mira letras o palabras (Levenshtein, Hamming, Jaccard, BoW) las ve distintas. Hace falta comparar significados: embeddings, donde «encanta» y «adoro», o «película» y «film», quedan cerca."
+    },
+    {
+      "id": "nb-negacion",
+      "concepto": "análisis-de-sentimientos",
+      "tipo": "unica",
+      "enunciado": "Un Naive Bayes sobre bolsa de palabras, entrenado con reseñas en las que «me ha gustado» siempre era positivo, da 71 % de positiva a «no me ha gustado». ¿Por qué?",
+      "opciones": [
+        "Porque Naive Bayes no puede clasificar en dos clases",
+        "Porque la bolsa de palabras ve *me*, *ha* y *gustado*, asociadas a lo positivo, y el *no* solo resta un poco: no sabe a qué afecta",
+        "Porque falta normalizar a minúsculas",
+        "Porque la frase es demasiado corta para tokenizarla"
+      ],
+      "correcta": 1,
+      "explicacion": "Cada palabra suma por su cuenta, sin orden ni contexto. El *no* no se aplica a *gustado*, simplemente es una palabra más. Para leer una negación en su sitio hace falta tener en cuenta el orden: n-gramas, RNN o Transformers."
+    },
+    {
+      "id": "bigrama-prob",
+      "concepto": "modelos-de-lenguaje-de-los-n-gramas-a-las-rnn",
+      "tipo": "numerica",
+      "enunciado": "En un corpus, la palabra «en» aparece 5 veces seguida de algo, y 2 de ellas va seguida de «crisis». Con un modelo de bigramas sin suavizar, ¿cuánto vale $P(\\text{crisis} \\mid \\text{en})$?",
+      "correcta": 0.4,
+      "tolerancia": 0.001,
+      "explicacion": "Por máxima verosimilitud, $P(b \\mid a) = c(a, b) / c(a) = 2/5 = 0{,}4$. Si un par no aparece nunca, su probabilidad es 0 y la de toda frase que lo contenga también; por eso se suaviza, por ejemplo con Laplace."
+    },
+    {
+      "id": "gradiente-rnn",
+      "concepto": "modelos-de-lenguaje-de-los-n-gramas-a-las-rnn",
+      "tipo": "unica",
+      "enunciado": "¿Por qué una RNN simple aprende mal dependencias entre palabras muy separadas?",
+      "opciones": [
+        "Porque solo puede leer frases de longitud fija",
+        "Porque el error, al viajar hacia atrás paso a paso, se multiplica en cada paso por factores que suelen ser menores que 1 y se desvanece",
+        "Porque no tiene estado oculto",
+        "Porque usa softmax en lugar de tanh"
+      ],
+      "correcta": 1,
+      "explicacion": "Es el desvanecimiento del gradiente: con un factor de 0,9 por paso, tras 50 pasos llega unas 200 veces menos señal. Las LSTM y GRU añaden puertas que permiten conservar la memoria (factor cercano a 1) y lo reducen mucho."
+    },
+    {
+      "id": "atencion-softmax",
+      "concepto": "transformers-y-atención",
+      "tipo": "multiple",
+      "enunciado": "Sobre la autoatención $\\text{softmax}(QK^\\top/\\sqrt{d_k})\\,V$, ¿qué afirmaciones son correctas?",
+      "opciones": [
+        "Los pesos de cada palabra están entre 0 y 1 y suman 1",
+        "Se divide entre $\\sqrt{d_k}$ para que los productos escalares no sean tan grandes que la softmax lo dé todo a una sola palabra",
+        "Un peso de atención puede ser −1 para indicar que dos palabras no están relacionadas",
+        "Por sí sola no ve el orden de las palabras; por eso se suma la codificación posicional"
+      ],
+      "correcta": [
+        0,
+        1,
+        3
+      ],
+      "explicacion": "Después de la softmax, cada fila son pesos entre 0 y 1 que suman 1. Una puntuación previa puede ser negativa, pero solo significa «poco peso», nunca un peso negativo. Sin codificación posicional, barajar las palabras no cambiaría nada."
+    },
+    {
+      "id": "familias-transformer",
+      "concepto": "transformers-y-atención",
+      "tipo": "unica",
+      "enunciado": "Quieres clasificar reseñas en positivas y negativas ajustando un modelo preentrenado. ¿Qué familia de Transformer encaja mejor?",
+      "opciones": [
+        "Solo codificador, como BERT",
+        "Solo decodificador, como GPT",
+        "Codificador-decodificador, como T5",
+        "Ninguna: los Transformers solo sirven para generar texto"
+      ],
+      "correcta": 0,
+      "explicacion": "Clasificar no exige generar texto, sino una buena representación de la frase entera. Los modelos solo codificador, como BERT, leen el texto en las dos direcciones y dan esa representación; se les añade una capa de clasificación y se ajustan. Los decodificadores (GPT) también pueden hacerlo si se les pide, pero están pensados para generar, y los codificador-decodificador para transformar un texto en otro (traducir, resumir)."
+    }
+  ]
+}

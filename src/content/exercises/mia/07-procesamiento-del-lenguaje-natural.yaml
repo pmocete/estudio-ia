@@ -1,0 +1,267 @@
+tema: mia/07-procesamiento-del-lenguaje-natural
+ejercicios:
+  - id: idf
+    concepto: representar-textos-one-hot-bow-y-tf-idf
+    titulo: El idf suavizado de scikit-learn
+    enunciado: |
+      Completa `idf(palabra, docs)` con la fórmula que usa `TfidfVectorizer` por defecto:
+      idf = ln((1 + N) / (1 + df)) + 1, donde N es el número de documentos y df el número de documentos
+      **que contienen** la palabra (no cuántas veces aparece en total).
+
+      Separa cada documento en palabras con `split()`, para que «el» no cuente como parte de otra palabra.
+    inicial: |
+      import math
+
+      docs = ["el gato come pescado", "el perro come carne", "el gato y el perro juegan"]
+
+      def idf(palabra, docs):
+          N = len(docs)
+          df = 0   # cuenta en cuántos documentos aparece la palabra
+          return 0.0   # escribe aquí la fórmula
+
+      for w in ["el", "gato", "pescado", "lobo"]:
+          print(w, round(idf(w, docs), 3))
+    solucion: |
+      import math
+
+      docs = ["el gato come pescado", "el perro come carne", "el gato y el perro juegan"]
+
+      def idf(palabra, docs):
+          N = len(docs)
+          df = sum(1 for d in docs if palabra in d.split())
+          return math.log((1 + N) / (1 + df)) + 1
+
+      for w in ["el", "gato", "pescado", "lobo"]:
+          print(w, round(idf(w, docs), 3))
+    comprobaciones: |
+      assert abs(idf("pescado", docs) - 1.6931) < 1e-3, f"«pescado» sale en 1 de 3 documentos: ln(4/2) + 1 ≈ 1,693, pero da {idf('pescado', docs):.3f}."
+      assert abs(idf("el", docs) - 1.0) < 1e-9, f"«el» está en los 3 documentos, así que su idf debe ser ln(4/4) + 1 = 1, pero da {idf('el', docs):.3f}. ¿Cuentas documentos o apariciones? En el tercero sale dos veces y solo cuenta una."
+      assert abs(idf("gato", docs) - (math.log(4 / 3) + 1)) < 1e-9, "«gato» está en 2 de los 3 documentos: ln(4/3) + 1."
+      assert abs(idf("lobo", docs) - (math.log(4) + 1)) < 1e-9, "Una palabra que no sale en ningún documento tiene df = 0. Gracias al +1 del denominador no se divide entre cero: ln(4/1) + 1."
+
+  - id: coseno
+    concepto: word-embeddings
+    titulo: La similitud del coseno
+    enunciado: |
+      Completa `coseno(a, b)` para dos vectores dados como listas: el producto escalar dividido entre el
+      producto de las longitudes (normas). Hazlo sin NumPy: el producto escalar es la suma de los productos
+      componente a componente, y la norma es la raíz de la suma de los cuadrados.
+    inicial: |
+      import math
+
+      def coseno(a, b):
+          producto = 0.0   # suma de a[i] * b[i]
+          return 0.0       # divide entre las dos normas
+
+      print(coseno([1, 2], [2, 4]), coseno([1, 0], [0, 1]), coseno([1, 0], [-1, 0]))
+    solucion: |
+      import math
+
+      def coseno(a, b):
+          producto = sum(x * y for x, y in zip(a, b))
+          na = math.sqrt(sum(x * x for x in a))
+          nb = math.sqrt(sum(y * y for y in b))
+          return producto / (na * nb)
+
+      print(coseno([1, 2], [2, 4]), coseno([1, 0], [0, 1]), coseno([1, 0], [-1, 0]))
+    comprobaciones: |
+      assert abs(coseno([1, 2], [2, 4]) - 1) < 1e-9, f"[2, 4] es [1, 2] multiplicado por 2: misma dirección, coseno 1. Da {coseno([1, 2], [2, 4])}."
+      assert abs(coseno([1, 0], [-1, 0]) + 1) < 1e-9, "Dos vectores opuestos tienen coseno −1."
+      assert abs(coseno([1, 0], [0, 1])) < 1e-9, "Dos vectores perpendiculares tienen coseno 0."
+      assert abs(coseno([3, 4], [4, 3]) - 0.96) < 1e-9, "coseno([3, 4], [4, 3]) = (12 + 12) / (5 · 5) = 0,96."
+      assert abs(coseno([1, 1, 0], [10, 10, 0]) - 1) < 1e-9, "El coseno no depende de la longitud: [10, 10, 0] apunta igual que [1, 1, 0]."
+
+  - id: levenshtein
+    concepto: similitud-entre-textos
+    titulo: La distancia de Levenshtein
+    enunciado: |
+      `D[i][j]` es el número mínimo de ediciones para convertir las `i` primeras letras de `a` en las `j`
+      primeras de `b`. La primera fila y la primera columna ya están rellenas (pasar de nada a `j` letras
+      cuesta `j` inserciones).
+
+      Completa la casilla `D[i][j]` con el mínimo de tres opciones:
+
+      - venir de arriba, `D[i-1][j] + 1` (borrar una letra de `a`);
+      - venir de la izquierda, `D[i][j-1] + 1` (insertar una letra de `b`);
+      - venir de la diagonal, `D[i-1][j-1]` más 1 si las letras `a[i-1]` y `b[j-1]` son distintas, o más 0 si son iguales.
+    inicial: |
+      def levenshtein(a, b):
+          D = [[0] * (len(b) + 1) for _ in range(len(a) + 1)]
+          for i in range(len(a) + 1):
+              D[i][0] = i
+          for j in range(len(b) + 1):
+              D[0][j] = j
+          for i in range(1, len(a) + 1):
+              for j in range(1, len(b) + 1):
+                  D[i][j] = 0   # completa: el mínimo de las tres opciones
+          return D[len(a)][len(b)]
+
+      print(levenshtein("gato", "pato"), levenshtein("casa", "cosas"))
+    solucion: |
+      def levenshtein(a, b):
+          D = [[0] * (len(b) + 1) for _ in range(len(a) + 1)]
+          for i in range(len(a) + 1):
+              D[i][0] = i
+          for j in range(len(b) + 1):
+              D[0][j] = j
+          for i in range(1, len(a) + 1):
+              for j in range(1, len(b) + 1):
+                  cambio = 0 if a[i - 1] == b[j - 1] else 1
+                  D[i][j] = min(D[i - 1][j] + 1, D[i][j - 1] + 1, D[i - 1][j - 1] + cambio)
+          return D[len(a)][len(b)]
+
+      print(levenshtein("gato", "pato"), levenshtein("casa", "cosas"))
+    comprobaciones: |
+      assert levenshtein("gato", "pato") == 1, f"De «gato» a «pato» basta sustituir la g: 1. Da {levenshtein('gato', 'pato')}."
+      assert levenshtein("abc", "abc") == 0, "Una palabra está a distancia 0 de sí misma: en la diagonal, si las letras coinciden se suma 0."
+      assert levenshtein("casa", "cosas") == 2, f"«casa» → «cosas»: sustituir a por o e insertar la s final, 2. Da {levenshtein('casa', 'cosas')}."
+      assert levenshtein("kitten", "sitting") == 3, "El ejemplo clásico kitten → sitting necesita 3 ediciones."
+      assert levenshtein("", "abc") == 3 and levenshtein("abc", "") == 3, "De la palabra vacía a «abc» hay 3 inserciones (y al revés, 3 borrados)."
+
+  - id: negacion
+    concepto: análisis-de-sentimientos
+    titulo: Un léxico que entiende el «no»
+    enunciado: |
+      `polaridad(frase)` suma la puntuación de cada palabra según `LEXICO`, pero ahora ignora las negaciones.
+      Haz que cada palabra de `NEGACIONES` **invierta el signo de las 3 palabras siguientes**: la negación
+      no suma nada por sí misma, y después las tres palabras que vienen detrás cuentan con el signo cambiado.
+      Si aparece otra negación dentro de ese tramo, el contador vuelve a empezar en 3.
+    inicial: |
+      LEXICO = {"bueno": 1, "genial": 1, "divertida": 1, "ilusión": 1,
+                "malo": -1, "aburrida": -1, "triste": -1, "crisis": -1}
+      NEGACIONES = {"no", "nunca", "nada"}
+
+      def polaridad(frase):
+          total = 0
+          for w in frase.lower().split():
+              total += LEXICO.get(w, 0)
+          return total
+
+      print(polaridad("el barça no está en crisis"))
+    solucion: |
+      LEXICO = {"bueno": 1, "genial": 1, "divertida": 1, "ilusión": 1,
+                "malo": -1, "aburrida": -1, "triste": -1, "crisis": -1}
+      NEGACIONES = {"no", "nunca", "nada"}
+
+      def polaridad(frase):
+          total, invertir = 0, 0
+          for w in frase.lower().split():
+              if w in NEGACIONES:
+                  invertir = 3
+                  continue
+              v = LEXICO.get(w, 0)
+              if invertir > 0:
+                  v = -v
+              invertir -= 1
+              total += v
+          return total
+
+      print(polaridad("el barça no está en crisis"))
+    comprobaciones: |
+      assert polaridad("la película es genial") == 1, "Sin negaciones, la suma no cambia: «genial» vale +1."
+      assert polaridad("el barça no está en crisis") == 1, f"«no» invierte «está en crisis»: crisis pasa de −1 a +1. Da {polaridad('el barça no está en crisis')}."
+      assert polaridad("no es bueno") == -1, "«no es bueno»: bueno cae dentro de las 3 palabras tras «no» y pasa a −1."
+      assert polaridad("la película no es nada divertida") == -1, "«no… nada divertida»: «nada» es otra negación, reinicia el tramo y divertida pasa a −1 (en castellano la doble negación no se anula)."
+      assert polaridad("no lo sé pero es muy aburrida") == -1, "La negación solo alcanza 3 palabras: «aburrida» está lejos y sigue valiendo −1."
+      assert polaridad("no") == 0, "Una negación sola no suma ni resta nada."
+
+  - id: bigramas-laplace
+    concepto: modelos-de-lenguaje-de-los-n-gramas-a-las-rnn
+    titulo: Probabilidades de bigramas con suavizado de Laplace
+    enunciado: |
+      Los recuentos ya están hechos: `uni[a]` es cuántas veces aparece `a` seguida de algo, y `bi[(a, b)]`
+      cuántas veces aparece `a` seguida de `b`. `vocab` incluye `<s>` y `</s>`.
+
+      Completa `p(b, a, suavizado)`:
+
+      - con `suavizado=0`, la probabilidad de máxima verosimilitud c(a, b) / c(a);
+      - con `suavizado=1`, la de Laplace (c(a, b) + 1) / (c(a) + |V|).
+
+      Usa `bi.get((a, b), 0)` para los pares que nunca aparecen.
+    inicial: |
+      corpus = ["el barça está en crisis", "el barça está en forma", "el barça está en crisis",
+                "el madrid está en forma", "el barça gana la liga", "el madrid gana la copa",
+                "el barça está en casa"]
+      frases = [["<s>"] + f.split() + ["</s>"] for f in corpus]
+      vocab = sorted({w for f in frases for w in f})
+      uni, bi = {}, {}
+      for f in frases:
+          for a, b in zip(f, f[1:]):
+              uni[a] = uni.get(a, 0) + 1
+              bi[(a, b)] = bi.get((a, b), 0) + 1
+
+      def p(b, a, suavizado=0):
+          return 0.0   # escribe la fórmula
+
+      print(p("crisis", "en"), p("la", "en"), p("la", "en", 1))
+    solucion: |
+      corpus = ["el barça está en crisis", "el barça está en forma", "el barça está en crisis",
+                "el madrid está en forma", "el barça gana la liga", "el madrid gana la copa",
+                "el barça está en casa"]
+      frases = [["<s>"] + f.split() + ["</s>"] for f in corpus]
+      vocab = sorted({w for f in frases for w in f})
+      uni, bi = {}, {}
+      for f in frases:
+          for a, b in zip(f, f[1:]):
+              uni[a] = uni.get(a, 0) + 1
+              bi[(a, b)] = bi.get((a, b), 0) + 1
+
+      def p(b, a, suavizado=0):
+          return (bi.get((a, b), 0) + suavizado) / (uni.get(a, 0) + suavizado * len(vocab))
+
+      print(p("crisis", "en"), p("la", "en"), p("la", "en", 1))
+    comprobaciones: |
+      assert abs(p("crisis", "en") - 0.4) < 1e-9, f"«en» aparece 5 veces y 2 de ellas va seguida de «crisis»: 2/5 = 0,4. Da {p('crisis', 'en')}."
+      assert abs(p("barça", "el") - 5 / 7) < 1e-9, "«el» aparece 7 veces, 5 seguida de «barça»: 5/7."
+      assert p("la", "en") == 0, "El par «en la» no aparece nunca: sin suavizar, su probabilidad es 0."
+      assert len(vocab) == 14, "El vocabulario tiene 14 tokens contando <s> y </s>."
+      assert abs(p("la", "en", 1) - 1 / 19) < 1e-9, f"Con Laplace: (0 + 1) / (5 + 14) = 1/19 ≈ 0,0526. Da {p('la', 'en', 1):.4f}."
+      assert abs(p("crisis", "en", 1) - 3 / 19) < 1e-9, "Con Laplace, «en crisis» pasa de 2/5 a (2 + 1) / (5 + 14) = 3/19: el suavizado quita probabilidad a lo visto para dársela a lo no visto."
+      assert abs(sum(p(w, "en", 1) for w in vocab) - 1) < 1e-9, "Con Laplace, las probabilidades de todas las palabras tras «en» deben sumar 1."
+
+  - id: softmax-atencion
+    concepto: transformers-y-atención
+    titulo: Softmax y pesos de atención
+    enunciado: |
+      Completa `softmax(x)`: exponencial de cada valor dividida entre la suma de todas las exponenciales.
+      Para que no se desborde con números grandes (`math.exp(1000)` da error), **resta antes el máximo**
+      a todos los valores: el resultado es el mismo y la exponencial más grande pasa a ser `exp(0) = 1`.
+
+      Después, `pesos(q, claves)` da los pesos de atención de una *query* sobre una lista de *keys*:
+      softmax de los productos escalares divididos entre la raíz de la dimensión.
+    inicial: |
+      import math
+
+      def softmax(x):
+          return [1 / len(x)] * len(x)   # ahora reparte por igual: calcula la softmax de verdad
+
+      def pesos(q, claves):
+          d = len(q)
+          puntuaciones = [sum(a * b for a, b in zip(q, k)) / math.sqrt(d) for k in claves]
+          return softmax(puntuaciones)
+
+      print(softmax([1, 2, 3]))
+    solucion: |
+      import math
+
+      def softmax(x):
+          m = max(x)
+          e = [math.exp(v - m) for v in x]
+          s = sum(e)
+          return [v / s for v in e]
+
+      def pesos(q, claves):
+          d = len(q)
+          puntuaciones = [sum(a * b for a, b in zip(q, k)) / math.sqrt(d) for k in claves]
+          return softmax(puntuaciones)
+
+      print(softmax([1, 2, 3]))
+    comprobaciones: |
+      r = softmax([1, 2, 3])
+      assert abs(sum(r) - 1) < 1e-9, "Los valores de una softmax tienen que sumar 1."
+      assert abs(r[2] - 0.6652) < 1e-3, f"softmax([1, 2, 3]) es aproximadamente [0,090, 0,245, 0,665], pero da {[round(v, 3) for v in r]}."
+      grande = softmax([1000, 0])
+      assert abs(grande[0] - 1) < 1e-9 and grande[1] < 1e-9, "softmax([1000, 0]) debe dar casi [1, 0] sin desbordarse: resta el máximo antes de la exponencial."
+      w = pesos([0, 0, 0, 4], [[1, 0, 0, 0], [0, 0, 0, 1], [0, 1, 0, 0], [0, 0, 1, 0]])
+      assert max(range(4), key=lambda k: w[k]) == 1, "La query [0, 0, 0, 4] se parece sobre todo a la segunda key, [0, 0, 0, 1]: ahí debe ir el mayor peso."
+      assert abs(w[1] - math.exp(2) / (math.exp(2) + 3)) < 1e-9, "Su peso es e² / (e² + 3) ≈ 0,711: la puntuación es 4 / √4 = 2 y las demás valen 0."

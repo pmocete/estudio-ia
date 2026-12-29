@@ -15,6 +15,7 @@ const PAGINAS: Record<string, number> = {
   '/estudio-ia/mia/04-busqueda-local-y-restricciones/': 4,
   '/estudio-ia/mia/05-juegos/': 2,
   '/estudio-ia/mia/06-sistemas-basados-en-reglas/': 3,
+  '/estudio-ia/mia/07-procesamiento-del-lenguaje-natural/': 8,
 };
 
 for (const [url, n] of Object.entries(PAGINAS)) {
@@ -369,4 +370,48 @@ test('MIA 6: herencia, encadenamiento y controlador difuso', async ({ page }) =>
   await p.locator('select').nth(0).selectOption('mom');
   await p.locator('select').nth(1).selectOption('1');
   await expect(p.locator('[data-propina]')).toHaveText('25,00 %');
+});
+
+test('MIA 7: BPE, TF-IDF, embeddings, Levenshtein, léxico, bigramas y atención', async ({ page }) => {
+  const url = '/estudio-ia/mia/07-procesamiento-del-lenguaje-natural/';
+  let p = await panel(page, url, 'nlp', 0);
+  for (let k = 0; k < 4; k++) await p.getByRole('button', { name: 'Siguiente fusión' }).click();
+  await expect(p.locator('[data-fusiones]')).toHaveText('4');
+  await expect(p.locator('[data-ultima]')).toHaveText('ju + ga (4)');
+
+  p = page.locator('[data-sim-tema="nlp"]').nth(1);
+  await p.scrollIntoViewIfNeeded();
+  await expect(p.locator('[data-celda="2-el"]')).toHaveText('0,55');
+  await expect(p.locator('[data-idf="pescado"]')).toHaveText('1,693');
+  await expect(p.locator('[data-vocab]')).toHaveText('8');
+
+  p = page.locator('[data-sim-tema="nlp"]').nth(2);
+  await p.scrollIntoViewIfNeeded();
+  await expect(p.locator('[data-vecina]')).toHaveText('perro');
+  await p.locator('select').first().selectOption('ana');
+  await expect(p.locator('[data-analogia]')).toHaveText('reina');
+
+  p = page.locator('[data-sim-tema="nlp"]').nth(3);
+  await p.scrollIntoViewIfNeeded();
+  await expect(p.locator('[data-distancia]')).toHaveText('2');
+  await p.locator('input').nth(0).fill('kitten');
+  await p.locator('input').nth(1).fill('sitting');
+  await expect(p.locator('[data-distancia]')).toHaveText('3');
+
+  p = page.locator('[data-sim-tema="nlp"]').nth(4);
+  await p.scrollIntoViewIfNeeded();
+  await expect(p.locator('[data-polaridad]')).toHaveText('+1');
+  await p.locator('select').first().selectOption('no');
+  await expect(p.locator('[data-polaridad]')).toHaveText('-1');
+
+  p = page.locator('[data-sim-tema="nlp"]').nth(5);
+  await p.scrollIntoViewIfNeeded();
+  for (let k = 0; k < 6; k++) await p.getByRole('button', { name: 'Añadir la más probable' }).click();
+  await expect(p.locator('[data-frase]')).toHaveText('el barça está en crisis');
+  await expect(p.locator('[data-prob]')).toHaveText('0,2286');
+
+  p = page.locator('[data-sim-tema="nlp"]').nth(7);
+  await p.scrollIntoViewIfNeeded();
+  await expect(p.locator('[data-palabra]')).toHaveText('gris');
+  await expect(p.locator('[data-mira]')).toHaveText('gato');
 });

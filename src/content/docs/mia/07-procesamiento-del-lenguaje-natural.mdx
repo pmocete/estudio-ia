@@ -1,0 +1,840 @@
+---
+title: 7. Procesamiento del lenguaje natural
+description: Cómo trabaja una máquina con texto. Tokenización, bolsa de palabras y TF-IDF, embeddings, similitud entre textos, análisis de sentimientos, modelos de lenguaje, RNN, LSTM y Transformers.
+tema: mia/07-procesamiento-del-lenguaje-natural
+sidebar:
+  order: 7
+conceptos:
+  - { id: qué-es-el-pln-y-por-qué-es-difícil, nombre: 'Qué es el PLN y por qué es difícil' }
+  - { id: tokens-y-tokenización, nombre: Tokens y tokenización }
+  - { id: representar-textos-one-hot-bow-y-tf-idf, nombre: 'Representar textos: one-hot, BoW y TF-IDF' }
+  - { id: word-embeddings, nombre: Word embeddings }
+  - { id: similitud-entre-textos, nombre: Similitud entre textos }
+  - { id: análisis-de-sentimientos, nombre: Análisis de sentimientos }
+  - { id: modelos-de-lenguaje-de-los-n-gramas-a-las-rnn, nombre: 'Modelos de lenguaje: de los n-gramas a las RNN' }
+  - { id: transformers-y-atención, nombre: Transformers y atención }
+fuenteUrl: https://lawer.github.io/mia/apunts/2.-segon_trimestre/7.-NLP/continguts-es.html
+fuentes:
+  - '7. Procesamiento del lenguaje natural (contenidos)'
+  - 'Cuadernos de la unidad: representación de texto, análisis de sentimientos y modelos de lenguaje'
+---
+
+import ConceptList from '../../../components/ConceptList.astro';
+import QuizBlock from '../../../components/QuizBlock.astro';
+import ExerciseBlock from '../../../components/ExerciseBlock.astro';
+import PythonCell from '../../../components/PythonCell';
+import Fuentes from '../../../components/Fuentes.astro';
+import Simuladores from '../../../components/Simuladores.astro';
+import { Aside } from '@astrojs/starlight/components';
+
+En el [tema 6](/estudio-ia/mia/06-sistemas-basados-en-reglas/) el conocimiento lo escribía un experto, regla a regla. Con el lenguaje eso no funciona: hay demasiadas palabras, demasiados giros y demasiadas excepciones. Este tema cuenta cómo se llegó a que una máquina **aprenda el lenguaje a partir de ejemplos**. El camino tiene tres pasos: convertir el texto en números, medir parecidos entre esos números y, al final, predecir la siguiente palabra. En este último paso están ChatGPT y compañía.
+
+<ConceptList />
+
+## Qué es el PLN y por qué es difícil
+
+El **procesamiento del lenguaje natural** (PLN, o NLP en inglés) es la parte de la IA que estudia cómo **entienden y generan** lenguaje humano los ordenadores. "Natural" lo distingue de los lenguajes formales, como Python o SQL, que tienen una gramática exacta y una sola interpretación.
+
+Algunas tareas típicas:
+
+| Tarea | Entra | Sale |
+|---|---|---|
+| Clasificación de textos | Un correo | spam / no spam |
+| Análisis de sentimientos | Una reseña | positiva / negativa / neutra |
+| Traducción automática | Texto en un idioma | El mismo texto en otro |
+| Resumen | Un artículo largo | Unas líneas |
+| Reconocimiento de voz | Audio | Texto |
+| Síntesis de voz | Texto | Audio |
+| Generación de texto | Una petición (*prompt*) | Una respuesta |
+
+### Por qué cuesta tanto
+
+El lenguaje humano es:
+
+- **Ambiguo.** "Vi al hombre con el telescopio": ¿quién tenía el telescopio? "Banco" puede ser para sentarse o para guardar dinero.
+- **Contextual.** "¡Qué bien!" puede ser sincero o irónico. Depende de lo que pasó antes.
+- **Rico y cambiante.** Aparecen palabras nuevas, jerga y usos nuevos cada año.
+- **Cultural.** Hay frases hechas que no se pueden traducir palabra a palabra, como "estar en las nubes".
+
+### El significado según un diccionario: WordNet
+
+La primera idea para dar significado a las palabras fue hacer **diccionarios para máquinas**. El más conocido es **WordNet**, una base de datos léxica del inglés. Agrupa las palabras en conjuntos de sinónimos y las relaciona entre sí. Por ejemplo, guarda que *gato* es un tipo de *felino*, que es un *carnívoro*, que es un *mamífero*: son sus **hiperónimos**. Es una red semántica como las del tema 6.
+
+Tiene los mismos problemas que cualquier conocimiento escrito a mano:
+
+- **Pierde los matices.** "Gato" y "felino" no son intercambiables en todas las frases.
+- **No ve el contexto.** Una palabra puede ser un insulto o un piropo según quién la diga y cómo.
+- **Cuesta mantenerla.** Hay que añadir a mano cada palabra nueva y cada uso nuevo.
+- **No conoce la jerga.** En inglés coloquial, *the shit* puede significar "lo mejor".
+
+Por eso el PLN moderno sigue otro camino: **aprender el significado de cómo se usan las palabras** en millones de textos. Para eso, lo primero es convertir el texto en números.
+
+### Errores típicos
+
+- Pensar que el PLN "entiende" como una persona. Lo que hace un modelo es encontrar regularidades en los textos con los que se entrenó. Puede contestar bien sin entender nada y fallar en casos que a ti te parecen obvios.
+- Creer que el problema es solo el vocabulario. El orden importa ("el perro muerde al hombre" no es "el hombre muerde al perro"), y el contexto también.
+
+## Tokens y tokenización
+
+Un ordenador no ve palabras, ve **símbolos**. Antes de nada hay que decidir en qué **unidades** se parte el texto. Cada unidad se llama **token** y el proceso, **tokenización**. Hay tres opciones:
+
+| Unidad | Ejemplo con «jugadores» | Ventaja | Inconveniente |
+|---|---|---|---|
+| **Carácter** | `j u g a d o r e s` | Vocabulario minúsculo (decenas de símbolos); nunca hay palabras desconocidas | Secuencias muy largas; una letra sola no significa nada |
+| **Palabra** | `jugadores` | Cada token tiene significado | Vocabulario enorme; una palabra que no vio nunca (OOV, *out of vocabulary*) no se puede representar |
+| **Subpalabra** | `juga dor es` | Término medio: vocabulario controlado y palabras nuevas a partir de trozos conocidos | Los trozos no siempre coinciden con raíces o sufijos de verdad |
+
+Los modelos de lenguaje actuales usan **subpalabras**. El algoritmo más conocido es **BPE** (*byte pair encoding*). Funciona así:
+
+1. Empieza con todas las palabras partidas en letras.
+2. Cuenta qué **par de símbolos vecinos** aparece más veces en todo el corpus.
+3. **Fusiona** ese par en un símbolo nuevo y vuelve al paso 2.
+4. Para cuando el vocabulario llega al tamaño que quieres.
+
+<PythonCell client:visible codigo={`import re
+texto = "¡El Barça juega hoy! Los jugadores juegan bien."
+
+# 1) Caracteres
+print("Caracteres:", list("Barça"))
+print("Códigos:", [ord(c) for c in "AND"])
+
+# 2) Palabras: minúsculas y solo letras
+palabras = re.findall("[a-záéíóúüñç]+", texto.lower())
+print("Palabras:", palabras)
+
+# 3) n-gramas de palabras
+bigramas = list(zip(palabras, palabras[1:]))
+print("Bigramas:", bigramas[:4])
+
+# 4) Subpalabras con BPE (byte pair encoding) entrenado en un corpus diminuto
+corpus = ["juega", "juegan", "jugar", "jugamos", "jugador", "jugadores",
+          "bajar", "bajamos", "trabajar", "trabajador"]
+palabras_bpe = [list(p) + ["_"] for p in corpus]   # "_" marca el final de palabra
+
+def pares(seqs):
+    cuenta = {}
+    for s in seqs:
+        for a, b in zip(s, s[1:]):
+            cuenta[(a, b)] = cuenta.get((a, b), 0) + 1
+    return cuenta
+
+def fusionar(seqs, par):
+    nuevo = []
+    for s in seqs:
+        r, i = [], 0
+        while i < len(s):
+            if i + 1 < len(s) and (s[i], s[i + 1]) == par:
+                r.append(s[i] + s[i + 1]); i += 2
+            else:
+                r.append(s[i]); i += 1
+        nuevo.append(r)
+    return nuevo
+
+for paso in range(1, 9):
+    c = pares(palabras_bpe)
+    mejor = max(c, key=lambda p: (c[p], p))   # el par más frecuente (empates: orden alfabético inverso)
+    palabras_bpe = fusionar(palabras_bpe, mejor)
+    print(paso, "fusiona", mejor, "aparece", c[mejor], "veces")
+
+for p in palabras_bpe[:6]:
+    print(" ".join(p))`} />
+
+En las primeras fusiones salen `ju`, `ga` y `r_` (la `r` final de *jugar*, *bajar*, *trabajar*, *jugador* y *trabajador*). En la cuarta, `ju` y `ga` se unen en `juga`, que aparece en `jugar`, `jugamos`, `jugador`… Nadie le ha dicho al algoritmo qué es una raíz: solo ha contado.
+
+Fíjate en una cosa: `juega` acaba como `ju e ga`, no como `juega`. BPE no sabe gramática. Con un corpus de diez palabras, *juega* y *juegan* no comparten lo bastante con el resto como para formar su propio trozo. Con millones de textos sí lo harían.
+
+<Simuladores tema="nlp" solo={0} />
+
+<Aside type="caution" title="Si lo has visto en los apuntes">
+Los apuntes dicen que el diccionario de subpalabras es más pequeño "porque las subpalabras son unidades semánticas". En realidad es más pequeño porque **unos pocos trozos se combinan para formar muchísimas palabras**. Los trozos no tienen por qué significar nada: BPE parte `juega` en `ju e ga`.
+</Aside>
+
+### Normalizar el texto
+
+Además de partirlo, a menudo se **limpia** el texto antes de usarlo. Las técnicas clásicas son estas:
+
+| Paso | Qué hace | «El Barça está en crisis! 😡» |
+|---|---|---|
+| **Normalización** | Minúsculas, quitar signos, emojis… (a veces también las tildes) | `el barça está en crisis` |
+| **Palabras vacías** (*stopwords*) | Quitar las palabras muy frecuentes que casi no aportan, como *el*, *en*, *de* o *que* | `barça crisis` (si también quitas el verbo *estar*) |
+| **Stemming** | Recortar la palabra hasta una raíz aproximada, con reglas | *jugar*, *jugaré*, *jugará* → `jug` |
+| **Lematización** | Pasar a la forma de diccionario, usando un análisis morfológico | *jugaré*, *jugará*, *juega* → `jugar` |
+
+Cada paso **reduce el vocabulario**, y eso ayuda a los modelos sencillos. También **tira información**:
+
+- Quitar *no* como palabra vacía convierte "no me gusta" en "me gusta".
+- El emoji 😡 decía mucho del tono de la frase.
+- Las mayúsculas a veces importan: *Apple* (la empresa) no es *apple* (manzana).
+
+Por eso los modelos modernos, que aprenden de muchísimos datos, apenas normalizan: dejan que el modelo decida qué importa.
+
+### N-gramas
+
+Un **n-grama** es una secuencia de *n* tokens seguidos. En «el Barça juega hoy» hay:
+
+- 4 unigramas: `el`, `barça`, `juega`, `hoy`;
+- 3 bigramas: `el barça`, `barça juega`, `juega hoy`;
+- 2 trigramas: `el barça juega`, `barça juega hoy`.
+
+Los n-gramas recuperan un poco del orden que se pierde al mirar palabras sueltas. Por ejemplo, el bigrama `no bueno` no es lo mismo que `bueno`. Aparecerán otra vez en los modelos de lenguaje.
+
+### Errores típicos
+
+- Tokenizar un idioma con las reglas de otro. Separar por espacios funciona más o menos en castellano y en inglés, pero no en chino, que no pone espacios entre palabras. "New York" son dos tokens con espacios, y debería ser uno.
+- Normalizar de más. Quitar las palabras vacías antes de un análisis de sentimientos puede borrar las negaciones.
+- Confundir stemming con lematización. El stemming corta con reglas y puede dar raíces que no son palabras (`jug`). La lematización da palabras de verdad (`jugar`), pero necesita un analizador del idioma.
+
+## Representar textos: one-hot, BoW y TF-IDF
+
+Los modelos de aprendizaje automático necesitan **vectores de números**. La forma más directa es asignar a cada palabra del vocabulario una **posición** en el vector.
+
+**One-hot.** Cada palabra es un vector de ceros con un 1 en su posición. Si el vocabulario es `[gato, perro, caballo, pájaro, pez]`, entonces *caballo* = `[0, 0, 1, 0, 0]`. Un texto se representa marcando con 1 las palabras que aparecen.
+
+**Bolsa de palabras (BoW, *bag of words*).** En vez de marcar si aparece, se **cuenta cuántas veces** aparece cada palabra. Es la suma de los vectores one-hot de sus palabras. Se llama "bolsa" porque se meten las palabras en una bolsa y se agita: **el orden se pierde**.
+
+**TF-IDF.** El recuento tiene un problema: las palabras más frecuentes (*el*, *de*, *que*) dominan el vector y no dicen nada del tema. TF-IDF multiplica dos factores:
+
+$$
+\text{tfidf}(t, d) = \underbrace{\text{tf}(t, d)}_{\text{cuántas veces sale } t \text{ en } d} \times \underbrace{\text{idf}(t)}_{\text{lo rara que es } t}
+$$
+
+- **TF** (*term frequency*) premia las palabras que se repiten **en ese documento**.
+- **IDF** (*inverse document frequency*) castiga las que aparecen **en muchos documentos**. La versión clásica es $\text{idf}(t) = \log \frac{N}{\text{df}(t)}$, donde $N$ es el número de documentos y $\text{df}(t)$ el número de documentos que contienen $t$.
+
+Hay muchas variantes. Scikit-learn usa por defecto una **suavizada**:
+
+$$
+\text{idf}(t) = \ln \frac{1 + N}{1 + \text{df}(t)} + 1
+$$
+
+El "+1" de dentro evita dividir entre cero. El "+1" de fuera hace que una palabra presente en todos los documentos pese 1 y no 0. Después **normaliza cada fila** para que su longitud sea 1 (norma L2). Así, un documento largo no tiene más peso solo por tener más palabras.
+
+<PythonCell client:visible codigo={`from sklearn.feature_extraction.text import CountVectorizer, TfidfVectorizer
+import numpy as np
+
+docs = ["el gato come pescado",
+        "el perro come carne",
+        "el gato y el perro juegan"]
+
+bow = CountVectorizer(token_pattern="[a-záéíóúñ]+")
+X = bow.fit_transform(docs).toarray()
+vocab = bow.get_feature_names_out()
+print("Vocabulario:", list(vocab))
+for d, fila in zip(docs, X):
+    print(fila, "<-", d)
+
+tfidf = TfidfVectorizer(token_pattern="[a-záéíóúñ]+")
+T = tfidf.fit_transform(docs).toarray()
+print()
+print("idf:", {w: round(float(v), 3) for w, v in zip(vocab, tfidf.idf_)})
+print("TF-IDF del documento 3:")
+for w, v in zip(vocab, T[2]):
+    if v > 0:
+        print(" ", w, round(v, 3))
+
+# A mano, con la fórmula de scikit-learn: idf = ln((1+n)/(1+df)) + 1 y después norma L2
+n = len(docs)
+df = (X > 0).sum(axis=0)
+idf = np.log((1 + n) / (1 + df)) + 1
+fila = X[2] * idf
+fila = fila / np.linalg.norm(fila)
+print("¿Coincide con sklearn?", np.allclose(fila, T[2]))`} />
+
+Lee el resultado:
+
+- *el* aparece en los tres documentos, así que su idf es el mínimo: $\ln\frac{4}{4} + 1 = 1$.
+- *gato*, *come* y *perro* aparecen en dos: $\ln\frac{4}{3} + 1 \approx 1{,}288$.
+- *carne*, *pescado*, *juegan* e *y* aparecen solo en uno: $\ln\frac{4}{2} + 1 \approx 1{,}693$.
+
+En el tercer documento *el* sale dos veces, y por eso sigue siendo la más alta (0,554), pero mucho menos destacada que en el recuento. La última línea comprueba que la fórmula a mano da lo mismo que scikit-learn.
+
+<Simuladores tema="nlp" solo={1} />
+
+<ExerciseBlock tema="mia/07-procesamiento-del-lenguaje-natural" id="idf" />
+
+### Límites
+
+Estas tres representaciones son **dispersas** y **no saben nada del significado**:
+
+- **Son enormes y casi todo ceros.** Con un vocabulario de 50 000 palabras, cada frase es un vector de 50 000 posiciones con una docena de valores distintos de cero.
+- **Cada palabra es una isla.** *Gato* y *felino* están tan lejos como *gato* y *carburador*: son posiciones distintas y punto.
+- **Se pierde el orden.** "El perro muerde al hombre" y "el hombre muerde al perro" dan exactamente el mismo vector.
+- **Una palabra nueva no tiene columna.** Si no estaba en el vocabulario al entrenar, se ignora.
+
+Aun así, BoW y TF-IDF con un clasificador sencillo funcionan sorprendentemente bien para clasificar textos por tema, y son rapidísimos. Son la primera línea base que conviene probar.
+
+### Errores típicos
+
+- Ajustar el vectorizador con todos los datos, incluido el test. El vocabulario y los idf se calculan **solo con el entrenamiento** (`fit` en train, `transform` en test). Si no, se cuela información del test, igual que al escalar datos en SAA.
+- Numerar las palabras (*gato* = 1, *perro* = 2…) y pasar ese número directamente a un modelo. El modelo creerá que *perro* es "el doble" que *gato*. Para eso está el one-hot.
+
+## Word embeddings
+
+La idea que cambió el PLN es la **hipótesis distribucional**, que el lingüista J. R. Firth resumió en 1957 diciendo que una palabra se conoce por las palabras que la acompañan. Si *gato* y *perro* aparecen en frases parecidas ("el ___ come", "el ___ duerme en casa"), probablemente significan cosas parecidas.
+
+Un **word embedding** es un vector **denso** (todas sus posiciones tienen valores, no casi todo ceros) y **corto** (de 50 a unos pocos miles de números, en vez de uno por palabra del vocabulario). Se construye para que **las palabras que se usan en contextos parecidos tengan vectores parecidos**.
+
+Hay dos familias de métodos para obtenerlos:
+
+- **Por recuento.** Se cuenta qué palabras aparecen cerca de cuáles y se comprime esa tabla. Así funciona **GloVe** (Stanford, 2014), que ajusta los vectores a la tabla global de co-ocurrencias.
+- **Por predicción.** Se entrena una red neuronal para predecir palabras a partir de su contexto, y los pesos aprendidos son los vectores.
+  - El primero fue el **NNLM** (*neural network language model*, Bengio y otros, 2003): una red que predice la siguiente palabra y aprende los embeddings por el camino.
+  - **Word2Vec** (Google, 2013) es una versión mucho más sencilla y rápida, con dos variantes: **CBOW** predice la palabra central a partir de las de alrededor, y **skip-gram** predice las de alrededor a partir de la central.
+  - **FastText** (Facebook, 2016) es un Word2Vec que trabaja con trozos de palabra: el vector de una palabra es la suma de los de sus n-gramas de caracteres. Por eso puede dar un vector a palabras que nunca vio.
+
+### Un embedding desde cero
+
+Gensim no está disponible en el navegador, así que aquí se construye un embedding **por recuento**, con NumPy. Son tres pasos:
+
+1. **Contar** qué palabras aparecen a 2 posiciones o menos de cuáles (una ventana de 2 a cada lado).
+2. **Corregir por frecuencia con PPMI.** Una palabra como *el* aparece cerca de todo, así que su recuento alto no dice nada. La PPMI (*positive pointwise mutual information*) mide cuánto más de lo esperado por azar aparecen juntas dos palabras.
+3. **Comprimir con SVD** a 5 dimensiones. Es la misma idea que el PCA de SAA.
+
+<PythonCell client:visible codigo={`import numpy as np
+
+frases = [
+    "el gato bebe leche", "el perro bebe agua", "el gato come pescado",
+    "el perro come carne", "el gato duerme en casa", "el perro duerme en casa",
+    "el niño bebe leche", "la niña bebe agua", "el niño come pan", "la niña come fruta",
+    "el niño juega en el parque", "la niña juega en el parque",
+    "el coche corre por la carretera", "la moto corre por la carretera",
+    "el coche gasta gasolina", "la moto gasta gasolina",
+]
+tokens = [f.split() for f in frases]
+vocab = sorted({w for t in tokens for w in t})
+idx = {w: i for i, w in enumerate(vocab)}
+
+# 1) Contar qué palabras aparecen cerca (ventana de 2 a cada lado)
+V = len(vocab)
+C = np.zeros((V, V))
+for t in tokens:
+    for i, w in enumerate(t):
+        for j in range(max(0, i - 2), min(len(t), i + 3)):
+            if j != i:
+                C[idx[w], idx[t[j]]] += 1
+
+# 2) PPMI: cuánto más de lo esperado aparecen juntas (solo la parte positiva)
+total = C.sum()
+pw = C.sum(axis=1, keepdims=True) / total
+pc = C.sum(axis=0, keepdims=True) / total
+with np.errstate(divide="ignore"):
+    pmi = np.log((C / total) / (pw * pc))
+ppmi = np.maximum(pmi, 0)
+
+# 3) Comprimir a 5 dimensiones con SVD: cada palabra pasa a ser un vector denso
+U, S, Vt = np.linalg.svd(ppmi)
+E = U[:, :5] * S[:5]
+
+def coseno(a, b):
+    return float(a @ b / (np.linalg.norm(a) * np.linalg.norm(b)))
+
+def parecidas(w, k=3):
+    v = E[idx[w]]
+    sims = [(coseno(v, E[i]), x) for x, i in idx.items() if x != w]
+    return [(x, round(s, 2)) for s, x in sorted(sims, reverse=True)[:k]]
+
+print(len(vocab), "palabras; cada una es un vector de", E.shape[1], "números")
+for w in ["gato", "niño", "coche", "leche"]:
+    print(w, "->", parecidas(w))
+print("coseno(gato, perro) =", round(coseno(E[idx["gato"]], E[idx["perro"]]), 2))
+print("coseno(gato, coche) =", round(coseno(E[idx["gato"]], E[idx["coche"]]), 2))`} />
+
+*Gato* acaba junto a *perro* y *coche* junto a *moto*, sin que nadie se lo haya dicho: solo han visto en qué frases salen. *Gato* y *coche* tienen un coseno de 0,04, prácticamente perpendiculares.
+
+Fíjate en que *niño* también sale muy cerca de *gato*. En este corpus, gatos y niños hacen casi lo mismo: beben leche y comen. El embedding no sabe qué **es** cada cosa, sabe **cómo se usa la palabra en los textos que ha visto**. Por la misma razón, un embedding entrenado con noticias aprende los sesgos de las noticias.
+
+### La similitud del coseno
+
+Para comparar dos embeddings se usa casi siempre la **similitud del coseno**: el coseno del ángulo que forman los dos vectores.
+
+$$
+\cos(\mathbf{a}, \mathbf{b}) = \frac{\mathbf{a} \cdot \mathbf{b}}{\lVert \mathbf{a} \rVert \, \lVert \mathbf{b} \rVert}
+$$
+
+Vale 1 si apuntan en la misma dirección, 0 si son perpendiculares y −1 si son opuestos. Solo mira la **dirección**, no la longitud. Eso conviene, porque la longitud de un embedding suele depender de lo frecuente que es la palabra, no de lo que significa.
+
+Con buenos embeddings incluso se pueden hacer **analogías** con aritmética de vectores. El ejemplo famoso es $\vec{\text{rey}} - \vec{\text{hombre}} + \vec{\text{mujer}} \approx \vec{\text{reina}}$. La resta captura una relación, y sumarla a otra palabra lleva a la que guarda esa misma relación.
+
+<Simuladores tema="nlp" solo={2} />
+
+<ExerciseBlock tema="mia/07-procesamiento-del-lenguaje-natural" id="coseno" />
+
+<Aside type="caution" title="Si lo has visto en los apuntes">
+- **GloVe no está "basado en NNLM y Word2Vec".** Es otra forma de llegar a lo mismo: no entrena una red que predice palabras, sino que ajusta los vectores directamente a la tabla global de co-ocurrencias de todo el corpus. Es de Pennington, Socher y Manning (Stanford, 2014).
+- **Word2Vec no da el significado *contextual* de las palabras.** Da **un solo vector por palabra**, el mismo para el *banco* del parque y el *banco* del dinero. Por eso se les llama embeddings **estáticos**. Los **contextuales**, que cambian según la frase, llegaron con ELMo y BERT (2018).
+- **Las dimensiones no son "aspectos semánticos" que se puedan leer.** Lo que tiene sentido son las **direcciones y las distancias** entre vectores, no la posición 37 por separado.
+- **El ejemplo de Gensim con seis frases de fútbol no es interpretable.** Con 10 palabras distintas, vectores de 100 dimensiones y 5 pasadas de entrenamiento, las similitudes que salen (Gavi–Barça 0,54, Gavi–company −0,73) son casi ruido. Además, cambian en cada ejecución aunque Gensim ya fija la semilla por defecto: para repetirlas hace falta entrenar con un solo hilo (`workers=1`) y fijar la variable de entorno `PYTHONHASHSEED`. Word2Vec necesita millones de palabras para dar vectores con sentido.
+</Aside>
+
+### Errores típicos
+
+- Comparar embeddings con la distancia euclídea sin normalizar. Dos palabras con el mismo sentido pero distinta frecuencia pueden estar lejos en distancia y alinearse perfectamente en ángulo.
+- Pensar que las analogías salen siempre. Salen con algunas relaciones muy frecuentes en el corpus (género, capital-país, tiempos verbales) y fallan con muchas otras. Además, la herramienta excluye las tres palabras de la pregunta. Sin esa trampa, la palabra más cercana a $\vec{\text{rey}} - \vec{\text{hombre}} + \vec{\text{mujer}}$ suele ser… *rey*.
+- Representar una frase con la **media** (o la suma, o el máximo) de los embeddings de sus palabras y esperar que capte el orden o la negación. "No es bueno" y "es bueno" dan medias casi iguales.
+
+## Similitud entre textos
+
+¿Cuánto se parecen dos textos? Depende de qué entiendas por parecerse. Hay técnicas de cuatro niveles:
+
+| Nivel | Técnica | Mide | Sirve para |
+|---|---|---|---|
+| **Caracteres** | Distancia de Levenshtein, distancia de Hamming | Ediciones de letras | Corregir erratas, emparejar nombres mal escritos |
+| **Palabras** | Jaccard, coseno sobre BoW o TF-IDF | Palabras compartidas | Detectar duplicados, buscar documentos |
+| **Significado** | Coseno entre embeddings, *Word Mover's Distance* | Parecido de sentido | Buscar por significado, agrupar |
+| **Modelos** | Embeddings de frases (BERT, *Universal Sentence Encoder*) | Sentido de la frase completa | Búsqueda semántica, preguntas y respuestas, RAG |
+
+La **distancia de Levenshtein** es el número mínimo de **inserciones, borrados y sustituciones** de una letra para pasar de una palabra a otra. *Gato* → *pato* es 1 (sustituir la *g*). Se calcula rellenando una tabla en la que cada casilla depende de sus tres vecinas: es programación dinámica.
+
+La **distancia de Hamming** es más sencilla: cuenta las posiciones en las que dos cadenas **de la misma longitud** tienen letras distintas.
+
+El **índice de Jaccard** compara **conjuntos** de palabras:
+
+$$
+J(A, B) = \frac{|A \cap B|}{|A \cup B|}
+$$
+
+Es decir, las palabras comunes entre todas las palabras distintas de los dos textos. Vale 1 si tienen exactamente las mismas palabras y 0 si no comparten ninguna.
+
+<PythonCell client:visible codigo={`import numpy as np
+
+def levenshtein(a, b):
+    # D[i][j] = ediciones para pasar de a[:i] a b[:j]
+    D = [[0] * (len(b) + 1) for _ in range(len(a) + 1)]
+    for i in range(len(a) + 1):
+        D[i][0] = i
+    for j in range(len(b) + 1):
+        D[0][j] = j
+    for i in range(1, len(a) + 1):
+        for j in range(1, len(b) + 1):
+            cambio = 0 if a[i - 1] == b[j - 1] else 1
+            D[i][j] = min(D[i - 1][j] + 1,        # borrar
+                          D[i][j - 1] + 1,        # insertar
+                          D[i - 1][j - 1] + cambio)  # sustituir (o nada)
+    return D[len(a)][len(b)]
+
+def jaccard(a, b):
+    A, B = set(a.split()), set(b.split())
+    return len(A & B) / len(A | B)
+
+def coseno_bow(a, b):
+    vocab = sorted(set(a.split()) | set(b.split()))
+    va = np.array([a.split().count(w) for w in vocab])
+    vb = np.array([b.split().count(w) for w in vocab])
+    return float(va @ vb / (np.linalg.norm(va) * np.linalg.norm(vb)))
+
+print("levenshtein(gato, pato)   =", levenshtein("gato", "pato"))
+print("levenshtein(casa, cosas)  =", levenshtein("casa", "cosas"))
+print("levenshtein(kitten, sitting) =", levenshtein("kitten", "sitting"))
+
+pares = [
+    ("el gato come pescado", "el gato come carne"),
+    ("el perro muerde al hombre", "el hombre muerde al perro"),
+    ("me encanta esta película", "adoro este film"),
+]
+for a, b in pares:
+    print(a, "|", b)
+    print("   Jaccard =", round(jaccard(a, b), 2), "  coseno BoW =", round(coseno_bow(a, b), 2))`} />
+
+Los dos últimos pares muestran los límites de mirar palabras:
+
+- "El perro muerde al hombre" y "el hombre muerde al perro" dan **1,0**, idénticas, aunque dicen lo contrario: el orden no cuenta.
+- "Me encanta esta película" y "adoro este film" dan **0,0**, aunque dicen lo mismo: no comparten ni una palabra.
+
+Para el segundo caso hacen falta embeddings. Para el primero, modelos que lean la frase en orden.
+
+<Simuladores tema="nlp" solo={3} />
+
+<Aside type="caution" title="Si lo has visto en los apuntes">
+Los apuntes la llaman **distancia** de Jaccard, pero la fórmula que dan (palabras comunes entre palabras distintas) es el **índice** o **similitud** de Jaccard: cuanto más alto, más se parecen. La **distancia** de Jaccard es $1 - J(A, B)$: vale 0 para textos con las mismas palabras.
+</Aside>
+
+<ExerciseBlock tema="mia/07-procesamiento-del-lenguaje-natural" id="levenshtein" />
+
+### Errores típicos
+
+- Usar Levenshtein para comparar significados. *Casa* y *cosa* están a distancia 1; *casa* y *hogar*, a distancia 4.
+- Comparar con BoW textos de longitudes muy distintas sin normalizar. El coseno ya normaliza; un simple recuento de palabras comunes, no.
+
+## Análisis de sentimientos
+
+El **análisis de sentimientos** decide la **polaridad** de un texto: positiva, negativa o neutra. A veces también busca emociones concretas, como alegría, enfado o miedo. Se usa para leer reseñas, medir la opinión en redes sociales o clasificar las quejas de los clientes.
+
+Una distinción previa es entre lo **subjetivo** y lo **objetivo**. En "la película tiene grandes momentos, pero el final es muy triste" hay una opinión (*grandes momentos*: la película gusta) y un hecho sobre el argumento (*el final es triste*). Un final triste no es una crítica negativa. El modelo tiene que separar lo que se opina de lo que se describe.
+
+Hay tres enfoques:
+
+| Enfoque | Cómo decide | Necesita | Ejemplos |
+|---|---|---|---|
+| **Reglas (léxico)** | Suma la polaridad de cada palabra según un diccionario: *crisis* −1, *ilusión* +1, *empate* 0 | Un léxico, y reglas para negaciones e intensificadores | VADER (en inglés) |
+| **Supervisado** | Aprende de textos ya etiquetados | Muchos ejemplos etiquetados | Naive Bayes, SVM, Random Forest o una red neuronal sobre BoW, TF-IDF o embeddings; BERT ajustado |
+| **No supervisado** | Agrupa textos parecidos y luego alguien pone nombre a cada grupo | Solo textos | Clustering sobre embeddings |
+
+<PythonCell client:visible codigo={`from sklearn.feature_extraction.text import CountVectorizer
+from sklearn.naive_bayes import MultinomialNB
+
+# Enfoque 1: un léxico con reglas (y una regla para la negación)
+LEXICO = {"bueno": 1, "genial": 1, "encanta": 1, "divertida": 1, "ilusión": 1,
+          "malo": -1, "aburrida": -1, "horrible": -1, "crisis": -1, "odio": -1}
+NEGACIONES = {"no", "nunca", "nada"}
+
+def polaridad(frase, negacion=True):
+    total, invertir = 0, 0
+    for w in frase.lower().split():
+        if w in NEGACIONES:
+            invertir = 3            # invierte las 3 palabras siguientes
+            continue
+        v = LEXICO.get(w, 0)
+        if negacion and invertir > 0:
+            v = -v
+        invertir -= 1
+        total += v
+    return total
+
+for f in ["la película es genial", "la película no es nada divertida",
+          "el barça está en crisis", "el barça no está en crisis"]:
+    print(f, "->", polaridad(f, negacion=False), "sin regla de negación,",
+          polaridad(f), "con ella")
+
+# Enfoque 2: aprendizaje supervisado con frases etiquetadas
+textos = ["me ha gustado mucho", "me ha gustado el final", "la recomiendo a todo el mundo",
+          "una historia preciosa", "los actores están geniales", "me ha encantado",
+          "no me ha convencido", "no tiene ritmo", "es aburrida y lenta",
+          "una pérdida de tiempo", "no lo entiendo", "los actores son horribles"]
+etiquetas = [1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0]
+
+vec = CountVectorizer()
+X = vec.fit_transform(textos)
+modelo = MultinomialNB().fit(X, etiquetas)
+print("Bolsa de palabras con", X.shape[1], "columnas")
+nuevas = ["me ha gustado", "una historia lenta", "no me ha gustado", "no me ha gustado nada"]
+prob = modelo.predict_proba(vec.transform(nuevas))[:, 1]
+for f, p in zip(nuevas, prob):
+    print("   ", f, "-> P(positiva) =", round(float(p), 2))`} />
+
+Las dos mitades enseñan cosas distintas.
+
+**El léxico** no se entera de las negaciones si no se le añade una regla. "El Barça no está en crisis" da −1 sin la regla. Con la regla, que invierte las tres palabras siguientes a *no*, da +1. La regla también es frágil: ¿cuántas palabras debe invertir? ¿Qué pasa con "no es malo, es horrible"? En el simulador lo puedes probar.
+
+**El Naive Bayes** clasifica bien "me ha gustado", pero da un **71 %** de positiva a "no me ha gustado". La bolsa de palabras ve *me*, *ha* y *gustado*, que en el entrenamiento salían en frases positivas, y el *no* solo resta un poco. A "no me ha gustado nada" le da lo mismo, porque *nada* no estaba en el vocabulario y se ignora. Para leer la negación en su sitio hay que tener en cuenta el **orden**, y eso es lo que hacen los modelos de las secciones siguientes.
+
+<Simuladores tema="nlp" solo={4} />
+
+<ExerciseBlock tema="mia/07-procesamiento-del-lenguaje-natural" id="negacion" />
+
+### Errores típicos
+
+- Ignorar la **ironía** y el **sarcasmo**. "Genial, otra vez sin luz" tiene una palabra positiva y es una queja. Ningún léxico lo resuelve, y a los modelos también les cuesta.
+- Tratar las **modalidades** como hechos. "El Barça puede estar en crisis" o "deberías ir al estadio" no afirman nada. Una suma de palabras las trata igual que "el Barça está en crisis".
+- Confiar en un modelo entrenado con otro dominio. Un modelo entrenado con reseñas de películas no sabe que, en una reseña de un móvil, "la batería dura poco" es muy negativo.
+
+## Modelos de lenguaje: de los n-gramas a las RNN
+
+Un **modelo de lenguaje** asigna una **probabilidad a una secuencia de palabras**. Lo que se usa en la práctica es la consecuencia: puede **predecir la siguiente palabra**. Ante "el Barça está en ___", un modelo podría responder *crisis* 0,8, *forma* 0,1, *casa* 0,1.
+
+La probabilidad de una frase entera se descompone, palabra a palabra, con la regla de la cadena:
+
+$$
+P(w_1, w_2, \dots, w_n) = P(w_1)\, P(w_2 \mid w_1)\, P(w_3 \mid w_1, w_2) \cdots P(w_n \mid w_1, \dots, w_{n-1})
+$$
+
+Ojo: **probable no es lo mismo que correcto**. Una frase correcta pero rara, como "el ornitorrinco come pescado", puede ser mucho menos probable que una incorrecta pero frecuente en el corpus, como "habían muchas personas".
+
+### Historia en cuatro etapas
+
+| Etapa | Idea | Problema |
+|---|---|---|
+| **Reglas** (gramáticas de Chomsky, de Montague) | Expertos escriben la gramática | Rígidas, costosas, no se adaptan |
+| **Estadística** (n-gramas, cadenas de Markov) | Contar qué palabra sigue a cuál | Solo ven unas pocas palabras atrás |
+| **Redes recurrentes** (RNN, LSTM, GRU) | Una red con memoria lee la frase en orden | Lentas de entrenar y olvidan lo lejano |
+| **Transformers** (LLM) | Atención: cada palabra mira a todas las demás a la vez | Necesitan enormes cantidades de datos y cálculo |
+
+### N-gramas: contar qué viene después
+
+Un **modelo de n-gramas** hace una simplificación fuerte: la siguiente palabra solo depende de las $n-1$ anteriores. Con bigramas ($n = 2$), solo de la última:
+
+$$
+P(w_i \mid w_1, \dots, w_{i-1}) \approx P(w_i \mid w_{i-1}) = \frac{c(w_{i-1}, w_i)}{c(w_{i-1})}
+$$
+
+donde $c$ cuenta apariciones en el corpus. Esto es una **cadena de Markov**: el futuro solo depende del estado actual.
+
+Si un par nunca aparece en el corpus, su probabilidad es 0, y la de **cualquier frase que lo contenga, también**. Para evitarlo se **suaviza**. El suavizado más sencillo es el de **Laplace**: sumar 1 a todos los recuentos.
+
+$$
+P_{\text{Laplace}}(w_i \mid w_{i-1}) = \frac{c(w_{i-1}, w_i) + 1}{c(w_{i-1}) + |V|}
+$$
+
+donde $|V|$ es el tamaño del vocabulario. Aquí incluye las marcas `<s>` y `</s>` de principio y fin de frase (lo habitual es no contar `<s>`, porque nunca puede venir después de otra palabra; aquí se cuenta para simplificar).
+
+<PythonCell client:visible codigo={`import random
+
+corpus = ["el barça está en crisis", "el barça está en forma", "el barça está en crisis",
+          "el madrid está en forma", "el barça gana la liga", "el madrid gana la copa",
+          "el barça está en casa"]
+frases = [["<s>"] + f.split() + ["</s>"] for f in corpus]
+vocab = sorted({w for f in frases for w in f})
+
+uni, bi = {}, {}
+for f in frases:
+    for a, b in zip(f, f[1:]):
+        uni[a] = uni.get(a, 0) + 1
+        bi[(a, b)] = bi.get((a, b), 0) + 1
+
+def p(b, a, suavizado=0):
+    # P(b | a) por máxima verosimilitud; con suavizado de Laplace si suavizado = 1
+    return (bi.get((a, b), 0) + suavizado) / (uni.get(a, 0) + suavizado * len(vocab))
+
+print("Siguiente palabra tras 'en':")
+for w in vocab:
+    if p(w, "en") > 0:
+        print("   ", w, round(p(w, "en"), 3))
+
+def prob_frase(frase, suavizado=0):
+    f = ["<s>"] + frase.split() + ["</s>"]
+    r = 1.0
+    for a, b in zip(f, f[1:]):
+        r *= p(b, a, suavizado)
+    return r
+
+for fr in ["el barça está en crisis", "el madrid está en crisis", "el madrid está en la liga"]:
+    print(fr, "| sin suavizar:", round(prob_frase(fr), 4), "| Laplace:", f"{prob_frase(fr, 1):.2e}")
+
+# Generar: siempre la más probable (voraz) o muestreando
+def generar(voraz, semilla=0):
+    random.seed(semilla)
+    w, salida = "<s>", []
+    while True:
+        opciones = [(b, p(b, w)) for b in vocab if p(b, w) > 0]
+        if voraz:
+            w = max(opciones, key=lambda o: o[1])[0]
+        else:
+            w = random.choices([o[0] for o in opciones], [o[1] for o in opciones])[0]
+        if w == "</s>":
+            return " ".join(salida)
+        salida.append(w)
+
+print("voraz:", generar(True))
+for s in range(3):
+    print("muestreo, semilla", s, ":", generar(False, s))`} />
+
+Lee el resultado:
+
+- Tras *en*, el modelo da *crisis* 0,4, *forma* 0,4 y *casa* 0,2: son las frecuencias del corpus.
+- "El madrid está en crisis" nunca aparece en el corpus y aun así tiene probabilidad 0,0571, porque todos sus **pares** sí aparecen. Eso es generalizar.
+- "El madrid está en la liga" contiene el par *en la*, que nunca se vio: sin suavizar, la frase entera vale 0. Con Laplace es muy improbable, pero posible.
+
+Para **generar** texto se elige palabra tras palabra. Si se coge siempre la más probable (decodificación **voraz**), sale siempre la misma frase. Si se **muestrea** según las probabilidades, sale una distinta cada vez. Los chatbots muestrean, y con la **temperatura** regulan cuánto se arriesgan: se eleva cada probabilidad a $1/T$ y se vuelve a normalizar.
+
+- Con $T < 1$, la opción más probable gana aún más.
+- Con $T > 1$, las opciones se igualan.
+
+<Simuladores tema="nlp" solo={5} />
+
+<ExerciseBlock tema="mia/07-procesamiento-del-lenguaje-natural" id="bigramas-laplace" />
+
+El problema de los n-gramas es la **memoria corta**. En "las llaves que dejé ayer encima de la mesa de la cocina **están**…", el verbo concuerda con *llaves*, y entre las dos hay diez palabras. Un trigrama solo ve "la cocina". Subir $n$ tampoco sirve: la mayoría de las secuencias de 10 palabras no aparecen nunca en el corpus, por grande que sea.
+
+### Redes neuronales recurrentes (RNN)
+
+Una **RNN** lee la secuencia **palabra a palabra** y mantiene un **estado oculto** $h_t$, que es su memoria. En cada paso combina la palabra actual con lo que recordaba:
+
+$$
+h_t = \tanh(W_x\, x_t + W_h\, h_{t-1} + b)
+$$
+
+El estado oculto de un paso vuelve a entrar en el siguiente. Por eso se dibuja "desplegada": una copia por paso temporal, todas con **los mismos pesos** $W_x$, $W_h$ y $b$. Puede leer secuencias de cualquier longitud, y en principio recuerda todo lo anterior.
+
+En la práctica **olvida rápido**. Para aprender que la palabra de hace $t$ pasos importa, el error tiene que viajar hacia atrás $t$ pasos, y en cada uno se multiplica por $W_h$ (y por la derivada de la tanh). Si esos factores son menores que 1, la señal se encoge exponencialmente: es el **desvanecimiento del gradiente**. Si son mayores que 1, la señal crece sin control y **explota**.
+
+<PythonCell client:visible codigo={`import numpy as np
+
+# Cuánto llega a la entrada de hace t pasos la señal de error: se multiplica por el peso recurrente en cada paso
+pasos = [1, 5, 10, 20, 50]
+for w in [0.5, 0.9, 1.0, 1.1]:
+    print("peso", w, "->", [f"{w ** t:.3g}" for t in pasos])
+
+# En una LSTM, la memoria pasa de un paso al siguiente multiplicada por la puerta de olvido f (entre 0 y 1)
+for f in [0.9, 0.99]:
+    print("LSTM, olvido", f, "->", [f"{f ** t:.3g}" for t in pasos])`} />
+
+Con un peso de 0,9, tras 50 pasos llega unas 200 veces menos señal (0,00515). Con 0,5, prácticamente nada (9·10⁻¹⁶). Con 1,1, la señal se multiplica por 117.
+
+**LSTM** (*Long Short-Term Memory*, Hochreiter y Schmidhuber, 1997) añade una **celda de memoria** aparte del estado oculto y **puertas** que aprenden a controlarla. La versión original tenía dos; la de olvido la añadieron Gers, Schmidhuber y Cummins en 2000. La LSTM actual tiene tres, y cada una da un número entre 0 y 1 para cada componente de la memoria:
+
+- La **puerta de olvido** decide cuánto se **conserva** de lo que había: con 1 lo guarda todo, con 0 lo borra. El nombre engaña: es una puerta de "mantener".
+- La **puerta de entrada** decide cuánto de lo nuevo se escribe.
+- La **puerta de salida** decide cuánto de la memoria se muestra en el estado oculto.
+
+La memoria pasa de un paso al siguiente multiplicada solo por la puerta de olvido. Si la red aprende a dejarla cerca de 1, la información (y el gradiente) aguanta muchos pasos: con 0,99, tras 50 pasos llega el 60 %.
+
+**GRU** (*Gated Recurrent Unit*, 2014) simplifica la LSTM: **dos puertas** (actualización y reinicio) y sin celda de memoria aparte. Rinde parecido, con menos parámetros, y es más rápida.
+
+<Simuladores tema="nlp" solo={6} />
+
+<Aside type="caution" title="Si lo has visto en los apuntes">
+- **"Skip-gram: modela cada palabra en función de las anteriores y posteriores."** Eso es CBOW. El skip-gram de Word2Vec hace lo contrario: a partir de una palabra predice las que la rodean. En los modelos estadísticos clásicos, "skip-gram" también se usa para n-gramas que se saltan palabras.
+- **Cadenas de Markov y modelos ocultos de Markov (HMM) no son lo mismo.** Un modelo de n-gramas es una cadena de Markov: las palabras son los estados y se ven. Un **HMM** tiene estados **ocultos** que no se ven directamente, como la categoría gramatical (sustantivo, verbo…), y cada estado emite palabras. Por eso se usaban para el etiquetado gramatical.
+- **"Si se activa la puerta de olvido, la celda descarta información anterior."** Es al revés: cuando la puerta vale 1 la memoria se **conserva**, y cuando vale 0 se borra. Lo mismo pasa con la puerta de reinicio de la GRU: con 1 usa el estado anterior y con 0 lo ignora.
+- **"Cada celda LSTM equivale a cuatro capas de una RNN tradicional."** Mejor dicho: tiene **cuatro juegos de pesos** (uno por puerta más el del candidato a memoria), así que tiene unas cuatro veces los parámetros de una celda RNN del mismo tamaño. Siguen siendo una sola capa.
+</Aside>
+
+### Errores típicos
+
+- Pensar que una RNN "recuerda toda la frase". En teoría sí; en la práctica, sin LSTM o GRU apenas aprende dependencias de más de 10 o 20 pasos.
+- Creer que la LSTM elimina el problema. Lo **reduce mucho**, pero no lo elimina. Además, procesa la frase paso a paso y no se puede paralelizar. Eso es lo que resolvieron los Transformers.
+
+## Transformers y atención
+
+En 2017, un equipo de Google (Vaswani y otros) publicó *Attention Is All You Need*. Su propuesta era quitar la recurrencia por completo y quedarse solo con un mecanismo llamado **atención**. El modelo, el **Transformer**, se pensó para traducir. Hoy es la base de casi todo el PLN, de GPT, Claude y Gemini a BERT, y también de modelos de imágenes, audio y series temporales.
+
+Las dos ventajas frente a una RNN:
+
+1. **Cada palabra puede mirar directamente a cualquier otra**, esté a 2 o a 2000 posiciones. No hay una memoria que se va borrando.
+2. **Todas las palabras se procesan a la vez** al entrenar y al leer la entrada. Son multiplicaciones de matrices, justo lo que una GPU hace rapidísimo. Una RNN tiene que esperar a terminar la palabra 9 para empezar la 10. (Al generar, eso sí, el Transformer también va token a token.)
+
+### Self-attention
+
+En "el gato gris duerme", para entender *gris* hay que saber **de quién** se dice: de *gato*. La **autoatención** (*self-attention*) calcula, para cada palabra, cuánto debe fijarse en cada una de las demás.
+
+Cada palabra $x_i$ se proyecta con tres matrices aprendidas en tres vectores:
+
+- **query** $q_i = x_i W_Q$: qué busca la palabra;
+- **key** $k_j = x_j W_K$: cómo se anuncia cada palabra;
+- **value** $v_j = x_j W_V$: qué aporta cada palabra si la eligen.
+
+El parecido entre lo que busca $i$ y lo que ofrece $j$ es el producto escalar $q_i \cdot k_j$. Esas puntuaciones se escalan, se pasan por **softmax** para convertirlas en pesos entre 0 y 1 que suman 1, y con esos pesos se mezclan los *values*. Todo junto, en forma de matrices:
+
+$$
+\text{Atención}(Q, K, V) = \text{softmax}\!\left(\frac{Q K^\top}{\sqrt{d_k}}\right) V
+$$
+
+Se divide entre $\sqrt{d_k}$ (la raíz de la dimensión de las *keys*) porque, con vectores largos, los productos escalares salen muy grandes. Sin escalar, la softmax daría casi todo el peso a una sola palabra y el entrenamiento se atascaría.
+
+En el ejemplo siguiente, las matrices están escritas a mano para que el resultado se pueda leer: los adjetivos, los artículos y los verbos buscan un animal, y el animal busca un verbo.
+
+<PythonCell client:visible codigo={`import numpy as np
+np.set_printoptions(precision=2, suppress=True)
+
+palabras = ["el", "gato", "gris", "duerme"]
+# Embeddings de juguete (4 dimensiones): [animal, color, verbo, artículo]
+X = np.array([[0, 0, 0, 1],    # el
+              [1, 0, 0, 0],    # gato
+              [0, 1, 0, 0],    # gris
+              [0, 0, 1, 0]],   # duerme
+             dtype=float)
+d = 4
+# W_q decide qué busca cada palabra: el color, el verbo y el artículo buscan un animal; el animal busca un verbo
+Wq = np.zeros((d, d))
+Wq[0, 2] = Wq[1, 0] = Wq[2, 0] = Wq[3, 0] = 4.0
+Wk = np.eye(d)   # cada palabra se anuncia tal como es
+Wv = np.eye(d)
+Q, K, V = X @ Wq, X @ Wk, X @ Wv
+
+def softmax(M):
+    e = np.exp(M - M.max(axis=1, keepdims=True))
+    return e / e.sum(axis=1, keepdims=True)
+
+puntuaciones = Q @ K.T / np.sqrt(d)        # parecido entre cada consulta y cada clave
+A = softmax(puntuaciones)                  # cada fila suma 1
+print("Pesos de atención (fila = quién mira, columna = a quién):")
+print("        ", "  ".join(f"{w:>6}" for w in palabras))
+for w, fila in zip(palabras, A):
+    print(f"{w:>8}", "  ".join(f"{v:6.2f}" for v in fila))
+print("Suma de cada fila:", A.sum(axis=1))
+salida = A @ V                             # cada palabra = mezcla de las demás
+print("Nuevo vector de 'gris' [animal, color, verbo, artículo]:", salida[2])
+
+# Máscara causal (decodificador): nadie mira a palabras futuras
+mascara = np.triu(np.ones((4, 4)), k=1) == 1
+Am = softmax(np.where(mascara, -np.inf, puntuaciones))
+print("Con máscara, fila de 'gris':", Am[2])`} />
+
+*Gris* pone 0,71 de su atención en *gato*, y su nuevo vector es una mezcla con un 71 % de "animal": la palabra ya lleva dentro información de a quién se refiere. Cada fila suma 1.
+
+Con la **máscara causal**, que usan los decodificadores como GPT, una palabra no puede mirar a las que vienen detrás. Su **puntuación** se pone a $-\infty$ antes de la softmax, y su peso queda en 0. Así el modelo no hace trampa al aprender a predecir la siguiente.
+
+Un Transformer real repite esto con **varias cabezas** a la vez (**atención multicabeza**; 8 en el artículo original). Cada cabeza tiene sus propias $W_Q$, $W_K$ y $W_V$, y aprende a fijarse en una relación distinta: concordancia, a quién se refiere un pronombre, qué verbo lleva cada sujeto…
+
+<Simuladores tema="nlp" solo={7} />
+
+<ExerciseBlock tema="mia/07-procesamiento-del-lenguaje-natural" id="softmax-atencion" />
+
+### Las piezas del Transformer
+
+- **Embeddings y codificación posicional.** La atención no ve el orden: si barajas las palabras, cada una recibe la misma mezcla. Por eso a cada embedding (de 512 dimensiones en el original) se le **suma** un vector que depende de su posición, hecho con senos y cosenos de distintas frecuencias:
+  $$
+  PE_{(pos,\,2i)} = \sin\!\left(\frac{pos}{10000^{2i/d}}\right), \qquad PE_{(pos,\,2i+1)} = \cos\!\left(\frac{pos}{10000^{2i/d}}\right)
+  $$
+- **Codificador** (6 capas en el original). Cada capa tiene autoatención y una red *feed-forward* (dos capas densas con ReLU, y *dropout*). Alrededor de cada parte hay **conexiones residuales**, que suman la entrada a la salida, y **normalización por capas** (*LayerNorm*). Las residuales dejan pasar el gradiente sin desvanecerse aunque haya muchas capas.
+- **Decodificador** (otras 6 capas). Al entrenar recibe como entrada la respuesta correcta desplazada una posición (*teacher forcing*), y aprende a predecir cada token a partir de los anteriores. Es igual que el codificador, pero con **dos** atenciones:
+  - una **enmascarada** sobre lo que ya ha generado;
+  - una **cruzada** (*cross-attention*), en la que sus *queries* miran las salidas del codificador. Al traducir, así consulta la frase original.
+- **Salida.** Una capa lineal y una **softmax** dan un vector con la probabilidad de **cada token del vocabulario** de ser el siguiente. Se elige uno (el más probable o muestreando), se añade a la entrada y se repite.
+
+### Tres familias de modelos
+
+| Familia | Qué hace | Para qué | Ejemplos |
+|---|---|---|---|
+| **Solo codificador** | Lee el texto entero en las dos direcciones y da una representación de cada token | Clasificar, sentimientos, extraer entidades, buscar | BERT, RoBERTa, ALBERT, ELECTRA |
+| **Solo decodificador** | Genera texto token a token, con máscara causal | Chat, escritura, código | GPT, Llama, Mistral y Mixtral; Águila (catalán, castellano e inglés) |
+| **Codificador-decodificador** | Lee una entrada y genera otra distinta | Traducir, resumir | T5, BART |
+
+### Cómo se usan: preentrenar y ajustar
+
+Entrenar un LLM desde cero cuesta millones de euros en cálculo. Se hace en dos fases:
+
+1. **Preentrenamiento.** Con un corpus gigantesco, la tarea es solo predecir la palabra siguiente (GPT) o las palabras tapadas (BERT). No hace falta etiquetar nada: el propio texto es la respuesta.
+2. **Ajuste fino** (*fine-tuning*). Se parte del modelo preentrenado y se sigue entrenando con un conjunto **pequeño y etiquetado** de la tarea concreta, por ejemplo reseñas con su polaridad. El modelo ya "sabe" lenguaje y solo tiene que aprender la tarea.
+
+Los asistentes de chat añaden una tercera fase: se ajustan con ejemplos de instrucciones y respuestas, y con las preferencias de personas que comparan respuestas (*RLHF*), para que sigan instrucciones y contesten de forma útil.
+
+Todo esto es **aprendizaje por transferencia**. Por eso, en la práctica, casi nunca se entrena un modelo de lenguaje: se descarga uno preentrenado (por ejemplo, de Hugging Face) y se ajusta o se usa tal cual.
+
+### La voz: síntesis y transcripción
+
+La **síntesis de voz** (*text-to-speech*, TTS) convierte texto en audio. Ha pasado por cuatro técnicas:
+
+| Técnica | Cómo | Resultado |
+|---|---|---|
+| **Formantes** | Generar la onda con un modelo acústico de la voz, sin grabaciones | Muy inteligible y ligera, pero suena robótica |
+| **Concatenación por difonos** | Pegar trozos pequeños grabados: un **difono** es el paso de un sonido al siguiente. Basta una muestra de cada uno | Base de datos pequeña; suena algo artificial en las uniones |
+| **Selección de unidades** | Elegir, de muchas horas de grabación, los trozos (de un fonema a frases enteras) que mejor encajan | Muy natural dentro de lo grabado, pero necesita mucho material y es rígida |
+| **Redes neuronales** | Un modelo (RNN y, hoy, Transformers) pasa del texto a un **espectrograma**, y otro (el *vocoder*) del espectrograma al audio | Casi indistinguible de una voz humana, y puede imitar voces |
+
+La **transcripción automática** (*speech-to-text*) hace el camino inverso. Hay servicios en la nube, como Google Cloud Speech-to-Text o IBM Watson, y modelos abiertos. El más usado hoy es **Whisper**, de OpenAI, un Transformer codificador-decodificador que recibe el espectrograma del audio y genera el texto. También están **Speech2Text** (de Meta, disponible en Hugging Face) y **DeepSpeech**, de Mozilla, que ya no se mantiene. **Bark**, de Suno, va en la otra dirección: genera voz.
+
+<Aside type="caution" title="Si lo has visto en los apuntes">
+- **El ejemplo de atención con pesos −1 no puede salir así.** Los apuntes dicen que la atención de *gris* hacia *gato* "podría ser 1 y hacia *casa*, −1", y que se obtiene multiplicando $Q$ por $K^\top$ y luego por $V$. Les faltan dos pasos: escalar entre $\sqrt{d_k}$ y **pasar por softmax**. Después de la softmax, los pesos están **entre 0 y 1 y cada fila suma 1**. Una puntuación antes de la softmax sí puede ser negativa, pero solo significa "poco peso", nunca un peso negativo.
+- **$Q$, $K$ y $V$ salen los tres de la misma entrada**, cada uno multiplicado por su propia matriz aprendida. No es que $Q$ y $K$ "representen la secuencia" y $V$ "el valor": los tres representan las mismas palabras, vistas para un uso distinto (preguntar, anunciarse y aportar).
+- **La codificación posicional tiene dos fórmulas.** Las dimensiones pares usan el seno, la que dan los apuntes, y las **impares, el coseno** con el mismo argumento.
+- **Los LLM no se basan en redes recurrentes.** Los LLM actuales son Transformers y no tienen recurrencia. Las RNN fueron la generación anterior.
+- **No siempre se elige la palabra más probable.** Eso es la decodificación voraz. Los chatbots suelen **muestrear** con temperatura (o entre las más probables, *top-k* o *top-p*), porque la voraz da textos repetitivos.
+- **En la síntesis por unidades, las unidades son *difonos*, no "diptongos".** Un diptongo es una combinación de vocales (*ai*, *ue*). Un difono es el tramo de audio que va de la mitad de un sonido a la mitad del siguiente, sea el que sea.
+</Aside>
+
+### Errores típicos
+
+- Pensar que la atención es "lo que el modelo considera importante" en un sentido humano. Es un conjunto de pesos útiles para predecir, y mirar el mapa de una sola cabeza puede llevar a conclusiones falsas.
+- Olvidar que un Transformer tiene una **ventana de contexto** limitada (de unos miles a millones de tokens según el modelo). Lo que no cabe, no existe para él, y el coste de la atención crece con el cuadrado de la longitud.
+- Confundir "genera texto fluido" con "dice la verdad". Un modelo de lenguaje está entrenado para producir continuaciones **probables**. Si la respuesta probable es falsa, la dirá con la misma seguridad: es lo que se llama una **alucinación**.
+
+### Resumen
+
+| Idea | En una frase |
+|---|---|
+| Tokenización | Partir el texto en caracteres, palabras o subpalabras; BPE fusiona los pares más frecuentes |
+| Normalización | Minúsculas, palabras vacías, stemming, lematización: reducen el vocabulario y tiran información |
+| One-hot, BoW, TF-IDF | Un número por palabra del vocabulario; dispersos, sin orden ni significado |
+| TF-IDF | Frecuencia en el documento × rareza en la colección |
+| Embeddings | Vectores densos aprendidos del contexto; palabras de uso parecido, vectores parecidos |
+| Coseno | El ángulo entre dos vectores: 1 iguales, 0 sin relación, −1 opuestos |
+| Similitud | Levenshtein (letras), Jaccard (palabras), coseno de embeddings (significado) |
+| Sentimientos | Léxico con reglas, clasificador supervisado o modelos preentrenados ajustados |
+| Modelo de lenguaje | La probabilidad de la siguiente palabra; con n-gramas, contando |
+| RNN, LSTM, GRU | Leen en orden con memoria; las puertas reducen el desvanecimiento del gradiente |
+| Atención | $\text{softmax}(QK^\top/\sqrt{d_k})\,V$: cada palabra mezcla la información de las que le importan |
+| Transformer | Atención multicabeza + feed-forward + residuales, en paralelo; base de los LLM |
+
+<QuizBlock tema="mia/07-procesamiento-del-lenguaje-natural" />
+
+<Fuentes />

@@ -109,3 +109,8 @@
 .ei-sim .ei-checks .ctrl { min-width: 0; }
 .ei-sim .ei-traza { font-size: 14px; flex: 1 1 280px; max-height: 420px; overflow-y: auto; }
 .ei-sim .ei-sim__dos > .ei-reglas { flex: 1 1 380px; }
+
+/* Campos de texto (tema 7: PLN) */
+.ei-sim input[type='text'], .ei-sim textarea { font: 16px/1.4 inherit; font-family: inherit; min-height: 44px; padding: 8px 10px; border-radius: 10px; border: 1.5px solid var(--line); background: var(--card); color: var(--ink); width: 100%; }
+.ei-sim textarea { font-family: ui-monospace, Menlo, monospace; font-size: 14px; resize: vertical; }
+.ei-sim .ctrl:has(textarea) { margin: 12px 0; }
