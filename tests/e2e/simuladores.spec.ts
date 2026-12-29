@@ -17,6 +17,7 @@ const PAGINAS: Record<string, number> = {
   '/estudio-ia/mia/06-sistemas-basados-en-reglas/': 3,
   '/estudio-ia/mia/07-procesamiento-del-lenguaje-natural/': 8,
   '/estudio-ia/mia/08-vision-por-computador/': 11,
+  '/estudio-ia/mia/09-robotica/': 10,
 };
 
 for (const [url, n] of Object.entries(PAGINAS)) {
@@ -460,4 +461,46 @@ test('MIA 8: color, filtros, Otsu, Canny, tamaño de salida, NMS, k-means, segui
   p = await sim(10);
   await p.getByRole('button', { name: 't = 999' }).click();
   await expect(p.locator('[data-alfa]')).toHaveText('0,006');
+});
+
+test('MIA 9: sensores, odometría, Braitenberg, PID, FSM, Kalman, partículas, difusa, neuroevolución y Q-learning', async ({ page }) => {
+  const url = '/estudio-ia/mia/09-robotica/';
+  let p = await panel(page, url, 'robotica', 0);
+  await expect(p.locator('[data-medidas]')).toHaveText('90');
+
+  const sim = async (i: number) => { const q = page.locator('[data-sim-tema="robotica"]').nth(i); await q.scrollIntoViewIfNeeded(); await expect(q).toHaveAttribute('data-sim-listo', ''); return q; };
+
+  p = await sim(1);
+  await expect(p.locator('[data-radio]')).toHaveText('0,75 m');
+
+  // en la página, el seguidor de línea (3) va antes que Braitenberg (2)
+  p = await sim(2);
+  await expect(p.locator('[data-error-medio]')).toHaveText(/ m$/);
+
+  p = await sim(3);
+  await expect(p.locator('[data-dist]')).toHaveText(/ m$/);
+
+  p = await sim(4);
+  await p.getByRole('button', { name: 'Hasta el final' }).click();
+  await expect(p.locator('[data-estado]')).toHaveText('META');
+  await expect(p.locator('[data-pasos]')).toHaveText('27');
+
+  p = await sim(5);
+  await p.getByRole('button', { name: 'Medir (corregir)' }).click();
+  await expect(p.locator('[data-k]')).toHaveText('0,04');
+
+  p = await sim(6);
+  await p.getByRole('button', { name: 'Paso completo' }).click();
+  await expect(p.locator('[data-paso]')).toHaveText('1');
+
+  p = await sim(7);
+  await expect(p.locator('[data-giro]')).toHaveText('+30,2 °/s');
+
+  p = await sim(8);
+  await p.getByRole('button', { name: '100 episodios' }).click();
+  await expect(p.locator('[data-episodios]')).toHaveText('100');
+
+  p = await sim(9);
+  await p.getByRole('button', { name: '10 generaciones' }).click();
+  await expect(p.locator('[data-gen]')).toHaveText('10');
 });

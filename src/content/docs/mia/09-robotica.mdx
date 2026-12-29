@@ -1,0 +1,860 @@
+---
+title: 9. Robótica
+description: Cómo una IA actúa en el mundo físico. Sensores y actuadores, odometría, control en lazo cerrado y PID, vehículos de Braitenberg, máquinas de estados, localización con filtros de Kalman y de partículas, SLAM, lógica difusa y aprendizaje por imitación, refuerzo y neuroevolución.
+tema: mia/09-robotica
+sidebar:
+  order: 9
+conceptos:
+  - { id: qué-es-un-robot, nombre: ¿Qué es un robot? }
+  - { id: sensores-y-actuadores, nombre: Sensores y actuadores }
+  - { id: control-en-lazo-cerrado, nombre: Control en lazo cerrado }
+  - { id: comportamiento-reactivo-y-vehículos-de-braitenberg, nombre: Comportamiento reactivo y vehículos de Braitenberg }
+  - { id: máquinas-de-estados-finitos, nombre: Máquinas de estados finitos }
+  - { id: localización-y-mapeo, nombre: Localización y mapeo }
+  - { id: lógica-difusa, nombre: Lógica difusa }
+  - { id: aprender-a-controlar-un-robot, nombre: Aprender a controlar un robot }
+fuenteUrl: https://lawer.github.io/mia/apunts/2.-segon_trimestre/9.-Rob%C3%B3tica/continguts-es.html
+fuentes:
+  - '9. Robótica (contenidos)'
+  - 'Cuadernos de la unidad: robots y sensores con aitk.robots, vehículos de Braitenberg, seguidor de línea con cámara y con lógica difusa, control con redes neuronales y CNN, algoritmos genéticos y NEAT'
+---
+
+import ConceptList from '../../../components/ConceptList.astro';
+import QuizBlock from '../../../components/QuizBlock.astro';
+import ExerciseBlock from '../../../components/ExerciseBlock.astro';
+import PythonCell from '../../../components/PythonCell';
+import Fuentes from '../../../components/Fuentes.astro';
+import Simuladores from '../../../components/Simuladores.astro';
+import { Aside } from '@astrojs/starlight/components';
+
+Hasta ahora, todo lo que hacía la IA se quedaba en la pantalla: una predicción, un texto, una caja alrededor de un perro. La **robótica** le da un cuerpo. Un robot **percibe** el mundo con sensores, **decide** qué hacer y **actúa** sobre él con motores. Y el mundo real es mucho menos amable que un tablero de ajedrez: los sensores mienten un poco, las ruedas patinan y no se puede deshacer una acción.
+
+Este tema junta piezas de casi todo el curso: la búsqueda del [tema 3](/estudio-ia/mia/03-busqueda-en-espacios-de-estados/) para planificar rutas, las reglas del [tema 6](/estudio-ia/mia/06-sistemas-basados-en-reglas/), la visión del [tema 8](/estudio-ia/mia/08-vision-por-computador/) y las redes neuronales de SAA.
+
+<ConceptList />
+
+## ¿Qué es un robot?
+
+Un **robot** es una máquina programable que **percibe** su entorno con **sensores** y **actúa** sobre él con **actuadores** (motores, pinzas, altavoces) para cumplir una tarea. Lo que lo diferencia de un programa normal es ese bucle con el mundo físico:
+
+1. **Percibir**: leer los sensores.
+2. **Decidir**: elegir qué hacer, con reglas, un plan o una red neuronal.
+3. **Actuar**: mover los motores. Eso cambia el mundo, y vuelta a empezar.
+
+La robótica es **multidisciplinar**: mezcla mecánica, electrónica, control, informática, matemáticas e IA. Diseñar el robot (qué sensores, qué motores, qué forma) importa tanto como programarlo: un robot con un buen sensor de distancia resuelve con dos líneas lo que otro sin él no puede resolver.
+
+### Tipos de robots
+
+| Tipo | Qué hace | Dónde |
+|---|---|---|
+| **Manipuladores** (brazos robóticos) | Mueven objetos o herramientas desde una base fija; cada **articulación** es un grado de libertad (un brazo industrial típico tiene 6) | Fábricas: soldar, pintar, montar, empaquetar |
+| **Móviles** | Se desplazan: con ruedas, patas, hélices o bajo el agua | Almacenes, robots aspirador, drones, exploración, coches autónomos |
+| **Humanoides** (antropomórficos) | Imitan la forma humana: dos piernas, brazos, cabeza | Investigación y prototipos; caminar con dos piernas y manipular con manos es muy difícil |
+
+En los brazos, el problema central es la **cinemática**: la **directa** calcula dónde queda la pinza a partir de los ángulos de las articulaciones (fácil), y la **inversa** busca los ángulos que llevan la pinza a una posición deseada (difícil: puede haber varias soluciones o ninguna).
+
+### Por qué es difícil
+
+En los problemas de búsqueda y juegos de los temas anteriores, el entorno era **virtual**, **observable** (se veía el tablero entero), **determinista** (una acción tenía siempre el mismo efecto) y **estático** (nada cambiaba mientras se pensaba). El mundo real no es nada de eso:
+
+- **Parcialmente observable.** El robot solo ve lo que alcanzan sus sensores, y con ruido.
+- **No determinista.** La misma orden a los motores no da siempre el mismo movimiento: las ruedas patinan, el suelo cambia.
+- **Dinámico.** Las personas se mueven, las puertas se cierran, mientras el robot piensa.
+- **Continuo y en tiempo real.** Las posiciones y velocidades no son casillas, y hay que decidir rápido.
+- **Sin vuelta atrás.** No se puede deshacer un choque, ni acelerar el tiempo para probar millones de acciones. Por eso se entrena mucho en **simulación** (como `aitk.robots` en las prácticas) y luego se pasa al robot real, que nunca se comporta exactamente igual que el simulado.
+
+<Aside type="caution" title="Si lo has visto en los apuntes">
+Los apuntes dicen que en el mundo real el entorno es **no observable**. Si no se pudiera observar nada, los sensores no servirían. Lo correcto es **parcialmente observable**: el robot ve una parte del mundo, con ruido, y tiene que deducir el resto.
+</Aside>
+
+### Errores típicos
+
+- Pensar que lo que funciona en el simulador funcionará igual en el robot real. La diferencia entre los dos (*reality gap*) es uno de los grandes problemas de la robótica. Una forma de atacarla es la **aleatorización del dominio**: variar en la simulación la fricción, las masas, la luz o el ruido de los sensores, para que lo aprendido funcione en cualquier versión del mundo, también en la real.
+- Diseñar el programa sin pensar en los sensores. Lo que el robot puede hacer depende de lo que puede medir.
+
+## Sensores y actuadores
+
+Los **sensores** son los sentidos del robot. Se clasifican de dos maneras.
+
+Por **qué miden**:
+
+- **Exteroceptivos**: el **entorno** (cámaras, sensores de distancia, micrófonos, GPS).
+- **Propioceptivos**: el **propio robot** (cuánto han girado las ruedas, su aceleración, su orientación, la carga de la batería).
+
+Por **cómo miden**:
+
+- **Activos**: **emiten** energía (sonido, luz, ondas de radio) y miden lo que vuelve. Por ejemplo, ultrasonidos, radar y LIDAR.
+- **Pasivos**: solo **reciben** lo que ya hay en el entorno. Por ejemplo, cámaras, micrófonos y sensores de luz o de temperatura.
+
+<Aside type="caution" title="Si lo has visto en los apuntes">
+Los apuntes dicen que los sensores pasivos "no necesitan una fuente de energía" y que los activos son "más precisos, pero más caros". Los dos necesitan alimentación para su electrónica (una cámara pasiva consume batería). La diferencia es que el activo **emite** una señal y el pasivo no. Tampoco hay una regla de precio: un sensor de ultrasonidos, activo, cuesta un par de euros, y una buena cámara, pasiva, mucho más.
+</Aside>
+
+### Medir distancias: el tiempo de vuelo
+
+Muchos sensores de distancia activos (ultrasonidos, LIDAR, radar de pulsos) funcionan igual: emiten un pulso, esperan el eco y miden el **tiempo de vuelo** $t$. Como la señal va y vuelve:
+
+$$
+d = \frac{v \cdot t}{2}
+$$
+
+| Sensor | Emite | Para qué va bien | Limitaciones |
+|---|---|---|---|
+| **Ultrasonidos** | Sonido (unos 40 kHz) | Barato y sencillo: detectar obstáculos cercanos | Cono ancho: no dice exactamente dónde está el objeto; las superficies blandas o inclinadas absorben o desvían el eco |
+| **Infrarrojos** | Luz infrarroja | Distancias cortas, detectar líneas en el suelo; los baratos no miden el tiempo, sino el ángulo (triangulación) o la cantidad de luz reflejada | Le afecta el color de la superficie y la luz del sol |
+| **LIDAR** | Láser, muchos rayos por segundo | Mapas precisos del entorno en 2D o 3D; coches autónomos | Caro; le afectan la lluvia, la niebla y los cristales |
+| **Radar** | Ondas de radio | Funciona con lluvia y niebla y mide la velocidad (efecto Doppler); coches, drones | Menos resolución que el LIDAR |
+
+<PythonCell client:visible codigo={`import numpy as np
+
+# Un sensor de ultrasonidos mide el tiempo que tarda el eco en volver
+v_sonido = 343            # metros por segundo, en aire a 20 grados
+t_eco = 0.0058            # segundos desde que sale el pulso hasta que vuelve
+d = v_sonido * t_eco / 2  # entre 2: el sonido va y vuelve
+print("Distancia:", round(d, 3), "m")
+
+# El mismo eco con el aire a 0 grados (el sonido va a 331 m/s)
+print("Si el sensor supone 343 m/s y hace 0 grados:", round(331 * t_eco / 2, 3), "m de verdad")
+
+# Ruido: cada lectura tiene un error aleatorio de unos 2 cm
+rng = np.random.default_rng(0)
+lecturas = d + rng.normal(0, 0.02, size=100)
+print("Cinco lecturas:", np.round(lecturas[:5], 3))
+print("Media de 1, 10 y 100 lecturas:",
+      round(lecturas[0], 3), round(lecturas[:10].mean(), 3), round(lecturas.mean(), 3))
+# El error de la media baja con la raíz del número de lecturas
+for n in [1, 4, 16, 64]:
+    medias = (d + rng.normal(0, 0.02, size=(5000, n))).mean(axis=1)
+    print(n, "lecturas -> desviación de la media:", round(medias.std() * 100, 2), "cm")`} />
+
+Fíjate en dos cosas. Primera: el sensor supone una velocidad del sonido; si hace frío, el sonido va más lento y la distancia sale mal (3,5 cm de error en un metro). Segunda: cada lectura tiene **ruido**. Promediar ayuda, pero despacio: el error de la media baja con la **raíz** del número de lecturas, así que para reducirlo a la mitad hacen falta **4 veces** más lecturas (de 2 cm con una lectura a 1 cm con cuatro).
+
+<Simuladores tema="robotica" solo={0} />
+
+<ExerciseBlock tema="mia/09-robotica" id="tiempo-de-vuelo" />
+
+### Saber dónde está y cómo se mueve
+
+| Sensor | Qué mide | Problema |
+|---|---|---|
+| **Encoders** | Cuánto ha girado cada rueda o articulación | No sabe si la rueda patina |
+| **IMU** (acelerómetro + giroscopio, a veces brújula) | Aceleración y velocidad de giro; de ahí, la orientación | Integrar sus medidas acumula error (deriva) |
+| **GPS** (y sus equivalentes GLONASS, Galileo, BeiDou) | Posición en la Tierra | Solo al aire libre; error de varios metros sin correcciones |
+| **Balizas**, wifi | Posición en interiores conocidos, por la señal de emisores fijos | Hay que instalarlas y medir el entorno antes |
+
+La **odometría** calcula la posición sumando los movimientos medidos por los encoders (y a menudo el giroscopio). Es rápida y no necesita nada externo, pero tiene un problema grave: **el error se acumula**.
+
+### Moverse con dos ruedas
+
+La mayoría de robots móviles pequeños (un robot aspirador, el de las prácticas) son **diferenciales**: dos ruedas motrices, cada una con su motor, y una rueda loca para apoyarse. No tienen volante: giran haciendo que una rueda vaya más rápida que la otra. Si las velocidades son $v_i$ y $v_d$ y las ruedas están separadas $L$:
+
+$$
+v = \frac{v_i + v_d}{2} \qquad \omega = \frac{v_d - v_i}{L}
+$$
+
+- Si $v_i = v_d$, va **recto**.
+- Si $v_i = -v_d$, **gira sobre sí mismo**.
+- En otro caso, describe un **arco** de radio $R = \frac{L}{2} \cdot \frac{v_d + v_i}{v_d - v_i}$.
+
+<PythonCell client:visible codigo={`import numpy as np
+import matplotlib.pyplot as plt
+
+# Robot diferencial: dos ruedas motrices separadas L metros
+L = 0.3
+def paso(x, y, th, vi, vd, dt=0.1):
+    v = (vi + vd) / 2          # velocidad de avance
+    w = (vd - vi) / L          # velocidad de giro (radianes por segundo)
+    return x + v * np.cos(th) * dt, y + v * np.sin(th) * dt, th + w * dt
+
+# Órdenes: recto, curva a la izquierda, recto
+ordenes = [(0.5, 0.5)] * 40 + [(0.4, 0.6)] * 40 + [(0.5, 0.5)] * 40
+
+rng = np.random.default_rng(1)
+real = [(0.0, 0.0, 0.0)]
+estimada = [(0.0, 0.0, 0.0)]
+for vi, vd in ordenes:
+    # el robot cree que las ruedas giran a lo ordenado...
+    estimada.append(paso(*estimada[-1], vi, vd))
+    # ...pero de verdad patinan un poco y la rueda derecha es un 2 % más pequeña
+    ri = vi * (1 + rng.normal(0, 0.03))
+    rd = vd * 0.98 * (1 + rng.normal(0, 0.03))
+    real.append(paso(*real[-1], ri, rd))
+
+real, estimada = np.array(real), np.array(estimada)
+error = np.hypot(*(real[:, :2] - estimada[:, :2]).T)
+print("Tiempo 4 s, 8 s y 12 s -> error de posición:",
+      [round(float(error[i]), 3) for i in (40, 80, 120)], "m")
+print("Orientación final real y estimada:",
+      round(np.degrees(real[-1, 2]), 1), round(np.degrees(estimada[-1, 2]), 1), "grados")
+
+plt.plot(estimada[:, 0], estimada[:, 1], label="lo que cree el robot")
+plt.plot(real[:, 0], real[:, 1], label="por donde va de verdad")
+plt.axis("equal"); plt.legend(); plt.title("Odometría: el error se acumula")
+plt.show()`} />
+
+La rueda derecha es solo un 2 % más pequeña y patinan un 3 %, y a los 12 segundos el robot ya está a 80 cm de donde cree estar, con su orientación desviada más de 20°. Un robot diferencial tampoco puede moverse **de lado**: es **no holonómico**, igual que un coche. Por eso aparcar en paralelo exige maniobras.
+
+Por eso la odometría sola no basta: hay que corregirla con sensores externos, que es lo que hacen los filtros de la sección de localización.
+
+<Simuladores tema="robotica" solo={1} />
+
+<ExerciseBlock tema="mia/09-robotica" id="radio-de-giro" />
+
+### Actuadores
+
+Los **actuadores** convierten energía en movimiento:
+
+| Actuador | Cómo es | Uso típico |
+|---|---|---|
+| **Motor de corriente continua** (DC) | Gira mientras recibe corriente; la velocidad depende del voltaje | Ruedas de robots móviles |
+| **Servomotor** | Motor con un sensor de posición y un control interno: se le pide un ángulo y va a él | Articulaciones de brazos, timones, robots pequeños |
+| **Motor paso a paso** | Gira en pasos fijos (por ejemplo, 200 por vuelta), sin necesitar sensor | Impresoras 3D, máquinas CNC: posición precisa |
+| **Hidráulicos y neumáticos** | Pistones movidos por aceite o aire a presión | Mucha fuerza: maquinaria pesada, grandes robots industriales |
+
+### Errores típicos
+
+- Fiarse de una sola lectura de un sensor. Todas tienen ruido, y algunas son directamente erróneas (un eco que rebota en dos paredes).
+- Pensar que la odometría dice dónde está el robot. Dice dónde estaría si nada patinara, y el error crece con cada metro.
+
+## Control en lazo cerrado
+
+Hay dos formas de mover un robot:
+
+- **Lazo abierto**: se da la orden y no se comprueba el resultado. "Gira las ruedas 3 segundos." Si el suelo resbala, el robot no se entera.
+- **Lazo cerrado** (*feedback*, realimentación): se **mide** el resultado, se compara con lo que se quería y se **corrige** según el **error**. Así funcionan un termostato, el control de crucero de un coche o un robot que sigue una línea.
+
+### Seguir una línea: del todo o nada al PID
+
+Un robot seguidor de línea mide el **error** $e$: cuánto se ha desviado de la línea. Con él decide cuánto girar.
+
+- **Todo o nada** (*bang-bang*): si la línea está a la izquierda, gira al máximo a la izquierda; si está a la derecha, al máximo a la derecha. Es lo más sencillo, pero va siempre en **zigzag**.
+- **Proporcional (P)**: gira **en proporción** al error, $\omega = -K_p \, e$. Poco error, giro suave; mucho error, giro fuerte. Con $K_p$ bajo reacciona tarde; con $K_p$ alto se pasa de la línea y **oscila**.
+- **Proporcional-derivativo (PD)**: añade un término que mira **lo rápido que cambia el error**, $-K_d \, \frac{de}{dt}$. Si el robot se acerca deprisa a la línea, frena el giro antes de llegar. Amortigua las oscilaciones.
+- **PID**: añade un término **integral**, $-K_i \int e \, dt$, que acumula el error pasado. Corrige errores pequeños que no desaparecen nunca, por ejemplo si un motor es algo más débil que el otro.
+
+$$
+u(t) = K_p \, e(t) + K_i \int_0^t e(\tau)\, d\tau + K_d \, \frac{de(t)}{dt}
+$$
+
+En esta fórmula general el error se define como *referencia − medida*, y por eso los signos son positivos. En el seguidor medimos el error al revés (*medida − referencia*: cuánto se ha desviado), y de ahí el signo menos de antes. Un problema práctico del término integral es la **saturación** (*windup*): si el motor ya está al máximo, la integral sigue creciendo y luego tarda en descargarse; se limita su valor.
+
+El controlador PID es, con mucha diferencia, el más usado en la industria. Ajustar sus tres constantes es casi un oficio.
+
+<PythonCell client:visible codigo={`import numpy as np
+
+# Un robot sigue la línea y = 0. Su error es lo que se ha desviado (y) y su ángulo, th.
+# Cada controlador decide la velocidad de giro w a partir del error.
+def simular(control, pasos=300, dt=0.05, v=0.5):
+    y, th, e_ant = 0.4, 0.0, 0.4        # empieza 40 cm a la izquierda de la línea
+    errores, giros = [], []
+    for _ in range(pasos):
+        e = y                            # lo que mide el sensor
+        w = control(e, (e - e_ant) / dt)
+        w = max(-2.0, min(2.0, w))       # el motor tiene un límite
+        e_ant = e
+        th += w * dt
+        y += v * np.sin(th) * dt
+        errores.append(e); giros.append(w)
+    errores = np.abs(np.array(errores))
+    return f"error medio {errores.mean():.3f} m · peor error en los últimos 2 s: {errores[-40:].max():.3f} m"
+
+todo_nada = lambda e, de: -2.0 if e > 0 else 2.0
+p_flojo   = lambda e, de: -1.0 * e
+p_fuerte  = lambda e, de: -8.0 * e
+pd        = lambda e, de: -8.0 * e - 4.0 * de
+
+for nombre, c in [("todo o nada", todo_nada), ("P, Kp = 1", p_flojo),
+                  ("P, Kp = 8", p_fuerte), ("PD, Kp = 8, Kd = 4", pd)]:
+    print(nombre.ljust(20), simular(c))`} />
+
+El robot empieza 40 cm a la izquierda de la línea. Todo o nada y P, con cualquier $K_p$, se quedan oscilando: el peor error de los últimos dos segundos sigue siendo de 40 cm, porque cruzan la línea y se pasan al otro lado una y otra vez. Con el término derivado, el robot llega y **se queda** encima de la línea (error 0).
+
+<Simuladores tema="robotica" solo={3} />
+
+### Errores típicos
+
+- Subir $K_p$ para que el robot reaccione más rápido. Llega antes a la línea, pero se pasa más y oscila más. Lo que amortigua es $K_d$.
+- Usar el término derivado con un sensor muy ruidoso. La derivada amplifica el ruido: cada salto de la lectura parece un cambio brusco. Se suele filtrar antes.
+
+## Comportamiento reactivo y vehículos de Braitenberg
+
+Un robot **reactivo** decide **solo con lo que mide ahora**: no guarda memoria ni hace planes. Cada lectura de los sensores se traduce directamente en una orden a los motores. Es rápido, sencillo y sorprendentemente eficaz: muchos robots aspirador y el seguidor de línea anterior son reactivos.
+
+### Los vehículos de Braitenberg
+
+El neurocientífico Valentino Braitenberg imaginó en 1984 (*Vehicles: Experiments in Synthetic Psychology*) unos vehículos muy simples: dos sensores de luz, dos ruedas y **cables** que los unen. La conexión puede ser:
+
+- **directa** (cada sensor con la rueda de su mismo lado) o **cruzada** (con la del lado opuesto);
+- **excitatoria** (más luz, la rueda gira más rápido) o **inhibitoria** (más luz, más despacio).
+
+| Vehículo | Conexión | Tipo | Comportamiento | Por qué |
+|---|---|---|---|---|
+| **2a** | Directa | Excitatoria | **Miedo**: huye de la luz | El lado que ve más luz acelera y gira el robot hacia el otro lado |
+| **2b** | Cruzada | Excitatoria | **Agresión**: va a por la luz, cada vez más rápido | El lado con más luz acelera la rueda opuesta, que gira el robot hacia la luz |
+| **3a** | Directa | Inhibitoria | **Amor**: se acerca y se para mirándola | El lado con más luz frena y el robot gira hacia ella; cerca, las dos ruedas se paran |
+| **3b** | Cruzada | Inhibitoria | **Explorador**: se aleja hacia otras luces | Gira para alejarse, y cuanto menos luz, más corre |
+
+<PythonCell client:visible codigo={`import numpy as np
+
+L = 0.3   # distancia entre ruedas
+
+def luz_en(px, py):
+    # intensidad de una bombilla en (0, 0): baja con el cuadrado de la distancia
+    # y el sensor se satura en 1 (a menos de 0,7 m ya no distingue más luz)
+    return min(1.0, 0.5 / (px ** 2 + py ** 2))
+
+def simular(vehiculo, pasos=800, dt=0.05):
+    x, y, th = 3.0, 1.5, np.pi       # empieza a 3,4 m de la luz, mirando hacia la izquierda
+    dmin = 99
+    for _ in range(pasos):
+        # dos sensores delante, separados 0,25 m
+        si = luz_en(x + 0.25 * np.cos(th + 0.8), y + 0.25 * np.sin(th + 0.8))
+        sd = luz_en(x + 0.25 * np.cos(th - 0.8), y + 0.25 * np.sin(th - 0.8))
+        if vehiculo == "2a miedo":      mi, md = si, sd            # directa, excitatoria
+        if vehiculo == "2b agresión":   mi, md = sd, si            # cruzada, excitatoria
+        if vehiculo == "3a amor":       mi, md = 1 - si, 1 - sd    # directa, inhibitoria
+        if vehiculo == "3b explorador": mi, md = 1 - sd, 1 - si    # cruzada, inhibitoria
+        v, w = (mi + md) / 2, 3 * (md - mi) / L
+        x, y, th = x + v * np.cos(th) * dt, y + v * np.sin(th) * dt, th + w * dt
+        dmin = min(dmin, np.hypot(x, y))
+    return f"lo más cerca: {dmin:.2f} m · al final: {np.hypot(x, y):.2f} m, velocidad {v:.2f}"
+
+for veh in ["2a miedo", "2b agresión", "3a amor", "3b explorador"]:
+    print(veh.ljust(14), "->", simular(veh))`} />
+
+El 3a, "amor", acaba parado a 86 cm de la luz, mirándola. El 2b, "agresión", pasa por encima de ella: si fuera un obstáculo, se estrellaría. El 2a y el 3b acaban lejos. Desde fuera, parece que tienen emociones; por dentro, son dos cables. Esa es la lección de Braitenberg: **un comportamiento que parece inteligente puede salir de reglas muy simples** en contacto con el entorno. Inspiró la robótica **BEAM** (*Biology, Electronics, Aesthetics, Mechanics*): robots pequeños hechos con circuitos analógicos, sin microprocesador.
+
+<Simuladores tema="robotica" solo={2} />
+
+### Combinar comportamientos
+
+Un robot reactivo de verdad combina varios comportamientos sencillos: evitar obstáculos, seguir la pared, ir hacia la luz. La **arquitectura de subsunción** de Rodney Brooks (1986) los organiza en **capas**: no chocar, deambular, explorar… Cada capa añade una competencia encima de las inferiores, que siguen funcionando solas, y las superiores pueden **suprimir** o **inhibir** las señales de las de abajo (de ahí el nombre: una capa "subsume" a otra). En la práctica se suele resumir como una jerarquía de prioridades en la que el comportamiento de seguridad, no chocar, siempre manda. Los primeros robots aspirador Roomba siguen esta idea.
+
+### Deliberar, reaccionar o las dos cosas
+
+Frente al robot reactivo está el **deliberativo**, el paradigma clásico de *sentir → planificar → actuar*: construir un modelo del mundo, planificar (con búsqueda, como A\*) y ejecutar el plan. Es potente pero lento, y se rompe si el mundo cambia mientras planifica. Los robots actuales usan arquitecturas **híbridas** de tres capas: un planificador que decide la ruta, un secuenciador (a menudo una máquina de estados) que la descompone en tareas, y un control reactivo que esquiva obstáculos y sigue la trayectoria en tiempo real.
+
+### Errores típicos
+
+- Pensar que reactivo significa tonto. Los reactivos son difíciles de superar en tareas en las que hay que responder rápido.
+- Pedirle a un robot reactivo algo que requiere memoria, como no volver a una habitación ya limpia. Para eso necesita un **estado**.
+
+## Máquinas de estados finitos
+
+Un robot reactivo hace siempre lo mismo ante la misma lectura. A veces eso no basta: tras chocar, el robot debe **retroceder** unos pasos aunque delante ya no vea nada. Necesita recordar **en qué fase está**.
+
+Una **máquina de estados finitos** (FSM, *finite state machine*) describe el comportamiento con:
+
+- un conjunto de **estados** (buscar, seguir la pared, retroceder, en la meta…), cada uno con su forma de actuar;
+- **transiciones** entre estados, que se disparan con las lecturas de los sensores o con el tiempo;
+- un estado **inicial**.
+
+La diferencia con un robot reactivo es que la acción depende de **lo que mide y del estado en que está**. El estado es una memoria mínima. En los cuadernos de prácticas, el robot rosa usa una variable *timer* para asegurarse de retroceder al menos cinco pasos al encontrar un obstáculo: es un estado "retrocediendo" encubierto.
+
+<Aside type="caution" title="Si lo has visto en los apuntes">
+Los apuntes dicen que en los robots reactivos "las decisiones se toman según el estado actual". Se refiere a lo que miden **los sensores ahora**, no a un estado interno: justamente lo que **no** tiene un robot reactivo es estado. En una FSM la decisión depende de las entradas actuales **y** del estado interno.
+</Aside>
+
+### Ejemplo: salir de un laberinto
+
+Una forma clásica de salir de un laberinto es la **regla de la mano derecha**: ir siempre con la mano derecha tocando la pared. La FSM tiene tres estados:
+
+- **Buscar pared**: avanza hasta tener una pared a la derecha.
+- **Seguir pared**: si la pared de la derecha se acaba, gira a la derecha; si hay hueco delante, avanza; si no, gira a la izquierda.
+- **Meta**: ha llegado a la salida y se para.
+
+<PythonCell client:visible codigo={`# Un robot sale de un laberinto siguiendo la pared de su derecha.
+# Es una máquina de estados: lo que hace depende de lo que ve Y del estado en que está.
+laberinto = [
+    "#########",
+    "#S..#...#",
+    "#.#.#.#.#",
+    "#.#...#.#",
+    "#.#####.#",
+    "#...#...#",
+    "###.#.#.#",
+    "#.....#.E",
+    "#########",
+]
+libre = lambda f, c: laberinto[f][c] != "#"
+DIRS = [(-1, 0), (0, 1), (1, 0), (0, -1)]      # norte, este, sur, oeste
+
+def recorrer(d, max_pasos=120):
+    f, c = 1, 1                                 # empieza en S
+    estado = "BUSCAR_PARED"
+    camino = []
+    for paso in range(max_pasos):
+        if laberinto[f][c] == "E":
+            return "META", paso, camino
+        der = (d + 1) % 4
+        pared_der = not libre(f + DIRS[der][0], c + DIRS[der][1])
+        pared_delante = not libre(f + DIRS[d][0], c + DIRS[d][1])
+        if estado == "BUSCAR_PARED":            # avanza hasta tener una pared a la derecha
+            if pared_der:
+                estado = "SEGUIR_PARED"
+            elif pared_delante:
+                d = (d + 3) % 4
+            else:
+                f, c = f + DIRS[d][0], c + DIRS[d][1]
+        else:                                   # SEGUIR_PARED
+            if not pared_der:                   # la pared se acaba: gira a la derecha y avanza
+                d = der
+                f, c = f + DIRS[d][0], c + DIRS[d][1]
+            elif not pared_delante:
+                f, c = f + DIRS[d][0], c + DIRS[d][1]
+            else:                               # esquina: gira a la izquierda
+                d = (d + 3) % 4
+        camino.append((f, c))
+    return estado, max_pasos, camino
+
+def dibujar(camino):
+    dib = [list(r) for r in laberinto]
+    for (a, b) in camino:
+        if dib[a][b] == ".":
+            dib[a][b] = "o"
+    for r in dib:
+        print("".join(r))
+
+for nombre, d0 in [("mirando al sur", 2), ("mirando al este", 1)]:
+    estado, pasos, camino = recorrer(d0)
+    print(f"Empieza {nombre}: termina en {estado} tras {pasos} pasos")
+    dibujar(camino)
+    print()`} />
+
+Empezando mirando al sur, encuentra la pared exterior y sale en 27 pasos. Empezando mirando al este, la primera pared que tiene a la derecha es una **isla** (un trozo de muro que no toca el exterior) y la rodea para siempre. La regla de la mano derecha solo garantiza la salida si la pared que sigue está conectada con la salida. Una FSM hace exactamente lo que dice, nada más: los casos que no previste no los resuelve.
+
+<Simuladores tema="robotica" solo={4} />
+
+<ExerciseBlock tema="mia/09-robotica" id="fsm-puerta" />
+
+### Errores típicos
+
+- Olvidar transiciones. Si un estado no tiene forma de salir en un caso concreto, el robot se queda atascado en él.
+- Hacer máquinas gigantes. Con decenas de estados y transiciones, la FSM se vuelve imposible de mantener. Se agrupan en máquinas jerárquicas o se usan **árboles de comportamiento** (*behavior trees*), muy usados en robótica y videojuegos.
+
+## Localización y mapeo
+
+Para ir a algún sitio, el robot necesita saber **dónde está**. Con sensores ruidosos y ruedas que patinan nunca lo sabe con certeza, así que la robótica moderna trabaja con **probabilidades**: el robot no cree que está en (3, 2), sino que tiene una **distribución** sobre dónde puede estar.
+
+Todos los métodos siguen el mismo ciclo de dos pasos:
+
+1. **Predecir** con el movimiento: "he avanzado un metro, así que ahora estoy un metro más allá". Como el movimiento es impreciso, la **duda crece**.
+2. **Corregir** con los sensores: "veo una puerta, así que debo estar frente a una". La medida **reduce la duda**.
+
+Es el **filtro de Bayes**: la creencia nueva combina lo que se predijo con lo que dicen los sensores, pesando cada parte según lo fiable que es.
+
+### El filtro de Kalman
+
+El **filtro de Kalman** (1960) representa la creencia con una **campana de Gauss**: una media (dónde cree que está) y una varianza (cuánto duda). Al moverse, la media avanza y la varianza crece. Al medir, la media se acerca a la medida en una proporción que da la **ganancia de Kalman**:
+
+$$
+K = \frac{P}{P + R} \qquad x \leftarrow x + K\,(z - x) \qquad P \leftarrow (1 - K)\,P
+$$
+
+donde $P$ es la varianza de la predicción, $R$ la del sensor y $z$ la medida. Si el sensor es muy malo ($R$ grande), $K$ es casi 0 y la medida apenas cambia nada. Si lo que es mala es la predicción ($P$ grande), $K$ se acerca a 1 y se cree casi todo lo que dice el sensor.
+
+<PythonCell client:visible codigo={`import numpy as np
+
+# Filtro de Kalman en una dimensión: un robot avanza por un pasillo.
+# Lo que cree está en una campana (gaussiana): una media x y una varianza P.
+x, P = 0.0, 0.01          # sabe bien dónde empieza
+Q = 0.04                  # varianza que añade cada movimiento (patina)
+R = 0.25                  # varianza del sensor (posición por balizas, mala: ±0,5 m)
+
+rng = np.random.default_rng(3)
+real = 0.0
+for t in range(1, 9):
+    # 1. Predecir: avanza 1 m. La media se mueve y la incertidumbre CRECE
+    real += 1 + rng.normal(0, Q ** 0.5)
+    x, P = x + 1, P + Q
+    linea = f"t={t}  predice {x:5.2f} (±{P ** 0.5:.2f})"
+    # 2. Corregir: el sensor solo da medida en los pasos pares
+    if t % 2 == 0:
+        z = real + rng.normal(0, R ** 0.5)
+        K = P / (P + R)                 # ganancia: cuánto me fío del sensor
+        x, P = x + K * (z - x), (1 - K) * P
+        linea += f" · mide {z:5.2f} · K = {K:.2f} · corrige a {x:5.2f} (±{P ** 0.5:.2f})"
+    print(linea + f" · real {real:5.2f}")
+
+# A la larga la incertidumbre se estabiliza: ni crece sin límite ni llega a 0
+P = 0.01
+for _ in range(50):
+    P = P + Q
+    P = (1 - P / (P + R)) * P
+print("Desviación estable tras corregir:", round(P ** 0.5, 3), "m")`} />
+
+La duda crece en cada movimiento (de ±0,22 a ±0,30 m) y baja en cada medida. Tras unas cuantas vueltas se estabiliza: ni crece sin límite ni llega a 0. El filtro de Kalman original sirve para sistemas lineales. El **filtro de Kalman extendido** (EKF) lo adapta a los no lineales, como un robot que gira, aproximándolos por rectas alrededor de la estimación actual.
+
+<Simuladores tema="robotica" solo={5} />
+
+<ExerciseBlock tema="mia/09-robotica" id="ganancia-de-kalman" />
+
+### El filtro de partículas
+
+El problema del filtro de Kalman es que la campana tiene **un solo pico**. Si el robot ve una puerta y hay tres puertas iguales, la respuesta correcta es "estoy frente a una de las tres", y eso no cabe en una campana.
+
+La **localización de Monte Carlo** (MCL, Fox y otros, 1999) usa un **filtro de partículas**. Representa la creencia con muchas **partículas**, cada una una hipótesis de posición. En cada ciclo:
+
+1. **Mover** cada partícula según la orden dada, con un poco de ruido.
+2. **Pesar** cada partícula según lo bien que explica lo que ven los sensores.
+3. **Remuestrear**: sacar una nueva población eligiendo partículas al azar en proporción a su peso. Las buenas se repiten; las malas desaparecen.
+
+<PythonCell client:visible codigo={`import numpy as np
+
+# Localización de Monte Carlo (filtro de partículas) en un pasillo de 10 m con 3 puertas.
+# El robot no sabe dónde está; solo sabe si tiene una puerta delante o no.
+puertas = [1.0, 3.0, 7.0]
+hay_puerta = lambda x: any(abs(x - p) < 0.5 for p in puertas)
+
+rng = np.random.default_rng(5)
+N = 1000
+part = rng.uniform(0, 10, N)            # 1000 hipótesis repartidas por todo el pasillo
+real = 1.0                              # en realidad está frente a la primera puerta
+
+def resumen(part):
+    h, _ = np.histogram(part, bins=10, range=(0, 10))
+    return " ".join(f"{v:3d}" for v in h)
+
+print("metro:      " + " ".join(f"{i:3d}" for i in range(10)))
+for paso in range(7):
+    # 1. Medir: pesa cada partícula según lo bien que explica lo que ve el sensor (acierta un 90 %)
+    z = hay_puerta(real)
+    w = np.array([0.9 if hay_puerta(p) == z else 0.1 for p in part])
+    w /= w.sum()
+    # 2. Remuestrear: sobreviven (repetidas) las partículas con más peso
+    part = part[rng.choice(N, N, p=w)]
+    print(f"paso {paso} ({'puerta' if z else 'pared '}): {resumen(part)}")
+    # 3. Moverse 1 m: todas las partículas se mueven igual, con algo de ruido
+    real += 1.0
+    part = part + 1.0 + rng.normal(0, 0.1, N)
+    part = part[(part >= 0) & (part <= 10)]
+    part = np.concatenate([part, rng.uniform(0, 10, N - len(part))])   # repone las que salen
+
+print("Tras el último movimiento, posición real:", real, "· mediana de las partículas:", round(float(np.median(part)), 2))`} />
+
+Al principio las partículas están repartidas por todo el pasillo. Tras ver la primera puerta se concentran en las tres zonas con puerta: la creencia tiene **tres picos**. Tras ver "pared" y otra vez "puerta", solo encaja una posición, y a partir de ahí el robot sigue sabiendo dónde está (al final, la mediana de las partículas está en 7,97 m, frente a 8 m reales).
+
+<Simuladores tema="robotica" solo={6} />
+
+| | Filtro de Kalman (EKF) | Filtro de partículas (MCL) |
+|---|---|---|
+| Creencia | Una campana: media y varianza | Muchas partículas |
+| Varios sitios posibles a la vez | No | Sí |
+| Localización global (sin saber dónde empieza) | No | Sí |
+| Recuperarse si alguien mueve el robot (*robot secuestrado*) | No | Sí, si se añaden partículas al azar |
+| Coste | Muy bajo | Crece con el número de partículas |
+
+<Aside type="caution" title="Si lo has visto en los apuntes">
+Los apuntes resumen la comparación como "MCL es más preciso, pero más lento; EKF es más rápido, pero menos preciso", y escriben "Extended Kalman Filter (KF)", que se abrevia **EKF**. La diferencia importante no es la precisión. Cuando el robot sabe más o menos dónde está y el ruido es gaussiano, el EKF es muy preciso y barato. Lo que el EKF **no puede** representar es una creencia con varios picos; por eso no sirve para localizarse sin saber dónde empieza, ni para recuperarse de un error grande. Esos casos son los que resuelve el MCL.
+</Aside>
+
+### Mapear y SLAM
+
+Localizarse con un **mapa** es una cosa. Construir el mapa sabiendo dónde está el robot es otra (el **mapeo**). Lo difícil es hacer las dos a la vez: para hacer un mapa hay que saber dónde se está, y para saber dónde se está hace falta un mapa.
+
+El **SLAM** (*Simultaneous Localization and Mapping*) resuelve las dos a la vez: va construyendo el mapa con lo que ve y localizándose en él al mismo tiempo. Un momento clave es el **cierre de bucle** (*loop closure*): cuando el robot reconoce un lugar por el que ya pasó, descubre cuánto error ha acumulado y corrige todo el mapa. Hay SLAM con **LIDAR** (preciso en interiores) y **visual**, con cámaras (barato, el de los móviles con realidad aumentada). Los robots aspirador modernos hacen SLAM para limpiar por habitaciones.
+
+El mapa más usado es la **rejilla de ocupación** (*occupancy grid*): se divide el suelo en celdas y cada una guarda la probabilidad de estar ocupada. Cada lectura del LIDAR la actualiza: las celdas por las que pasa el rayo se hacen más probablemente libres, y la del final, más probablemente ocupada.
+
+Con el mapa y la posición, ir de un sitio a otro es un problema de **planificación de rutas**: se divide el mapa en una cuadrícula o un grafo y se busca el camino con **A\***, como en el [tema 3](/estudio-ia/mia/03-busqueda-en-espacios-de-estados/).
+
+<Aside type="caution" title="Si lo has visto en los apuntes">
+Los apuntes incluyen la **odometría** y el **SLAM** dentro de la "propiocepción". La propiocepción es percibir **el propio cuerpo** (cuánto han girado las ruedas, la orientación). La odometría usa sensores propioceptivos, pero el SLAM se basa en sensores **exteroceptivos** (cámaras, LIDAR) que miran el entorno.
+</Aside>
+
+### Errores típicos
+
+- Tratar la posición estimada como si fuera exacta. Lo que da un filtro es una creencia con su incertidumbre, y hay que usarla: si la duda es grande, mejor ir despacio.
+- Usar pocas partículas en un espacio grande. Si ninguna partícula cae cerca de la posición real, el filtro no la encontrará nunca.
+
+## Lógica difusa
+
+Para controlar un robot, a menudo sabemos expresar lo que queremos con palabras: "si la línea está **un poco** a la derecha, gira **un poco** a la derecha; si está **muy** a la derecha, gira **mucho**". La **lógica difusa** (*fuzzy logic*, Lotfi Zadeh, 1965) permite programar exactamente eso.
+
+En la lógica clásica, un error de 2 cm es "centro" o no lo es. En la difusa, pertenece a cada conjunto en un **grado** entre 0 y 1: puede ser "centro" en 0,5 y "derecha" en 0,5 a la vez. Un controlador difuso tiene cuatro pasos:
+
+1. **Fuzzificar**: calcular cuánto pertenece la entrada a cada conjunto (izquierda, centro, derecha), con unas **funciones de pertenencia**, casi siempre triángulos o trapecios.
+2. **Aplicar las reglas**: SI el error es derecha ENTONCES gira a la derecha. Cada regla se cumple en el grado de su condición (con varias condiciones unidas por Y, se toma el mínimo).
+3. **Inferir y agregar**: cada regla recorta su conjunto de salida a la altura en que se cumple (implicación, con el mínimo), y se unen todos (agregación, con el máximo).
+4. **Desfuzzificar**: convertir el área resultante en un número. Lo más común es su **centro de gravedad**.
+
+<PythonCell client:visible codigo={`import numpy as np
+
+# Control difuso de un seguidor de línea. Entrada: error en cm (negativo = la línea queda a la izquierda).
+# Salida: giro en grados por segundo (negativo = izquierda).
+def triangulo(x, a, b, c):
+    # pertenencia triangular: 0 en a, 1 en b, 0 en c
+    return np.maximum(0, np.minimum((x - a) / (b - a + 1e-9), (c - x) / (c - b + 1e-9)))
+
+def hombro_izq(x, b, c):
+    return np.clip((c - x) / (c - b), 0, 1)
+
+def hombro_der(x, a, b):
+    return np.clip((x - a) / (b - a), 0, 1)
+
+# 1. Fuzzificar: cuánto es el error "izquierda", "centro" y "derecha"
+def fuzzificar(e):
+    return {"izquierda": float(hombro_izq(e, -4, 0)),
+            "centro":    float(triangulo(e, -4, 0, 4)),
+            "derecha":   float(hombro_der(e, 0, 4))}
+
+# Salida: tres conjuntos difusos sobre el giro
+g = np.linspace(-90, 90, 361)
+GIRO = {"izquierda": triangulo(g, -90, -60, 0),
+        "recto":     triangulo(g, -30, 0, 30),
+        "derecha":   triangulo(g, 0, 60, 90)}
+
+# 2. Reglas: SI el error es X ENTONCES gira Y
+REGLAS = [("izquierda", "izquierda"), ("centro", "recto"), ("derecha", "derecha")]
+
+def controlar(e):
+    mu = fuzzificar(e)
+    # 3. Inferir: cada regla recorta su conjunto de salida a la altura en que se cumple
+    agregado = np.zeros_like(g)
+    for si, entonces in REGLAS:
+        agregado = np.maximum(agregado, np.minimum(mu[si], GIRO[entonces]))
+    # 4. Desfuzzificar: centro de gravedad del área resultante
+    return float((g * agregado).sum() / agregado.sum()), mu
+
+for e in [-6, -3, -1, 0, 1, 2, 3, 6]:
+    giro, mu = controlar(e)
+    grados = ", ".join(f"{k} {v:.2f}" for k, v in mu.items() if v > 0)
+    print(f"error {e:+d} cm -> {grados:38s} -> gira {giro:+6.1f} °/s")`} />
+
+El giro cambia de forma **suave** con el error: 19,6 °/s con 1 cm, 30,2 con 2 cm, 39,7 con 3 cm. No salta de golpe como el todo o nada. Y las reglas se leen como las explicaría una persona. Por eso la lógica difusa se ha usado mucho en control: lavadoras, cámaras, trenes como el metro de Sendai (1987). En la práctica de la unidad, el seguidor de línea usa la biblioteca `scikit-fuzzy`.
+
+<Simuladores tema="robotica" solo={7} />
+
+<ExerciseBlock tema="mia/09-robotica" id="pertenencia" />
+
+<Aside type="note" title="Difuso no es probable">
+Que un error de 2 cm sea "derecha" en un grado 0,5 no significa que haya un 50 % de probabilidad de que esté a la derecha. No hay ninguna incertidumbre: el error es 2 cm exactos. Lo vago es la **palabra** "derecha", y el grado dice en qué medida la palabra describe ese valor.
+</Aside>
+
+### Errores típicos
+
+- Pensar que la lógica difusa "aprende". Las funciones de pertenencia y las reglas las diseña una persona, igual que en los sistemas basados en reglas del tema 6.
+- Dejar huecos entre conjuntos. Si un valor no pertenece a ningún conjunto, no se activa ninguna regla y la salida no está definida. Los conjuntos vecinos deben solaparse.
+
+## Aprender a controlar un robot
+
+Escribir a mano el controlador funciona para tareas sencillas. Para las difíciles (andar con dos piernas, coger objetos que no conoce, conducir), se **aprende**. Hay tres formas principales.
+
+### Imitación: aprendizaje supervisado
+
+Se graba lo que hace un **experto** (una persona con el mando, o un controlador escrito a mano) y se entrena una red neuronal para que lo copie: las entradas son las lecturas de los sensores y la salida, la acción. Se llama **aprendizaje por imitación** o *behavior cloning*. Es lo que hacen las prácticas 2 y 3: generar datos con un controlador que sigue la pared y entrenar una red con ellos, o una CNN con las imágenes de la cámara.
+
+Un problema típico es el **desequilibrio**: en un circuito, el robot va recto casi todo el tiempo. Una red que diga siempre "recto" acierta mucho… y se sale en la primera curva.
+
+<PythonCell client:visible codigo={`import numpy as np
+from sklearn.neural_network import MLPClassifier
+from sklearn.metrics import recall_score
+
+# Aprender por imitación: grabamos lo que hace un experto (una persona con el mando)
+# y entrenamos una red que lo copie. La red ve 3 sensores de línea (izquierda, centro, derecha), con ruido.
+rng = np.random.default_rng(0)
+
+def sensores(desvio):
+    s = np.column_stack([0.5 - desvio, 1 - abs(desvio), 0.5 + desvio])
+    return np.clip(s + rng.normal(0, 0.15, s.shape), 0, 1)
+
+def experto(desvio):
+    # la persona ve la pista entera: gira si el robot se ha desviado más de 10 cm
+    return np.where(desvio < -0.1, "izquierda", np.where(desvio > 0.1, "derecha", "recto"))
+
+# En un circuito casi recto, el robot va recto la mayor parte del tiempo
+d = np.concatenate([rng.normal(0, 0.06, 2850), rng.normal(0, 0.4, 150)])
+X, y = sensores(d), experto(d)
+clases, cuentas = np.unique(y, return_counts=True)
+print("Datos grabados:", {str(c): f"{100 * k / len(y):.1f} %" for c, k in zip(clases, cuentas)})
+
+# Prueba: un tramo con muchas curvas (3 de cada 4 momentos son giros)
+dt = rng.uniform(-0.4, 0.4, 3000)
+Xt, yt = sensores(dt), experto(dt)
+
+def evaluar(X, y, nombre):
+    red = MLPClassifier(hidden_layer_sizes=(5,), max_iter=1000, random_state=0)
+    red.fit(X, y)
+    giros = recall_score(yt, red.predict(Xt), labels=["izquierda", "derecha"], average=None)
+    print(f"{nombre}: acierto en entrenamiento {(red.predict(X) == y).mean():.3f} · "
+          f"en las curvas detecta {giros[0]:.2f} de los giros a la izquierda y {giros[1]:.2f} a la derecha")
+
+evaluar(X, y, "Sin equilibrar")
+m = cuentas.min()
+idx = np.concatenate([rng.choice(np.where(y == c)[0], m, replace=False) for c in clases])
+evaluar(X[idx], y[idx], f"Equilibrado, {m} de cada")`} />
+
+Sin equilibrar, la red acierta casi el 90 % de los datos grabados, pero en un tramo con curvas solo detecta el 46 % y el 36 % de los giros: ha aprendido a ir recto. Con el mismo número de ejemplos de cada clase, su acierto en los datos baja al 68 %, porque ahora también se equivoca girando cuando no hacía falta, pero detecta casi el 90 % de los giros. Para un robot es mucho mejor. Es lo que piden las prácticas: mirar los porcentajes de cada movimiento y equilibrar.
+
+Otro problema de la imitación: el experto casi nunca se desvía, así que la red no ve ejemplos de cómo **volver** a la línea. Cuando se equivoca un poco, llega a situaciones que no vio y se equivoca más. Una solución (**DAgger**, Ross y otros, 2011) es dejar conducir a la red y pedir al experto que diga qué habría hecho en esas situaciones nuevas.
+
+### Aprendizaje por refuerzo
+
+En el **aprendizaje por refuerzo** nadie dice al robot qué acción es la correcta. El robot **prueba** acciones y recibe **recompensas** (positivas por lo que se quiere, negativas por lo que no) y aprende qué hacer para conseguir la mayor recompensa a largo plazo.
+
+El método clásico es **Q-learning** (Watkins, 1989). Aprende una tabla $Q(s, a)$: cuánto se espera ganar a partir de hacer la acción $a$ en el estado $s$. Cada vez que actúa, ajusta ese valor hacia lo que acaba de comprobar:
+
+$$
+Q(s, a) \leftarrow Q(s, a) + \alpha \left[\, r + \gamma \max_{a'} Q(s', a') - Q(s, a) \,\right]
+$$
+
+- $r$ es la recompensa que ha recibido y $s'$ la casilla a la que ha llegado.
+- $\gamma$ (entre 0 y 1) es cuánto valen las recompensas futuras frente a las inmediatas.
+- $\alpha$ es el ritmo de aprendizaje.
+
+Además tiene que equilibrar **explorar** (probar acciones nuevas por si son mejores) y **explotar** (hacer lo que ya sabe que funciona). Lo más sencillo es **ε-voraz**: con probabilidad ε hace algo al azar.
+
+<PythonCell client:visible codigo={`import numpy as np
+
+# Aprendizaje por refuerzo (Q-learning) en una cuadrícula de 5 × 5.
+# El robot empieza en la esquina de arriba a la izquierda y la meta está abajo a la derecha.
+# Hay un agujero en el que pierde. Nadie le dice el camino: solo recibe recompensas.
+N = 5
+META, AGUJERO = (4, 4), (2, 3)
+MUROS = {(1, 1), (2, 1), (3, 3)}
+ACCIONES = [(-1, 0), (0, 1), (1, 0), (0, -1)]     # arriba, derecha, abajo, izquierda
+FLECHA = "↑→↓←"
+
+def paso(s, a):
+    f, c = s[0] + ACCIONES[a][0], s[1] + ACCIONES[a][1]
+    if not (0 <= f < N and 0 <= c < N) or (f, c) in MUROS:
+        f, c = s                                    # choca: se queda donde estaba
+    if (f, c) == META:    return (f, c), 10, True
+    if (f, c) == AGUJERO: return (f, c), -10, True
+    return (f, c), -1, False                        # cada paso cuesta: le interesa llegar pronto
+
+Q = np.zeros((N, N, 4))
+alfa, gamma, eps = 0.5, 0.95, 0.2
+rng = np.random.default_rng(0)
+for episodio in range(1, 501):
+    s, pasos, fin = (0, 0), 0, False
+    while not fin and pasos < 100:
+        # explorar a veces, aprovechar lo aprendido casi siempre
+        a = rng.integers(4) if rng.random() < eps else int(np.argmax(Q[s]))
+        s2, r, fin = paso(s, a)
+        objetivo = r if fin else r + gamma * Q[s2].max()
+        Q[s][a] += alfa * (objetivo - Q[s][a])      # acerca Q a lo que acaba de comprobar
+        s, pasos = s2, pasos + 1
+    if episodio in (1, 10, 50, 500):
+        print(f"episodio {episodio:3d}: {pasos} pasos, {'llega' if s == META else 'cae al agujero' if s == AGUJERO else 'no llega'}")
+
+print()
+print("Lo aprendido (la mejor acción en cada casilla):")
+for f in range(N):
+    fila = ""
+    for c in range(N):
+        if (f, c) in MUROS: fila += "#"
+        elif (f, c) == META: fila += "M"
+        elif (f, c) == AGUJERO: fila += "O"
+        else: fila += FLECHA[int(np.argmax(Q[f, c]))]
+    print(" ".join(fila))
+print("Valor de la casilla de salida:", round(float(Q[0, 0].max()), 2))`} />
+
+En el primer episodio el robot cae al agujero. A los 10 ya llega a la meta, y a los 50 lo hace en 8 pasos, el camino más corto. Las flechas son lo aprendido: un camino que rodea el agujero, sin que nadie se lo haya dicho. En el episodio 500 tarda 9 pasos porque sigue explorando un 20 % de las veces.
+
+<Simuladores tema="robotica" solo={9} />
+
+<ExerciseBlock tema="mia/09-robotica" id="q-learning" />
+
+Con muchos estados, la tabla no cabe, y se sustituye por una red neuronal: es el **aprendizaje por refuerzo profundo** (DQN, 2015, que aprendió a jugar a juegos de Atari a partir de la imagen). Es la base de robots que aprenden a andar o a manipular objetos, casi siempre entrenados primero en simulación.
+
+### Neuroevolución
+
+La **neuroevolución** usa **algoritmos genéticos** para buscar los pesos de la red, sin gradientes ni ejemplos:
+
+1. Se crea una **población** de redes con pesos al azar.
+2. Cada una controla el robot y recibe una **aptitud** (*fitness*): lo bien que lo ha hecho.
+3. Las mejores se **seleccionan**, se **cruzan** (se mezclan sus pesos) y se **mutan** (se les suma algo de ruido).
+4. Se repite durante muchas generaciones.
+
+**NEAT** (*NeuroEvolution of Augmenting Topologies*, Stanley y Miikkulainen, 2002), que se usa en las prácticas, evoluciona también la **forma** de la red: empieza con redes mínimas y va añadiendo neuronas y conexiones.
+
+<PythonCell client:visible codigo={`import numpy as np
+
+# Neuroevolución: no le decimos al robot qué hacer, ni le damos ejemplos.
+# Su "cerebro" son 6 números (4 pesos sensor -> rueda y un sesgo por rueda), y los evolucionamos.
+L = 0.3
+luz_en = lambda px, py: min(1.0, 0.5 / (px ** 2 + py ** 2 + 1e-9))
+
+def aptitud(pesos, inicios):
+    w_ii, w_id, w_di, w_dd, b_i, b_d = pesos
+    total = 0
+    for x, y, th in inicios:
+        for _ in range(150):
+            si = luz_en(x + 0.25 * np.cos(th + 0.8), y + 0.25 * np.sin(th + 0.8))
+            sd = luz_en(x + 0.25 * np.cos(th - 0.8), y + 0.25 * np.sin(th - 0.8))
+            mi = np.tanh(w_ii * si + w_di * sd + b_i)     # rueda izquierda
+            md = np.tanh(w_id * si + w_dd * sd + b_d)     # rueda derecha
+            v, w = (mi + md) / 2, (md - mi) / L
+            x, y, th = x + v * np.cos(th) * 0.1, y + v * np.sin(th) * 0.1, th + w * 0.1
+        total += np.hypot(x, y)
+    return -total / len(inicios)        # cuanto más cerca acaba de la luz, mejor
+
+rng = np.random.default_rng(2)
+inicios = [(3 * np.cos(a), 3 * np.sin(a), a + np.pi + rng.uniform(-1.5, 1.5)) for a in np.linspace(0, 6, 4)]
+poblacion = rng.normal(0, 1, (30, 6))
+for gen in range(12):
+    notas = np.array([aptitud(p, inicios) for p in poblacion])
+    orden = np.argsort(-notas)
+    if gen % 3 == 0 or gen == 11:
+        print(f"generación {gen:2d}: el mejor acaba a {-notas[orden[0]]:.2f} m de la luz · la media, a {-notas.mean():.2f} m")
+    padres = poblacion[orden[:6]]                                    # selección: los 6 mejores
+    hijos = []
+    for _ in range(24):
+        a, b = padres[rng.integers(6)], padres[rng.integers(6)]
+        hijo = np.where(rng.random(6) < 0.5, a, b)                   # cruce
+        hijos.append(hijo + rng.normal(0, 0.3, 6))                   # mutación
+    poblacion = np.vstack([padres, hijos])                           # los padres siguen (elitismo)
+
+mejor = poblacion[0]
+print("Pesos del mejor:", np.round(mejor, 2))
+# ¿Funciona desde sitios nuevos, que no vio al evolucionar?
+nuevos = [(3 * np.cos(a), 3 * np.sin(a), a + np.pi + rng.uniform(-1.5, 1.5)) for a in rng.uniform(0, 6, 6)]
+print("Desde 6 salidas nuevas acaba, de media, a", round(-aptitud(mejor, nuevos), 2), "m (empezaba a 3 m)")`} />
+
+En 11 generaciones (de la 0 a la 11), el mejor robot pasa de acabar a 2,74 m de la luz a 1,16 m (empezaba a 3 m). Nadie le ha dicho que gire hacia la luz: lo ha encontrado la evolución. Pero desde salidas nuevas lo hace peor (1,83 m): como cualquier modelo, se ha ajustado a los casos con los que se le evaluó. Por eso conviene evaluar cada robot desde muchas posiciones distintas.
+
+<Simuladores tema="robotica" solo={8} />
+
+### Qué red usar
+
+Una red **feedforward** decide solo con la entrada actual, como un robot reactivo. Una red **recurrente** (como las del tema 7) tiene memoria entre pasos, y puede hacer lo que una máquina de estados. Si la tarea necesita recordar algo (por dónde ha pasado, cuánto lleva retrocediendo), hace falta memoria.
+
+| Forma de aprender | Qué necesita | Ventaja | Inconveniente |
+|---|---|---|---|
+| **Imitación** (supervisado) | Ejemplos de un experto | Rápido y estable | Nunca supera al experto; problemas con lo que el experto no hizo |
+| **Refuerzo** | Una recompensa y muchísimas pruebas | Puede superar al experto | Lento; probar en un robot real es caro y peligroso |
+| **Neuroevolución** | Una medida de aptitud | Muy simple; no necesita gradientes | Muchas evaluaciones; escala mal con redes grandes |
+
+<Aside type="caution" title="Si lo has visto en los apuntes">
+Los apuntes dicen que para entrenar redes en robótica "podemos utilizar técnicas de aprendizaje supervisado o no supervisado", y luego explican el aprendizaje por refuerzo y la neuroevolución. Ninguno de los dos es aprendizaje **no supervisado** (que busca estructura en datos sin etiquetas, como el clustering). El refuerzo es una tercera familia, con recompensas en lugar de etiquetas, y la neuroevolución es una forma de optimización.
+</Aside>
+
+Para programar robots reales, el estándar de hecho es **ROS** (*Robot Operating System*): no es un sistema operativo, sino un conjunto de bibliotecas y herramientas para comunicar sensores, algoritmos y motores como piezas separadas que se pasan mensajes.
+
+### Errores típicos
+
+- Diseñar mal la recompensa. El robot optimiza exactamente lo que se mide, no lo que se quería. Si solo se premia avanzar, puede aprender a dar vueltas en círculo muy rápido.
+- Entrenar con datos de un solo circuito y probar en otro. Como cualquier modelo, generaliza mal a situaciones distintas de las que vio.
+
+### Resumen
+
+| Idea | En una frase |
+|---|---|
+| Robot | Percibe con sensores, decide y actúa con actuadores, en bucle |
+| Mundo real | Parcialmente observable, no determinista, dinámico y sin vuelta atrás |
+| Tiempo de vuelo | $d = v\,t/2$: ultrasonidos, LIDAR, radar |
+| Odometría | Sumar el movimiento de las ruedas; el error se acumula |
+| Robot diferencial | Gira con la diferencia de velocidad de sus dos ruedas |
+| Lazo cerrado | Medir el error y corregir; PID = proporcional + integral + derivativo |
+| Reactivo | Decide solo con lo que mide ahora (Braitenberg) |
+| FSM | La acción depende de lo que mide y del estado en que está |
+| Kalman | Creencia con forma de campana; predecir y corregir con la ganancia K |
+| Partículas (MCL) | Muchas hipótesis que se pesan y se remuestrean; admite varios picos |
+| SLAM | Hacer el mapa y localizarse en él a la vez |
+| Lógica difusa | Reglas con grados de verdad; salida suave |
+| Aprender | Imitación (ejemplos), refuerzo (recompensas) o neuroevolución (aptitud) |
+
+<QuizBlock tema="mia/09-robotica" />
+
+<Fuentes />

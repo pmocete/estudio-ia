@@ -1,0 +1,253 @@
+tema: mia/09-robotica
+ejercicios:
+  - id: tiempo-de-vuelo
+    concepto: sensores-y-actuadores
+    titulo: Distancia por el eco
+    enunciado: |
+      Un sensor de ultrasonidos devuelve los tiempos de eco de `tiempos` (en segundos). Completa
+      `distancia(t, v)`, que da la distancia en metros al objeto con la velocidad del sonido `v`
+      (por defecto, 343 m/s). Recuerda que el sonido va y vuelve.
+
+      Después, `filtrar(lecturas)` debe quitar las lecturas imposibles: las de menos de 0,02 m (el sensor no ve tan
+      cerca) o más de 4 m (no llega tan lejos). Devuelve una lista con las que quedan, en el mismo orden.
+    inicial: |
+      tiempos = [0.0029, 0.0058, 0.0001, 0.03, 0.0175]
+
+      def distancia(t, v=343):
+          return 0   # cambia esto
+
+      def filtrar(lecturas):
+          return lecturas   # quita las imposibles
+
+      print([round(distancia(t), 3) for t in tiempos])
+      print(filtrar([distancia(t) for t in tiempos]))
+    solucion: |
+      tiempos = [0.0029, 0.0058, 0.0001, 0.03, 0.0175]
+
+      def distancia(t, v=343):
+          return v * t / 2
+
+      def filtrar(lecturas):
+          return [d for d in lecturas if 0.02 <= d <= 4]
+
+      print([round(distancia(t), 3) for t in tiempos])
+      print(filtrar([distancia(t) for t in tiempos]))
+    comprobaciones: |
+      assert abs(distancia(0.0058) - 0.9947) < 1e-3, f"Con 5,8 ms de eco la distancia es 343 * 0,0058 / 2 = 0,995 m; sale {distancia(0.0058)}. ¿Has dividido entre 2?"
+      assert abs(distancia(0.01, 331) - 1.655) < 1e-6, "Usa el parámetro v: con 331 m/s y 10 ms sale 1,655 m."
+      r = filtrar([distancia(t) for t in tiempos])
+      assert len(r) == 3, f"Deben quedar 3 lecturas (0,497, 0,995 y 3,001 m): quedan {len(r)}."
+      assert abs(r[-1] - 3.00125) < 1e-6, "La lectura de 17,5 ms (3 m) es válida: está dentro del alcance."
+
+  - id: radio-de-giro
+    concepto: sensores-y-actuadores
+    titulo: El arco de un robot diferencial
+    enunciado: |
+      Un robot diferencial tiene las ruedas separadas `L` metros. Completa `mover(vi, vd, L)`, que devuelve la tupla
+      `(v, w)`: la velocidad de avance `v = (vi + vd) / 2` y la de giro `w = (vd - vi) / L`.
+
+      Después completa `radio(vi, vd, L)`: el radio del arco que describe, `v / w`, en valor absoluto. Si las dos
+      ruedas van igual, va recto: devuelve `float("inf")`.
+    inicial: |
+      def mover(vi, vd, L=0.3):
+          return 0, 0   # (v, w)
+
+      def radio(vi, vd, L=0.3):
+          return 0
+
+      print(mover(0.4, 0.6), radio(0.4, 0.6))
+    solucion: |
+      def mover(vi, vd, L=0.3):
+          return (vi + vd) / 2, (vd - vi) / L
+
+      def radio(vi, vd, L=0.3):
+          v, w = mover(vi, vd, L)
+          if w == 0:
+              return float("inf")
+          return abs(v / w)
+
+      print(mover(0.4, 0.6), radio(0.4, 0.6))
+    comprobaciones: |
+      v, w = mover(0.4, 0.6)
+      assert abs(v - 0.5) < 1e-9 and abs(w - 0.6667) < 1e-3, f"Con 0,4 y 0,6 m/s: v = 0,5 m/s y w = 0,667 rad/s; sale {(v, w)}."
+      assert abs(radio(0.4, 0.6) - 0.75) < 1e-9, f"El radio es 0,5 / 0,667 = 0,75 m; sale {radio(0.4, 0.6)}."
+      assert radio(0.5, 0.5) == float("inf"), "Si las dos ruedas van igual, el robot va recto: radio infinito."
+      assert radio(-0.3, 0.3) == 0, "Si las ruedas van opuestas, gira sobre sí mismo: radio 0."
+      assert abs(radio(0.6, 0.4) - 0.75) < 1e-9, "Girando hacia el otro lado el radio es el mismo (en valor absoluto)."
+
+  - id: fsm-puerta
+    concepto: máquinas-de-estados-finitos
+    titulo: La máquina de estados de una puerta automática
+    enunciado: |
+      Una puerta automática tiene cuatro estados: `"cerrada"`, `"abriendo"`, `"abierta"` y `"cerrando"`. Completa
+      `siguiente(estado, hay_persona, final)`, donde `hay_persona` dice si el sensor detecta a alguien y `final` si
+      el motor ha llegado al tope:
+
+      - cerrada: si hay persona, pasa a abriendo.
+      - abriendo: si llega al final, pasa a abierta.
+      - abierta: si no hay persona, pasa a cerrando.
+      - cerrando: si hay persona, vuelve a **abriendo** (para no aplastar a nadie); si no, y llega al final, pasa a cerrada.
+
+      En cualquier otro caso se queda en el mismo estado.
+    inicial: |
+      def siguiente(estado, hay_persona, final):
+          if estado == "cerrada" and hay_persona:
+              return "abriendo"
+          # completa las demás transiciones
+          return estado
+
+      secuencia = [(True, False), (True, True), (True, False), (False, False), (True, False), (False, True), (False, False), (False, True)]
+      e = "cerrada"
+      for persona, fin in secuencia:
+          e = siguiente(e, persona, fin)
+          print(e)
+    solucion: |
+      def siguiente(estado, hay_persona, final):
+          if estado == "cerrada" and hay_persona:
+              return "abriendo"
+          if estado == "abriendo" and final:
+              return "abierta"
+          if estado == "abierta" and not hay_persona:
+              return "cerrando"
+          if estado == "cerrando":
+              if hay_persona:
+                  return "abriendo"
+              if final:
+                  return "cerrada"
+          return estado
+
+      secuencia = [(True, False), (True, True), (True, False), (False, False), (True, False), (False, True), (False, False), (False, True)]
+      e = "cerrada"
+      for persona, fin in secuencia:
+          e = siguiente(e, persona, fin)
+          print(e)
+    comprobaciones: |
+      assert siguiente("abriendo", True, True) == "abierta", "Abriendo y llega al tope: pasa a abierta."
+      assert siguiente("abierta", True, False) == "abierta", "Si sigue habiendo alguien, la puerta sigue abierta."
+      assert siguiente("abierta", False, False) == "cerrando", "Abierta y ya no hay nadie: empieza a cerrarse."
+      assert siguiente("cerrando", True, False) == "abriendo", "¡Seguridad! Si alguien aparece mientras se cierra, vuelve a abrirse."
+      assert siguiente("cerrando", True, True) == "abriendo", "La persona tiene prioridad incluso si el motor llega al tope."
+      assert siguiente("cerrando", False, True) == "cerrada", "Cerrando, sin nadie y al tope: cerrada."
+      e = "cerrada"
+      for persona, fin in secuencia:
+          e = siguiente(e, persona, fin)
+      assert e == "cerrada", f"Tras la secuencia de ejemplo la puerta debe acabar cerrada; acaba {e}."
+
+  - id: ganancia-de-kalman
+    concepto: localización-y-mapeo
+    titulo: Un paso de Kalman
+    enunciado: |
+      Un robot cree que está en `x = 4.0` m con varianza `P = 0.16` (duda de ±0,4 m). Su sensor mide `z = 4.5` m
+      con varianza `R = 0.04` (±0,2 m).
+
+      Completa `corregir(x, P, z, R)`, que devuelve `(x_nueva, P_nueva, K)` con la ganancia `K = P / (P + R)`, la
+      posición `x + K * (z - x)` y la varianza `(1 - K) * P`. Completa también `predecir(x, P, avance, Q)`: el
+      robot avanza `avance` metros y la varianza aumenta en `Q`.
+    inicial: |
+      def corregir(x, P, z, R):
+          K = 0   # cambia esto
+          return x, P, K
+
+      def predecir(x, P, avance, Q):
+          return x, P
+
+      print(corregir(4.0, 0.16, 4.5, 0.04))
+    solucion: |
+      def corregir(x, P, z, R):
+          K = P / (P + R)
+          return x + K * (z - x), (1 - K) * P, K
+
+      def predecir(x, P, avance, Q):
+          return x + avance, P + Q
+
+      print(corregir(4.0, 0.16, 4.5, 0.04))
+    comprobaciones: |
+      x, P, K = corregir(4.0, 0.16, 4.5, 0.04)
+      assert abs(K - 0.8) < 1e-9, f"K = 0,16 / (0,16 + 0,04) = 0,8; sale {K}."
+      assert abs(x - 4.4) < 1e-9, f"La nueva posición es 4 + 0,8 * 0,5 = 4,4; sale {x}."
+      assert abs(P - 0.032) < 1e-9, f"La nueva varianza es 0,2 * 0,16 = 0,032, menor que las dos de partida; sale {P}."
+      assert abs(corregir(4.0, 0.16, 4.5, 1e9)[0] - 4.0) < 1e-6, "Con un sensor inútil (R enorme), la medida no debe cambiar la estimación."
+      xp, Pp = predecir(4.4, 0.032, 1.0, 0.05)
+      assert abs(xp - 5.4) < 1e-9 and abs(Pp - 0.082) < 1e-9, f"Tras avanzar 1 m con Q = 0,05: (5,4, 0,082); sale {(xp, Pp)}."
+
+  - id: pertenencia
+    concepto: lógica-difusa
+    titulo: Grados de pertenencia triangulares
+    enunciado: |
+      Completa `triangulo(x, a, b, c)`: vale 0 si `x <= a` o `x >= c`, 1 en `x == b`, sube en línea recta de `a` a
+      `b` y baja en línea recta de `b` a `c`.
+
+      Con él, `fuzzificar(e)` debe devolver un diccionario con el grado de `"izquierda"` (triángulo -8, -4, 0),
+      `"centro"` (-4, 0, 4) y `"derecha"` (0, 4, 8) para un error `e` en centímetros.
+    inicial: |
+      def triangulo(x, a, b, c):
+          return 0   # cambia esto
+
+      def fuzzificar(e):
+          return {"izquierda": triangulo(e, -8, -4, 0),
+                  "centro": triangulo(e, -4, 0, 4),
+                  "derecha": triangulo(e, 0, 4, 8)}
+
+      print(fuzzificar(1))
+    solucion: |
+      def triangulo(x, a, b, c):
+          if x <= a or x >= c:
+              return 0
+          if x <= b:
+              return (x - a) / (b - a)
+          return (c - x) / (c - b)
+
+      def fuzzificar(e):
+          return {"izquierda": triangulo(e, -8, -4, 0),
+                  "centro": triangulo(e, -4, 0, 4),
+                  "derecha": triangulo(e, 0, 4, 8)}
+
+      print(fuzzificar(1))
+    comprobaciones: |
+      assert triangulo(0, -4, 0, 4) == 1, "En el vértice b el grado es 1."
+      assert triangulo(-4, -4, 0, 4) == 0 and triangulo(5, -4, 0, 4) == 0, "Fuera del triángulo el grado es 0."
+      assert abs(triangulo(-2, -4, 0, 4) - 0.5) < 1e-9, "A mitad de la subida el grado es 0,5."
+      g = fuzzificar(1)
+      assert abs(g["centro"] - 0.75) < 1e-9 and abs(g["derecha"] - 0.25) < 1e-9 and g["izquierda"] == 0, f"Con 1 cm: centro 0,75, derecha 0,25, izquierda 0; sale {g}."
+      g = fuzzificar(2)
+      assert abs(g["centro"] - 0.5) < 1e-9 and abs(g["derecha"] - 0.5) < 1e-9, "Con 2 cm el error es tan «centro» como «derecha»: 0,5 y 0,5."
+
+  - id: q-learning
+    concepto: aprender-a-controlar-un-robot
+    titulo: Una actualización de Q-learning
+    enunciado: |
+      `Q` es un diccionario que da, para cada casilla, una lista con el valor de las 4 acciones (arriba, derecha,
+      abajo, izquierda). Completa `actualizar(Q, s, a, r, s2, fin, alfa, gamma)`, que cambia `Q[s][a]` según la regla
+      de Q-learning y devuelve el valor nuevo:
+
+      - si `fin` es verdadero (ha llegado a la meta o al agujero), el objetivo es solo `r`;
+      - si no, el objetivo es `r + gamma * max(Q[s2])`;
+      - el valor nuevo es `Q[s][a] + alfa * (objetivo - Q[s][a])`.
+    inicial: |
+      Q = {"A": [0.0, 2.0, 0.0, 0.0], "B": [1.0, 5.0, 3.0, 0.0]}
+
+      def actualizar(Q, s, a, r, s2, fin, alfa=0.5, gamma=0.9):
+          objetivo = 0   # cambia esto
+          Q[s][a] = Q[s][a]
+          return Q[s][a]
+
+      print(actualizar(Q, "A", 1, -1, "B", False))
+    solucion: |
+      Q = {"A": [0.0, 2.0, 0.0, 0.0], "B": [1.0, 5.0, 3.0, 0.0]}
+
+      def actualizar(Q, s, a, r, s2, fin, alfa=0.5, gamma=0.9):
+          objetivo = r if fin else r + gamma * max(Q[s2])
+          Q[s][a] = Q[s][a] + alfa * (objetivo - Q[s][a])
+          return Q[s][a]
+
+      print(actualizar(Q, "A", 1, -1, "B", False))
+    comprobaciones: |
+      Q = {"A": [0.0, 2.0, 0.0, 0.0], "B": [1.0, 5.0, 3.0, 0.0]}
+      v = actualizar(Q, "A", 1, -1, "B", False)
+      assert abs(v - 2.75) < 1e-9, f"Objetivo = -1 + 0,9 * 5 = 3,5; nuevo = 2 + 0,5 * (3,5 - 2) = 2,75; sale {v}."
+      assert abs(Q["A"][1] - 2.75) < 1e-9, "Hay que guardar el valor nuevo en Q[s][a]."
+      Q = {"A": [0.0, 2.0, 0.0, 0.0], "B": [1.0, 5.0, 3.0, 0.0]}
+      v = actualizar(Q, "A", 1, 10, "B", True)
+      assert abs(v - 6.0) < 1e-9, f"Si llega a la meta (fin), el objetivo es solo r = 10: 2 + 0,5 * 8 = 6; sale {v}."
+      Q = {"A": [0.0, 2.0, 0.0, 0.0], "B": [1.0, 5.0, 3.0, 0.0]}
+      assert abs(actualizar(Q, "A", 1, -1, "B", False, alfa=1.0) - 3.5) < 1e-9, "Con alfa = 1, Q pasa a valer directamente el objetivo."

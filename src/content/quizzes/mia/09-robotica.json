@@ -1,0 +1,177 @@
+{
+  "tema": "mia/09-robotica",
+  "preguntas": [
+    {
+      "id": "entorno-real",
+      "concepto": "qué-es-un-robot",
+      "tipo": "multiple",
+      "enunciado": "¿Qué características del mundo real hacen la robótica más difícil que los problemas de búsqueda y juegos de los temas anteriores?",
+      "opciones": [
+        "Es parcialmente observable: los sensores ven solo una parte, con ruido",
+        "No es determinista: la misma orden no siempre da el mismo movimiento",
+        "Es dinámico: cambia mientras el robot decide",
+        "Siempre se puede deshacer una acción y probar otra"
+      ],
+      "correcta": [0, 1, 2],
+      "explicacion": "En el mundo real no se puede deshacer un choque ni acelerar el tiempo para probar millones de acciones; por eso se entrena tanto en simulación. Las otras tres son las diferencias principales con un tablero de ajedrez."
+    },
+    {
+      "id": "activo-pasivo",
+      "concepto": "sensores-y-actuadores",
+      "tipo": "unica",
+      "enunciado": "¿Qué diferencia a un sensor activo de uno pasivo?",
+      "opciones": [
+        "El activo necesita alimentación y el pasivo no",
+        "El activo emite una señal (sonido, luz, ondas) y mide lo que vuelve; el pasivo solo recibe lo que ya hay",
+        "El activo es siempre más caro y preciso",
+        "El activo mide el entorno y el pasivo, el propio robot"
+      ],
+      "correcta": 1,
+      "explicacion": "Un ultrasonidos o un LIDAR emiten y escuchan el eco (activos); una cámara o un micrófono solo reciben (pasivos). Los dos necesitan energía para su electrónica, y el precio no sigue ninguna regla. Medir el entorno o el propio robot es otra clasificación: exteroceptivo frente a propioceptivo."
+    },
+    {
+      "id": "eco",
+      "concepto": "sensores-y-actuadores",
+      "tipo": "numerica",
+      "enunciado": "Un sensor de ultrasonidos recibe el eco 4 milisegundos después de emitir el pulso. Con el sonido a 343 m/s, ¿a cuántos metros está el obstáculo? (con 3 decimales)",
+      "correcta": 0.686,
+      "tolerancia": 0.002,
+      "explicacion": "$d = v t / 2 = 343 \\cdot 0{,}004 / 2 = 0{,}686$ m. Se divide entre 2 porque el sonido recorre la distancia dos veces: ida y vuelta."
+    },
+    {
+      "id": "odometria",
+      "concepto": "sensores-y-actuadores",
+      "tipo": "vf",
+      "enunciado": "La odometría da una posición cada vez más fiable cuanto más tiempo lleva el robot moviéndose, porque acumula más medidas.",
+      "correcta": false,
+      "explicacion": "Al revés: la odometría suma los movimientos medidos por las ruedas, y los errores (patinazos, una rueda algo más pequeña) se suman también. El error crece con la distancia recorrida. Por eso hay que corregirla con sensores externos."
+    },
+    {
+      "id": "diferencial",
+      "concepto": "sensores-y-actuadores",
+      "tipo": "unica",
+      "enunciado": "Un robot diferencial tiene la rueda izquierda a +0,3 m/s y la derecha a −0,3 m/s. ¿Qué hace?",
+      "opciones": ["Avanza recto", "Gira sobre sí mismo, hacia la derecha", "Describe un arco amplio hacia la izquierda", "Se queda quieto"],
+      "correcta": 1,
+      "explicacion": "La velocidad de avance es (0,3 − 0,3)/2 = 0: no se desplaza. Pero la de giro es (vd − vi)/L, negativa: gira en el sitio, en sentido horario, es decir, hacia la derecha."
+    },
+    {
+      "id": "pd",
+      "concepto": "control-en-lazo-cerrado",
+      "tipo": "unica",
+      "enunciado": "Un seguidor de línea con control proporcional oscila sin parar a un lado y otro de la línea. ¿Qué ayuda más a que se asiente?",
+      "opciones": [
+        "Subir Kp para que corrija con más fuerza",
+        "Añadir el término derivativo (Kd), que frena el giro cuando el error disminuye rápido",
+        "Pasar a control todo o nada",
+        "Quitar la realimentación y usar lazo abierto"
+      ],
+      "correcta": 1,
+      "explicacion": "Subir Kp hace que se pase más de largo. El término derivativo mira lo rápido que cambia el error y actúa como un freno: el robot suelta el giro antes de llegar a la línea. En la página, P se queda oscilando con 40 cm de error y PD llega a 0."
+    },
+    {
+      "id": "braitenberg",
+      "concepto": "comportamiento-reactivo-y-vehículos-de-braitenberg",
+      "tipo": "unica",
+      "enunciado": "Un vehículo de Braitenberg tiene cada sensor de luz conectado a la rueda del lado opuesto, de forma que más luz hace girar más rápido la rueda. ¿Qué comportamiento muestra?",
+      "opciones": ["Miedo: huye de la luz", "Agresión: va hacia la luz cada vez más rápido", "Amor: se acerca y se para", "Explorador: se aleja de la luz"],
+      "correcta": 1,
+      "explicacion": "Es el vehículo 2b (cruzado, excitatorio). Si la luz está a la izquierda, el sensor izquierdo acelera la rueda derecha y el robot gira hacia la izquierda, hacia la luz. Cuanto más cerca, más luz y más velocidad: choca contra ella."
+    },
+    {
+      "id": "reactivo-fsm",
+      "concepto": "máquinas-de-estados-finitos",
+      "tipo": "unica",
+      "enunciado": "¿Qué tiene una máquina de estados finitos que no tiene un robot puramente reactivo?",
+      "opciones": [
+        "Sensores más precisos",
+        "Un estado interno, de modo que la acción depende de lo que mide y de en qué estado está",
+        "Una red neuronal",
+        "La capacidad de moverse más rápido"
+      ],
+      "correcta": 1,
+      "explicacion": "Un robot reactivo hace siempre lo mismo ante la misma lectura. Una FSM recuerda en qué fase está (buscar, seguir pared, retroceder…), y ante la misma lectura puede hacer cosas distintas según el estado."
+    },
+    {
+      "id": "mano-derecha",
+      "concepto": "máquinas-de-estados-finitos",
+      "tipo": "vf",
+      "enunciado": "Seguir siempre la pared de la mano derecha garantiza salir de cualquier laberinto, empiece donde empiece el robot.",
+      "correcta": false,
+      "explicacion": "Solo lo garantiza si la pared que sigue está conectada con la salida. Si la primera pared que encuentra es una «isla» en medio del laberinto, la rodea para siempre, como se ve en el ejemplo de la página."
+    },
+    {
+      "id": "kalman-k",
+      "concepto": "localización-y-mapeo",
+      "tipo": "numerica",
+      "enunciado": "En un filtro de Kalman, la varianza de la predicción es P = 0,3 y la del sensor R = 0,1. ¿Cuánto vale la ganancia K? (con 2 decimales)",
+      "correcta": 0.75,
+      "tolerancia": 0.005,
+      "explicacion": "$K = P / (P + R) = 0{,}3 / 0{,}4 = 0{,}75$. Como el sensor es más fiable que la predicción, la estimación se acerca tres cuartas partes del camino hacia la medida."
+    },
+    {
+      "id": "particulas-picos",
+      "concepto": "localización-y-mapeo",
+      "tipo": "unica",
+      "enunciado": "Un robot no sabe dónde está y ve una puerta en un pasillo con tres puertas iguales. ¿Por qué un filtro de partículas representa mejor esa situación que un filtro de Kalman?",
+      "opciones": [
+        "Porque es más rápido",
+        "Porque sus partículas pueden concentrarse en las tres zonas a la vez, y la campana de Kalman solo tiene un pico",
+        "Porque no necesita sensores",
+        "Porque el filtro de Kalman no admite ruido"
+      ],
+      "correcta": 1,
+      "explicacion": "La creencia correcta tiene tres picos (multimodal). El filtro de Kalman la representa con una sola campana y tendría que elegir un sitio o ponerse en medio. El filtro de partículas no; a cambio, cuesta más cálculo."
+    },
+    {
+      "id": "slam",
+      "concepto": "localización-y-mapeo",
+      "tipo": "unica",
+      "enunciado": "¿Qué resuelve el SLAM?",
+      "opciones": [
+        "Planificar la ruta más corta en un mapa conocido",
+        "Construir el mapa de un entorno desconocido y localizarse en él al mismo tiempo",
+        "Medir la distancia a los objetos con un láser",
+        "Controlar las ruedas para que el robot vaya recto"
+      ],
+      "correcta": 1,
+      "explicacion": "SLAM es Simultaneous Localization and Mapping. Es difícil porque cada parte necesita la otra: para hacer el mapa hay que saber dónde se está, y para localizarse hace falta el mapa. El cierre de bucle, al reconocer un sitio ya visitado, corrige el error acumulado."
+    },
+    {
+      "id": "difusa-grado",
+      "concepto": "lógica-difusa",
+      "tipo": "vf",
+      "enunciado": "En lógica difusa, que un error de 2 cm pertenezca al conjunto «derecha» en grado 0,5 significa que hay un 50 % de probabilidad de que la línea esté a la derecha.",
+      "correcta": false,
+      "explicacion": "El grado de pertenencia no es una probabilidad. El error es exactamente 2 cm, sin incertidumbre. Lo vago es la palabra «derecha», y el grado dice en qué medida describe ese valor."
+    },
+    {
+      "id": "desequilibrio",
+      "concepto": "aprender-a-controlar-un-robot",
+      "tipo": "unica",
+      "enunciado": "Entrenas una red para imitar a un robot que va recto el 87 % del tiempo. Acierta casi el 90 %, pero en las curvas se sale. ¿Qué es lo más probable?",
+      "opciones": [
+        "La red es demasiado pequeña",
+        "Ha aprendido sobre todo a ir recto porque los datos están desequilibrados; hay que equilibrar las clases",
+        "Faltan épocas de entrenamiento",
+        "Los sensores están estropeados"
+      ],
+      "correcta": 1,
+      "explicacion": "Con un 87 % de ejemplos de «recto», decir casi siempre «recto» ya da mucho acierto. En la página, la red sin equilibrar solo detecta el 46 % y el 36 % de los giros; equilibrada, casi el 90 %, aunque su acierto global baje."
+    },
+    {
+      "id": "refuerzo",
+      "concepto": "aprender-a-controlar-un-robot",
+      "tipo": "unica",
+      "enunciado": "¿Qué necesita el aprendizaje por refuerzo que no necesita el aprendizaje por imitación?",
+      "opciones": [
+        "Ejemplos etiquetados con la acción correcta",
+        "Una recompensa y la posibilidad de probar muchas acciones en el entorno",
+        "Un algoritmo genético",
+        "Una cámara"
+      ],
+      "correcta": 1,
+      "explicacion": "La imitación necesita ejemplos de un experto (qué acción tomar en cada situación). El refuerzo no los necesita: prueba, recibe recompensas y aprende qué le conviene. A cambio necesita muchísimas pruebas, por eso se entrena en simulación."
+    }
+  ]
+}
