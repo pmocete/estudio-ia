@@ -1,0 +1,153 @@
+{
+  "tema": "pia-a/07-diccionarios-y-json",
+  "preguntas": [
+    {
+      "id": "acceso",
+      "concepto": "pares-clave-valor",
+      "tipo": "unica",
+      "enunciado": "Con `cfg = {\"k\": 5, \"metrica\": \"euclidea\"}`, ¿qué da `cfg[\"pesos\"]`?",
+      "opciones": ["None", "KeyError", "Un diccionario vacío", "0"],
+      "correcta": 1,
+      "explicacion": "Pedir con corchetes una clave que no existe da `KeyError`. Si la clave puede faltar, se usa `cfg.get(\"pesos\")` (da None) o `cfg.get(\"pesos\", valor_por_defecto)`."
+    },
+    {
+      "id": "in-claves",
+      "concepto": "pares-clave-valor",
+      "tipo": "unica",
+      "enunciado": "Con `d = {\"a\": 1, \"b\": 2}`, ¿qué da `2 in d`?",
+      "opciones": ["True, porque 2 es un valor", "False, porque in mira las claves", "Da error", "True, porque hay 2 claves"],
+      "correcta": 1,
+      "explicacion": "`in` sobre un diccionario busca entre las **claves**. Para buscar entre los valores: `2 in d.values()`."
+    },
+    {
+      "id": "sin-posicion",
+      "concepto": "pares-clave-valor",
+      "tipo": "vf",
+      "enunciado": "Con `persona = {\"nombre\": \"Ada\", \"edad\": 36}`, `persona[0]` da \"Ada\", el primer valor.",
+      "correcta": false,
+      "explicacion": "Un diccionario no se indexa por posición: `persona[0]` busca la **clave** 0, que no existe, y da `KeyError`. Al valor se llega con `persona[\"nombre\"]`."
+    },
+    {
+      "id": "asignar-existente",
+      "concepto": "modificar-un-diccionario",
+      "tipo": "unica",
+      "enunciado": "¿Qué vale `d` después de `d = {\"x\": 1}` y `d[\"x\"] = 7`?",
+      "opciones": ["{'x': 1, 'x': 7}", "{'x': 7}", "{'x': [1, 7]}", "Da error porque x ya existe"],
+      "correcta": 1,
+      "explicacion": "Las claves no se repiten. Asignar a una clave que ya existe **sustituye** su valor; si no existiera, la añadiría."
+    },
+    {
+      "id": "pop-dict",
+      "concepto": "modificar-un-diccionario",
+      "tipo": "unica",
+      "enunciado": "Con `d = {\"a\": 1, \"b\": 2}`, ¿qué hace `v = d.pop(\"a\")`?",
+      "opciones": [
+        "Quita la clave \"a\" y guarda 1 en v",
+        "Quita el último par y guarda (\"b\", 2) en v",
+        "Devuelve 1 sin quitar nada",
+        "Quita \"a\" y v vale None"
+      ],
+      "correcta": 0,
+      "explicacion": "`pop(clave)` quita esa clave y devuelve su valor. `del d[\"a\"]` también la quitaría, pero sin devolver nada."
+    },
+    {
+      "id": "clave-lista",
+      "concepto": "modificar-un-diccionario",
+      "tipo": "multiple",
+      "enunciado": "¿Cuáles de estas pueden ser **claves** de un diccionario?",
+      "opciones": ["`\"edad\"`", "`(40.4, -3.7)`", "`[1, 2]`", "`42`"],
+      "correcta": [0, 1, 3],
+      "explicacion": "Las claves tienen que ser inmutables: textos, números y tuplas (de inmutables) valen. Una lista no: `{[1, 2]: 0}` da `TypeError: cannot use 'list' as a dict key (unhashable type: 'list')`. Como **valor**, en cambio, cualquier cosa vale."
+    },
+    {
+      "id": "items",
+      "concepto": "recorrer-un-diccionario",
+      "tipo": "unica",
+      "enunciado": "¿Qué recorre `for k, v in notas.items():`?",
+      "opciones": [
+        "Solo las claves",
+        "Solo los valores",
+        "Parejas (clave, valor), repartidas en k y v",
+        "Las posiciones y los valores"
+      ],
+      "correcta": 2,
+      "explicacion": "`.items()` da tuplas `(clave, valor)`, que el `for` desempaqueta. Un `for` sobre el diccionario a secas recorre solo las claves, y `.values()`, solo los valores."
+    },
+    {
+      "id": "max-key",
+      "concepto": "recorrer-un-diccionario",
+      "tipo": "unica",
+      "enunciado": "Con `votos = {\"rojo\": 12, \"azul\": 30, \"verde\": 7}`, ¿qué da `max(votos, key=votos.get)`?",
+      "opciones": ["30", "\"azul\"", "\"verde\"", "(\"azul\", 30)"],
+      "correcta": 1,
+      "explicacion": "`max` recorre las **claves** del diccionario y las compara por `votos.get(clave)`. Devuelve la clave ganadora, \"azul\". (`max(votos)` sin `key` compararía los textos y daría \"verde\".)"
+    },
+    {
+      "id": "contar",
+      "concepto": "contar-y-agrupar",
+      "tipo": "unica",
+      "enunciado": "Después de este código, ¿qué vale `c`?\n\n```python\nc = {}\nfor x in \"abca\":\n    c[x] = c.get(x, 0) + 1\n```",
+      "opciones": ["{'a': 2, 'b': 1, 'c': 1}", "{'a': 1, 'b': 1, 'c': 1}", "{'abca': 1}", "Da KeyError en la primera vuelta"],
+      "correcta": 0,
+      "explicacion": "Un texto se recorre letra a letra. Con `get(x, 0)`, la primera vez que aparece una letra no hay error: se parte de 0. La \"a\" aparece dos veces."
+    },
+    {
+      "id": "anidado",
+      "concepto": "estructuras-anidadas",
+      "tipo": "unica",
+      "enunciado": "Con `datos = [{\"id\": 1, \"tags\": [\"a\", \"b\"]}, {\"id\": 2, \"tags\": [\"c\"]}]`, ¿cómo se obtiene \"b\"?",
+      "opciones": ["`datos[\"tags\"][1]`", "`datos[0][\"tags\"][1]`", "`datos[1][\"tags\"][0]`", "`datos.tags[1]`"],
+      "correcta": 1,
+      "explicacion": "`datos` es una lista: primero una posición (`[0]`, el primer diccionario); luego una clave (`[\"tags\"]`, una lista); y luego otra posición (`[1]`). `datos[\"tags\"]` daría `TypeError`, porque a una lista no se le pide una clave."
+    },
+    {
+      "id": "set-vacio",
+      "concepto": "conjuntos",
+      "tipo": "unica",
+      "enunciado": "¿Qué tipo tiene `x = {}`?",
+      "opciones": ["set (conjunto vacío)", "dict (diccionario vacío)", "tuple", "Da error"],
+      "correcta": 1,
+      "explicacion": "Las llaves vacías crean un diccionario. El conjunto vacío se escribe `set()`."
+    },
+    {
+      "id": "set-ops",
+      "concepto": "conjuntos",
+      "tipo": "unica",
+      "enunciado": "Con `a = {1, 2, 3}` y `b = {2, 3, 4}`, ¿qué da `a - b`?",
+      "opciones": ["{1}", "{4}", "{1, 4}", "{2, 3}"],
+      "correcta": 0,
+      "explicacion": "La diferencia se queda con lo que está en `a` y no en `b`. `{1, 4}` sería `a ^ b` (en uno solo) y `{2, 3}`, `a & b` (en los dos)."
+    },
+    {
+      "id": "json-texto",
+      "concepto": "json",
+      "tipo": "unica",
+      "enunciado": "¿Qué tipo de dato devuelve `json.dumps({\"ok\": True})`?",
+      "opciones": ["dict", "str", "bytes", "bool"],
+      "correcta": 1,
+      "explicacion": "`dumps` convierte el objeto en **texto** JSON: la cadena `'{\"ok\": true}'`. Para volver a tener un diccionario hay que hacer `json.loads(texto)`."
+    },
+    {
+      "id": "json-diferencias",
+      "concepto": "json",
+      "tipo": "multiple",
+      "enunciado": "Con `x = {1: (\"a\", None)}`, ¿qué es cierto de `json.loads(json.dumps(x))`?",
+      "opciones": [
+        "La clave vuelve como el texto \"1\"",
+        "La tupla vuelve como lista",
+        "None se guarda en el JSON como null y vuelve como None",
+        "Vuelve exactamente igual que x"
+      ],
+      "correcta": [0, 1, 2],
+      "explicacion": "En JSON las claves solo pueden ser textos y no hay tuplas: el resultado es `{'1': ['a', None]}`, distinto de `x`. `None` sí hace el viaje completo, pasando por `null`."
+    },
+    {
+      "id": "json-comillas",
+      "concepto": "json",
+      "tipo": "vf",
+      "enunciado": "`json.loads(\"{'k': 5}\")` funciona, porque Python acepta comillas simples.",
+      "correcta": false,
+      "explicacion": "Python acepta comillas simples, pero JSON no: exige comillas dobles. Ese texto da `json.JSONDecodeError`. Lo correcto sería `json.loads('{\"k\": 5}')`."
+    }
+  ]
+}

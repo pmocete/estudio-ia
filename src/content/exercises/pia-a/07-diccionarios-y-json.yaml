@@ -1,0 +1,205 @@
+tema: pia-a/07-diccionarios-y-json
+ejercicios:
+  - id: almacen
+    concepto: modificar-un-diccionario
+    titulo: El almacén del taller de robótica
+    enunciado: |
+      `stock` guarda cuántas piezas quedan de cada tipo. Modifica el diccionario (sin reescribirlo entero):
+
+      1. Se han usado 30 `"tuercas"`: réstalas.
+      2. Llegan 25 `"muelles"`, que aún no estaban en el almacén.
+      3. Llegan 10 `"tornillos"` más.
+      4. Ya no se trabaja con `"arandelas"`: quita esa clave.
+
+      Para los puntos 2 y 3 usa la misma forma de línea, con `get`, de forma que funcione tanto si la pieza ya existe
+      como si no.
+    inicial: |
+      stock = {"tornillos": 120, "tuercas": 80, "arandelas": 45}
+
+      # tus cuatro operaciones aquí
+    solucion: |
+      stock = {"tornillos": 120, "tuercas": 80, "arandelas": 45}
+
+      stock["tuercas"] -= 30
+      stock["muelles"] = stock.get("muelles", 0) + 25
+      stock["tornillos"] = stock.get("tornillos", 0) + 10
+      del stock["arandelas"]
+      print(stock)
+    comprobaciones: |
+      assert isinstance(stock, dict), "stock tiene que seguir siendo un diccionario"
+      assert stock.get("tuercas") != 80, "Faltan por restar las 30 tuercas usadas"
+      assert stock.get("tuercas") == 50, "Quedan 80 - 30 = 50 tuercas"
+      assert "muelles" in stock, "Falta añadir los muelles: stock[\"muelles\"] = stock.get(\"muelles\", 0) + 25"
+      assert stock["muelles"] == 25, "De muelles tiene que haber 25"
+      assert stock.get("tornillos") != 120, "Faltan por sumar los 10 tornillos que llegan"
+      assert stock.get("tornillos") == 130, "Tornillos: 120 + 10 = 130"
+      assert "arandelas" not in stock, "Falta quitar la clave \"arandelas\", con del o pop"
+      assert stock == {"tornillos": 130, "tuercas": 50, "muelles": 25}, "stock no queda como se espera"
+
+  - id: clases
+    concepto: contar-y-agrupar
+    titulo: ¿Está equilibrado el dataset?
+    enunciado: |
+      `etiquetas` son las clases de las imágenes de un dataset de tráfico. Sin usar `Counter`:
+
+      - Construye `cuentas`, un diccionario con cuántas imágenes hay de cada clase (con el patrón
+        `cuentas[e] = cuentas.get(e, 0) + 1`).
+      - Guarda en `mayoritaria` la clase con más imágenes.
+    inicial: |
+      etiquetas = ["coche", "moto", "coche", "bici", "coche", "moto", "peaton", "bici", "coche"]
+
+      cuentas = {}
+      # tu bucle aquí
+
+      mayoritaria = ...
+    solucion: |
+      etiquetas = ["coche", "moto", "coche", "bici", "coche", "moto", "peaton", "bici", "coche"]
+
+      cuentas = {}
+      for e in etiquetas:
+          cuentas[e] = cuentas.get(e, 0) + 1
+
+      mayoritaria = max(cuentas, key=cuentas.get)
+      print(cuentas, mayoritaria)
+    comprobaciones: |
+      assert isinstance(cuentas, dict), "cuentas tiene que ser un diccionario"
+      assert cuentas != {}, "cuentas está vacío: recorre etiquetas y suma 1 a cuentas[e] en cada vuelta"
+      assert set(cuentas.values()) != {1}, "Todas las cuentas valen 1: ¿haces cuentas[e] = 1 en vez de sumar a lo que había? Usa cuentas.get(e, 0) + 1"
+      assert cuentas == {"coche": 4, "moto": 2, "bici": 2, "peaton": 1}, "Las cuentas tienen que ser coche 4, moto 2, bici 2 y peaton 1"
+      assert not isinstance(mayoritaria, tuple), "mayoritaria tiene que ser solo la clase, no la pareja (clase, cuenta)"
+      assert mayoritaria != 4, "mayoritaria es el número 4: tiene que ser la clase (la clave). max(cuentas, key=cuentas.get)"
+      assert mayoritaria == "coche", "La clase con más imágenes es \"coche\""
+
+  - id: mejor-modelo
+    concepto: estructuras-anidadas
+    titulo: El mejor modelo de los experimentos
+    enunciado: |
+      `experimentos` es una lista de diccionarios; cada uno tiene el nombre del modelo y la exactitud que sacó en
+      tres validaciones.
+
+      - Construye `medias`, un diccionario `{nombre del modelo: exactitud media}`.
+      - Guarda en `mejor` el nombre del modelo con la media más alta.
+    inicial: |
+      experimentos = [
+          {"modelo": "knn", "exactitudes": [0.81, 0.85, 0.83]},
+          {"modelo": "arbol", "exactitudes": [0.88, 0.79, 0.84]},
+          {"modelo": "bosque", "exactitudes": [0.86, 0.87, 0.85]},
+      ]
+
+      medias = {}
+      # tu bucle aquí
+
+      mejor = ...
+    solucion: |
+      experimentos = [
+          {"modelo": "knn", "exactitudes": [0.81, 0.85, 0.83]},
+          {"modelo": "arbol", "exactitudes": [0.88, 0.79, 0.84]},
+          {"modelo": "bosque", "exactitudes": [0.86, 0.87, 0.85]},
+      ]
+
+      medias = {}
+      for exp in experimentos:
+          accs = exp["exactitudes"]
+          medias[exp["modelo"]] = sum(accs) / len(accs)
+
+      mejor = max(medias, key=medias.get)
+      print(medias, mejor)
+    comprobaciones: |
+      import math
+      assert isinstance(medias, dict), "medias tiene que ser un diccionario {modelo: media}"
+      assert medias != {}, "medias está vacío: recorre experimentos y guarda medias[exp[\"modelo\"]] = media de exp[\"exactitudes\"]"
+      assert set(medias) == {"knn", "arbol", "bosque"}, "Las claves de medias tienen que ser los nombres de los modelos"
+      assert all(isinstance(v, float) for v in medias.values()), "Cada valor tiene que ser la media (un número), no la lista"
+      assert math.isclose(medias["arbol"], 0.83667, abs_tol=5e-3), "La media de arbol es (0.88 + 0.79 + 0.84) / 3"
+      assert math.isclose(medias["bosque"], 0.86, abs_tol=5e-3), "La media de bosque es 0.86"
+      assert isinstance(mejor, str), "mejor tiene que ser el nombre del modelo (la clave), no su media"
+      assert mejor != "knn", "max(medias) sin key compara los nombres por orden alfabético: usa max(medias, key=medias.get)"
+      assert mejor != "arbol", "arbol tiene la exactitud más alta en una validación (0.88), pero no la mejor media"
+      assert mejor == "bosque", "El modelo con mejor media es \"bosque\""
+
+  - id: clases-nuevas
+    concepto: conjuntos
+    titulo: Clases que el modelo nunca vio
+    enunciado: |
+      Con **operaciones de conjuntos** (sin bucles), a partir de las etiquetas de entrenamiento y de prueba:
+
+      - `nuevas`: las clases que aparecen en la prueba pero no en el entrenamiento.
+      - `sin_probar`: las que aparecen en el entrenamiento pero no en la prueba.
+      - `comunes`: las que aparecen en las dos.
+
+      Las tres tienen que ser conjuntos.
+    inicial: |
+      entrenamiento = ["gato", "perro", "gato", "pájaro", "perro"]
+      prueba = ["perro", "zorro", "gato", "lince", "zorro"]
+
+      nuevas = ...
+      sin_probar = ...
+      comunes = ...
+    solucion: |
+      entrenamiento = ["gato", "perro", "gato", "pájaro", "perro"]
+      prueba = ["perro", "zorro", "gato", "lince", "zorro"]
+
+      ent, pru = set(entrenamiento), set(prueba)
+      nuevas = pru - ent
+      sin_probar = ent - pru
+      comunes = ent & pru
+      print(sorted(nuevas), sorted(sin_probar), sorted(comunes))
+    comprobaciones: |
+      for _n, _v in (("nuevas", nuevas), ("sin_probar", sin_probar), ("comunes", comunes)):
+          assert isinstance(_v, set), _n + " tiene que ser un conjunto: convierte las listas con set(...) y usa -, & o |"
+      assert nuevas != {"pájaro"}, "Has restado al revés: las nuevas están en prueba y no en entrenamiento, set(prueba) - set(entrenamiento)"
+      assert nuevas == {"zorro", "lince"}, "Las clases nuevas son zorro y lince"
+      assert sin_probar == {"pájaro"}, "La única clase sin probar es pájaro"
+      assert comunes == {"gato", "perro"}, "Las comunes (intersección, &) son gato y perro"
+
+  - id: sensores-json
+    concepto: json
+    titulo: Procesar la respuesta de una API
+    enunciado: |
+      `respuesta` es el texto JSON que ha devuelto una API de sensores.
+
+      1. Conviértelo en datos de Python con `json.loads` y guárdalo en `lecturas`.
+      2. Construye el diccionario `resumen` con tres claves:
+         - `"validos"`: cuántas lecturas tienen `"ok"` a verdadero.
+         - `"media"`: la temperatura media de esas lecturas válidas, redondeada a 2 decimales.
+         - `"descartados"`: la lista de los nombres de sensor con `"ok"` falso.
+      3. Convierte `resumen` en texto JSON con `json.dumps` y guárdalo en `salida`.
+    inicial: |
+      import json
+
+      respuesta = '[{"sensor": "s1", "temp": 21.5, "ok": true}, {"sensor": "s2", "temp": 85.0, "ok": false}, {"sensor": "s3", "temp": 19.0, "ok": true}, {"sensor": "s4", "temp": 22.25, "ok": true}]'
+
+      lecturas = ...
+      resumen = ...
+      salida = ...
+    solucion: |
+      import json
+
+      respuesta = '[{"sensor": "s1", "temp": 21.5, "ok": true}, {"sensor": "s2", "temp": 85.0, "ok": false}, {"sensor": "s3", "temp": 19.0, "ok": true}, {"sensor": "s4", "temp": 22.25, "ok": true}]'
+
+      lecturas = json.loads(respuesta)
+      validas = [l["temp"] for l in lecturas if l["ok"]]
+      resumen = {
+          "validos": len(validas),
+          "media": round(sum(validas) / len(validas), 2),
+          "descartados": [l["sensor"] for l in lecturas if not l["ok"]],
+      }
+      salida = json.dumps(resumen)
+      print(salida)
+    comprobaciones: |
+      import json as _json
+      assert not isinstance(lecturas, str), "lecturas sigue siendo texto: conviértelo con json.loads(respuesta)"
+      assert isinstance(lecturas, list) and len(lecturas) == 4, "lecturas tiene que ser la lista de 4 diccionarios que da json.loads(respuesta)"
+      assert isinstance(resumen, dict), "resumen tiene que ser un diccionario con las claves validos, media y descartados"
+      assert set(resumen) == {"validos", "media", "descartados"}, "resumen tiene que tener exactamente las claves \"validos\", \"media\" y \"descartados\""
+      assert resumen["validos"] != 4, "Hay 4 lecturas, pero una tiene \"ok\" a false: cuenta solo las válidas"
+      assert resumen["validos"] == 3, "Hay 3 lecturas válidas"
+      assert not isinstance(resumen["media"], (int, float)) or abs(resumen["media"] - 36.94) > 0.01, "La media incluye la lectura de 85 grados, que no es válida"
+      assert resumen["media"] == 20.92, "La media de las válidas, redondeada a 2 decimales, es 20.92"
+      assert resumen["descartados"] == ["s2"], "descartados tiene que ser la lista [\"s2\"]"
+      assert isinstance(salida, str), "salida tiene que ser texto: json.dumps(resumen)"
+      try:
+          _ok = _json.loads(salida) == resumen
+      except ValueError:
+          _ok = False
+      assert _ok, "salida no es el JSON de resumen: usa json.dumps(resumen), no str(resumen) (str pone comillas simples, que JSON no admite)"

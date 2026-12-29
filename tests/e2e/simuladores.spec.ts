@@ -25,6 +25,7 @@ const PAGINAS: Record<string, number> = {
   '/estudio-ia/pia-a/04-condiciones/': 3,
   '/estudio-ia/pia-a/05-bucles/': 4,
   '/estudio-ia/pia-a/06-listas-y-tuplas/': 4,
+  '/estudio-ia/pia-a/07-diccionarios-y-json/': 4,
 };
 
 for (const [url, n] of Object.entries(PAGINAS)) {
@@ -755,4 +756,34 @@ test('PIA·A 6: métodos, troceado, referencias y comprensiones', async ({ page 
   await p.getByRole('combobox', { name: 'Filtro' }).selectOption('par');
   await p.getByRole('combobox', { name: 'Expresión' }).selectOption('x');
   await expect(p.locator('[data-resultado]')).toHaveText('[-4, 12, 0, 18]');
+});
+
+test('PIA·A 7: búsqueda, contar, anidados y JSON', async ({ page }) => {
+  const url = '/estudio-ia/pia-a/07-diccionarios-y-json/';
+  const sim = async (i: number) => { const q = page.locator('[data-sim-tema="diccionarios"]').nth(i); await q.scrollIntoViewIfNeeded(); await expect(q).toHaveAttribute('data-sim-listo', ''); return q; };
+  let p = await panel(page, url, 'diccionarios', 0);
+  await expect(p.locator('[data-lista]')).toHaveText('5');
+  await expect(p.locator('[data-dict]')).toHaveText('1');
+  await p.getByRole('combobox', { name: 'Buscar' }).selectOption('ciervo');
+  await expect(p.locator('[data-lista]')).toHaveText('8');
+  p = await sim(1);
+  await expect(p.locator('[data-cuentas]')).toHaveText('{}');
+  await p.getByRole('button', { name: 'Siguiente palabra' }).click();
+  await expect(p.locator('[data-cuentas]')).toHaveText("{'el': 1}");
+  await p.getByRole('button', { name: 'Contar todo' }).click();
+  await expect(p.locator('[data-cuentas]')).toContainText("'la': 3");
+  p = await sim(2);
+  await expect(p.locator('[data-final]')).toHaveText("'virginica'");
+  await p.getByRole('combobox', { name: 'Acceso' }).selectOption({ label: 'datos["clases"]["setosa"]' });
+  await expect(p.locator('[data-final]')).toContainText('TypeError');
+  p = await sim(3);
+  await expect(p.locator('[data-ida]')).toHaveText('vuelve igual');
+  await p.getByRole('combobox', { name: 'Valor de Python' }).selectOption({ label: 'Tupla' });
+  await expect(p.locator('[data-ida]')).toHaveText('no vuelve igual');
+  await p.getByRole('combobox', { name: 'Valor de Python' }).selectOption({ label: 'Conjunto' });
+  await expect(p.locator('[data-ida]')).toContainText('not JSON serializable');
+  await p.getByRole('combobox', { name: 'Valor de Python' }).selectOption({ label: 'Acentos' });
+  await expect(p.locator('[data-json]')).toContainText('\\u00e1');
+  await p.getByRole('combobox', { name: 'ensure_ascii' }).selectOption('false');
+  await expect(p.locator('[data-json]')).toContainText('pájaro');
 });

@@ -1,0 +1,282 @@
+---
+title: '7. Diccionarios, conjuntos y JSON'
+description: Guardar datos con etiquetas. Diccionarios clave-valor, cómo se modifican y recorren, el patrón de contar, estructuras anidadas (listas de diccionarios), conjuntos y el formato JSON para intercambiar datos.
+tema: pia-a/07-diccionarios-y-json
+sidebar:
+  order: 7
+conceptos:
+  - { id: pares-clave-valor, nombre: Pares clave-valor }
+  - { id: modificar-un-diccionario, nombre: Modificar un diccionario }
+  - { id: recorrer-un-diccionario, nombre: Recorrer un diccionario }
+  - { id: contar-y-agrupar, nombre: Contar y agrupar }
+  - { id: estructuras-anidadas, nombre: Estructuras anidadas }
+  - { id: conjuntos, nombre: Conjuntos }
+  - { id: json, nombre: JSON }
+fuentes:
+  - 'UD. Diccionarios'
+  - 'UD. JSON'
+---
+
+import ConceptList from '../../../components/ConceptList.astro';
+import QuizBlock from '../../../components/QuizBlock.astro';
+import ExerciseBlock from '../../../components/ExerciseBlock.astro';
+import PythonCell from '../../../components/PythonCell';
+import Fuentes from '../../../components/Fuentes.astro';
+import Simuladores from '../../../components/Simuladores.astro';
+import { Aside } from '@astrojs/starlight/components';
+
+En una lista, cada dato se identifica por su **posición**, y hay que recordar qué significa cada una: ¿el elemento 2 era la exactitud o la profundidad? En un **diccionario**, cada dato lleva una **etiqueta**. Es la estructura que hay detrás de la configuración de un modelo, de cada fila de un dataset leído de una API, del vocabulario de un modelo de lenguaje y del formato JSON con el que se comunican casi todos los servicios web.
+
+<ConceptList />
+
+## Pares clave-valor
+
+Un diccionario guarda **pares clave: valor** entre llaves. A un valor se llega por su **clave**, no por una posición:
+
+<PythonCell client:visible codigo={`# Con una lista hay que recordar qué significa cada posición...
+modelo_lista = ["arbol-v2", 0.91, 12, True]
+# ...con un diccionario, cada valor tiene su etiqueta (clave)
+modelo = {"nombre": "arbol-v2", "exactitud": 0.91, "profundidad": 12, "en_produccion": True}
+
+print(modelo["exactitud"])                 # acceso por clave
+print(modelo.get("autor"))                 # get: None si la clave no existe
+print(modelo.get("autor", "desconocido"))  # ...o el valor por defecto que le digas
+print("profundidad" in modelo, 12 in modelo)   # in mira las CLAVES, no los valores
+print(len(modelo), "pares clave-valor")
+
+try:
+    modelo["autor"]
+except KeyError as e:
+    print("KeyError:", e)`} />
+
+- `d[clave]` da el valor, o **`KeyError`** si la clave no existe.
+- `d.get(clave)` da `None` si no existe, y `d.get(clave, defecto)` da el valor por defecto que le digas. Es la forma segura cuando la clave puede faltar.
+- `clave in d` mira si existe la **clave** (no busca entre los valores).
+- Los valores pueden ser de cualquier tipo, incluso listas u otros diccionarios.
+
+Un uso muy típico en IA: un clasificador predice números (0, 1, 2…) y un diccionario los traduce a algo legible, como `nombres = {0: "setosa", 1: "versicolor", 2: "virginica"}` y luego `nombres[prediccion]`.
+
+¿Por qué no usar siempre una lista? Porque buscar algo en una lista obliga a recorrerla, mientras que un diccionario **salta directamente** a la clave: en promedio tarda lo mismo con diez elementos que con diez millones.
+
+<Simuladores tema="diccionarios" solo={0} />
+
+<Aside type="caution" title="Un diccionario no tiene posiciones">
+En algunos apuntes se indica que, para acceder a un valor, se escribe «entre corchetes el índice» y se pone como ejemplo algo del estilo `alumno["edad"][0]` «para ver la edad del primer alumno». Con un solo diccionario eso no funciona: `alumno["edad"]` ya es un número, y `[0]` sobre un número da `TypeError`. Entre corchetes va **la clave**. Para varios alumnos se usa una **lista de diccionarios** y el orden es el contrario: `alumnos[0]["edad"]` (primero la posición en la lista, después la clave). Además, `Print` con mayúscula daría `NameError`: es `print`.
+</Aside>
+
+## Modificar un diccionario
+
+Los diccionarios son **mutables**. No tienen `append`: para añadir, basta con asignar a una clave nueva.
+
+| Operación | Qué hace |
+|---|---|
+| `d[k] = v` | si `k` no existe, la añade; si existe, sustituye su valor |
+| `d.update(otro)` | añade o sustituye varias claves a la vez |
+| `d.pop(k)` | quita la clave y **devuelve** su valor (`KeyError` si no existe; `d.pop(k, defecto)` no falla) |
+| `del d[k]` | quita la clave sin devolver nada |
+| `d.setdefault(k, v)` | si `k` no existe, la crea con `v`; en los dos casos devuelve el valor de `k` |
+
+<PythonCell client:visible codigo={`modelo = {"nombre": "arbol-v2", "exactitud": 0.91}
+
+modelo["profundidad"] = 12          # clave nueva: se añade
+modelo["exactitud"] = 0.93          # clave que ya existe: se sustituye
+modelo.update({"autor": "Eva", "exactitud": 0.94})   # varias a la vez
+print(modelo)
+
+antigua = modelo.pop("profundidad")  # quita la clave y devuelve su valor
+del modelo["autor"]                  # quita sin devolver
+print(antigua, modelo)
+
+# Las claves tienen que ser inmutables: str, int, float, bool, tuplas...
+distancias = {("Madrid", "Valencia"): 355, ("Madrid", "Sevilla"): 530}
+print(distancias[("Madrid", "Sevilla")])
+try:
+    {["a", "b"]: 1}
+except TypeError as e:
+    print("TypeError:", e)`} />
+
+Las **claves tienen que ser inmutables** (*hashables*: textos, números, booleanos, tuplas de inmutables) y no se repiten: asignar a una clave que ya existe sustituye su valor. Los valores, en cambio, pueden ser cualquier cosa.
+
+<Aside type="note" title="Claves que parecen distintas y no lo son">
+`1`, `1.0` y `True` son iguales para Python (`1 == 1.0 == True`), así que como claves son **la misma**: `{1: "a", True: "b"}` da `{1: 'b'}`. Con claves de un solo tipo no pasa.
+</Aside>
+
+<ExerciseBlock tema="pia-a/07-diccionarios-y-json" id="almacen" />
+
+## Recorrer un diccionario
+
+Un `for` sobre un diccionario recorre sus **claves** (`for k in d` equivale a `for k in d.keys()`). Para los valores existe `.values()`, y para las dos cosas a la vez, `.items()`, que da parejas `(clave, valor)` listas para desempaquetar:
+
+<PythonCell client:visible codigo={`metricas = {"exactitud": 0.88, "precision": 0.84, "sensibilidad": 0.91}
+
+for clave in metricas:                # por defecto recorre las claves
+    print(clave)
+
+print(list(metricas.values()))
+for nombre, valor in metricas.items():   # clave y valor a la vez
+    print(f"{nombre:<13} {valor:.0%}")
+
+# Se recorren en el orden en que se insertaron (desde Python 3.7)
+mejor = max(metricas, key=metricas.get)   # la clave con el valor más alto
+print("mejor métrica:", mejor)`} />
+
+- Desde Python 3.7, un diccionario **recuerda el orden** en que se insertaron las claves, y así se recorre.
+- `max(d, key=d.get)` da la **clave** con el valor más alto: `max` recorre las claves y las compara por `d.get(clave)`.
+- No añadas ni borres claves mientras recorres el mismo diccionario: da `RuntimeError`. Recorre una copia (`list(d)`) si lo necesitas.
+
+## Contar y agrupar
+
+El patrón más útil de los diccionarios es **contar**: cuántas veces aparece cada cosa. Cada elemento se usa como clave y su valor es el contador:
+
+```python
+cuentas[x] = cuentas.get(x, 0) + 1
+```
+
+La primera vez, `get` da 0 y el contador empieza en 1; las siguientes, suma uno a lo que había.
+
+<PythonCell client:visible codigo={`texto = "el gato come y el perro mira al gato que come"
+palabras = texto.split()
+
+# Contar apariciones: el patrón más útil de los diccionarios
+cuentas = {}
+for p in palabras:
+    cuentas[p] = cuentas.get(p, 0) + 1
+print(cuentas)
+
+# Un vocabulario: cada palabra distinta recibe un número (así empiezan los modelos de lenguaje)
+vocabulario = {}
+for p in palabras:
+    if p not in vocabulario:
+        vocabulario[p] = len(vocabulario)
+print(vocabulario)
+print([vocabulario[p] for p in "el perro come".split()])
+
+# collections.Counter hace el recuento en una línea
+from collections import Counter
+print(Counter(palabras).most_common(2))`} />
+
+Ese segundo diccionario de la celda, el **vocabulario**, es la idea del primer paso de un modelo de lenguaje: cada unidad de texto recibe un número, y el texto se convierte en una lista de números con la que ya se puede calcular. (Los modelos actuales no numeran palabras enteras sino trozos de palabra, los *tokens*.) Pruébalo con tus propias frases:
+
+<Simuladores tema="diccionarios" solo={1} />
+
+### Errores típicos
+
+- **Mayúsculas y puntuación.** Para el diccionario, `"Gato"`, `"gato"` y `"gato,"` son tres claves distintas. Normaliza antes: `texto.lower()` y quita los signos.
+- **Empates.** `max` y `most_common` se quedan con el primero de los empatados sin avisar: en la celda, `el`, `gato` y `come` aparecen 2 veces y `most_common(2)` deja fuera a `come`.
+- **`cuentas[x] += 1` sin inicializar** da `KeyError` la primera vez. Por eso se usa `get(x, 0)`.
+
+Para contar existe también `collections.Counter`, que hace lo mismo y además da `most_common`. Y para **agrupar** (por ejemplo, juntar los experimentos de cada modelo) se usa un diccionario cuyos valores son listas, como verás en el apartado siguiente.
+
+<ExerciseBlock tema="pia-a/07-diccionarios-y-json" id="clases" />
+
+## Estructuras anidadas
+
+En los datos reales casi nunca hay un diccionario suelto. Lo normal es combinarlos:
+
+- **Lista de diccionarios**: cada diccionario es una fila y las claves son las columnas. Es lo que suelen devolver las API, y lo que un `DataFrame` de pandas convierte en tabla.
+- **Diccionario de listas**: cada clave agrupa varios valores, como las notas de cada alumno o los experimentos de cada modelo.
+
+<PythonCell client:visible codigo={`# Una lista de diccionarios: como las filas de una tabla
+experimentos = [
+    {"modelo": "knn", "k": 3, "exactitudes": [0.90, 0.92, 0.89]},
+    {"modelo": "knn", "k": 7, "exactitudes": [0.93, 0.94, 0.92]},
+    {"modelo": "arbol", "profundidad": 4, "exactitudes": [0.88, 0.85, 0.90]},
+]
+
+for exp in experimentos:
+    accs = exp["exactitudes"]
+    media = sum(accs) / len(accs)
+    params = {k: v for k, v in exp.items() if k not in ("modelo", "exactitudes")}
+    print(f"{exp['modelo']:<6} {params}  media = {media:.3f}")
+
+print(experimentos[1]["exactitudes"][0])     # se encadenan los accesos
+
+# Un diccionario de listas: agrupar
+por_modelo = {}
+for exp in experimentos:
+    por_modelo.setdefault(exp["modelo"], []).append(exp)
+print({m: len(lista) for m, lista in por_modelo.items()})`} />
+
+Lo de dentro se puede modificar sin reasignar nada: `experimentos[0]["exactitudes"].append(0.91)` añade a la lista que está dentro del primer diccionario.
+
+Para leer una estructura anidada hay que ir paso a paso y saber en cada momento **qué tipo** tienes: a un diccionario se le pide una clave; a una lista, una posición.
+
+<Simuladores tema="diccionarios" solo={3} />
+
+La línea `params = {k: v for k, v in exp.items() if ...}` es una **comprensión de diccionario**: igual que las de listas, pero con llaves y `clave: valor`. Y `setdefault(m, [])` crea la lista vacía la primera vez que aparece un modelo y la devuelve, para poder hacer `append` directamente.
+
+<ExerciseBlock tema="pia-a/07-diccionarios-y-json" id="mejor-modelo" />
+
+## Conjuntos
+
+Un **conjunto** (`set`) es como un diccionario con solo claves: guarda elementos **sin repetir** y **sin orden**, y comprueba muy rápido si algo está dentro. Se escribe con llaves, `{"gato", "perro"}`, o con `set(...)` a partir de cualquier secuencia. (Ojo: `{}` vacío es un diccionario; el conjunto vacío es `set()`.)
+
+<PythonCell client:visible codigo={`etiquetas = ["gato", "perro", "gato", "pájaro", "perro", "gato"]
+clases = set(etiquetas)            # un conjunto: sin repetidos y sin orden
+print(len(clases), "clases distintas")
+print("gato" in clases)
+
+entrenamiento = {"gato", "perro", "pájaro"}
+prueba = {"gato", "perro", "zorro"}
+print(prueba - entrenamiento)       # en prueba pero no en entrenamiento
+print(sorted(prueba & entrenamiento))   # en los dos (sorted: los conjuntos no tienen orden)
+print(sorted(prueba | entrenamiento))   # en alguno (sorted para un orden fijo)`} />
+
+| Operación | Resultado |
+|---|---|
+| `a \| b` | unión: lo que está en alguno |
+| `a & b` | intersección: lo que está en los dos |
+| `a - b` | diferencia: lo que está en `a` y no en `b` |
+| `a ^ b` | lo que está en uno solo de los dos |
+
+Se usan para quitar repetidos (`set(lista)`), para saber cuántas clases distintas hay en un dataset o para detectar etiquetas que aparecen en la prueba y nunca se vieron al entrenar. Como no tienen orden, si necesitas uno fijo para mostrarlos, usa `sorted(conjunto)`.
+
+<ExerciseBlock tema="pia-a/07-diccionarios-y-json" id="clases-nuevas" />
+
+## JSON
+
+**JSON** (*JavaScript Object Notation*) es un formato de **texto** para guardar e intercambiar datos estructurados. Lo usan casi todas las API web, muchos ficheros de configuración y los propios cuadernos de Jupyter (un `.ipynb` es un JSON). Se parece mucho a los diccionarios y listas de Python, pero **no es lo mismo**: un objeto de Python vive en memoria, y un JSON es una cadena de texto que hay que convertir.
+
+El módulo `json` hace la conversión en los dos sentidos:
+
+| Función | De | A |
+|---|---|---|
+| `json.dumps(x)` | objeto de Python | texto JSON (*serializar*) |
+| `json.loads(texto)` | texto JSON | objeto de Python (*deserializar*) |
+| `json.dump(x, f)` / `json.load(f)` | lo mismo, pero con un fichero abierto | |
+
+<PythonCell client:visible codigo={`import json
+
+config = {"modelo": "knn", "k": 5, "normalizar": True, "pesos": None, "clases": ("sí", "no")}
+
+texto = json.dumps(config)              # de Python a texto JSON
+print(texto)
+print(json.dumps(config, indent=2, ensure_ascii=False))
+
+recuperado = json.loads(texto)          # de texto JSON a Python
+print(recuperado)
+print(recuperado == config)             # la tupla vuelve como lista
+
+# Guardar y leer un fichero .json
+with open("config.json", "w", encoding="utf-8") as f:
+    json.dump(config, f, ensure_ascii=False)
+with open("config.json", encoding="utf-8") as f:
+    print(json.load(f)["k"])`} />
+
+Las diferencias que más confunden:
+
+- JSON usa **comillas dobles** siempre, y `true`, `false` y `null` en minúscula (en Python, `True`, `False` y `None`).
+- En JSON las claves solo pueden ser **textos**: `{0: "setosa"}` se guarda como `{"0": "setosa"}` y vuelve con la clave como texto.
+- JSON no tiene tuplas ni conjuntos: una tupla vuelve como lista, y un conjunto da `TypeError`.
+- JSON no admite `NaN` ni infinitos, que son habituales en datos de ML: `json.dumps(float("nan"))` da `NaN`, que Python acepta pero muchos otros programas rechazan. Conviene sustituirlos por `None` antes de guardar.
+- Por defecto, `dumps` escapa los acentos: `"pájaro"` se guarda como `"p\u00e1jaro"`. Con `ensure_ascii=False` los deja tal cual; `indent=2` lo pone en varias líneas, más legible.
+
+<Simuladores tema="diccionarios" solo={2} />
+
+<ExerciseBlock tema="pia-a/07-diccionarios-y-json" id="sensores-json" />
+
+## Cuestionario
+
+<QuizBlock tema="pia-a/07-diccionarios-y-json" />
+
+<Fuentes />

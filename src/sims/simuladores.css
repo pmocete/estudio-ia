@@ -160,3 +160,13 @@
 .ei-sim .ei-salida small { color: var(--muted); }
 .ei-sim .ei-salida pre { margin: 4px 0 0; padding: 8px 10px; border-radius: 8px; border: 1.5px solid var(--line); background: var(--card); color: var(--ink); font-size: 13px; min-height: 2.2em; max-height: 12em; overflow: auto; white-space: pre-wrap; }
 @media (max-width: 640px) { .ei-sim .ei-traza { grid-template-columns: 1fr; } }
+.ei-sim .ei-json { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 8px 0; }
+.ei-sim .ei-json small { color: var(--muted); }
+.ei-sim .ei-json .ei-codigo { margin: 4px 0 0; font-size: 12.5px; white-space: pre-wrap; word-break: break-word; }
+@media (max-width: 640px) { .ei-sim .ei-json { grid-template-columns: 1fr; } }
+.ei-sim .ei-anidado { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin: 8px 0; }
+.ei-sim .ei-anidado small { color: var(--muted); }
+.ei-sim .ei-anidado .ei-codigo { margin: 4px 0 0; font-size: 12.5px; max-height: 14em; overflow: auto; }
+.ei-sim .ei-anidado .ei-tabla td { word-break: break-word; }
+.ei-sim .ei-anidado .ei-tabla td:first-child { white-space: normal; width: 45%; }
+.ei-sim .ei-anidado .ei-tabla td:nth-child(2) { white-space: nowrap; word-break: normal; }
