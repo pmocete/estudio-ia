@@ -114,3 +114,10 @@
 .ei-sim input[type='text'], .ei-sim textarea { font: 16px/1.4 inherit; font-family: inherit; min-height: 44px; padding: 8px 10px; border-radius: 10px; border: 1.5px solid var(--line); background: var(--card); color: var(--ink); width: 100%; }
 .ei-sim textarea { font-family: ui-monospace, Menlo, monospace; font-size: 14px; resize: vertical; }
 .ei-sim .ctrl:has(textarea) { margin: 12px 0; }
+
+/* Tablas de resultados de los simuladores (tema 10 de MIA) */
+.ei-sim .ei-tabla { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: 15px; }
+.ei-sim .ei-tabla th, .ei-sim .ei-tabla td { text-align: left; vertical-align: top; padding: 7px 10px; border-bottom: 1px solid var(--line); }
+.ei-sim .ei-tabla th { color: var(--muted); font-weight: 600; font-size: 13px; }
+.ei-sim .ei-tabla td:first-child { white-space: nowrap; color: var(--muted); width: 1%; }
+.ei-sim .ei-tabla small { color: var(--muted); }

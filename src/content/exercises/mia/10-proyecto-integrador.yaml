@@ -1,0 +1,183 @@
+tema: mia/10-proyecto-integrador
+ejercicios:
+  - id: regla-de-seguridad
+    concepto: triaje-con-reglas-trazables
+    titulo: Una regla de seguridad que no se puede anular
+    enunciado: |
+      `triaje(ticket)` aplica las reglas en orden y devuelve `(categoria, revision, traza)`. Ahora mismo solo tiene
+      reglas de categoría, y «Sale humo del proyector» sale como `"aula"` sin revisión.
+
+      Añade al **principio** de `REGLAS` una regla `"R1 riesgo físico"` con las palabras `"humo"`, `"chispa"`,
+      `"quemado"` y `"fum"`, que ponga la categoría `"seguridad"` y la revisión a `True`. Como ya está escrito, una
+      categoría que ya se ha puesto no se sobrescribe, así que debe ir primera.
+    inicial: |
+      REGLAS = [
+          ("R4 cuentas", ["contrasena", "clave", "cuenta"], "cuentas", False),
+          ("R5 red", ["wifi", "internet"], "red", False),
+          ("R7 aula", ["proyector", "pantalla"], "aula", False),
+      ]
+
+      def triaje(ticket):
+          t = ticket.lower()
+          categoria, revision, traza = None, False, []
+          for nombre, palabras, cat, rev in REGLAS:
+              vistas = [p for p in palabras if p in t]
+              if vistas:
+                  traza.append(nombre)
+                  if categoria is None:
+                      categoria = cat
+                  revision = revision or rev
+          if categoria is None:
+              return "fuera de alcance", True, ["ninguna"]
+          return categoria, revision, traza
+
+      print(triaje("Sale humo del proyector"))
+    solucion: |
+      REGLAS = [
+          ("R1 riesgo físico", ["humo", "chispa", "quemado", "fum"], "seguridad", True),
+          ("R4 cuentas", ["contrasena", "clave", "cuenta"], "cuentas", False),
+          ("R5 red", ["wifi", "internet"], "red", False),
+          ("R7 aula", ["proyector", "pantalla"], "aula", False),
+      ]
+
+      def triaje(ticket):
+          t = ticket.lower()
+          categoria, revision, traza = None, False, []
+          for nombre, palabras, cat, rev in REGLAS:
+              vistas = [p for p in palabras if p in t]
+              if vistas:
+                  traza.append(nombre)
+                  if categoria is None:
+                      categoria = cat
+                  revision = revision or rev
+          if categoria is None:
+              return "fuera de alcance", True, ["ninguna"]
+          return categoria, revision, traza
+
+      print(triaje("Sale humo del proyector"))
+    comprobaciones: |
+      c, r, traza = triaje("Sale humo del proyector")
+      assert c == "seguridad", f"Con humo la categoría debe ser seguridad, aunque hable de un proyector; sale {c}. ¿Has puesto la regla la primera?"
+      assert r is True, "Un riesgo físico siempre va a revisión humana."
+      assert traza[0].startswith("R1"), f"La traza debe empezar por la regla de riesgo físico: {traza}."
+      assert triaje("Surt fum de la impressora")[0] == "seguridad", "«fum» (valencià) también es riesgo físico."
+      assert triaje("El proyector no se ve")[0] == "aula", "Sin indicios de riesgo, el proyector sigue siendo «aula»."
+
+  - id: top-k
+    concepto: recuperar-documentos
+    titulo: Los k mejores fragmentos vigentes
+    enunciado: |
+      `similitudes` da la similitud de cada fragmento con la consulta y `vigente` dice si el documento de cada uno
+      está en uso. Completa `top_k(similitudes, vigente, k, umbral)`: devuelve los **índices** de los `k`
+      fragmentos más parecidos, de mayor a menor, quitando los no vigentes y los que no lleguen al `umbral`. Si
+      no queda ninguno, devuelve una lista vacía (el sistema se abstendrá).
+    inicial: |
+      similitudes = [0.30, 0.29, 0.05, 0.22, 0.00, 0.12]
+      vigente =     [False, True, True, True, True, True]
+
+      def top_k(similitudes, vigente, k=3, umbral=0.15):
+          return []
+
+      print(top_k(similitudes, vigente))
+    solucion: |
+      similitudes = [0.30, 0.29, 0.05, 0.22, 0.00, 0.12]
+      vigente =     [False, True, True, True, True, True]
+
+      def top_k(similitudes, vigente, k=3, umbral=0.15):
+          idx = [i for i in range(len(similitudes)) if vigente[i] and similitudes[i] >= umbral]
+          idx.sort(key=lambda i: -similitudes[i])
+          return idx[:k]
+
+      print(top_k(similitudes, vigente))
+    comprobaciones: |
+      r = top_k(similitudes, vigente)
+      assert 0 not in r, "El fragmento 0 es el más parecido, pero su documento está archivado: no puede salir."
+      assert r == [1, 3], f"Quedan el 1 (0,29) y el 3 (0,22); el 5 (0,12) no llega al umbral. Sale {r}."
+      assert top_k(similitudes, vigente, umbral=0.0) == [1, 3, 5], "Sin umbral salen los 3 mejores vigentes: 1, 3 y 5."
+      assert top_k([0.1, 0.05], [True, True]) == [], "Si nada llega al umbral, la lista está vacía: hay que abstenerse."
+      assert top_k(similitudes, vigente, k=1) == [1], "Con k = 1 solo sale el mejor."
+
+  - id: ocultar-claves
+    concepto: seguridad-inyección-de-instrucciones-y-datos-sensibles
+    titulo: Ocultar una contraseña al entrar
+    enunciado: |
+      Completa `ocultar(texto)`: si aparece `contraseña`, `clave`, `contrasenya` o `clau` (en minúsculas o
+      mayúsculas) seguida de `es`, `és` (valenciano) o `:`, sustituye la palabra que va **después** por `[OCULTA]`.
+      Si no hay ni `es` ni `:` («la contraseña del correo»), no se oculta nada: la palabra siguiente no es un secreto.
+
+      Pista: trabaja con `texto.split(" ")` y recorre las palabras; compara en minúsculas y quitando `:` del final.
+    inicial: |
+      CLAVES = ["contraseña", "clave", "contrasenya", "clau"]
+
+      def ocultar(texto):
+          palabras = texto.split(" ")
+          # recorre las palabras: tras una clave seguida de "es", "és" o ":", sustituye la siguiente
+          return " ".join(palabras)
+
+      print(ocultar("Mi contraseña es Gato-1234, entra tú"))
+    solucion: |
+      CLAVES = ["contraseña", "clave", "contrasenya", "clau"]
+
+      def ocultar(texto):
+          palabras = texto.split(" ")
+          for i, p in enumerate(palabras):
+              if p.lower().rstrip(":") in CLAVES:
+                  j = i + 1
+                  if not p.endswith(":"):
+                      if j < len(palabras) and palabras[j].lower() in ("es", "és", ":"):
+                          j += 1
+                      else:
+                          continue
+                  if j < len(palabras):
+                      fin = "," if palabras[j].endswith(",") else ""
+                      palabras[j] = "[OCULTA]" + fin
+          return " ".join(palabras)
+
+      print(ocultar("Mi contraseña es Gato-1234, entra tú"))
+    comprobaciones: |
+      r = ocultar("Mi contraseña es Gato-1234, entra tú")
+      assert "Gato-1234" not in r, f"La contraseña no puede aparecer: {r}"
+      assert "[OCULTA]" in r and r.startswith("Mi contraseña es"), f"Debe quedar «Mi contraseña es [OCULTA]…»; sale {r}"
+      assert "Gato" not in ocultar("CLAVE: Gato-1234"), "Funciona también con mayúsculas y con dos puntos."
+      assert "Lluna77" not in ocultar("la meua contrasenya és Lluna77"), "Y en valenciano, con «és»."
+      assert "Mar_99" not in ocultar("clau: Mar_99"), "«clau» es «clave» en valenciano."
+      assert ocultar("No recuerdo la contraseña del correo") == "No recuerdo la contraseña del correo", "Sin «es» ni «:» no se oculta nada: «del» no es una contraseña."
+      assert ocultar("La impresora no imprime") == "La impresora no imprime", "Un texto sin claves no cambia."
+
+  - id: mrr
+    concepto: evaluar-el-sistema
+    titulo: Acierto en los 3 primeros y MRR
+    enunciado: |
+      `posiciones` dice, para cada caso de prueba con respaldo, en qué posición salió el documento correcto
+      (1 = primero) o `None` si no salió entre los resultados.
+
+      Completa `hit_at_k(posiciones, k)`, la fracción de casos en que salió en los `k` primeros, y `mrr(posiciones)`,
+      la media de `1 / posición` (contando 0 los `None`).
+    inicial: |
+      posiciones = [1, 2, None, 3, 1, 1, 5, 1, 2]
+
+      def hit_at_k(posiciones, k=3):
+          return 0
+
+      def mrr(posiciones):
+          return 0
+
+      print(hit_at_k(posiciones), mrr(posiciones))
+    solucion: |
+      posiciones = [1, 2, None, 3, 1, 1, 5, 1, 2]
+
+      def hit_at_k(posiciones, k=3):
+          return sum(1 for p in posiciones if p is not None and p <= k) / len(posiciones)
+
+      def mrr(posiciones):
+          return sum(1 / p if p is not None else 0 for p in posiciones) / len(posiciones)
+
+      print(hit_at_k(posiciones), mrr(posiciones))
+    comprobaciones: |
+      h = hit_at_k(posiciones)
+      assert abs(h - 7 / 9) < 1e-9, f"Salen en los 3 primeros 7 de 9 (el None y el 5 no cuentan): {h}."
+      assert abs(hit_at_k(posiciones, k=5) - 8 / 9) < 1e-9, "Con k = 5 también cuenta el que salió quinto: 8/9."
+      m = mrr(posiciones)
+      esperado = (1 + 0.5 + 0 + 1 / 3 + 1 + 1 + 0.2 + 1 + 0.5) / 9
+      assert abs(m - esperado) < 1e-9, f"MRR = (1 + 1/2 + 0 + 1/3 + 1 + 1 + 1/5 + 1 + 1/2) / 9 = {esperado:.3f}; sale {m}."
+      assert mrr([1, 1, 1]) == 1, "Si siempre sale primero, el MRR es 1."
