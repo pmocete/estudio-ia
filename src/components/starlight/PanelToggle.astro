@@ -1,0 +1,62 @@
+---
+// Botón que oculta o muestra una barra lateral en escritorio. El estado vive en <html data-ei-sin-izq|der>
+// y en localStorage['estudio-ia:paneles'] (el script inline de astro.config.mjs lo aplica antes de pintar).
+interface Props { lado: 'izq' | 'der' }
+const { lado } = Astro.props;
+const que = lado === 'izq' ? 'el índice' : '«En esta página»';
+---
+<button type="button" class="ei-panel-toggle" data-lado={lado} aria-expanded="true" aria-controls={lado === 'izq' ? 'starlight__sidebar' : undefined}
+  data-mostrar={`Mostrar ${que}`} data-ocultar={`Ocultar ${que}`} aria-label={`Ocultar ${que}`} title={`Ocultar ${que}`}>
+  <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="3" y="4" width="18" height="16" rx="2.5" />
+    {lado === 'izq' ? <path d="M9 4v16" /> : <path d="M15 4v16" />}
+    <rect class="ei-panel-toggle__relleno" x={lado === 'izq' ? 3.9 : 15.6} y="4.9" width="4.5" height="14.2" rx="1.2" stroke="none" fill="currentColor" />
+  </svg>
+</button>
+
+<script>
+  const KEY = 'estudio-ia:paneles';
+  const attr = (lado: string) => `data-ei-sin-${lado}`;
+
+  function pintar() {
+    document.querySelectorAll<HTMLButtonElement>('.ei-panel-toggle').forEach((b) => {
+      const oculto = document.documentElement.hasAttribute(attr(b.dataset.lado!));
+      b.setAttribute('aria-expanded', String(!oculto));
+      const txt = oculto ? b.dataset.mostrar! : b.dataset.ocultar!;
+      b.setAttribute('aria-label', txt);
+      b.title = txt;
+    });
+  }
+
+  function guardar() {
+    const h = document.documentElement;
+    try {
+      localStorage.setItem(KEY, JSON.stringify({ izq: h.hasAttribute(attr('izq')), der: h.hasAttribute(attr('der')) }));
+    } catch { /* sin almacenamiento: el cambio solo dura esta página */ }
+  }
+
+  document.querySelectorAll<HTMLButtonElement>('.ei-panel-toggle').forEach((b) => {
+    b.addEventListener('click', () => {
+      document.documentElement.toggleAttribute(attr(b.dataset.lado!));
+      guardar();
+      pintar();
+    });
+  });
+  pintar();
+</script>
+
+<style>
+  .ei-panel-toggle {
+    display: none; align-items: center; justify-content: center; flex: none;
+    width: 2.1rem; height: 2.1rem; padding: 0; border-radius: 8px;
+    border: 1px solid transparent; background: transparent; color: var(--sl-color-gray-3); cursor: pointer;
+    transition: color 0.15s, background 0.15s, border-color 0.15s;
+  }
+  .ei-panel-toggle:hover { color: var(--sl-color-white); background: var(--ei-surface-2); border-color: var(--ei-border); }
+  .ei-panel-toggle:focus-visible { outline: 2px solid var(--sl-color-accent-high); outline-offset: 2px; }
+  .ei-panel-toggle[aria-expanded='false'] .ei-panel-toggle__relleno { opacity: 0; }
+  .ei-panel-toggle__relleno { opacity: 0.35; transition: opacity 0.15s; }
+  /* Solo donde la barra existe y se ve fija: la izquierda desde 50rem, la derecha desde 72rem. */
+  @media (min-width: 50rem) { :global(:root[data-has-sidebar]) .ei-panel-toggle[data-lado='izq'] { display: inline-flex; } }
+  @media (min-width: 72rem) { :global(:root[data-has-toc]) .ei-panel-toggle[data-lado='der'] { display: inline-flex; } }
+</style>

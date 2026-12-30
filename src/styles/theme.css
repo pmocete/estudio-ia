@@ -184,3 +184,25 @@ h1#_top { font-size: clamp(2rem, 4vw, 2.75rem); }
 /* En la portada el pie de Starlight está vacío (sin paginación ni metadatos): no ocupa sitio. */
 :root[data-has-hero] main footer { display: none; }
 :root[data-has-hero] main { padding-bottom: 0; }
+
+/* ---------- Barras laterales plegables (PanelToggle.astro) ---------- */
+@media (min-width: 50rem) {
+  :root[data-has-sidebar][data-ei-sin-izq] { --sl-content-inline-start: 0rem; }
+  :root[data-ei-sin-izq] .sidebar-pane { display: none; }
+}
+@media (min-width: 72rem) {
+  :root[data-ei-sin-der] .right-sidebar-container { display: none; }
+  :root[data-ei-sin-der] .main-pane,
+  :root[data-has-sidebar][data-has-toc][data-ei-sin-der] .main-pane { width: 100%; --sl-content-margin-inline: auto; }
+}
+
+/* ---------- Selector de tema: tan ancho como su texto («Automático» entero) ---------- */
+starlight-theme-select select { width: auto; field-sizing: content; }
+/* Con una barra oculta la columna crece un poco, y con las dos, algo más (sigue quedando margen a los lados). */
+@media (min-width: 50rem) {
+  :root[data-has-sidebar][data-ei-sin-izq],
+  :root[data-has-toc][data-ei-sin-der] { --sl-content-width: 62rem; }
+  :root[data-has-sidebar][data-ei-sin-izq][data-has-toc][data-ei-sin-der] { --sl-content-width: 70rem; }
+  :root[data-ei-sin-izq] .sl-markdown-content p,
+  :root[data-ei-sin-der] .sl-markdown-content p { max-width: 82ch; }
+}

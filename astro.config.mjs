@@ -12,7 +12,8 @@ import { readdirSync } from 'node:fs';
 // Cuando empiece la 2ª evaluación, añade aquí su rango: { label: '2ª evaluación', desde: 9 }.
 const EVALUACIONES = {
   saa: [{ label: '1ª evaluación', desde: 1 }],
-  mia: [{ label: '1ª evaluación', desde: 1 }],
+  // Reparto de la fuente (https://lawer.github.io/mia/): temas 1-5 en la 1ª, 6-10 en la 2ª.
+  mia: [{ label: '1ª evaluación', desde: 1 }, { label: '2ª evaluación', desde: 6 }],
   'pia-a': [{ label: '1ª evaluación', desde: 1 }],
 };
 
@@ -46,7 +47,21 @@ export default defineConfig({
       title: 'Estudio IA',
       description: 'Temario sintetizado, visualizadores y cuestionarios del curso de IA y Big Data.',
       locales: { root: { label: 'Español', lang: 'es' } },
-      components: { SocialIcons: './src/components/starlight/SocialIcons.astro' },
+      components: {
+        SocialIcons: './src/components/starlight/SocialIcons.astro',
+        SiteTitle: './src/components/starlight/SiteTitle.astro',
+        ThemeSelect: './src/components/starlight/ThemeSelect.astro',
+      },
+      head: [
+        {
+          // Barras laterales ocultas (PanelToggle.astro): se aplica antes de pintar para que no parpadeen.
+          tag: 'script',
+          content:
+            "try{var p=JSON.parse(localStorage.getItem('estudio-ia:paneles')||'{}');" +
+            "if(p.izq)document.documentElement.setAttribute('data-ei-sin-izq','');" +
+            "if(p.der)document.documentElement.setAttribute('data-ei-sin-der','')}catch(e){}",
+        },
+      ],
       customCss: ['katex/dist/katex.min.css', './src/styles/theme.css'],
       sidebar: [
         asignatura('Sistemas de Aprendizaje Automático', 'saa'),
