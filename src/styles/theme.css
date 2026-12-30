@@ -45,6 +45,9 @@
   --ei-radius-sm: 9px;
   --ei-shadow: 0 1px 0 hsla(0, 0%, 100%, 0.04) inset, 0 10px 30px -12px hsla(222, 40%, 2%, 0.6);
   --ei-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  /* Columna central algo más ancha que la de Starlight (45rem) */
+  --sl-content-width: 54rem;
 }
 
 :root[data-theme='light'] {
