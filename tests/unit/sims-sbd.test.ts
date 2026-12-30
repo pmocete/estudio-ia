@@ -2,7 +2,8 @@ import { describe, it, expect } from 'vitest';
 import { bloquesLeidos } from '../../src/sims/arquitectura.js';
 import { vDeFuente } from '../../src/sims/introbd.js';
 import { nMaximo, pasosDistribuido, ROADRUNNER } from '../../src/sims/escalabilidad.js';
-import { mapear, barajar, TEXTOS, tiempos } from '../../src/sims/mapreduce.js';
+import { mapear, barajar, TEXTOS, tiempos, reductor } from '../../src/sims/mapreduce.js';
+import { cargas, simular, servido, HORAS } from '../../src/sims/procesamiento.js';
 
 describe('simuladores de SBD', () => {
   it('filas o columnas: bloques leídos de cada consulta (6 bloques de 8 celdas)', () => {
@@ -48,5 +49,47 @@ describe('simuladores de SBD', () => {
   it('disco o memoria: 1 TB entre 20 nodos, 250 s de disco y 5 s de memoria', () => {
     expect(tiempos({ tb: 1, nodos: 20, pasadas: 1 })).toEqual({ hadoop: 250, spark: 250 });
     expect(tiempos({ tb: 1, nodos: 20, pasadas: 10 })).toEqual({ hadoop: 2500, spark: 295 });
+  });
+
+  it('contador de palabras: el hash reparte las claves entre los dos reductores', () => {
+    for (const t of Object.values(TEXTOS)) {
+      const usados = new Set(t.join(' ').split(' ').map(reductor));
+      expect(usados.size).toBe(2);
+    }
+  });
+
+  it('completa o incremental: la completa crece cada día y la incremental no', () => {
+    const r = cargas({ inicial: 1000, nuevas: 50, modificadas: 5, dias: 30 });
+    expect(r.completa[0]).toBe(1000);
+    expect(r.incremental[0]).toBe(1000);
+    expect(r.completa[30]).toBe(2500);
+    expect(r.incremental[30]).toBe(55);
+  });
+
+  it('streaming: con capacidad de sobra la latencia es baja; sin ella, crece', () => {
+    const ok = simular({ llegada: 5, capacidad: 10, modo: 'streaming' });
+    const media = (a: number[]) => a.reduce((s, x) => s + x, 0) / a.length;
+    expect(media(ok.lat)).toBeLessThan(1);
+    const lento = simular({ llegada: 10, capacidad: 5, modo: 'streaming' });
+    const n = lento.lat.length;
+    expect(media(lento.lat.slice(-10))).toBeGreaterThan(media(lento.lat.slice(0, 10)) + 10);
+    const b = simular({ llegada: 5, capacidad: 10, modo: 'batch', intervalo: 30 });
+    expect(b.lat.length).toBe(ok.lat.length);
+    expect(Math.min(...b.lat)).toBeGreaterThan(0);
+    expect(media(b.lat)).toBeGreaterThan(10);
+    expect(n).toBeGreaterThan(0);
+  });
+
+  it('Lambda corrige el error en cada recálculo batch; Kappa solo con replay', () => {
+    const fin = (r: { verdad: number[]; muestra: number[] }) => r.muestra[HORAS - 1] - r.verdad[HORAS - 1];
+    expect(fin(servido({ arquitectura: 'lambda', arreglo: 72 }))).toBeGreaterThan(0);
+    const l = servido({ arquitectura: 'lambda', arreglo: 72 });
+    const err = (h: number) => l.muestra[h] - l.verdad[h];
+    expect(err(24)).toBeLessThan(err(23)); // el recálculo de las 24 h borra el error acumulado
+    const k = servido({ arquitectura: 'kappa', arreglo: 72 });
+    expect(k.muestra[71] - k.verdad[71]).toBeGreaterThan(fin(l)); // sin capa batch, el error se acumula
+    expect(fin(servido({ arquitectura: 'kappa', arreglo: 60, replay: true }))).toBe(0);
+    expect(fin(servido({ arquitectura: 'kappa', arreglo: 60, replay: false }))).toBeGreaterThan(0);
+    expect(fin(servido({ arquitectura: 'lambda', arreglo: 60 }))).toBeLessThan(fin(l));
   });
 });

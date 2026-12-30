@@ -1,0 +1,755 @@
+tema: sbd/05-del-dato-bruto-al-dato-util
+ejercicios:
+  - id: marca-de-agua
+    concepto: carga-completa-o-incremental
+    titulo: "Una carga incremental con marca de agua"
+    enunciado: |
+      `destino` es la tabla de envíos tal como quedó tras la última carga, y `origen` es la tabla del sistema de
+      seguimiento hoy. Escribe `cargar_incremental(destino, origen)`, que devuelva **dos cosas**:
+
+      1. La tabla nueva: los envíos de `destino` que no han cambiado, más los **nuevos o modificados** de `origen`, ordenada
+         por `id_envio` y con el índice reiniciado (`ignore_index=True`).
+      2. Cuántas filas se han movido desde el origen (solo las nuevas o modificadas).
+
+      Lo nuevo o modificado es lo que tiene `actualizado` **posterior** a la marca de agua: el `actualizado` más reciente
+      de `destino`. Guarda el resultado en `tabla, movidas = cargar_incremental(destino, origen)`.
+    inicial: |
+      import pandas as pd
+
+      destino = pd.DataFrame({
+          "id_envio": ["E-1", "E-2", "E-3", "E-4"],
+          "estado": ["en ruta", "en ruta", "entregado", "en ruta"],
+          "actualizado": pd.to_datetime(["2026-11-09 08:00", "2026-11-09 09:30", "2026-11-09 11:00", "2026-11-09 18:45"]),
+      })
+      origen = pd.DataFrame({
+          "id_envio": ["E-1", "E-2", "E-3", "E-4", "E-5", "E-6"],
+          "estado": ["entregado", "en ruta", "entregado", "incidencia", "en ruta", "en ruta"],
+          "actualizado": pd.to_datetime(["2026-11-10 10:10", "2026-11-09 09:30", "2026-11-09 11:00",
+                                         "2026-11-10 07:05", "2026-11-10 08:00", "2026-11-10 12:30"]),
+      })
+
+      def cargar_incremental(destino, origen):
+          marca = ...
+          cambios = ...
+          tabla = ...
+          movidas = ...
+          return tabla, movidas
+
+      tabla, movidas = cargar_incremental(destino, origen)
+    solucion: |
+      import pandas as pd
+
+      destino = pd.DataFrame({
+          "id_envio": ["E-1", "E-2", "E-3", "E-4"],
+          "estado": ["en ruta", "en ruta", "entregado", "en ruta"],
+          "actualizado": pd.to_datetime(["2026-11-09 08:00", "2026-11-09 09:30", "2026-11-09 11:00", "2026-11-09 18:45"]),
+      })
+      origen = pd.DataFrame({
+          "id_envio": ["E-1", "E-2", "E-3", "E-4", "E-5", "E-6"],
+          "estado": ["entregado", "en ruta", "entregado", "incidencia", "en ruta", "en ruta"],
+          "actualizado": pd.to_datetime(["2026-11-10 10:10", "2026-11-09 09:30", "2026-11-09 11:00",
+                                         "2026-11-10 07:05", "2026-11-10 08:00", "2026-11-10 12:30"]),
+      })
+
+      def cargar_incremental(destino, origen):
+          marca = destino.actualizado.max()
+          cambios = origen[origen.actualizado > marca]
+          tabla = (pd.concat([destino[~destino.id_envio.isin(cambios.id_envio)], cambios])
+                     .sort_values("id_envio", ignore_index=True))
+          movidas = len(cambios)
+          return tabla, movidas
+
+      tabla, movidas = cargar_incremental(destino, origen)
+      print("filas movidas:", movidas)
+      print(tabla)
+    comprobaciones: |
+      def _ref(d, o):
+          c = o[o.actualizado > d.actualizado.max()]
+          return pd.concat([d[~d.id_envio.isin(c.id_envio)], c]).sort_values("id_envio", ignore_index=True), len(c)
+      assert isinstance(tabla, pd.DataFrame), "cargar_incremental tiene que devolver primero una tabla (DataFrame)"
+      assert movidas == 4, f"La marca de agua es 2026-11-09 18:45: después hay 4 filas (E-1, E-4, E-5 y E-6); movidas vale {movidas}"
+      assert list(tabla.id_envio) == ["E-1", "E-2", "E-3", "E-4", "E-5", "E-6"], f"La tabla tiene que tener los 6 envíos ordenados; tiene {list(tabla.id_envio)}"
+      assert list(tabla.estado) == list(_ref(destino, origen)[0].estado), "Algún estado no es el más reciente: ¿has sustituido las filas que cambiaron (E-1, E-4)?"
+      assert list(tabla.index) == list(range(len(tabla))), "Reinicia el índice al ordenar (ignore_index=True)"
+      _d2 = destino.assign(actualizado=destino.actualizado - pd.Timedelta(days=1))
+      _t2, _m2 = cargar_incremental(_d2, origen)
+      _r2, _n2 = _ref(_d2, origen)
+      assert _m2 == _n2 and list(_t2.estado) == list(_r2.estado), "Tu función no calcula la marca de agua a partir de destino: con otro destino falla"
+
+  - id: elt-dos-usos
+    concepto: etl-frente-a-elt
+    titulo: "Cargar en bruto y transformar después"
+    enunciado: |
+      Haz un pequeño ELT con las lecturas GPS de `gps`:
+
+      1. **Load**: guárdalas **tal cual** en el fichero `gps_bruto.parquet` (sin índice).
+      2. **Transform**, leyendo **del fichero** (`pd.read_parquet`), saca dos tablas distintas del mismo dato en bruto:
+         - `velocidad_media`: la velocidad media de cada camión (una Serie con el camión como índice).
+         - `excesos`: cuántas lecturas pasan de 100 km/h cada día (una Serie con la fecha, `momento.dt.date`, como índice).
+
+      Con un ETL habrías tenido que decidir **antes de guardar** qué tabla querías; aquí el bruto sigue disponible para
+      cualquier pregunta nueva.
+    inicial: |
+      import numpy as np
+      import pandas as pd
+      import pyarrow
+
+      # Lecturas GPS de los camiones, tal cual llegan
+      rng = np.random.default_rng(12)
+      n = 600
+      gps = pd.DataFrame({
+          "camion": rng.choice(["C-01", "C-02", "C-03", "C-04"], n),
+          "momento": pd.Timestamp("2026-11-10") + pd.to_timedelta(np.sort(rng.uniform(0, 3 * 24 * 3600, n)), unit="s"),
+          "velocidad_kmh": rng.normal(75, 18, n).round(1),
+      })
+
+      # 1. Load
+      ...
+
+      # 2. Transform, desde el fichero
+      bruto = ...
+      velocidad_media = ...
+      excesos = ...
+    solucion: |
+      import numpy as np
+      import pandas as pd
+      import pyarrow
+
+      # Lecturas GPS de los camiones, tal cual llegan
+      rng = np.random.default_rng(12)
+      n = 600
+      gps = pd.DataFrame({
+          "camion": rng.choice(["C-01", "C-02", "C-03", "C-04"], n),
+          "momento": pd.Timestamp("2026-11-10") + pd.to_timedelta(np.sort(rng.uniform(0, 3 * 24 * 3600, n)), unit="s"),
+          "velocidad_kmh": rng.normal(75, 18, n).round(1),
+      })
+
+      # 1. Load
+      gps.to_parquet("gps_bruto.parquet", index=False)
+
+      # 2. Transform, desde el fichero
+      bruto = pd.read_parquet("gps_bruto.parquet")
+      velocidad_media = bruto.groupby("camion").velocidad_kmh.mean()
+      excesos = bruto[bruto.velocidad_kmh > 100].groupby(bruto.momento.dt.date).size()
+      print(velocidad_media.round(1))
+      print(excesos)
+    comprobaciones: |
+      import os
+      assert os.path.exists("gps_bruto.parquet"), "Guarda primero las lecturas en gps_bruto.parquet con to_parquet"
+      _b = pd.read_parquet("gps_bruto.parquet")
+      assert len(_b) == 600 and list(_b.columns) == ["camion", "momento", "velocidad_kmh"], "El fichero tiene que guardar las 600 lecturas tal cual, con sus 3 columnas y sin índice (index=False)"
+      assert isinstance(bruto, pd.DataFrame) and len(bruto) == 600, "bruto tiene que ser la tabla leída del fichero con pd.read_parquet"
+      _vm = _b.groupby("camion").velocidad_kmh.mean()
+      assert isinstance(velocidad_media, pd.Series), "velocidad_media tiene que ser una Serie: agrupa por camion y haz mean() de velocidad_kmh"
+      assert np.allclose(velocidad_media.sort_index().values, _vm.values) and list(velocidad_media.sort_index().index) == list(_vm.index), "velocidad_media no es la media de velocidad_kmh por camión"
+      _ex = _b[_b.velocidad_kmh > 100].groupby(_b.momento.dt.date).size()
+      assert isinstance(excesos, pd.Series), "excesos tiene que ser una Serie: filtra las de más de 100 km/h y cuenta por día"
+      assert list(excesos.sort_index().values) == list(_ex.values), f"Por día, las lecturas de más de 100 km/h son {list(_ex.values)}; tienes {list(excesos.sort_index().values)}"
+
+  - id: latencia-streaming
+    concepto: batch-streaming-y-tiempo-real
+    titulo: "La cola de un sistema de streaming"
+    enunciado: |
+      Un sistema de streaming procesa los datos **de uno en uno, por orden de llegada**: cada dato empieza en cuanto llega
+      **o** en cuanto el sistema acaba el anterior (lo que pase más tarde) y tarda `servicio` segundos.
+
+      - Escribe `latencias(llegadas, servicio)`, que devuelva una lista con la latencia de cada dato: el momento en que
+        acaba **menos** el momento en que llegó.
+      - Guarda en `fuera` cuántos datos de `llegadas` superan el `plazo` de un sistema de tiempo real.
+    inicial: |
+      llegadas = [0.0, 0.1, 0.15, 0.2, 1.0, 1.05, 2.5, 2.6, 2.62, 2.64]   # segundos
+      servicio = 0.2                                                       # segundos por dato
+      plazo = 0.5
+
+      def latencias(llegadas, servicio):
+          resultado = []
+          libre = 0.0          # momento en que el sistema queda libre
+          for t in llegadas:
+              ...
+          return resultado
+
+      fuera = ...
+    solucion: |
+      llegadas = [0.0, 0.1, 0.15, 0.2, 1.0, 1.05, 2.5, 2.6, 2.62, 2.64]   # segundos
+      servicio = 0.2                                                       # segundos por dato
+      plazo = 0.5
+
+      def latencias(llegadas, servicio):
+          resultado = []
+          libre = 0.0          # momento en que el sistema queda libre
+          for t in llegadas:
+              fin = max(libre, t) + servicio
+              resultado.append(fin - t)
+              libre = fin
+          return resultado
+
+      lat = latencias(llegadas, servicio)
+      print([round(x, 2) for x in lat])
+      fuera = sum(x > plazo for x in lat)
+      print("fuera de plazo:", fuera)
+    comprobaciones: |
+      _l = latencias(llegadas, servicio)
+      assert isinstance(_l, list) and len(_l) == len(llegadas), "latencias tiene que devolver una lista con una latencia por dato"
+      assert abs(_l[0] - 0.2) < 1e-9, f"El primer dato llega con el sistema libre: tarda solo el servicio, 0,2 s; te sale {_l[0]}"
+      assert abs(_l[1] - 0.3) < 1e-9, f"El segundo llega a 0,1 s pero el sistema está ocupado hasta 0,2: acaba a 0,4 y su latencia es 0,3; te sale {_l[1]}"
+      _ok = [0.2, 0.3, 0.45, 0.6, 0.2, 0.35, 0.2, 0.3, 0.48, 0.66]
+      assert all(abs(a - b) < 1e-9 for a, b in zip(_l, _ok)), f"Las latencias tienen que ser {_ok}; te salen {[round(x, 2) for x in _l]}"
+      assert latencias([0.0, 5.0], 1.0) == [1.0, 1.0], "Si el sistema está libre cuando llega el dato, empieza en ese momento, no antes"
+      assert fuera is not Ellipsis and fuera == 2, f"Superan el plazo de 0,5 s dos datos (0,6 y 0,66); fuera vale {fuera}"
+
+  - id: vista-de-servicio
+    concepto: lambda-y-kappa
+    titulo: "La capa de servicio de una arquitectura Lambda"
+    enunciado: |
+      En una arquitectura Lambda, la **capa de servicio** responde a las consultas juntando las dos vistas: lo que calculó la
+      capa batch (todo el histórico hasta su último recálculo) y lo que lleva la capa de streaming (lo llegado después).
+
+      Escribe `servir(batch, rapida)`, que devuelva un diccionario con el **total de fallos de cada máquina**, aparezca en
+      una vista, en la otra o en las dos. Guarda en `total` el resultado con `vista_batch` y `vista_rapida`.
+    inicial: |
+      # Fallos por máquina: la capa batch los ha recalculado hasta las 00:00;
+      # la capa de streaming lleva la cuenta de lo que ha llegado desde entonces.
+      vista_batch = {"M-1": 120, "M-2": 87, "M-3": 45}
+      vista_rapida = {"M-2": 3, "M-3": 1, "M-4": 2}     # M-4 es una máquina nueva de hoy
+
+      def servir(batch, rapida):
+          ...
+
+      total = servir(vista_batch, vista_rapida)
+    solucion: |
+      # Fallos por máquina: la capa batch los ha recalculado hasta las 00:00;
+      # la capa de streaming lleva la cuenta de lo que ha llegado desde entonces.
+      vista_batch = {"M-1": 120, "M-2": 87, "M-3": 45}
+      vista_rapida = {"M-2": 3, "M-3": 1, "M-4": 2}     # M-4 es una máquina nueva de hoy
+
+      def servir(batch, rapida):
+          total = dict(batch)
+          for maquina, fallos in rapida.items():
+              total[maquina] = total.get(maquina, 0) + fallos
+          return total
+
+      total = servir(vista_batch, vista_rapida)
+      print(total)
+    comprobaciones: |
+      assert isinstance(total, dict), f"servir tiene que devolver un diccionario; devuelve {type(total).__name__}"
+      assert total == {"M-1": 120, "M-2": 90, "M-3": 46, "M-4": 2}, f"El total tiene que ser {{'M-1': 120, 'M-2': 90, 'M-3': 46, 'M-4': 2}}; es {total}"
+      assert vista_batch == {"M-1": 120, "M-2": 87, "M-3": 45}, "No modifiques vista_batch: la capa de servicio solo lee las vistas (copia el diccionario antes de sumar)"
+      assert servir({}, {"X": 1}) == {"X": 1} and servir({"X": 1}, {}) == {"X": 1}, "Tiene que funcionar aunque una de las dos vistas esté vacía"
+
+  - id: p-etl-extraer
+    concepto: extraer-transformar-y-cargar
+    practica: "El pipeline diario de FL Logistics"
+    titulo: "Paso 1: extraer"
+    enunciado: |
+      FL Logistics recibe cada día los pedidos de **dos sistemas**: el del almacén exporta un CSV (`csv_almacen`) y la tienda
+      web manda un JSON (`json_web`). El código de arriba los genera; míralos con `print(csv_almacen[:300])` y
+      `print(json_web[:300])` antes de empezar.
+
+      Extrae cada fuente **con su lector**:
+
+      - `almacen`: el CSV. Fíjate en el separador y en cómo escribe los decimales (`sep=`, `decimal=`), para que `peso` salga
+        como número.
+      - `web`: el JSON, **aplanado** con `pd.json_normalize` (la ciudad está dentro de `cliente`).
+    inicial: |
+      import io, json
+      import numpy as np
+      import pandas as pd
+      import pyarrow
+
+      # --- Lo que exportan hoy los dos sistemas de FL Logistics (datos sintéticos) ---
+      rng = np.random.default_rng(55)
+      CIUDADES = ["Valencia", "Alicante", "Castellón", "Murcia"]
+      def a_mano(c):            # cada oficina escribe la ciudad a su manera
+          return [c, c.upper(), c.lower() + " ", " " + c][int(rng.integers(0, 4))]
+
+      lineas = []
+      for i in range(1, 121):
+          dia = pd.Timestamp("2026-11-02") + pd.Timedelta(days=int(rng.integers(0, 5)))
+          peso = f"{rng.gamma(2, 4):.2f}".replace(".", ",")
+          lineas.append(f"A-{i:04d};{dia:%d/%m/%Y};{a_mano(str(rng.choice(CIUDADES)))};{rng.choice(['Sí', 'No'])};{peso}")
+      lineas += [lineas[k] for k in rng.choice(120, 6, replace=False)]      # el sistema reenvía algunas filas
+      rng.shuffle(lineas)
+      csv_almacen = "id_pedido;fecha;ciudad;urgente;peso\n" + "\n".join(lineas)
+
+      def pedidos_web(desde, cuantos, dia0):
+          return [{"pedido": f"W-{desde + k:04d}",
+                   "creado": f"{dia0 + pd.Timedelta(minutes=int(rng.integers(0, 5 * 24 * 60))):%Y-%m-%dT%H:%M:%S}",
+                   "cliente": {"ciudad": a_mano(str(rng.choice(CIUDADES)))},
+                   "urgente": bool(rng.random() < 0.3),
+                   "peso_kg": round(float(rng.gamma(2, 3)), 2)} for k in range(cuantos)]
+      json_web = json.dumps(pedidos_web(1, 80, pd.Timestamp("2026-11-02")), ensure_ascii=False)
+
+      almacen = ...
+      web = ...
+    solucion: |
+      import io, json
+      import numpy as np
+      import pandas as pd
+      import pyarrow
+
+      # --- Lo que exportan hoy los dos sistemas de FL Logistics (datos sintéticos) ---
+      rng = np.random.default_rng(55)
+      CIUDADES = ["Valencia", "Alicante", "Castellón", "Murcia"]
+      def a_mano(c):            # cada oficina escribe la ciudad a su manera
+          return [c, c.upper(), c.lower() + " ", " " + c][int(rng.integers(0, 4))]
+
+      lineas = []
+      for i in range(1, 121):
+          dia = pd.Timestamp("2026-11-02") + pd.Timedelta(days=int(rng.integers(0, 5)))
+          peso = f"{rng.gamma(2, 4):.2f}".replace(".", ",")
+          lineas.append(f"A-{i:04d};{dia:%d/%m/%Y};{a_mano(str(rng.choice(CIUDADES)))};{rng.choice(['Sí', 'No'])};{peso}")
+      lineas += [lineas[k] for k in rng.choice(120, 6, replace=False)]      # el sistema reenvía algunas filas
+      rng.shuffle(lineas)
+      csv_almacen = "id_pedido;fecha;ciudad;urgente;peso\n" + "\n".join(lineas)
+
+      def pedidos_web(desde, cuantos, dia0):
+          return [{"pedido": f"W-{desde + k:04d}",
+                   "creado": f"{dia0 + pd.Timedelta(minutes=int(rng.integers(0, 5 * 24 * 60))):%Y-%m-%dT%H:%M:%S}",
+                   "cliente": {"ciudad": a_mano(str(rng.choice(CIUDADES)))},
+                   "urgente": bool(rng.random() < 0.3),
+                   "peso_kg": round(float(rng.gamma(2, 3)), 2)} for k in range(cuantos)]
+      json_web = json.dumps(pedidos_web(1, 80, pd.Timestamp("2026-11-02")), ensure_ascii=False)
+
+      almacen = pd.read_csv(io.StringIO(csv_almacen), sep=";", decimal=",")
+      web = pd.json_normalize(json.loads(json_web))
+
+      print(almacen.shape, almacen.dtypes.to_dict())
+      print(web.shape, web.columns.tolist())
+    comprobaciones: |
+      assert isinstance(almacen, pd.DataFrame), "almacen tiene que ser un DataFrame: lee el CSV con pd.read_csv(io.StringIO(csv_almacen), ...)"
+      assert almacen.shape == (126, 5), f"El CSV tiene 126 filas y 5 columnas; tu tabla tiene forma {almacen.shape}. ¿Has puesto sep=';'?"
+      assert pd.api.types.is_float_dtype(almacen.peso), "peso tiene que salir como número: el CSV usa coma decimal (decimal=',')"
+      assert isinstance(web, pd.DataFrame) and len(web) == 80, "web tiene que ser una tabla con los 80 pedidos del JSON"
+      assert "cliente.ciudad" in web.columns, f"Aplana el JSON con pd.json_normalize para que aparezca la columna cliente.ciudad; tienes {list(web.columns)}"
+
+  - id: p-etl-transformar
+    concepto: extraer-transformar-y-cargar
+    practica: "El pipeline diario de FL Logistics"
+    titulo: "Paso 2: transformar al mismo esquema"
+    enunciado: |
+      Las dos tablas cuentan lo mismo con nombres, formatos y tipos distintos. Escribe dos funciones que las lleven a
+      **un mismo esquema**, con estas columnas y en este orden: `id_pedido`, `fecha`, `ciudad`, `urgente`, `peso_kg`, `canal`.
+
+      - `transformar_almacen(almacen)`: la fecha viene como `dd/mm/aaaa` (`format="%d/%m/%Y"`) y `urgente` como «Sí»/«No»
+        (pásalo a `True`/`False`). El canal es `"almacén"`.
+      - `transformar_web(web)`: la fecha trae la hora; quédate solo con el día (`.dt.normalize()`). El canal es `"web"`.
+      - En las dos, limpia la ciudad: sin espacios a los lados y con mayúscula inicial (`.str.strip().str.title()`).
+
+      Después junta las dos en `pedidos` y **quita los duplicados** que reenvió el almacén, con el índice reiniciado.
+    inicial: |
+      import io, json
+      import numpy as np
+      import pandas as pd
+      import pyarrow
+
+      # --- Lo que exportan hoy los dos sistemas de FL Logistics (datos sintéticos) ---
+      rng = np.random.default_rng(55)
+      CIUDADES = ["Valencia", "Alicante", "Castellón", "Murcia"]
+      def a_mano(c):            # cada oficina escribe la ciudad a su manera
+          return [c, c.upper(), c.lower() + " ", " " + c][int(rng.integers(0, 4))]
+
+      lineas = []
+      for i in range(1, 121):
+          dia = pd.Timestamp("2026-11-02") + pd.Timedelta(days=int(rng.integers(0, 5)))
+          peso = f"{rng.gamma(2, 4):.2f}".replace(".", ",")
+          lineas.append(f"A-{i:04d};{dia:%d/%m/%Y};{a_mano(str(rng.choice(CIUDADES)))};{rng.choice(['Sí', 'No'])};{peso}")
+      lineas += [lineas[k] for k in rng.choice(120, 6, replace=False)]      # el sistema reenvía algunas filas
+      rng.shuffle(lineas)
+      csv_almacen = "id_pedido;fecha;ciudad;urgente;peso\n" + "\n".join(lineas)
+
+      def pedidos_web(desde, cuantos, dia0):
+          return [{"pedido": f"W-{desde + k:04d}",
+                   "creado": f"{dia0 + pd.Timedelta(minutes=int(rng.integers(0, 5 * 24 * 60))):%Y-%m-%dT%H:%M:%S}",
+                   "cliente": {"ciudad": a_mano(str(rng.choice(CIUDADES)))},
+                   "urgente": bool(rng.random() < 0.3),
+                   "peso_kg": round(float(rng.gamma(2, 3)), 2)} for k in range(cuantos)]
+      json_web = json.dumps(pedidos_web(1, 80, pd.Timestamp("2026-11-02")), ensure_ascii=False)
+
+      almacen = pd.read_csv(io.StringIO(csv_almacen), sep=";", decimal=",")
+      web = pd.json_normalize(json.loads(json_web))
+
+      def transformar_almacen(almacen):
+          ...
+
+      def transformar_web(web):
+          ...
+
+      pedidos = ...
+    solucion: |
+      import io, json
+      import numpy as np
+      import pandas as pd
+      import pyarrow
+
+      # --- Lo que exportan hoy los dos sistemas de FL Logistics (datos sintéticos) ---
+      rng = np.random.default_rng(55)
+      CIUDADES = ["Valencia", "Alicante", "Castellón", "Murcia"]
+      def a_mano(c):            # cada oficina escribe la ciudad a su manera
+          return [c, c.upper(), c.lower() + " ", " " + c][int(rng.integers(0, 4))]
+
+      lineas = []
+      for i in range(1, 121):
+          dia = pd.Timestamp("2026-11-02") + pd.Timedelta(days=int(rng.integers(0, 5)))
+          peso = f"{rng.gamma(2, 4):.2f}".replace(".", ",")
+          lineas.append(f"A-{i:04d};{dia:%d/%m/%Y};{a_mano(str(rng.choice(CIUDADES)))};{rng.choice(['Sí', 'No'])};{peso}")
+      lineas += [lineas[k] for k in rng.choice(120, 6, replace=False)]      # el sistema reenvía algunas filas
+      rng.shuffle(lineas)
+      csv_almacen = "id_pedido;fecha;ciudad;urgente;peso\n" + "\n".join(lineas)
+
+      def pedidos_web(desde, cuantos, dia0):
+          return [{"pedido": f"W-{desde + k:04d}",
+                   "creado": f"{dia0 + pd.Timedelta(minutes=int(rng.integers(0, 5 * 24 * 60))):%Y-%m-%dT%H:%M:%S}",
+                   "cliente": {"ciudad": a_mano(str(rng.choice(CIUDADES)))},
+                   "urgente": bool(rng.random() < 0.3),
+                   "peso_kg": round(float(rng.gamma(2, 3)), 2)} for k in range(cuantos)]
+      json_web = json.dumps(pedidos_web(1, 80, pd.Timestamp("2026-11-02")), ensure_ascii=False)
+
+      almacen = pd.read_csv(io.StringIO(csv_almacen), sep=";", decimal=",")
+      web = pd.json_normalize(json.loads(json_web))
+
+      def transformar_almacen(almacen):
+          return pd.DataFrame({
+              "id_pedido": almacen.id_pedido,
+              "fecha": pd.to_datetime(almacen.fecha, format="%d/%m/%Y"),
+              "ciudad": almacen.ciudad.str.strip().str.title(),
+              "urgente": almacen.urgente.map({"Sí": True, "No": False}),
+              "peso_kg": almacen.peso,
+              "canal": "almacén",
+          })
+
+      def transformar_web(web):
+          return pd.DataFrame({
+              "id_pedido": web.pedido,
+              "fecha": pd.to_datetime(web.creado).dt.normalize(),
+              "ciudad": web["cliente.ciudad"].str.strip().str.title(),
+              "urgente": web.urgente,
+              "peso_kg": web.peso_kg.astype(float),
+              "canal": "web",
+          })
+
+      pedidos = (pd.concat([transformar_almacen(almacen), transformar_web(web)], ignore_index=True)
+                   .drop_duplicates(ignore_index=True))
+
+      print(pedidos.shape)
+      print(pedidos.ciudad.value_counts())
+      print(pedidos.dtypes)
+    comprobaciones: |
+      _cols = ["id_pedido", "fecha", "ciudad", "urgente", "peso_kg", "canal"]
+      _a = transformar_almacen(almacen)
+      assert isinstance(_a, pd.DataFrame) and list(_a.columns) == _cols, f"transformar_almacen tiene que devolver las columnas {_cols}"
+      assert pd.api.types.is_datetime64_any_dtype(_a.fecha), "La fecha del almacén tiene que ser una fecha de verdad: pd.to_datetime(..., format='%d/%m/%Y')"
+      assert _a.urgente.dtype == bool, "urgente tiene que ser True/False: usa .map({'Sí': True, 'No': False})"
+      _w = transformar_web(web)
+      assert isinstance(_w, pd.DataFrame) and list(_w.columns) == _cols, f"transformar_web tiene que devolver las columnas {_cols}"
+      assert (_w.fecha == _w.fecha.dt.normalize()).all(), "En la web quédate solo con el día: .dt.normalize() quita la hora"
+      assert isinstance(pedidos, pd.DataFrame) and list(pedidos.columns) == _cols, "pedidos tiene que juntar las dos tablas transformadas (pd.concat)"
+      assert sorted(pedidos.ciudad.unique()) == sorted(CIUDADES), f"Quedan ciudades sin limpiar: {sorted(pedidos.ciudad.unique())}"
+      assert len(pedidos) == 200, f"Tienen que quedar 200 pedidos (120 del almacén + 80 de la web) tras quitar los 6 reenviados; tienes {len(pedidos)}"
+      assert pedidos.id_pedido.is_unique, "Hay id_pedido repetidos: quita los duplicados con drop_duplicates()"
+      assert list(pedidos.index) == list(range(200)), "Reinicia el índice (ignore_index=True)"
+
+  - id: p-etl-cargar
+    concepto: carga-completa-o-incremental
+    practica: "El pipeline diario de FL Logistics"
+    titulo: "Paso 3: la primera carga, completa"
+    enunciado: |
+      El repositorio común de FL Logistics es un fichero Parquet. Haz la **primera carga**, que siempre es completa:
+
+      - Guarda `pedidos` en `pedidos.parquet` (sin índice).
+      - Lee el fichero en `cargados` y comprueba que es igual que `pedidos`.
+      - A partir de `cargados`, calcula `por_ciudad`: los kilos totales por ciudad (una Serie con la ciudad como índice).
+    inicial: |
+      import io, json
+      import numpy as np
+      import pandas as pd
+      import pyarrow
+
+      # --- Lo que exportan hoy los dos sistemas de FL Logistics (datos sintéticos) ---
+      rng = np.random.default_rng(55)
+      CIUDADES = ["Valencia", "Alicante", "Castellón", "Murcia"]
+      def a_mano(c):            # cada oficina escribe la ciudad a su manera
+          return [c, c.upper(), c.lower() + " ", " " + c][int(rng.integers(0, 4))]
+
+      lineas = []
+      for i in range(1, 121):
+          dia = pd.Timestamp("2026-11-02") + pd.Timedelta(days=int(rng.integers(0, 5)))
+          peso = f"{rng.gamma(2, 4):.2f}".replace(".", ",")
+          lineas.append(f"A-{i:04d};{dia:%d/%m/%Y};{a_mano(str(rng.choice(CIUDADES)))};{rng.choice(['Sí', 'No'])};{peso}")
+      lineas += [lineas[k] for k in rng.choice(120, 6, replace=False)]      # el sistema reenvía algunas filas
+      rng.shuffle(lineas)
+      csv_almacen = "id_pedido;fecha;ciudad;urgente;peso\n" + "\n".join(lineas)
+
+      def pedidos_web(desde, cuantos, dia0):
+          return [{"pedido": f"W-{desde + k:04d}",
+                   "creado": f"{dia0 + pd.Timedelta(minutes=int(rng.integers(0, 5 * 24 * 60))):%Y-%m-%dT%H:%M:%S}",
+                   "cliente": {"ciudad": a_mano(str(rng.choice(CIUDADES)))},
+                   "urgente": bool(rng.random() < 0.3),
+                   "peso_kg": round(float(rng.gamma(2, 3)), 2)} for k in range(cuantos)]
+      json_web = json.dumps(pedidos_web(1, 80, pd.Timestamp("2026-11-02")), ensure_ascii=False)
+
+      almacen = pd.read_csv(io.StringIO(csv_almacen), sep=";", decimal=",")
+      web = pd.json_normalize(json.loads(json_web))
+
+      def transformar_almacen(almacen):
+          return pd.DataFrame({
+              "id_pedido": almacen.id_pedido,
+              "fecha": pd.to_datetime(almacen.fecha, format="%d/%m/%Y"),
+              "ciudad": almacen.ciudad.str.strip().str.title(),
+              "urgente": almacen.urgente.map({"Sí": True, "No": False}),
+              "peso_kg": almacen.peso,
+              "canal": "almacén",
+          })
+
+      def transformar_web(web):
+          return pd.DataFrame({
+              "id_pedido": web.pedido,
+              "fecha": pd.to_datetime(web.creado).dt.normalize(),
+              "ciudad": web["cliente.ciudad"].str.strip().str.title(),
+              "urgente": web.urgente,
+              "peso_kg": web.peso_kg.astype(float),
+              "canal": "web",
+          })
+
+      pedidos = (pd.concat([transformar_almacen(almacen), transformar_web(web)], ignore_index=True)
+                   .drop_duplicates(ignore_index=True))
+
+      ...
+      cargados = ...
+      por_ciudad = ...
+    solucion: |
+      import io, json
+      import numpy as np
+      import pandas as pd
+      import pyarrow
+
+      # --- Lo que exportan hoy los dos sistemas de FL Logistics (datos sintéticos) ---
+      rng = np.random.default_rng(55)
+      CIUDADES = ["Valencia", "Alicante", "Castellón", "Murcia"]
+      def a_mano(c):            # cada oficina escribe la ciudad a su manera
+          return [c, c.upper(), c.lower() + " ", " " + c][int(rng.integers(0, 4))]
+
+      lineas = []
+      for i in range(1, 121):
+          dia = pd.Timestamp("2026-11-02") + pd.Timedelta(days=int(rng.integers(0, 5)))
+          peso = f"{rng.gamma(2, 4):.2f}".replace(".", ",")
+          lineas.append(f"A-{i:04d};{dia:%d/%m/%Y};{a_mano(str(rng.choice(CIUDADES)))};{rng.choice(['Sí', 'No'])};{peso}")
+      lineas += [lineas[k] for k in rng.choice(120, 6, replace=False)]      # el sistema reenvía algunas filas
+      rng.shuffle(lineas)
+      csv_almacen = "id_pedido;fecha;ciudad;urgente;peso\n" + "\n".join(lineas)
+
+      def pedidos_web(desde, cuantos, dia0):
+          return [{"pedido": f"W-{desde + k:04d}",
+                   "creado": f"{dia0 + pd.Timedelta(minutes=int(rng.integers(0, 5 * 24 * 60))):%Y-%m-%dT%H:%M:%S}",
+                   "cliente": {"ciudad": a_mano(str(rng.choice(CIUDADES)))},
+                   "urgente": bool(rng.random() < 0.3),
+                   "peso_kg": round(float(rng.gamma(2, 3)), 2)} for k in range(cuantos)]
+      json_web = json.dumps(pedidos_web(1, 80, pd.Timestamp("2026-11-02")), ensure_ascii=False)
+
+      almacen = pd.read_csv(io.StringIO(csv_almacen), sep=";", decimal=",")
+      web = pd.json_normalize(json.loads(json_web))
+
+      def transformar_almacen(almacen):
+          return pd.DataFrame({
+              "id_pedido": almacen.id_pedido,
+              "fecha": pd.to_datetime(almacen.fecha, format="%d/%m/%Y"),
+              "ciudad": almacen.ciudad.str.strip().str.title(),
+              "urgente": almacen.urgente.map({"Sí": True, "No": False}),
+              "peso_kg": almacen.peso,
+              "canal": "almacén",
+          })
+
+      def transformar_web(web):
+          return pd.DataFrame({
+              "id_pedido": web.pedido,
+              "fecha": pd.to_datetime(web.creado).dt.normalize(),
+              "ciudad": web["cliente.ciudad"].str.strip().str.title(),
+              "urgente": web.urgente,
+              "peso_kg": web.peso_kg.astype(float),
+              "canal": "web",
+          })
+
+      pedidos = (pd.concat([transformar_almacen(almacen), transformar_web(web)], ignore_index=True)
+                   .drop_duplicates(ignore_index=True))
+
+      pedidos.to_parquet("pedidos.parquet", index=False)
+      cargados = pd.read_parquet("pedidos.parquet")
+      por_ciudad = cargados.groupby("ciudad").peso_kg.sum()
+
+      print("¿igual que pedidos?", cargados.equals(pedidos))
+      print(por_ciudad.round(1))
+    comprobaciones: |
+      import os
+      assert os.path.exists("pedidos.parquet"), "Guarda pedidos en pedidos.parquet con to_parquet"
+      _c = pd.read_parquet("pedidos.parquet")
+      assert list(_c.columns) == list(pedidos.columns) and len(_c) == 200, "El fichero tiene que tener los 200 pedidos con las 6 columnas y sin índice (index=False)"
+      assert isinstance(cargados, pd.DataFrame) and cargados.equals(_c), "cargados tiene que ser lo que lees de pedidos.parquet"
+      _pc = _c.groupby("ciudad").peso_kg.sum()
+      assert isinstance(por_ciudad, pd.Series) and np.allclose(por_ciudad.sort_index().values, _pc.values), f"por_ciudad son los kilos por ciudad: {_pc.round(1).to_dict()}"
+
+  - id: p-etl-incremental
+    concepto: carga-completa-o-incremental
+    practica: "El pipeline diario de FL Logistics"
+    titulo: "Paso 4: el día siguiente, incremental"
+    enunciado: |
+      Al día siguiente, la web manda `json_web_2`: **15 pedidos nuevos** y **5 que ya estaban** cargados pero con el peso
+      corregido. En vez de recargarlo todo, haz una carga **incremental** por clave:
+
+      - `nuevos`: el JSON aplanado y transformado con **tu** `transformar_web`.
+      - `destino`: lo que hay en `pedidos.parquet`.
+      - `actualizado`: los pedidos de `destino` cuyo `id_pedido` **no** está en `nuevos`, más `nuevos`, ordenado por
+        `id_pedido` con el índice reiniciado. Guárdalo otra vez en `pedidos.parquet`.
+      - `movidas`: cuántas filas han viajado desde la fuente en esta carga.
+    inicial: |
+      import io, json
+      import numpy as np
+      import pandas as pd
+      import pyarrow
+
+      # --- Lo que exportan hoy los dos sistemas de FL Logistics (datos sintéticos) ---
+      rng = np.random.default_rng(55)
+      CIUDADES = ["Valencia", "Alicante", "Castellón", "Murcia"]
+      def a_mano(c):            # cada oficina escribe la ciudad a su manera
+          return [c, c.upper(), c.lower() + " ", " " + c][int(rng.integers(0, 4))]
+
+      lineas = []
+      for i in range(1, 121):
+          dia = pd.Timestamp("2026-11-02") + pd.Timedelta(days=int(rng.integers(0, 5)))
+          peso = f"{rng.gamma(2, 4):.2f}".replace(".", ",")
+          lineas.append(f"A-{i:04d};{dia:%d/%m/%Y};{a_mano(str(rng.choice(CIUDADES)))};{rng.choice(['Sí', 'No'])};{peso}")
+      lineas += [lineas[k] for k in rng.choice(120, 6, replace=False)]      # el sistema reenvía algunas filas
+      rng.shuffle(lineas)
+      csv_almacen = "id_pedido;fecha;ciudad;urgente;peso\n" + "\n".join(lineas)
+
+      def pedidos_web(desde, cuantos, dia0):
+          return [{"pedido": f"W-{desde + k:04d}",
+                   "creado": f"{dia0 + pd.Timedelta(minutes=int(rng.integers(0, 5 * 24 * 60))):%Y-%m-%dT%H:%M:%S}",
+                   "cliente": {"ciudad": a_mano(str(rng.choice(CIUDADES)))},
+                   "urgente": bool(rng.random() < 0.3),
+                   "peso_kg": round(float(rng.gamma(2, 3)), 2)} for k in range(cuantos)]
+      json_web = json.dumps(pedidos_web(1, 80, pd.Timestamp("2026-11-02")), ensure_ascii=False)
+
+      almacen = pd.read_csv(io.StringIO(csv_almacen), sep=";", decimal=",")
+      web = pd.json_normalize(json.loads(json_web))
+
+      def transformar_almacen(almacen):
+          return pd.DataFrame({
+              "id_pedido": almacen.id_pedido,
+              "fecha": pd.to_datetime(almacen.fecha, format="%d/%m/%Y"),
+              "ciudad": almacen.ciudad.str.strip().str.title(),
+              "urgente": almacen.urgente.map({"Sí": True, "No": False}),
+              "peso_kg": almacen.peso,
+              "canal": "almacén",
+          })
+
+      def transformar_web(web):
+          return pd.DataFrame({
+              "id_pedido": web.pedido,
+              "fecha": pd.to_datetime(web.creado).dt.normalize(),
+              "ciudad": web["cliente.ciudad"].str.strip().str.title(),
+              "urgente": web.urgente,
+              "peso_kg": web.peso_kg.astype(float),
+              "canal": "web",
+          })
+
+      pedidos = (pd.concat([transformar_almacen(almacen), transformar_web(web)], ignore_index=True)
+                   .drop_duplicates(ignore_index=True))
+
+      pedidos.to_parquet("pedidos.parquet", index=False)
+      cargados = pd.read_parquet("pedidos.parquet")
+      por_ciudad = cargados.groupby("ciudad").peso_kg.sum()
+
+      # --- Lo que manda la web al día siguiente: 15 pedidos nuevos y 5 ya cargados con el peso corregido ---
+      manana = pedidos_web(81, 15, pd.Timestamp("2026-11-07"))
+      for p in json.loads(json_web)[:5]:
+          p["peso_kg"] = round(p["peso_kg"] + 1.0, 2)
+          manana.append(p)
+      json_web_2 = json.dumps(manana, ensure_ascii=False)
+
+      nuevos = ...
+      destino = ...
+      actualizado = ...
+      movidas = ...
+    solucion: |
+      import io, json
+      import numpy as np
+      import pandas as pd
+      import pyarrow
+
+      # --- Lo que exportan hoy los dos sistemas de FL Logistics (datos sintéticos) ---
+      rng = np.random.default_rng(55)
+      CIUDADES = ["Valencia", "Alicante", "Castellón", "Murcia"]
+      def a_mano(c):            # cada oficina escribe la ciudad a su manera
+          return [c, c.upper(), c.lower() + " ", " " + c][int(rng.integers(0, 4))]
+
+      lineas = []
+      for i in range(1, 121):
+          dia = pd.Timestamp("2026-11-02") + pd.Timedelta(days=int(rng.integers(0, 5)))
+          peso = f"{rng.gamma(2, 4):.2f}".replace(".", ",")
+          lineas.append(f"A-{i:04d};{dia:%d/%m/%Y};{a_mano(str(rng.choice(CIUDADES)))};{rng.choice(['Sí', 'No'])};{peso}")
+      lineas += [lineas[k] for k in rng.choice(120, 6, replace=False)]      # el sistema reenvía algunas filas
+      rng.shuffle(lineas)
+      csv_almacen = "id_pedido;fecha;ciudad;urgente;peso\n" + "\n".join(lineas)
+
+      def pedidos_web(desde, cuantos, dia0):
+          return [{"pedido": f"W-{desde + k:04d}",
+                   "creado": f"{dia0 + pd.Timedelta(minutes=int(rng.integers(0, 5 * 24 * 60))):%Y-%m-%dT%H:%M:%S}",
+                   "cliente": {"ciudad": a_mano(str(rng.choice(CIUDADES)))},
+                   "urgente": bool(rng.random() < 0.3),
+                   "peso_kg": round(float(rng.gamma(2, 3)), 2)} for k in range(cuantos)]
+      json_web = json.dumps(pedidos_web(1, 80, pd.Timestamp("2026-11-02")), ensure_ascii=False)
+
+      almacen = pd.read_csv(io.StringIO(csv_almacen), sep=";", decimal=",")
+      web = pd.json_normalize(json.loads(json_web))
+
+      def transformar_almacen(almacen):
+          return pd.DataFrame({
+              "id_pedido": almacen.id_pedido,
+              "fecha": pd.to_datetime(almacen.fecha, format="%d/%m/%Y"),
+              "ciudad": almacen.ciudad.str.strip().str.title(),
+              "urgente": almacen.urgente.map({"Sí": True, "No": False}),
+              "peso_kg": almacen.peso,
+              "canal": "almacén",
+          })
+
+      def transformar_web(web):
+          return pd.DataFrame({
+              "id_pedido": web.pedido,
+              "fecha": pd.to_datetime(web.creado).dt.normalize(),
+              "ciudad": web["cliente.ciudad"].str.strip().str.title(),
+              "urgente": web.urgente,
+              "peso_kg": web.peso_kg.astype(float),
+              "canal": "web",
+          })
+
+      pedidos = (pd.concat([transformar_almacen(almacen), transformar_web(web)], ignore_index=True)
+                   .drop_duplicates(ignore_index=True))
+
+      pedidos.to_parquet("pedidos.parquet", index=False)
+      cargados = pd.read_parquet("pedidos.parquet")
+      por_ciudad = cargados.groupby("ciudad").peso_kg.sum()
+
+      # --- Lo que manda la web al día siguiente: 15 pedidos nuevos y 5 ya cargados con el peso corregido ---
+      manana = pedidos_web(81, 15, pd.Timestamp("2026-11-07"))
+      for p in json.loads(json_web)[:5]:
+          p["peso_kg"] = round(p["peso_kg"] + 1.0, 2)
+          manana.append(p)
+      json_web_2 = json.dumps(manana, ensure_ascii=False)
+
+      nuevos = transformar_web(pd.json_normalize(json.loads(json_web_2)))
+      destino = pd.read_parquet("pedidos.parquet")
+      actualizado = (pd.concat([destino[~destino.id_pedido.isin(nuevos.id_pedido)], nuevos])
+                       .sort_values("id_pedido", ignore_index=True))
+      actualizado.to_parquet("pedidos.parquet", index=False)
+      movidas = len(nuevos)
+      print(len(destino), "→", len(actualizado), "pedidos; filas movidas:", movidas)
+    comprobaciones: |
+      assert isinstance(nuevos, pd.DataFrame) and len(nuevos) == 20, "nuevos son los 20 pedidos de json_web_2, aplanados y pasados por transformar_web"
+      assert list(nuevos.columns) == list(pedidos.columns), "Transforma nuevos con transformar_web para que tenga el mismo esquema que el destino"
+      assert isinstance(actualizado, pd.DataFrame) and len(actualizado) == 215, f"Tras la carga tiene que haber 215 pedidos (200 + 15 nuevos; los 5 corregidos sustituyen a los viejos); tienes {len(actualizado)}"
+      assert actualizado.id_pedido.is_unique, "Hay pedidos repetidos: quita de destino los que llegan en nuevos antes de juntarlos"
+      _w1 = json.loads(json_web)[:5]
+      _pesos = actualizado.set_index("id_pedido").peso_kg
+      assert all(abs(_pesos[p["pedido"]] - (p["peso_kg"] + 1.0)) < 1e-9 for p in _w1), "Los 5 pedidos corregidos tienen que quedarse con el peso nuevo"
+      assert list(actualizado.id_pedido) == sorted(actualizado.id_pedido) and list(actualizado.index) == list(range(215)), "Ordena por id_pedido con el índice reiniciado"
+      assert len(pd.read_parquet("pedidos.parquet")) == 215, "Guarda actualizado en pedidos.parquet"
+      assert movidas == 20, f"Solo han viajado las 20 filas de la web de hoy, no las 215; movidas vale {movidas}"

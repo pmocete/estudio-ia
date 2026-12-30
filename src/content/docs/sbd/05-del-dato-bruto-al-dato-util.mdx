@@ -1,0 +1,353 @@
+---
+title: '5. Del dato bruto al dato útil'
+description: 'Cómo llegan los datos al repositorio y cuándo se procesan. Las fases de un ETL, la carga completa y la incremental, ETL frente a ELT, el procesamiento batch, streaming y en tiempo real, y las arquitecturas Lambda y Kappa.'
+tema: sbd/05-del-dato-bruto-al-dato-util
+sidebar:
+  order: 5
+conceptos:
+  - { id: por-qué-los-datos-no-llegan-listos, nombre: Por qué los datos no llegan listos }
+  - { id: extraer-transformar-y-cargar, nombre: 'Extraer, transformar y cargar' }
+  - { id: carga-completa-o-incremental, nombre: Carga completa o incremental }
+  - { id: etl-frente-a-elt, nombre: ETL frente a ELT }
+  - { id: batch-streaming-y-tiempo-real, nombre: 'Batch, streaming y tiempo real' }
+  - { id: lambda-y-kappa, nombre: Lambda y Kappa }
+fuentes:
+  - 'UD1. Del dato bruto al dato útil (sesión 4): ETL y ELT, tipos de procesamiento, Lambda y Kappa'
+---
+
+import ConceptList from '../../../components/ConceptList.astro';
+import QuizBlock from '../../../components/QuizBlock.astro';
+import ExerciseBlock from '../../../components/ExerciseBlock.astro';
+import PythonCell from '../../../components/PythonCell';
+import Fuentes from '../../../components/Fuentes.astro';
+import Simuladores from '../../../components/Simuladores.astro';
+import { Aside } from '@astrojs/starlight/components';
+
+En el tema 3 viste **dónde** se guardan los datos (un data lake, un data warehouse) y **cómo** están hechos (estructurados, semiestructurados, no estructurados). Queda por ver el camino que recorren antes: desde los sistemas donde nacen hasta ese almacén, con qué arreglos por el camino y con qué frecuencia se ponen a trabajar.
+
+Este tema responde a dos preguntas. La primera es **cómo** se preparan los datos: el proceso ETL, sus variantes y si se recarga todo cada vez o solo lo nuevo. La segunda es **cuándo** se procesan: por lotes, en flujo continuo o con un plazo estricto, y cómo se combinan esas formas en las arquitecturas Lambda y Kappa.
+
+<ConceptList />
+
+## Por qué los datos no llegan listos
+
+Una empresa casi nunca tiene sus datos en un solo sitio. FL Logistics, por ejemplo, recibe los pedidos por dos vías: el **sistema del almacén** exporta cada día un CSV, y la **tienda web** manda los suyos en JSON. Cada sistema lo hizo un equipo distinto, en un momento distinto, y se nota:
+
+<PythonCell client:visible codigo={`import io, json
+import pandas as pd
+
+# Fuente 1: el sistema del almacén exporta un CSV con fechas día/mes/año
+csv_almacen = """id_pedido;fecha;ciudad;urgente;peso
+P-101;03/11/2026;Valencia;Sí;12,5
+P-102;03/11/2026;valencia ;No;3,0
+P-103;04/11/2026;Alicante;Sí;8,25
+P-101;03/11/2026;Valencia;Sí;12,5"""
+
+# Fuente 2: la web manda JSON con fechas ISO y el cliente anidado
+json_web = """[
+ {"pedido": "W-7", "creado": "2026-11-04T10:31:00", "cliente": {"ciudad": "Castellón"}, "urgente": true,  "peso_kg": 1.2},
+ {"pedido": "W-8", "creado": "2026-11-04T18:02:00", "cliente": {"ciudad": "VALENCIA"},  "urgente": false, "peso_kg": 22}
+]"""
+
+almacen = pd.read_csv(io.StringIO(csv_almacen), sep=";")
+web = pd.json_normalize(json.loads(json_web))
+print(almacen.dtypes, "\\n")
+print(web.columns.tolist(), "\\n")
+
+# Juntarlas «tal cual» mezcla columnas que no se corresponden
+junto = pd.concat([almacen, web])
+print(junto.shape)
+print(junto.isna().sum().sum(), "huecos tras juntar")`} />
+
+Seis filas y ya aparecen todos los problemas típicos:
+
+- **Nombres distintos** para lo mismo: `id_pedido` y `pedido`, `peso` y `peso_kg`, `fecha` y `creado`. Al juntar las tablas sin más, salen 9 columnas y 24 huecos.
+- **Formatos distintos**: fechas `03/11/2026` frente a `2026-11-04T10:31:00`, «Sí»/«No» frente a `true`/`false`, y la coma decimal del CSV, que hace que `peso` se lea como **texto**.
+- **Valores escritos de varias maneras**: «Valencia», «valencia » y «VALENCIA» son la misma ciudad.
+- **Duplicados**: el almacén reenvió el pedido P-101.
+- **Estructuras distintas**: la web anida la ciudad dentro de `cliente`.
+
+Y esto con dos fuentes estructuradas o casi. Si además entran opiniones de clientes en texto libre o métricas de una API de publicidad, el problema crece. Antes de analizar nada hay que **integrar** los datos: llevarlos a un sitio común, con una estructura común.
+
+### Errores típicos
+
+- **Juntar las fuentes en una hoja de cálculo y arreglarlo a mano.** Funciona una vez. Mañana llegan datos nuevos con los mismos problemas, y hay que repetirlo todo: la integración tiene que ser un **proceso automático** que se pueda volver a ejecutar.
+- **Pensar que los problemas solo vienen de los datos no estructurados.** Dos CSV de dos sistemas ya bastan para no poder juntarlos directamente.
+
+## Extraer, transformar y cargar
+
+El proceso que lleva los datos desde las fuentes hasta el repositorio común tiene tres fases, y sus iniciales en inglés le dan nombre: **ETL** (*Extract, Transform, Load*).
+
+- **Extraer** (*Extract*): leer los datos de cada fuente con lo que esa fuente necesite: un fichero, una consulta a una base de datos, una llamada a una API, los mensajes de unos sensores. Aquí aparecen los primeros problemas: fuentes que no responden, datos que llegan tarde o incompletos, formatos que no se esperaban.
+- **Transformar** (*Transform*): dejar los datos útiles y coherentes. Es la fase con más trabajo: **limpiar** (quitar duplicados, corregir errores), **normalizar** (un mismo formato de fecha, un mismo nombre de columna, «Sí» → `True`), **enriquecer** (añadir información de otra tabla, como la región de cada ciudad), **agregar** (resumir, por ejemplo por día) y **validar** (comprobar que lo que sale tiene sentido).
+- **Cargar** (*Load*): guardar el resultado en el repositorio de destino: un data warehouse, un data lake, una base de datos o, en el ejemplo de abajo, un fichero Parquet.
+
+Este es el ETL completo de los seis pedidos de antes:
+
+<PythonCell client:visible codigo={`import io, json
+import pandas as pd
+import pyarrow
+
+csv_almacen = """id_pedido;fecha;ciudad;urgente;peso
+P-101;03/11/2026;Valencia;Sí;12,5
+P-102;03/11/2026;valencia ;No;3,0
+P-103;04/11/2026;Alicante;Sí;8,25
+P-101;03/11/2026;Valencia;Sí;12,5"""
+json_web = """[
+ {"pedido": "W-7", "creado": "2026-11-04T10:31:00", "cliente": {"ciudad": "Castellón"}, "urgente": true,  "peso_kg": 1.2},
+ {"pedido": "W-8", "creado": "2026-11-04T18:02:00", "cliente": {"ciudad": "VALENCIA"},  "urgente": false, "peso_kg": 22}
+]"""
+
+# --- E: extraer, cada fuente con su lector ---
+almacen = pd.read_csv(io.StringIO(csv_almacen), sep=";", decimal=",")
+web = pd.json_normalize(json.loads(json_web))
+
+# --- T: transformar las dos al mismo esquema ---
+a = pd.DataFrame({
+    "id_pedido": almacen.id_pedido,
+    "fecha": pd.to_datetime(almacen.fecha, format="%d/%m/%Y"),
+    "ciudad": almacen.ciudad,
+    "urgente": almacen.urgente.map({"Sí": True, "No": False}),
+    "peso_kg": almacen.peso,
+    "canal": "almacén",
+})
+w = pd.DataFrame({
+    "id_pedido": web.pedido,
+    "fecha": pd.to_datetime(web.creado).dt.normalize(),   # solo el día
+    "ciudad": web["cliente.ciudad"],
+    "urgente": web.urgente,
+    "peso_kg": web.peso_kg.astype(float),
+    "canal": "web",
+})
+pedidos = pd.concat([a, w], ignore_index=True)
+pedidos["ciudad"] = pedidos.ciudad.str.strip().str.title()   # «valencia », «VALENCIA» → «Valencia»
+pedidos = pedidos.drop_duplicates()                           # P-101 venía dos veces
+print(pedidos)
+print(pedidos.dtypes)
+
+# --- L: cargar en el repositorio común (aquí, un fichero Parquet) ---
+pedidos.to_parquet("pedidos.parquet", index=False)
+print(len(pd.read_parquet("pedidos.parquet")), "filas cargadas")`} />
+
+Quedan 5 pedidos (el duplicado se ha ido), con 6 columnas, cada una con su tipo: la fecha es una fecha, `urgente` es verdadero o falso y el peso es un número. Ahora sí se pueden analizar juntos.
+
+Fíjate en que la transformación no es un paso genérico: cada fuente necesita **la suya** (la del almacén convierte «Sí»/«No»; la de la web quita la hora), y solo al final las dos coinciden en un **esquema común**. En la empresa, esto lo hacen herramientas específicas (Talend, Pentaho, Azure Data Factory) o código en pandas o Spark, pero las fases son siempre las mismas. La práctica del final de este tema es este proceso con 200 pedidos.
+
+### Errores típicos
+
+- **Saltarse la transformación.** Si se cargan los datos tal cual, cada analista tendrá que limpiarlos por su cuenta, y cada uno lo hará a su manera: dos informes sobre los mismos datos darán cifras distintas.
+- **Transformar sin validar.** Un `pd.to_datetime` con el formato equivocado convierte el 3 de noviembre en el 11 de marzo sin dar ningún error. Hay que comprobar el resultado (cuántas filas, qué rangos, qué valores distintos).
+- **Pensar que «cargar» es solo copiar.** La carga decide también **cómo** se actualiza el destino: si se reemplaza entero o solo se añade lo nuevo. Es la sección siguiente.
+
+## Carga completa o incremental
+
+Cada día hay datos nuevos que llevar al destino. Hay dos formas de hacerlo:
+
+| | Carga completa | Carga incremental |
+|---|---|---|
+| Cuántas filas mueve | Todas, cada vez | Las nuevas y las modificadas desde la última carga |
+| Qué hay que saber del origen | Nada: se copia entero | Qué filas han cambiado (una fecha de modificación, un registro de cambios) |
+| Cómo evoluciona su coste | Crece con el tamaño total de la tabla | Crece con lo que cambia cada día |
+| Riesgo principal | Que deje de caber en el tiempo disponible | Que se escape algún cambio (un borrado, una fila con la misma fecha) |
+| Uso típico | Tablas pequeñas; reconstruir el destino tras un error | Tablas de hechos enormes: pedidos, lecturas, clics |
+
+Para saber qué ha cambiado, lo más habitual es una columna con la **fecha de la última modificación** de cada fila. Se guarda la fecha más reciente que ya está en el destino (la **marca de agua**, *watermark*) y en la siguiente carga se piden solo las filas posteriores. Las que ya existían en el destino se **sustituyen**; las nuevas se **añaden**:
+
+<PythonCell client:visible codigo={`import pandas as pd
+
+# Lo que ya está en el destino tras la carga de ayer
+destino = pd.DataFrame({
+    "id_pedido": ["P-1", "P-2", "P-3"],
+    "estado": ["pendiente", "pendiente", "entregado"],
+    "actualizado": pd.to_datetime(["2026-11-03 09:00", "2026-11-03 12:00", "2026-11-03 17:00"]),
+})
+ultima_carga = destino.actualizado.max()   # la «marca de agua»: hasta dónde llegamos
+
+# La fuente hoy: P-2 ha cambiado de estado y hay dos pedidos nuevos
+origen = pd.DataFrame({
+    "id_pedido": ["P-1", "P-2", "P-3", "P-4", "P-5"],
+    "estado": ["pendiente", "entregado", "entregado", "pendiente", "pendiente"],
+    "actualizado": pd.to_datetime(["2026-11-03 09:00", "2026-11-04 08:30", "2026-11-03 17:00",
+                                   "2026-11-04 10:00", "2026-11-04 11:15"]),
+})
+
+# Completa: se tira el destino y se copia todo el origen
+completa = origen.copy()
+
+# Incremental: solo lo nuevo o modificado desde la última carga...
+cambios = origen[origen.actualizado > ultima_carga]
+# ...y se «fusiona»: lo que ya existía se sustituye, lo nuevo se añade
+incremental = (pd.concat([destino[~destino.id_pedido.isin(cambios.id_pedido)], cambios])
+                 .sort_values("id_pedido", ignore_index=True))
+
+print("filas movidas: completa", len(completa), "· incremental", len(cambios))
+print(incremental)
+print("¿mismo resultado?", incremental.equals(completa))`} />
+
+Las dos dejan el destino igual, pero la incremental ha movido 3 filas en vez de 5. Con cinco pedidos da igual. Con un millón de filas nuevas al día sobre una tabla de cientos de millones, la completa se vuelve carísima y deja de caber en la ventana nocturna. Mueve los controles del simulador para verlo:
+
+<Simuladores tema="procesamiento" solo={0} />
+
+A esa operación de «sustituir si existe, añadir si no» se le llama **upsert** (de *update* + *insert*), o *merge*. Muchas bases de datos y formatos de tabla la tienen como una sola instrucción, `MERGE` (MySQL la escribe `INSERT … ON DUPLICATE KEY UPDATE`). Delta Lake, el formato de tablas que usa Databricks por encima de Parquet, también.
+
+<ExerciseBlock tema="sbd/05-del-dato-bruto-al-dato-util" id="marca-de-agua" />
+
+### Errores típicos
+
+- **Hacer una carga incremental que solo añade.** Si no sustituyes las filas modificadas, el pedido P-2 aparece dos veces, una «pendiente» y otra «entregado».
+- **Olvidar los borrados.** Una fila que se borra en el origen no tiene fecha de modificación nueva: la incremental no se entera. Se resuelve marcando las filas como borradas en vez de eliminarlas (**borrado lógico**) leyendo el **registro de cambios** de la base de datos de origen (lo que se llama *CDC*, *change data capture*), o con una carga completa de vez en cuando.
+- **Usar la hora del reloj como marca de agua.** La marca tiene que salir **de los datos ya cargados**. Si usas la hora a la que acaba la carga, una fila que se modificó mientras se cargaba se pierde. Por la misma razón, muchos procesos piden las filas con fecha **mayor o igual** que la marca: alguna llegará repetida, pero el upsert la sustituye sin duplicarla.
+
+## ETL frente a ELT
+
+En un ETL clásico los datos se transforman **antes** de cargarlos: salen de las fuentes, pasan por un servidor intermedio (el área de *staging*) donde se limpian, y al destino solo llega el resultado limpio. Es lo natural con un **data warehouse** tradicional, que solo admite datos con su esquema.
+
+Cuando los datos son tantos, o llegan tan deprisa, que no hay tiempo ni máquina para limpiarlos antes de guardarlos, se invierte el orden: **ELT**. Primero se **cargan** en bruto en el destino (un data lake, o un data warehouse en la nube como BigQuery o Snowflake), y después se **transforman ahí dentro**, con la potencia de ese destino (un clúster de Spark, el motor de BigQuery). Las mismas tres letras, en otro orden:
+
+```
+ETL:  fuentes → Extraer → staging → Transformar → Cargar → data warehouse → análisis
+ELT:  fuentes → Extraer → Cargar en bruto (data lake o DW en la nube) → Transformar dentro del destino → análisis
+```
+
+| | ETL | ELT |
+|---|---|---|
+| Qué llega al destino | Solo el resultado limpio | El dato en bruto, y después lo que se saque de él |
+| Quién hace el trabajo pesado | Un servidor intermedio, con su límite | El propio destino, que escala añadiendo máquinas |
+| Cuándo se decide el esquema | Antes de cargar: hay que saber qué se quiere | Después: cada uso puede transformar a su manera |
+| Preparación | Más diseño previo de cada flujo | Más fácil de automatizar: cargar es siempre igual |
+| Destino habitual | Data warehouse tradicional | Data lake o data warehouse en la nube |
+| Herramientas típicas | Talend, Pentaho | Spark, BigQuery, Snowflake, dbt (una herramienta para escribir las transformaciones en SQL) |
+
+La gran ventaja del ELT es que el **dato en bruto sigue ahí**. Si mañana alguien hace una pregunta que nadie había previsto, o si se descubre un error en la transformación, se vuelve a transformar desde el bruto. En un ETL, lo que se descartó al transformar no está en el destino: habría que volver a extraerlo de la fuente, si aún lo conserva.
+
+La práctica del tema 4 en Databricks seguía este esquema sin decirlo: el fichero de envíos se dejaba en un volumen sin modificarlo, y la consulta (filtrar, crear `retraso_horas`, agrupar) se calculaba más tarde con Spark sobre ese fichero. Era un **ELT**.
+
+¿Cómo se decide entre los dos? Ayudan tres preguntas. **¿Cuánto llega y a qué ritmo?** Si son millones de registros por hora, transformar antes de guardar se queda corto. **¿Se sabe ya qué preguntas se van a hacer?** Si no, conviene guardar el bruto. **¿Adónde va?** Un data warehouse clásico exige datos limpios con su esquema; un data lake los acepta como vengan. Por ejemplo, los registros de acceso de una web (enormes, semiestructurados, con usos futuros sin decidir) piden ELT a un data lake; las nóminas de un mes (pocas filas, un esquema fijo, un informe conocido) encajan con un ETL hacia el data warehouse.
+
+<ExerciseBlock tema="sbd/05-del-dato-bruto-al-dato-util" id="elt-dos-usos" />
+
+### Errores típicos
+
+- **Pensar que ELT es «no transformar».** La transformación se hace igual; solo cambia el **dónde** y el **cuándo**.
+- **Pensar que uno ha sustituido al otro.** Muchas empresas usan los dos: ELT para el data lake y ETL para alimentar un data warehouse o un data mart concreto.
+- **Cargar en bruto y no transformar nunca.** Un data lake donde todo se queda en bruto, sin documentar, acaba siendo un *data swamp* (tema 3).
+
+## Batch, streaming y tiempo real
+
+La otra decisión es el **ritmo**: ¿se trabaja con los datos cada cierto tiempo, todos de golpe, o según van entrando? La medida que separa las opciones es la **latencia**: el tiempo que pasa desde que se genera un dato hasta que su resultado está disponible. Hay tres tipos de sistemas.
+
+- **Batch (por lotes).** Se espera a reunir un conjunto completo de datos (los de un día, los de un mes) y se lanza un proceso que los recorre **de una vez**. Se programa para que corra solo, normalmente de noche, y nadie espera su respuesta en pantalla. No tiene un plazo estricto en el sentido del tiempo real, aunque en la práctica sí una **ventana**: el informe tiene que estar antes de que abra la oficina. Su latencia se mide en horas o días. Ejemplos: la nómina de fin de mes, el cierre contable, entrenar de nuevo un modelo con los datos de la semana.
+- **Streaming (en flujo).** El dato se trata **en cuanto entra**, y el resultado se va actualizando sin esperar al final, porque el flujo no tiene final. Dos condiciones: el sistema tiene que despachar los datos, de media, **más rápido de lo que entran** (si no, se forma una cola que no para de crecer), y tiene que tener en memoria lo que va acumulando (la cuenta, la media de los últimos minutos). Un resultado que llega un poco tarde es una molestia, no un fallo. Ejemplos: el contador de visitas en directo de una web, el número de bicis libres en cada estación de alquiler.
+- **Tiempo real.** Funciona como el streaming, pero un resultado tardío **es un fallo**: hay un **plazo máximo** que se cumple siempre, también en el peor momento, y **no se puede perder ningún dato**. Ejemplos: el airbag de un coche, que decide en milisegundos; la autorización de un pago con tarjeta, que tiene que responder antes de que el terminal se rinda; el control de una máquina en una fábrica, que para la cinta si detecta un atasco.
+
+Esta celda simula un minuto de lecturas GPS (5 por segundo) con un sistema que procesa a 10 por segundo y otro a 4:
+
+<PythonCell client:visible codigo={`import numpy as np
+
+rng = np.random.default_rng(7)
+llegadas = np.sort(rng.uniform(0, 60, 300))    # 300 lecturas GPS en un minuto: 5 por segundo
+
+def streaming(llegadas, servicio):
+    """Cada lectura se procesa en cuanto llega, si el sistema está libre. Devuelve las latencias."""
+    lat, libre = [], 0.0
+    for t in llegadas:
+        libre = max(libre, t) + servicio
+        lat.append(libre - t)
+    return np.array(lat)
+
+def batch(llegadas, servicio, cada=30):
+    """Cada \`cada\` segundos se procesa de golpe lo acumulado; el resultado sale al acabar el lote."""
+    lat, libre = [], 0.0
+    for corte in np.arange(cada, llegadas.max() + cada, cada):
+        lote = llegadas[(llegadas >= corte - cada) & (llegadas < corte)]
+        libre = max(libre, corte) + servicio * len(lote)
+        lat.extend(libre - lote)
+    return np.array(lat)
+
+for servicio in (0.1, 0.25):
+    print(f"procesar una lectura cuesta {servicio} s → capacidad {1/servicio:.0f} por segundo")
+    for nombre, lat in [("batch", batch(llegadas, servicio)), ("streaming", streaming(llegadas, servicio))]:
+        print(f"  {nombre:9}  latencia media {lat.mean():5.1f} s · máxima {lat.max():5.1f} s")`} />
+
+Con capacidad de sobra (10 por segundo), el streaming da cada resultado en unas décimas de segundo, y el batch tarda de media 30,8 s: unos 15 s porque cada dato espera, de media, a que se cierre su lote de 30 s, y otros 15 s porque el lote entero (unas 150 lecturas a 0,1 s cada una) se procesa antes de dar el resultado. Con capacidad **por debajo** de la llegada (4 por segundo frente a 5), el streaming deja de funcionar: los datos se acumulan en cola y la latencia llega a 15,7 s al final del minuto, y **sigue creciendo** cuanto más dure. Pruébalo en el simulador, y pasa al modo «Tiempo real» para ver qué ocurre con un plazo:
+
+<Simuladores tema="procesamiento" solo={1} />
+
+| | Batch | Streaming | Tiempo real |
+|---|---|---|---|
+| Qué dispara el proceso | El reloj (cada noche, cada mes) | La llegada de cada dato | La llegada de cada dato |
+| Qué pasa si un resultado tarda más | Nada, mientras acabe en su ventana | Se nota, pero no es un fallo | Es un fallo del sistema |
+| Para qué se dimensiona | Para el volumen total del lote | Para el ritmo medio de llegada | Para el **peor** momento |
+| Si se pierde un dato | Se vuelve a lanzar el lote | Depende de las garantías de entrega configuradas | No puede ocurrir |
+| Ejemplo | Nómina de fin de mes | Contador de visitas en directo | Airbag de un coche |
+
+<Aside type="caution" title="«Tiempo real» se usa en dos sentidos">
+En esta web, como en la definición estricta, **tiempo real** significa que hay un plazo garantizado. Pero en la calle, y en muchos productos, se llama «tiempo real» a cualquier cosa rápida: un panel que se actualiza cada pocos segundos, o la capa rápida de la arquitectura Lambda (más abajo). Eso es **streaming de baja latencia**. Y procesar en lotes muy pequeños y frecuentes (micro-lotes) también es streaming, no tiempo real: rápido de media, sin plazo garantizado.
+</Aside>
+
+<Aside type="note" title="Spark Streaming procesa en micro-lotes">
+Spark Structured Streaming, por defecto, no procesa el flujo dato a dato, sino en **micro-lotes**: lotes muy pequeños y frecuentes, por ejemplo cada segundo o cada dos. Desde fuera parece un flujo continuo con una latencia de pocos segundos, y por dentro es un batch que se repite muy deprisa. Por eso sirve para streaming, pero no para tiempo real con plazos de milisegundos.
+</Aside>
+
+<ExerciseBlock tema="sbd/05-del-dato-bruto-al-dato-util" id="latencia-streaming" />
+
+### Errores típicos
+
+- **Confundir streaming con tiempo real.** Los dos procesan según llegan los datos, pero solo el tiempo real **garantiza un plazo**. Un panel que se actualiza «casi al momento» es streaming.
+- **Fijarse solo en la media.** Un sistema de tiempo real tiene que cumplir el plazo en el **peor** momento, no de media: un pico de datos que lo desborde es un fallo.
+- **Pensar que el batch es anticuado.** Para un informe mensual, el batch es lo más sencillo, barato y fiable. Se elige según la latencia que **necesita** el caso, no según lo que suene más moderno.
+
+## Lambda y Kappa
+
+A veces un mismo sistema necesita a la vez la rapidez del streaming y la exactitud de recalcular todo el histórico. Una plataforma de vídeo quiere saber **ahora** qué se está viendo, para destacarlo en la portada, y también las horas exactas que se vio cada serie el año pasado, para negociar los derechos. Para combinar las dos cosas hay dos patrones de diseño muy conocidos.
+
+Son cosas distintas de la **arquitectura de referencia** del tema 3. Aquella es el plano del edificio: qué piezas hay (ingesta, almacenamiento, procesamiento, análisis). Lambda y Kappa se ocupan solo de una de esas piezas, el procesamiento, y de cómo se reparte entre lotes y flujo.
+
+**Lambda** combina dos caminos en paralelo:
+
+- La **capa batch** guarda todo el histórico y lo recalcula cada cierto tiempo (por ejemplo, cada noche). Es lenta, pero sus resultados son **exactos**.
+- La **capa rápida** (*speed layer*) procesa en streaming lo que llega **desde el último recálculo**. Da resultados al momento, quizá aproximados.
+- La **capa de servicio** (*serving layer*) junta las dos vistas para responder a las consultas: lo que calculó la batch más lo que lleva la rápida.
+
+En la plataforma de vídeo, la capa batch recalcula cada noche las horas vistas de cada serie con todo el histórico, y la rápida va sumando lo que se ve desde entonces, para la portada. La pega es que **la misma cuenta está programada dos veces**, una para cada capa, con herramientas distintas: si un día no coinciden, alguien tiene que averiguar cuál de las dos se equivoca. Y son dos sistemas que mantener y pagar.
+
+**Kappa** quita la capa batch: hay **un único camino de streaming**, y su resultado va a una capa de servicio igual que en Lambda. ¿Y si hay que recalcular el pasado, porque se ha corregido un error o ha cambiado la cuenta? Se vuelven a pasar por el mismo programa todos los eventos antiguos, desde el principio (*replay*). Para eso hace falta que los eventos estén guardados, y en orden, en un **registro de eventos** como **Kafka** (un sistema distribuido que guarda los mensajes en el orden en que llegaron durante el tiempo que se configure). Con años de historia, ese replay puede tardar horas. Encaja con casos que son flujo casi puro, como detectar fraude en los pagos o actualizar la posición de los repartidores.
+
+El simulador pone las dos arquitecturas ante el mismo problema: el código de streaming tiene un error (cuenta dos veces los eventos reenviados) hasta que alguien lo arregla.
+
+<Simuladores tema="procesamiento" solo={2} />
+
+| | Lambda | Kappa |
+|---|---|---|
+| Caminos | Batch + streaming | Solo streaming |
+| Recalcular el histórico | Lo hace la capa batch | *Replay* de los eventos guardados |
+| Programas que mantener | Dos, que tienen que coincidir | Uno |
+| Un error en la lógica de streaming | La siguiente pasada batch lo corrige | Llega al resultado y se queda hasta que se arregla y se hace *replay* |
+| Encaja con | Tiempo real **y** análisis pesados del histórico | Casos sobre todo de streaming, con poco histórico que recalcular |
+
+<ExerciseBlock tema="sbd/05-del-dato-bruto-al-dato-util" id="vista-de-servicio" />
+
+### Errores típicos
+
+- **Pensar que todo sistema Big Data es Lambda o Kappa.** Son patrones para cuando hace falta combinar inmediatez e histórico. La mayoría de los sistemas reales no necesitan ninguno de los dos: les basta un proceso nocturno o un único flujo.
+- **Pensar que Kappa no puede recalcular el histórico.** Puede, con *replay*, pero solo si se han guardado todos los eventos.
+- **Olvidar el coste de Lambda.** Dos programas para la misma lógica significan el doble de sitios donde equivocarse, y resultados que pueden no coincidir.
+
+## Práctica: el pipeline diario de FL Logistics
+
+Un ETL completo con los pedidos de un día de FL Logistics: 120 del almacén en CSV (con algunos reenviados) y 80 de la web en JSON, con las ciudades escritas a mano por cada oficina. Lo extraes, lo transformas a un esquema común, haces la primera carga completa y, al día siguiente, una carga incremental. En esa última no hace falta marca de agua: es la propia web la que manda solo lo nuevo o corregido, así que basta con el upsert por `id_pedido`. Cada paso empieza con el código de los anteriores ya resuelto. Los datos son sintéticos, generados al ejecutar.
+
+<ExerciseBlock tema="sbd/05-del-dato-bruto-al-dato-util" id="p-etl-extraer" />
+
+<ExerciseBlock tema="sbd/05-del-dato-bruto-al-dato-util" id="p-etl-transformar" />
+
+<ExerciseBlock tema="sbd/05-del-dato-bruto-al-dato-util" id="p-etl-cargar" />
+
+<ExerciseBlock tema="sbd/05-del-dato-bruto-al-dato-util" id="p-etl-incremental" />
+{/* práctica: fin */}
+
+## Cuestionario
+
+<QuizBlock tema="sbd/05-del-dato-bruto-al-dato-util" />
+
+<Fuentes />
