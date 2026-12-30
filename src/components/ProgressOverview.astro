@@ -1,0 +1,17 @@
+---
+import ProgressResumen from './ProgressResumen';
+import { asignaturas } from '../data/asignaturas';
+import { temasDe } from '../lib/temas';
+import { url } from '../lib/url';
+
+const datos = await Promise.all(
+  asignaturas
+    .filter((a) => a.disponible)
+    .map(async (a) => ({
+      id: a.id, nombre: a.nombre, sigla: a.sigla,
+      inicio: url(`${a.id}/`), detalle: url(`${a.id}/progreso/`),
+      temas: await temasDe(a.id),
+    })),
+);
+---
+<ProgressResumen client:load asignaturas={datos} />

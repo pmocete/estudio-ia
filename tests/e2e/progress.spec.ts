@@ -58,3 +58,23 @@ test('el inicio de SAA enlaza a la página de progreso y al tema', async ({ page
   await expect(page.locator('main a[href="/estudio-ia/saa/progreso/"]').first()).toBeVisible();
   await expect(page.locator('main a[href="/estudio-ia/saa/05-clustering/"]').first()).toBeVisible();
 });
+
+test('la barra de arriba lleva a «Mi progreso», con todas las asignaturas disponibles', async ({ page }) => {
+  const items = { [`${TEMA}#q:${preguntas[0].id}`]: { ok: true, at: '2026-12-28T00:00:00.000Z', concepto: preguntas[0].concepto } };
+  await page.addInitScript((v) => localStorage.setItem('estudio-ia:progreso:v1', v), JSON.stringify({ version: 1, items }));
+  await page.goto('/estudio-ia/');
+  await page.locator('header a', { hasText: 'Mi progreso' }).click();
+  await expect(page).toHaveURL(/\/estudio-ia\/progreso\/$/);
+  await esperarIsla(page, '[data-tema]');
+  const disponibles = asignaturas.filter((a) => a.disponible);
+  await expect(page.locator('.ei-pr [data-asignatura]')).toHaveCount(disponibles.length);
+  await expect(page.locator(`.ei-pr [data-tema="${TEMA}"]`)).toHaveAttribute('data-color', 'verde');
+  await expect(page.locator('[data-asignatura="saa"] a[href="/estudio-ia/saa/progreso/"]')).toBeVisible();
+});
+
+test('la portada cabe en una pantalla de escritorio sin scroll', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/estudio-ia/');
+  const alto = await page.evaluate(() => document.documentElement.scrollHeight);
+  expect(alto).toBeLessThanOrEqual(900);
+});

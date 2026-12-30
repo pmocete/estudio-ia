@@ -29,3 +29,19 @@
 .ei-pm__pie { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.75rem; margin-top: 1.5rem; font-size: 0.88rem; color: var(--sl-color-gray-3); }
 .ei-pm__pie p { margin: 0; }
 @media (max-width: 40rem) { .ei-pm__resumen { grid-template-columns: 1fr; } .ei-pm__conceptos, .ei-pm__ir { padding-left: 1.2rem; margin-left: 1.2rem; } }
+
+/* ---------- Mi progreso (todas las asignaturas) ---------- */
+.ei-pr__asignaturas { list-style: none; padding: 0; margin: 1.25rem 0 0; display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); }
+.ei-pr__asig { margin: 0; padding: 1.1rem 1.2rem 1rem; display: flex; flex-direction: column; gap: 0.75rem; }
+.ei-pr__cab { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.7rem; }
+.ei-pr__sigla { font-family: var(--sl-font-mono); font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; padding: 0.2rem 0.5rem; border-radius: 6px; background: var(--sl-color-accent-low); color: var(--sl-color-accent-high); }
+.ei-pr__nombre { font-family: var(--ei-font-display); font-size: 1.1rem; font-weight: 600; line-height: 1.25; color: var(--sl-color-white); text-decoration: none; flex: 1 1 100%; }
+.ei-pr__nombre:hover { color: var(--sl-color-accent); }
+.ei-pr__temas { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.35rem; align-content: start; flex: 1; }
+.ei-pr__temas li { display: flex; align-items: center; gap: 0.55rem; font-size: 0.88rem; margin: 0; }
+.ei-pr__temas a { color: var(--sl-color-gray-1); text-decoration: none; flex: 1; min-width: 0; }
+.ei-pr__temas a:hover { color: var(--sl-color-accent); }
+.ei-pr__num { font-family: var(--sl-font-mono); font-size: 0.78rem; color: var(--sl-color-gray-3); margin-right: 0.15rem; }
+.ei-pr__detalle { font-size: 0.85rem; font-weight: 650; color: var(--sl-color-accent); text-decoration: none; }
+.ei-pr__detalle:hover { text-decoration: underline; }
+.ei-pr__pie { margin: 1.5rem 0 0; font-size: 0.88rem; color: var(--sl-color-gray-3); }

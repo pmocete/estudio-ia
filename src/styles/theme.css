@@ -174,3 +174,13 @@ h1#_top { font-size: clamp(2rem, 4vw, 2.75rem); }
     --sl-content-margin-inline: auto;
   }
 }
+
+/* ---------- Portada compacta: hero y asignaturas caben en una pantalla ---------- */
+.hero { padding-block: clamp(1rem, 4vh, 2.5rem) 0.5rem !important; grid-template-columns: 100% !important; }
+.hero .stack { gap: 0.9rem; }
+.hero h1 { font-size: clamp(2rem, 3.4vw, 3rem); line-height: 1.1; }
+.hero .copy > * { max-width: 62rem; }
+.hero .tagline { font-size: clamp(1rem, 1.25vw, 1.15rem); line-height: 1.55; max-width: 68ch; }
+/* En la portada el pie de Starlight está vacío (sin paginación ni metadatos): no ocupa sitio. */
+:root[data-has-hero] main footer { display: none; }
+:root[data-has-hero] main { padding-bottom: 0; }

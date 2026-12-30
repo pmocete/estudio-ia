@@ -46,6 +46,7 @@ export default defineConfig({
       title: 'Estudio IA',
       description: 'Temario sintetizado, visualizadores y cuestionarios del curso de IA y Big Data.',
       locales: { root: { label: 'Español', lang: 'es' } },
+      components: { SocialIcons: './src/components/starlight/SocialIcons.astro' },
       customCss: ['katex/dist/katex.min.css', './src/styles/theme.css'],
       sidebar: [
         asignatura('Sistemas de Aprendizaje Automático', 'saa'),
