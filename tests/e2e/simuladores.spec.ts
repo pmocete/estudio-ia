@@ -27,6 +27,7 @@ const PAGINAS: Record<string, number> = {
   '/estudio-ia/pia-a/06-listas-y-tuplas/': 4,
   '/estudio-ia/pia-a/07-diccionarios-y-json/': 4,
   '/estudio-ia/pia-a/08-funciones/': 3,
+  '/estudio-ia/pia-a/09-numpy/': 7,
 };
 
 for (const [url, n] of Object.entries(PAGINAS)) {
@@ -812,4 +813,56 @@ test('PIA·A 8: pila de llamadas, argumentos y ahorcado', async ({ page }) => {
   await p.getByRole('button', { name: 'Jugar entera' }).click();
   await expect(p.locator('[data-patron]')).toHaveText('s e s g o');
   await expect(p.locator('[data-fallos]')).toHaveText('1');
+});
+
+test('PIA·A 9: reshape, vistas, axis en 3D, unir arrays y aleatorios', async ({ page }) => {
+  const url = '/estudio-ia/pia-a/09-numpy/';
+  const sim = async (i: number) => { const q = page.locator('[data-sim-tema="numpy"]').nth(i); await q.scrollIntoViewIfNeeded(); await expect(q).toHaveAttribute('data-sim-listo', ''); return q; };
+  let p = await panel(page, url, 'numpy', 0);
+  await expect(p.locator('[data-forma]')).toHaveText('(3, 4)');
+  await p.getByRole('combobox', { name: 'Nueva forma' }).selectOption({ label: 'reshape(2, -1, 3)' });
+  await expect(p.locator('[data-forma]')).toHaveText('(2, 2, 3)');
+  await p.getByRole('combobox', { name: 'Nueva forma' }).selectOption({ label: 'reshape(5, 2)' });
+  await expect(p.locator('[data-forma]')).toHaveText('ValueError: cannot reshape array of size 12 into shape (5,2)');
+
+  p = await sim(1);
+  await p.getByRole('button', { name: 'b[0] = 99' }).click();
+  await expect(p.locator('[data-a]')).toHaveText('[10 99 30 40 50 60]');
+  await expect(p.locator('[data-comparte]')).toHaveText('True');
+  await p.getByRole('combobox', { name: 'b =' }).selectOption({ label: 'a[a > 25]' });
+  await p.getByRole('button', { name: 'b += 1' }).click();
+  await expect(p.locator('[data-a]')).toHaveText('[10 20 30 40 50 60]');
+  await expect(p.locator('[data-comparte]')).toHaveText('False');
+  await p.getByRole('combobox', { name: 'b =' }).selectOption({ label: 'a[::2]' });
+  await p.getByRole('button', { name: 'b += 1' }).click();
+  await expect(p.locator('[data-a]')).toHaveText('[11 20 31 40 51 60]');
+  await p.getByRole('button', { name: 'b = b + 1' }).click();
+  await p.getByRole('button', { name: 'b[0] = 99' }).click();
+  await expect(p.locator('[data-a]')).toHaveText('[11 20 31 40 51 60]');
+  await expect(p.locator('[data-comparte]')).toHaveText('False');
+
+  p = await sim(2);
+  await expect(p.locator('[data-resultado]')).toHaveText('[50, 24, 31, 85, 16, 18]');
+  await expect(p.locator('[data-forma]')).toHaveText('(2, 3)');
+  await p.getByRole('combobox', { name: 'axis' }).selectOption({ label: 'axis=(1, 2)' });
+  await expect(p.locator('[data-resultado]')).toHaveText('[105, 119]');
+  await expect(p.locator('[data-forma]')).toHaveText('(2,)');
+  await p.getByRole('combobox', { name: 'Función' }).selectOption('argmax');
+  await expect(p.locator('[data-resultado]')).toContainText('TypeError');
+  await p.getByRole('combobox', { name: 'axis' }).selectOption({ label: 'axis=0' });
+  await expect(p.locator('[data-resultado]')).toHaveText('[1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0]');
+  await expect(p.locator('[data-forma]')).toHaveText('(4, 3)');
+
+  p = await sim(3);
+  await expect(p.locator('[data-forma]')).toHaveText('(4, 3)');
+  await p.getByRole('combobox', { name: 'Operación' }).selectOption({ label: 'np.stack([a, b], axis=2)' });
+  await expect(p.locator('[data-forma]')).toHaveText('(2, 3, 2)');
+  await p.getByRole('combobox', { name: 'Forma de b' }).selectOption({ label: '(1, 3)' });
+  await expect(p.locator('[data-forma]')).toHaveText('ValueError: all input arrays must have the same shape');
+
+  p = await sim(4);
+  await p.getByRole('combobox', { name: 'n (cuántas)' }).selectOption('100000');
+  const media = Number(await p.locator('[data-media]').textContent());
+  expect(media).toBeGreaterThan(3.45);
+  expect(media).toBeLessThan(3.55);
 });

@@ -1,0 +1,643 @@
+---
+title: '9. NumPy: arrays para IA'
+description: La librería sobre la que se construye casi todo el ecosistema de IA. Por qué un array es más rápido que una lista, cómo crearlo, su forma y reshape, índices, troceado y vistas, operaciones vectorizadas y producto matricial, broadcasting, el parámetro axis y los números aleatorios con semilla.
+tema: pia-a/09-numpy
+sidebar:
+  order: 9
+conceptos:
+  - { id: de-la-lista-al-ndarray, nombre: De la lista al ndarray }
+  - { id: crear-arrays, nombre: Crear arrays }
+  - { id: forma-dimensiones-y-reshape, nombre: 'Forma, dimensiones y reshape' }
+  - { id: índices-troceado-y-vistas, nombre: 'Índices, troceado y vistas' }
+  - { id: operaciones-vectorizadas, nombre: Operaciones vectorizadas }
+  - { id: broadcasting, nombre: Broadcasting }
+  - { id: el-parámetro-axis, nombre: El parámetro axis }
+  - { id: números-aleatorios, nombre: Números aleatorios }
+fuentes:
+  - 'UD3. Librerías IA: NumPy'
+  - 'UD3. NumPy, de listas a arrays: el parámetro axis'
+  - 'UD3. NumPy, de listas a arrays: axis, apilado, broadcasting y producto matricial'
+---
+
+import ConceptList from '../../../components/ConceptList.astro';
+import QuizBlock from '../../../components/QuizBlock.astro';
+import ExerciseBlock from '../../../components/ExerciseBlock.astro';
+import PythonCell from '../../../components/PythonCell';
+import Fuentes from '../../../components/Fuentes.astro';
+import Simuladores from '../../../components/Simuladores.astro';
+import { Aside } from '@astrojs/starlight/components';
+
+Hasta ahora has programado con el Python «de serie»: listas, diccionarios, bucles y funciones. Con eso se puede escribir cualquier algoritmo, pero no se puede entrenar un modelo de verdad: una red neuronal hace miles de millones de multiplicaciones, y un bucle `for` de Python que las haga una a una tardaría horas. Para eso están las **librerías**: código que otros ya escribieron, probaron y optimizaron (muchas veces en C o C++ por debajo) y que tú usas con un `import`.
+
+La primera librería de IA que hay que conocer es **NumPy**. Pandas, scikit-learn, OpenCV, PyTorch y TensorFlow trabajan con arrays de NumPy o con estructuras que se le parecen mucho, así que lo que aprendas aquí lo vas a usar en todas las demás.
+
+<ConceptList />
+
+## De la lista al ndarray
+
+Una lista de Python es muy flexible: puede guardar un número, un texto y otra lista a la vez. El precio de esa flexibilidad es la velocidad. Cada elemento es un objeto de Python independiente, guardado en cualquier sitio de la memoria, y la lista solo guarda **referencias** a ellos (lo viste en el tema 6). Para multiplicar un millón de números por 2, Python tiene que ir uno por uno: buscar el objeto, mirar de qué tipo es, hacer la multiplicación y crear un objeto nuevo con el resultado.
+
+NumPy ofrece otra estructura, el **`ndarray`** (*array de n dimensiones*), que renuncia a esa flexibilidad a cambio de ser mucho más rápida:
+
+| | Lista de Python | `ndarray` de NumPy |
+|---|---|---|
+| Tipos de los elementos | Cualquiera, mezclados | **Todos del mismo tipo** (`dtype`) |
+| En memoria | Referencias a objetos dispersos | Los números, **uno detrás de otro** |
+| Operar con todos | Un bucle, elemento a elemento | **Una sola operación** (vectorizada), ejecutada en C |
+| Dimensiones | Listas dentro de listas | Un array con forma: `(filas, columnas, …)` |
+| Tamaño | Puede crecer con `append` | Fijo: «añadir» crea un array nuevo |
+
+<PythonCell client:visible codigo={`import time
+import numpy as np
+
+n = 1_000_000
+lista = list(range(n))
+array = np.arange(n)
+
+t0 = time.perf_counter()
+dobles_lista = [x * 2 for x in lista]          # Python, uno por uno
+t1 = time.perf_counter()
+dobles_array = array * 2                       # NumPy, todo de golpe
+t2 = time.perf_counter()
+
+print(f"lista: {(t1 - t0) * 1000:.1f} ms")
+print(f"array: {(t2 - t1) * 1000:.1f} ms")
+print(f"NumPy ha sido unas {(t1 - t0) / max(t2 - t1, 1e-9):.0f} veces más rápido")
+print(dobles_lista[:5], dobles_array[:5])`} />
+
+La cifra exacta depende del ordenador (y aquí Python corre dentro del navegador), pero NumPy suele ser entre 10 y 100 veces más rápido, según el equipo y la operación. A esta forma de trabajar, escribir la operación una vez para todo el array en vez de un bucle, se le llama **vectorizar**.
+
+NumPy se instala con `pip install numpy` dentro del entorno virtual (tema 1); en Colab y en esta web ya viene instalado. Se importa siempre con el mismo alias, que es el que verás en toda la documentación:
+
+```python
+import numpy as np
+```
+
+### Un array tiene un solo tipo
+
+Como todos los elementos tienen que ser del mismo tipo, si mezclas tipos NumPy convierte todos al más «general» **sin avisar**:
+
+<PythonCell client:visible codigo={`import numpy as np
+
+print(np.array([1, 2, 3]).dtype)          # todos enteros: int64 en tu PC (int32 aquí, en el navegador)
+print(np.array([1, 2.5, 3]).dtype)        # un decimal: TODOS pasan a float64
+print(np.array([1, 2.5, 3]))
+mezcla = np.array([1, "a"])
+print(mezcla, mezcla.dtype)               # un texto: ¡todos pasan a texto!
+
+a = np.array([1, 2, 3])                   # array de enteros
+a[0] = 2.7                                # se guarda TRUNCADO, sin avisar
+print(a)`} />
+
+El tamaño del entero por defecto depende de la plataforma: en tu ordenador será normalmente `int64`, pero en el navegador (donde corre el Python de esta web) es `int32`. Para lo que hacemos aquí da igual; si alguna vez importa, se fija con `dtype=np.int64`.
+
+### Errores típicos
+
+- **Meter un texto en un array de números.** Un solo `"?"` en una columna convierte todo el array en textos, y entonces `a * 2` ya no multiplica. Si lees datos con huecos, límpialos antes (lo harás con Pandas en SAA).
+- **Asignar un decimal a un array de enteros.** El array no cambia de tipo: el valor se trunca (`2.7` se guarda como `2`). Si vas a necesitar decimales, crea el array con `dtype=float`.
+- **Usar `append` en un bucle para ir llenando un array.** Cada `np.append` copia el array entero. Si sabes el tamaño, crea el array de golpe (con `np.zeros`, por ejemplo) y rellénalo; si no, ve llenando una lista y conviértela al final con `np.array`.
+
+## Crear arrays
+
+En IA casi nunca se escriben los datos a mano: se leen de un fichero o se generan. NumPy tiene funciones para crear los arrays más habituales:
+
+| Función | Qué crea | Ejemplo | Resultado |
+|---|---|---|---|
+| `np.array(lista)` | Un array a partir de una lista (o de listas de listas) | `np.array([[1, 2], [3, 4]])` | Matriz 2×2 |
+| `np.zeros(forma)` | Todo ceros (`float64` por defecto) | `np.zeros((2, 3))` | 2×3 de ceros |
+| `np.ones(forma)` | Todo unos | `np.ones(4, dtype=int)` | `[1 1 1 1]` |
+| `np.full(forma, valor)` | Todo el mismo valor | `np.full((2, 2), 7)` | 2×2 de sietes |
+| `np.eye(n)` | Matriz identidad | `np.eye(3)` | Unos en la diagonal |
+| `np.arange(ini, fin, paso)` | Como `range`, pero da un array (y admite decimales) | `np.arange(0, 10, 2)` | `[0 2 4 6 8]` |
+| `np.linspace(ini, fin, n)` | `n` puntos **equiespaciados**, con el fin **incluido** | `np.linspace(0, 1, 5)` | `[0. 0.25 0.5 0.75 1.]` |
+
+La **forma** se pasa como una tupla: `np.zeros((2, 3))` lleva dos paréntesis, porque `(2, 3)` es un solo argumento. Y el parámetro `dtype` fija el tipo: `np.ones((2, 3), dtype=np.float32)`, por ejemplo, usa decimales de 32 bits, la mitad de memoria que los de 64 (es lo habitual en las redes neuronales). Para cambiar el tipo de un array que ya existe se usa `astype`: `a.astype(float)`.
+
+<PythonCell client:visible codigo={`import numpy as np
+
+pesos = np.zeros((2, 3))                  # forma (2, 3): una TUPLA
+print(pesos)
+print(np.ones(4, dtype=int))
+print(np.full((2, 2), 7))
+
+print(np.arange(5))                       # como range(5)
+print(np.arange(0, 1, 0.25))              # admite paso decimal (range no)
+print(np.linspace(0, 1, 5))               # 5 puntos, el 1 INCLUIDO
+
+notas = np.array([7.5, 9.25, 4.0])
+print(notas.astype(int))                  # astype TRUNCA: 7.5 -> 7, 9.25 -> 9`} />
+
+### arange o linspace
+
+- **`arange`** se piensa en **paso**: «de 0 a 10 de 2 en 2». El fin **no** se incluye, igual que en `range`.
+- **`linspace`** se piensa en **cantidad**: «11 puntos entre 0 y 1». El fin **sí** se incluye. Es lo que se usa para el eje X de una gráfica (`x = np.linspace(-5, 5, 200)` y luego `y = x ** 2`).
+
+Con paso decimal, `arange` puede sorprender: los decimales no son exactos (lo viste en el tema 2 con `0.1 + 0.2`), y el número de elementos se calcula dividiendo. Por ejemplo, `np.arange(1, 1.3, 0.1)` devuelve **cuatro** elementos, con el 1.3 «excluido» dentro. Si te importa cuántos puntos salen, usa `linspace`.
+
+<PythonCell client:visible codigo={`import numpy as np
+
+r = np.arange(1, 1.3, 0.1)
+print(r, "->", len(r), "elementos")       # ¡el 1.3 aparece aunque el fin no se incluye!
+print((1.3 - 1) / 0.1)                    # 3.0000000000000004: por eso sale un elemento más
+print(np.linspace(1, 1.2, 3))             # si quieres 3 puntos, pide 3 puntos`} />
+
+<ExerciseBlock tema="pia-a/09-numpy" id="crear" />
+
+## Forma, dimensiones y reshape
+
+Antes de hacer nada con un array hay que saber **qué forma tiene**. Cuatro atributos lo dicen (son atributos, sin paréntesis):
+
+| Atributo | Qué dice | Para `np.zeros((2, 3))` |
+|---|---|---|
+| `shape` | Cuántos elementos hay en cada dimensión (una tupla) | `(2, 3)` |
+| `ndim` | Cuántas dimensiones tiene (`len(shape)`) | `2` |
+| `size` | Cuántos elementos hay en total (el producto de `shape`) | `6` |
+| `dtype` | De qué tipo son | `float64` |
+
+Una forma de imaginar las dimensiones es pensar en una hoja de cálculo:
+
+- **1 dimensión**, forma `(4,)`: una sola fila de celdas, un **vector**. Ojo a la coma: `(4,)` es una tupla de un elemento.
+- **2 dimensiones**, forma `(filas, columnas)`: una **hoja** entera. En IA, una fila por ejemplo y una columna por característica.
+- **3 dimensiones**: un fichero con **varias hojas** iguales, una detrás de otra. Por ejemplo, una imagen en color es `(alto, ancho, 3)`: una hoja de píxeles por cada canal rojo, verde y azul.
+- **4 dimensiones**: una **carpeta de esos ficheros**. Un lote de 32 imágenes de 64×64 en color es `(32, 64, 64, 3)`.
+
+En el mundo del deep learning a los arrays se les llama **tensores** (de ahí el nombre de TensorFlow), tengan las dimensiones que tengan; en el lenguaje coloquial, «tensor» suele referirse a los de 3 dimensiones o más.
+
+<PythonCell client:visible codigo={`import numpy as np
+
+# Ventas de 2 tiendas, durante 4 semanas, de 3 productos
+ventas = np.array([
+    [[12, 5, 8], [15, 7, 6], [9, 4, 10], [14, 8, 7]],    # tienda 0
+    [[20, 3, 5], [18, 6, 4], [22, 2, 6], [25, 5, 3]],    # tienda 1
+])
+print("shape:", ventas.shape)     # (tiendas, semanas, productos)
+print("ndim: ", ventas.ndim)
+print("size: ", ventas.size)      # 2 * 4 * 3
+print("dtype:", ventas.dtype)
+
+vector = np.array([3, 1, 4, 1])
+print(vector.shape, vector.ndim)  # (4,) y 1: un vector, no una tabla`} />
+
+### Cambiar la forma: reshape
+
+**`reshape`** reorganiza los mismos elementos en otra forma. Los elementos se leen y se colocan **en orden de lectura**: primero se llena la primera fila, luego la segunda, y así. La única condición es que el total coincida: 12 elementos pueden ser `(3, 4)`, `(2, 6)`, `(12, 1)` o `(2, 2, 3)`, pero no `(5, 2)`.
+
+Se puede poner **`-1`** en una dimensión (solo en una) para que NumPy la calcule: con 12 elementos, `reshape(2, -1)` da `(2, 6)`. Es muy útil cuando no quieres hacer la cuenta, por ejemplo para aplanar una imagen: `imagen.reshape(-1)`.
+
+<Simuladores tema="numpy" solo={0} />
+
+<PythonCell client:visible codigo={`import numpy as np
+
+datos = np.arange(12)
+print(datos.reshape(3, 4))
+print(datos.reshape(2, -1).shape)         # -1: que NumPy calcule (12 / 2 = 6)
+print(datos.reshape(2, 2, 3).shape)
+
+try:
+    datos.reshape(5, 2)
+except ValueError as e:
+    print("ValueError:", e)
+
+m = datos.reshape(3, 4)
+print(m.T.shape)                          # .T traspone: filas <-> columnas
+print(m.ravel())                          # aplanar: vuelve a una dimensión`} />
+
+`m.T` es la **traspuesta**: las filas pasan a ser columnas. Y `ravel()` o `flatten()` aplanan cualquier array a una dimensión, con una diferencia que entenderás en el concepto siguiente: `ravel` devuelve una **vista** si puede y `flatten` siempre hace una **copia**.
+
+### Añadir o quitar dimensiones de tamaño 1
+
+Las librerías de IA son muy estrictas con las formas. Un modelo que espera un **lote** de imágenes, forma `(n, alto, ancho)`, no acepta una sola imagen de forma `(alto, ancho)`, aunque los números sean los mismos. Dos funciones arreglan esto:
+
+- **`np.expand_dims(a, axis=k)`** añade una dimensión de tamaño 1 en la posición `k`. `(28, 28)` con `axis=0` pasa a `(1, 28, 28)`: un lote de una imagen.
+- **`np.squeeze(a)`** quita todas las dimensiones de tamaño 1. `(1, 1, 28, 28)` pasa a `(28, 28)`.
+
+<PythonCell client:visible codigo={`import numpy as np
+
+imagen = np.zeros((28, 28))
+lote = np.expand_dims(imagen, axis=0)     # un lote de UNA imagen
+print(lote.shape)
+canal = np.expand_dims(imagen, axis=-1)   # añadir el canal al final
+print(canal.shape)
+print(np.squeeze(np.zeros((1, 1, 28, 28))).shape)
+
+v = np.array([1, 2, 3])
+print(v.reshape(1, -1).shape, v.reshape(-1, 1).shape)   # vector fila y vector columna`} />
+
+### Errores típicos
+
+- **Confundir `(3,)` con `(1, 3)` o con `(3, 1)`.** Tienen los mismos tres números, pero son un vector, una tabla de una fila y una tabla de una columna. scikit-learn, por ejemplo, exige que `X` sea 2D: con una sola característica hay que hacer `x.reshape(-1, 1)`.
+- **Llamar a `shape` con paréntesis.** `a.shape()` da `TypeError: 'tuple' object is not callable`: `shape` es un atributo, no un método.
+- **Esperar que `reshape` cambie el array.** Devuelve uno nuevo (que normalmente comparte los datos con el original); el original sigue con su forma. Guarda el resultado: `m = datos.reshape(3, 4)`.
+
+<ExerciseBlock tema="pia-a/09-numpy" id="forma" />
+
+## Índices, troceado y vistas
+
+En un array de varias dimensiones se escribe **un índice por dimensión, separados por comas**: `m[fila, columna]`. Cada posición admite lo mismo que en las listas (tema 6): un número (los negativos cuentan desde el final) o un troceado `inicio:fin:paso`, que **no incluye el fin**. Los dos puntos solos, `:`, significan «todo».
+
+<PythonCell client:visible codigo={`import numpy as np
+
+notas = np.array([
+    [6, 7, 5, 9],     # alumno 0
+    [8, 4, 7, 6],     # alumno 1
+    [5, 9, 6, 8],     # alumno 2
+    [7, 6, 9, 4],     # alumno 3
+])   # columnas: 4 asignaturas
+
+print(notas[1, 2])       # alumno 1, asignatura 2 -> un número
+print(notas[0])          # la fila del alumno 0 (equivale a notas[0, :])
+print(notas[:, 1])       # la columna de la asignatura 1, de todos los alumnos
+print(notas[1:3, 2:])    # alumnos 1 y 2, asignaturas 2 y 3
+print(notas[-1, ::2])    # el último alumno, asignaturas 0 y 2`} />
+
+Hay una regla que explica la **forma** del resultado: un número **quita** esa dimensión; un troceado la **conserva**, aunque coja un solo elemento. `notas[0, :]` tiene forma `(4,)`, pero `notas[0:1, :]` tiene forma `(1, 4)`.
+
+Con tres dimensiones es lo mismo, con una posición más. En el array de ventas, `ventas[tienda, semana, producto]`:
+
+<PythonCell client:visible codigo={`import numpy as np
+
+ventas = np.array([
+    [[12, 5, 8], [15, 7, 6], [9, 4, 10], [14, 8, 7]],
+    [[20, 3, 5], [18, 6, 4], [22, 2, 6], [25, 5, 3]],
+])
+print(ventas[1, 2, 0])          # tienda 1, semana 2, producto 0
+print(ventas[0, :, 2])          # producto 2 de la tienda 0, todas las semanas
+print(ventas[:, -1, :])         # la última semana de las dos tiendas
+print(ventas[:, :2, :].shape)   # las dos primeras semanas de todo: (2, 2, 3)`} />
+
+### Elegir con una lista o con una máscara
+
+Además de números y troceados, NumPy admite dos formas de indexar que las listas no tienen:
+
+- **Con una lista de índices**: `notas[[0, 3]]` coge las filas 0 y 3, en ese orden.
+- **Con una máscara booleana**: una comparación como `notas >= 5` no da un único `True` o `False`, sino **un array de booleanos con la misma forma**. Si lo usas como índice, `notas[notas >= 5]`, te quedas con los elementos donde vale `True`. Es la forma de **filtrar** en NumPy (y en Pandas). Si la máscara tiene la misma forma que el array, el resultado es de una dimensión: los elementos que cumplen, en orden de lectura.
+- **Con una máscara sobre las filas**: si la máscara es de una dimensión, con un valor por fila, coge **filas completas**. `notas[notas[:, 0] >= 6]` da las filas de los alumnos con un 6 o más en la asignatura 0, con todas sus columnas: el resultado sigue siendo una tabla.
+
+Las máscaras también sirven para **asignar**: `notas[notas < 5] = 5` sube al 5 todos los suspensos de golpe. Para combinar condiciones se usan `&` (y), `|` (o) y `~` (no), con **cada condición entre paréntesis**: `notas[(notas >= 5) & (notas < 7)]`. Con `and` y `or` da error, porque esos operadores esperan un único `True` o `False`, no un array.
+
+Prueba en el simulador cada forma de indexar y fíjate en la forma del resultado:
+
+<Simuladores tema="introml" solo={1} />
+
+### Vistas y copias
+
+Un detalle muy importante, y distinto de las listas: **un troceado de NumPy no copia los datos**. Devuelve una **vista**, otra forma de mirar la misma memoria. Si cambias la vista, cambias el original. Con las listas pasaba lo contrario: `lista[1:3]` es siempre una lista nueva.
+
+NumPy lo hace así para no gastar memoria (un troceado de un array de millones de datos no duplica nada), pero es una fuente de errores difíciles de ver. Indexar con una lista o con una máscara, en cambio, **sí** crea una copia. Si necesitas una copia independiente de un troceado, pídela con **`.copy()`**.
+
+<Simuladores tema="numpy" solo={1} />
+
+<PythonCell client:visible codigo={`import numpy as np
+
+notas = np.array([[5, 6, 7], [9, 10, 8]])
+fila = notas[0, :]          # VISTA: misma memoria
+fila[0] = 99
+print(notas)                # ¡el original ha cambiado!
+
+notas = np.array([[5, 6, 7], [9, 10, 8]])
+copia = notas[0, :].copy()  # copia independiente
+copia[0] = 99
+print(notas)                # el original está intacto
+
+altas = notas[notas > 7]    # una máscara crea una COPIA
+altas[0] = 0
+print(notas, np.shares_memory(notas, altas))`} />
+
+### Errores típicos
+
+- **Escribir `m[1][2]` en vez de `m[1, 2]`.** Con un número funciona igual, pero con troceados no: `m[:][1]` es la **fila** 1 (porque `m[:]` es todo el array), no la columna 1. Para la columna, `m[:, 1]`.
+- **Modificar un troceado creyendo que es una copia.** Si una función recibe `datos[:100]` y lo normaliza «en su sitio», estropea `datos`. Usa `.copy()` cuando vayas a modificar.
+- **Usar `and`/`or` en una máscara.** `(a > 0) and (a < 5)` da `ValueError: The truth value of an array ... is ambiguous`. Se escribe `(a > 0) & (a < 5)`, con paréntesis, porque `&` tiene más prioridad que `>`.
+
+<ExerciseBlock tema="pia-a/09-numpy" id="filtrar" />
+
+## Operaciones vectorizadas
+
+Con NumPy, `a + b`, `a * 2`, `a ** 2` o `a > 3` se hacen **elemento a elemento**: el resultado en cada posición depende solo de los valores en esa misma posición. No hace falta ningún bucle. Para dos arrays, las formas tienen que coincidir (o ser compatibles por *broadcasting*, que es el siguiente concepto).
+
+NumPy trae también versiones vectorizadas de las funciones matemáticas, que se aplican a cada elemento: `np.sqrt`, `np.exp`, `np.log`, `np.abs`, `np.sin`, `np.round`… Y funciones que **resumen** un array en un número: `np.sum`, `np.mean`, `np.std` (desviación típica), `np.min`, `np.max`, `np.argmax` (la **posición** del máximo).
+
+<PythonCell client:visible codigo={`import numpy as np
+
+a = np.array([1, 2, 3, 4])
+b = np.array([10, 20, 30, 40])
+print(a + b, a * b, a ** 2)       # elemento a elemento
+print(a * 2, b / 10)              # con un número: se aplica a todos
+print(np.sqrt(a), np.exp(a).round(2))
+print(a.sum(), a.mean(), a.max(), a.argmax())
+print(a > 2)                      # una comparación da un array de booleanos
+print(np.sum(a > 2))              # True cuenta como 1: CUÁNTOS cumplen
+print(np.where(a > 2, "alto", "bajo"))   # elegir valor según la condición
+
+lista = [1, 2, 3, 4]
+print(lista * 2)                  # ¡una lista se REPITE, no se multiplica!`} />
+
+`np.sum(a > 2)` es una forma muy habitual de **contar**: los `True` valen 1 y los `False`, 0. Por la misma razón, `np.mean(a > 2)` da la **proporción** que cumple la condición. Y **`np.where(condición, si_true, si_false)`** es la versión vectorizada de un `if`: elige un valor u otro en cada posición.
+
+### Producto elemento a elemento y producto matricial
+
+Cuidado con la multiplicación de matrices, porque hay dos:
+
+- **`A * B`** multiplica **elemento a elemento**. Las dos matrices tienen que tener la misma forma (o compatible).
+- **`A @ B`** (o `np.dot(A, B)`, que en 2D hace lo mismo) es el **producto matricial** del álgebra: cada elemento del resultado es la suma de los productos de una **fila de A** por una **columna de B**. Para que se pueda hacer, el número de **columnas de A** tiene que ser igual al número de **filas de B**: `(n, k) @ (k, m)` da `(n, m)`.
+
+$$
+(A\,B)_{ij} = \sum_{t=1}^{k} A_{it}\,B_{tj}
+$$
+
+El producto matricial es la operación más importante del deep learning. Una capa de una red neuronal calcula $Y = X\,W + b$: si `X` tiene un ejemplo por fila, forma `(n, entradas)`, y `W` tiene forma `(entradas, neuronas)`, entonces `X @ W` da la salida de cada neurona para cada ejemplo, forma `(n, neuronas)`.
+
+<PythonCell client:visible codigo={`import numpy as np
+
+X = np.array([[2.0, 0.5, 1.0],     # 2 ejemplos, 3 características: forma (2, 3)
+              [1.0, 3.0, -1.0]])
+W = np.array([[0.2, -0.1],         # 3 entradas, 2 neuronas: forma (3, 2)
+              [0.4, 0.3],
+              [-0.5, 0.6]])
+Y = X @ W                          # (2, 3) @ (3, 2) -> (2, 2)
+print(Y)
+print("a mano, Y[0, 0] =", 2.0 * 0.2 + 0.5 * 0.4 + 1.0 * -0.5)   # fila 0 de X por columna 0 de W
+
+try:
+    X @ X                          # (2, 3) @ (2, 3): las 3 columnas no casan con las 2 filas
+except ValueError as e:
+    print("ValueError:", e)
+print((X * X).shape)               # elemento a elemento sí se puede: (2, 3)`} />
+
+### Errores típicos
+
+- **Escribir un bucle donde basta una operación.** `for i in range(len(a)): a[i] = a[i] * 2` funciona, pero es lento y largo. Escribe `a = a * 2` (o `a *= 2`).
+- **Usar `*` queriendo el producto matricial** (o al revés). Si el resultado tiene una forma que no esperabas, sospecha de esto.
+- **Usar `max` de Python en vez de `np.max`.** Con un array 1D da lo mismo, pero `max` de Python recorre el array elemento a elemento (lento) y con un array 2D da error. Usa los métodos de NumPy: `a.max()`, `a.sum()`.
+
+<ExerciseBlock tema="pia-a/09-numpy" id="vectorizar" />
+
+## Broadcasting
+
+¿Qué pasa si las formas no son iguales? Al sumar un número a un array, NumPy lo suma a todos los elementos: es como si el número se **estirara** hasta tener la forma del array. El **broadcasting** (*difusión*) generaliza esa idea a arrays: el pequeño se estira, repitiendo sus valores, hasta encajar con el grande. No copia nada en memoria: solo actúa *como si* lo repitiera.
+
+El caso más típico es sumar un vector a cada fila de una matriz, es decir, un valor distinto a cada columna. Es lo que hace una capa de una red neuronal al sumar su **sesgo** $b$, uno por neurona, a la salida de todos los ejemplos:
+
+<PythonCell client:visible codigo={`import numpy as np
+
+datos = np.array([[80, 3],        # 3 pisos: metros cuadrados y habitaciones. Forma (3, 2)
+                  [120, 4],
+                  [65, 2]])
+ajuste = np.array([10, 1])         # uno por columna. Forma (2,)
+print(datos + ajuste)              # el vector se repite en cada FILA
+
+# Restar la media de cada columna (centrar los datos), en una línea
+medias = datos.mean(axis=0)        # forma (2,): una media por columna
+print(medias)
+print(datos - medias)`} />
+
+### Las reglas
+
+NumPy compara las dos formas **empezando por la derecha**:
+
+1. Si una tiene menos dimensiones, se le añaden **unos por la izquierda**. `(2,)` frente a `(3, 2)` pasa a ser `(1, 2)`.
+2. Dimensión a dimensión, los dos tamaños tienen que ser **iguales**, o **uno de ellos tiene que ser 1**.
+3. Las dimensiones de tamaño 1 se **estiran** hasta el tamaño de la otra. Si alguna pareja no cumple la regla 2, da `ValueError`.
+
+| A | B | Comparación por la derecha | Resultado |
+|---|---|---|---|
+| `(3, 2)` | `(2,)` → `(1, 2)` | 2 con 2 ✓; 3 con 1 ✓ | `(3, 2)` |
+| `(3, 2)` | `(3,)` → `(1, 3)` | 2 con 3 ✗ | `ValueError` |
+| `(3, 2)` | `(3, 1)` | 2 con 1 ✓; 3 con 3 ✓ | `(3, 2)` |
+| `(3, 1)` | `(4,)` → `(1, 4)` | 1 con 4 ✓; 3 con 1 ✓ | `(3, 4)`: ¡los dos se estiran! |
+
+La segunda fila es el error más común: para sumar a cada **fila** un valor distinto (un valor por fila, no por columna), el vector tiene que tener forma de **columna**, `(3, 1)`. Se consigue con `v.reshape(-1, 1)` o con `v[:, np.newaxis]`.
+
+<Simuladores tema="introml" solo={2} />
+
+<PythonCell client:visible codigo={`import numpy as np
+
+datos = np.array([[80, 3], [120, 4], [65, 2]])      # (3, 2)
+por_piso = np.array([100, 200, 300])                # un valor por FILA: (3,)
+
+try:
+    datos + por_piso
+except ValueError as e:
+    print("ValueError:", e)
+
+print(datos + por_piso.reshape(-1, 1))              # como columna (3, 1): ahora sí
+
+# Los dos se estiran: una tabla de multiplicar sin bucles
+filas = np.arange(1, 4).reshape(-1, 1)              # (3, 1)
+columnas = np.arange(1, 5)                          # (4,)
+print(filas * columnas)                             # (3, 4)`} />
+
+### Errores típicos
+
+- **Un broadcasting que no querías.** Es el error más traicionero, porque **no da error**. Si restas un vector `(3,)` a otro que crees que es `(3,)` pero en realidad es `(3, 1)`, el resultado es una matriz `(3, 3)` y todo lo que calcules después estará mal. Comprueba las formas con `print(a.shape)` cuando algo no cuadre.
+- **Querer un valor por fila con un vector 1D.** Un vector `(n,)` siempre se alinea con las **columnas** (la última dimensión). Para las filas, hazlo columna: `reshape(-1, 1)`.
+
+<ExerciseBlock tema="pia-a/09-numpy" id="tiendas" />
+
+## El parámetro axis
+
+Las funciones que resumen, como `sum`, `mean`, `max` o `argmax`, sin más argumentos resumen **todo** el array en un número. Casi siempre interesa otra cosa: la media **de cada columna** o el máximo **de cada fila**. Eso lo dice el parámetro **`axis`** (*eje*).
+
+La regla que lo explica todo: **`axis=k` hace desaparecer el eje `k`**. Todos los valores que solo se diferencian en la posición del eje `k` se juntan en uno (su suma, su media, su máximo…), así que el resultado ya no tiene ese eje; el resto de la forma no cambia.
+
+Con una matriz de forma `(filas, columnas)`:
+
+- **`axis=0`** recorre **hacia abajo**: colapsa las filas y queda **un resultado por columna**. Forma `(columnas,)`.
+- **`axis=1`** recorre **hacia los lados**: colapsa las columnas y queda **un resultado por fila**. Forma `(filas,)`.
+
+<Aside type="note" title="Dos erratas de los apuntes">
+En los apuntes aparece la forma `(, 3)` como resultado de `sum(axis=0)`: esa forma no existe en Python; lo que se imprime es `(3,)`, una tupla de un elemento. Y aparece `matriz.sum(axis=1,2)`, que da `SyntaxError`: para varios ejes se pasa una **tupla**, `axis=(1, 2)`.
+</Aside>
+
+<Aside type="caution" title="axis=0 no es «las filas»">
+Es habitual leer «axis=0 son las filas» y concluir que `notas.mean(axis=0)` da la media de cada alumno (cada fila). Es justo al revés: da la media de cada **columna** (cada asignatura), porque lo que desaparece son las filas. No pienses en qué eje *miras*, sino en qué eje **se aplasta**. La forma te lo confirma: si `notas` es `(4, 3)`, `axis=0` deja `(3,)`.
+</Aside>
+
+<PythonCell client:visible codigo={`import numpy as np
+
+notas = np.array([[7, 4, 8],      # 4 alumnos (filas) x 3 asignaturas (columnas)
+                  [5, 9, 6],
+                  [8, 7, 9],
+                  [3, 6, 5]])
+print(notas.shape)
+print(notas.mean())               # sin axis: la media de TODO
+print(notas.mean(axis=0))         # aplasta las filas: media de cada ASIGNATURA, (3,)
+print(notas.mean(axis=1))         # aplasta las columnas: media de cada ALUMNO, (4,)
+print(notas.argmax(axis=1))       # en qué asignatura saca más nota cada alumno`} />
+
+### argmax: la clase que predice un modelo
+
+`argmax` devuelve la **posición** del máximo, no el valor. Es la última línea de casi cualquier clasificador: el modelo da, para cada ejemplo, una probabilidad por clase, y la predicción es la clase con la probabilidad más alta. Con un ejemplo por fila, hay que aplastar el eje de las **clases**, el 1:
+
+<PythonCell client:visible codigo={`import numpy as np
+
+clases = np.array(["manzana", "pera", "plátano", "naranja"])
+probabilidades = np.array([
+    [0.15, 0.05, 0.70, 0.10],    # foto 0
+    [0.55, 0.25, 0.05, 0.15],    # foto 1
+    [0.05, 0.85, 0.05, 0.05],    # foto 2
+])                               # forma (fotos, clases)
+pred = probabilidades.argmax(axis=1)   # una clase por foto
+print(pred, clases[pred])
+print(probabilidades.argmax(axis=0))   # ¿qué foto es más "manzana", más "pera"…? Raro de querer`} />
+
+### Más de dos dimensiones
+
+Con tres o más dimensiones, la regla es la misma, y es donde de verdad ayuda. En el array de ventas, de forma `(tiendas, semanas, productos)` = `(2, 4, 3)`, la pregunta que hay que hacerse es: **¿qué quiero resumir?**
+
+| Quiero… | Aplasto | Código | Forma |
+|---|---|---|---|
+| Las ventas de las dos tiendas juntas, por semana y producto | las tiendas | `ventas.sum(axis=0)` | `(4, 3)` |
+| El total de cada producto en cada tienda | las semanas | `ventas.sum(axis=1)` | `(2, 3)` |
+| Lo vendido cada semana en cada tienda | los productos | `ventas.sum(axis=2)` | `(2, 4)` |
+| El total de cada tienda | semanas y productos | `ventas.sum(axis=(1, 2))` | `(2,)` |
+
+Elige el eje en el simulador y mira qué casillas se suman juntas (las del mismo color) y qué forma queda:
+
+<Simuladores tema="numpy" solo={2} />
+
+<PythonCell client:visible codigo={`import numpy as np
+
+ventas = np.array([
+    [[12, 5, 8], [15, 7, 6], [9, 4, 10], [14, 8, 7]],
+    [[20, 3, 5], [18, 6, 4], [22, 2, 6], [25, 5, 3]],
+])
+for eje in [0, 1, 2, (1, 2)]:
+    r = ventas.sum(axis=eje)
+    print("axis =", eje, "-> forma", r.shape)
+print(ventas.sum(axis=(1, 2)))                 # total de cada tienda
+print(ventas.sum(axis=1).argmax(axis=1))       # el producto más vendido en cada tienda
+
+# keepdims=True deja el eje con tamaño 1, para poder hacer broadcasting después
+total_semana = ventas.sum(axis=2, keepdims=True)    # (2, 4, 1)
+print((ventas / total_semana).round(2)[0, 0])        # qué parte de la semana es cada producto`} />
+
+Ese último truco, **`keepdims=True`**, es muy útil: el eje aplastado no desaparece, se queda con tamaño 1. Así el resultado se puede combinar por broadcasting con el array original, por ejemplo para dividir cada valor entre el total de su grupo.
+
+### Unir arrays: concatenate y stack
+
+`axis` también aparece al **unir** arrays, con un significado parecido: dice el eje sobre el que se trabaja.
+
+- **`np.concatenate([a, b], axis=k)`** pega los arrays a lo largo de un eje que **ya existe**, que se **alarga**. Dos tablas `(2, 3)` con `axis=0` dan `(4, 3)` (más filas: por ejemplo, juntar en un solo dataset las lecturas que llegaron en dos ficheros); con `axis=1`, `(2, 6)` (más columnas). Las demás dimensiones tienen que coincidir.
+- **`np.stack([a, b], axis=k)`** **crea un eje nuevo** en la posición `k`. Dos imágenes `(2, 3)` con `axis=0` dan `(2, 2, 3)`: un **lote** de dos imágenes. Todos los arrays tienen que tener la misma forma.
+
+<Simuladores tema="numpy" solo={3} />
+
+<PythonCell client:visible codigo={`import numpy as np
+
+lote1 = np.array([[3, 1, 4], [1, 5, 9]])
+lote2 = np.array([[2, 6, 5], [3, 5, 8]])
+print(np.concatenate([lote1, lote2], axis=0).shape)   # (4, 3): el eje 0 se alarga
+print(np.concatenate([lote1, lote2], axis=1).shape)   # (2, 6): el eje 1 se alarga
+print(np.stack([lote1, lote2], axis=0).shape)         # (2, 2, 3): eje nuevo delante
+print(np.stack([lote1, lote2], axis=2).shape)         # (2, 3, 2): eje nuevo al final`} />
+
+### Errores típicos
+
+- **Elegir el eje por intuición.** Antes de escribir `axis`, mira la forma (`print(a.shape)`) y pregúntate qué quieres resumir. El número de `axis` es la **posición** de esa dimensión en `shape`.
+- **Confundir `max` con `argmax`.** `max` da el valor más alto; `argmax`, dónde está. Para saber qué clase predice un modelo, necesitas la posición.
+- **Confundir `concatenate` con `stack`.** Si quieres **más filas** de lo mismo, es `concatenate`; si quieres un **lote** de cosas que ya tienen su forma, es `stack`.
+
+<ExerciseBlock tema="pia-a/09-numpy" id="ejes" />
+
+## Números aleatorios
+
+El azar está por todas partes en la IA: los pesos de una red neuronal empiezan con valores aleatorios (si todos empezaran en 0, todas las neuronas aprenderían lo mismo), los datos se reparten al azar entre entrenamiento y prueba, los lotes se barajan en cada época y algunos algoritmos, como los genéticos o el recocido simulado (MIA), exploran soluciones al azar.
+
+Un ordenador no puede generar azar de verdad: es una máquina que siempre hace lo mismo. Lo que hace es calcular números **pseudoaleatorios**, una secuencia que *parece* aleatoria pero que sale de una fórmula a partir de un valor inicial, la **semilla** (*seed*). Misma semilla, misma secuencia. Eso es una ventaja: si fijas la semilla, tu experimento da **exactamente el mismo resultado** cada vez que lo ejecutas, y cualquiera puede reproducirlo.
+
+<PythonCell client:visible codigo={`import numpy as np
+
+print(np.random.rand(3))          # sin semilla: cambia en cada ejecución
+
+np.random.seed(42)
+print(np.random.rand(3))          # con semilla: siempre los mismos
+np.random.seed(42)
+print(np.random.rand(3))          # misma semilla -> misma secuencia
+print(np.random.rand(3))          # pero la secuencia SIGUE: estos ya son otros`} />
+
+### Las funciones más usadas
+
+| Función | Qué da | Ejemplo |
+|---|---|---|
+| `np.random.rand(d0, d1, …)` | Decimales **uniformes** en $[0, 1)$: el 0 puede salir, el 1 no | `np.random.rand(2, 3)` |
+| `np.random.uniform(low, high, size)` | Decimales uniformes en $[low, high)$ | `np.random.uniform(-1, 1, size=5)` |
+| `np.random.randn(d0, d1, …)` | **Normal estándar**: media 0 y desviación típica 1 | `np.random.randn(3)` |
+| `np.random.normal(loc, scale, size)` | Normal de media `loc` y desviación típica `scale` | `np.random.normal(50, 10, size=100)` |
+| `np.random.randint(low, high, size)` | **Enteros** de `low` a `high`, **sin incluir `high`** | `np.random.randint(1, 7, size=10)`: un dado |
+| `np.random.choice(a, size, replace, p)` | Elementos de `a` elegidos al azar | `np.random.choice(["a", "b"], size=3)` |
+| `np.random.permutation(n)` | Los números de 0 a n−1, **barajados** | `np.random.permutation(10)` |
+
+En una distribución **uniforme** todos los valores del intervalo son igual de probables, como las caras de un dado. En una **normal** (la campana de Gauss) los valores se concentran alrededor de la media y son más raros cuanto más se alejan: más o menos el 68 % cae a menos de una desviación típica de la media y el 95 %, a menos de dos. Muchas medidas reales (alturas, errores de medición) se parecen a una normal, y los pesos de las redes se suelen inicializar con una normal de media 0 y desviación pequeña.
+
+`size` dice la forma del resultado: `size=5` da un vector de 5; `size=(2, 3)`, una matriz 2×3. Sin `size` (o, en `rand`, sin argumentos) sale un solo número. Algunas redes inicializan sus pesos con `uniform(-0.05, 0.05, size=...)`: valores pequeños, repartidos por igual alrededor de 0. Y en `choice`, **`replace=False`** impide que un elemento salga dos veces (como sacar papeletas de una bolsa sin devolverlas), y **`p`** da la probabilidad de cada elemento, que tienen que sumar 1. Así elige un modelo de lenguaje la siguiente palabra: las más probables salen más a menudo, pero no siempre (la *temperatura* del modelo regula cuánto se concentran esas probabilidades).
+
+Genera muestras en el simulador: con pocas, el histograma es irregular; con muchas, se parece cada vez más a la distribución teórica. Es la **ley de los grandes números**, la base del **método de Montecarlo**: estimar una probabilidad repitiendo un experimento al azar muchas veces.
+
+<Simuladores tema="numpy" solo={4} />
+
+<PythonCell client:visible codigo={`import numpy as np
+np.random.seed(0)
+
+dado = np.random.randint(1, 7, size=6000)               # 6000 tiradas de un dado
+for cara in range(1, 7):
+    print(cara, np.sum(dado == cara))                   # cerca de 1000 cada una
+
+alturas = np.random.normal(170, 8, size=10_000)
+print("media", alturas.mean().round(1), "desviación", alturas.std().round(1))
+print("a menos de 1 desviación:", np.mean(np.abs(alturas - 170) < 8).round(3))
+
+# El siguiente "token" de un modelo de lenguaje, según sus probabilidades
+palabras = ["sí", "no", "quizá"]
+print(np.random.choice(palabras, size=6, p=[0.5, 0.35, 0.15]))
+
+# Repartir 20 ejemplos en entrenamiento (15) y prueba (5) sin repetir
+indices = np.random.permutation(20)
+print("train:", indices[:15], "test:", indices[15:])`} />
+
+Para repartir los datos en entrenamiento y prueba, lo correcto es **barajar los índices una vez** (con `permutation`, o con `choice(..., replace=False)`) y cortar: así ningún ejemplo acaba en los dos conjuntos. Es lo que hace por dentro `train_test_split` de scikit-learn. Otra forma, la de los apuntes, es elegir los de entrenamiento con `choice(indices, size=15, replace=False)` y sacar el resto con `np.setdiff1d(indices, elegidos)`, que devuelve los elementos del primer array que no están en el segundo.
+
+<Aside type="note" title="La forma moderna: un generador">
+Los apuntes, y mucho código que encontrarás, usan las funciones `np.random.seed`, `np.random.rand`, etc. Funcionan, pero la documentación de NumPy recomienda desde hace años crear un **generador** y pedirle los números a él:
+
+```python
+rng = np.random.default_rng(42)
+rng.random(3)               # como rand
+rng.normal(0, 1, size=3)    # como normal
+rng.integers(1, 7, size=10) # como randint (high tampoco se incluye)
+rng.choice(palabras, size=3, p=[0.5, 0.35, 0.15])
+```
+
+La idea es la misma (semilla, distribuciones, `size`), pero cada generador tiene su propia secuencia y no depende de un estado global que cualquier otra parte del programa puede cambiar. Ojo: con la misma semilla, `default_rng(42)` y `np.random.seed(42)` **no** dan los mismos números, porque usan algoritmos distintos.
+</Aside>
+
+### Errores típicos
+
+- **Olvidar que `randint` no incluye `high`.** Para un dado, `randint(1, 7)`, no `randint(1, 6)`. (Al revés que `random.randint` de la librería estándar de Python, que sí incluye los dos extremos.)
+- **Fijar la semilla dentro de un bucle.** `np.random.seed(0)` en cada vuelta hace que todas las vueltas saquen los mismos números. La semilla se fija **una vez**, al principio.
+- **Elegir el conjunto de prueba con reemplazo.** Con `choice(..., replace=True)` (el valor por defecto) un ejemplo puede salir dos veces, y otros, ninguna.
+
+<ExerciseBlock tema="pia-a/09-numpy" id="montecarlo" />
+
+## Práctica: un dataset de pacientes solo con NumPy
+
+La práctica del tema junta todo lo anterior en el trabajo que se hace antes de entrenar cualquier modelo, sin Pandas ni scikit-learn: generar unos datos, mirarlos, estandarizarlos, filtrarlos, repartirlos en entrenamiento y prueba y pasarlos por una neurona artificial. Sigue la idea de las simulaciones prácticas de los apuntes (el reparto manual en *train* y *test* y la inicialización de una neurona), con datos sintéticos. Cada paso empieza con el código de los anteriores ya resuelto.
+
+<ExerciseBlock tema="pia-a/09-numpy" id="p-np-generar" />
+
+<ExerciseBlock tema="pia-a/09-numpy" id="p-np-resumen" />
+
+<ExerciseBlock tema="pia-a/09-numpy" id="p-np-estandarizar" />
+
+<ExerciseBlock tema="pia-a/09-numpy" id="p-np-filtrar" />
+
+<ExerciseBlock tema="pia-a/09-numpy" id="p-np-repartir" />
+
+<ExerciseBlock tema="pia-a/09-numpy" id="p-np-neurona" />
+{/* práctica: fin */}
+
+## Cuestionario
+
+<QuizBlock tema="pia-a/09-numpy" />
+
+<Fuentes />

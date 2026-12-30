@@ -1,0 +1,655 @@
+tema: pia-a/09-numpy
+ejercicios:
+  - id: crear
+    concepto: crear-arrays
+    titulo: Crear arrays sin escribirlos a mano
+    enunciado: |
+      Crea, con las funciones de NumPy (sin escribir los números uno a uno):
+
+      - `x`: **9 puntos equiespaciados** entre −2 y 2, los dos incluidos.
+      - `pares`: los números pares del 0 al 20, **el 20 incluido**.
+      - `pesos`: una matriz de ceros de **3 filas y 4 columnas**.
+    inicial: |
+      import numpy as np
+
+      x = ...
+      pares = ...
+      pesos = ...
+    solucion: |
+      import numpy as np
+
+      x = np.linspace(-2, 2, 9)
+      pares = np.arange(0, 21, 2)
+      pesos = np.zeros((3, 4))
+      print(x)
+      print(pares)
+      print(pesos)
+    comprobaciones: |
+      import numpy as np
+      assert x is not Ellipsis, "Falta x: np.linspace(inicio, fin, cuántos)"
+      assert isinstance(x, np.ndarray) and x.shape == (9,), "x tiene que ser un array de 9 elementos"
+      assert np.allclose(x, [-2, -1.5, -1, -0.5, 0, 0.5, 1, 1.5, 2]), "x tiene que ir de -2 a 2 en 9 puntos: np.linspace(-2, 2, 9)"
+      assert pares is not Ellipsis, "Falta pares: np.arange(inicio, fin, paso)"
+      assert isinstance(pares, np.ndarray), "pares tiene que ser un array (np.arange), no una lista"
+      assert list(pares) != list(range(0, 20, 2)), "Falta el 20: en arange el fin NO se incluye, así que tiene que ser 21 (o 22)"
+      assert list(pares) == list(range(0, 21, 2)), "pares tiene que ser [0 2 4 ... 20]: np.arange(0, 21, 2)"
+      assert pesos is not Ellipsis, "Falta pesos: np.zeros((filas, columnas))"
+      assert isinstance(pesos, np.ndarray) and pesos.shape == (3, 4), f"pesos tiene que tener forma (3, 4); la forma va como tupla: np.zeros((3, 4))"
+      assert np.all(pesos == 0), "pesos tiene que ser todo ceros"
+
+  - id: forma
+    concepto: forma-dimensiones-y-reshape
+    titulo: Dar forma a 24 números
+    enunciado: |
+      `datos` tiene los números del 0 al 23. Sin escribir ningún número a mano:
+
+      - `cubo`: `datos` reorganizado con forma `(2, 3, 4)`.
+      - `tabla`: `cubo` reorganizado en **6 filas**, dejando que NumPy calcule las columnas con `-1`.
+      - `dims`: el número de dimensiones de `cubo` (léelo de un atributo).
+      - `columna`: el vector `v` convertido en un vector **columna**, de forma `(5, 1)`.
+    inicial: |
+      import numpy as np
+
+      datos = np.arange(24)
+      v = np.array([3, 1, 4, 1, 5])
+
+      cubo = ...
+      tabla = ...
+      dims = ...
+      columna = ...
+    solucion: |
+      import numpy as np
+
+      datos = np.arange(24)
+      v = np.array([3, 1, 4, 1, 5])
+
+      cubo = datos.reshape(2, 3, 4)
+      tabla = cubo.reshape(6, -1)
+      dims = cubo.ndim
+      columna = v.reshape(-1, 1)
+      print(cubo.shape, tabla.shape, dims, columna.shape)
+    comprobaciones: |
+      import numpy as np
+      assert cubo is not Ellipsis, "Falta cubo = datos.reshape(...)"
+      assert np.shape(cubo) == (2, 3, 4), f"cubo tiene forma {np.shape(cubo)} y tiene que ser (2, 3, 4)"
+      assert np.array_equal(cubo, np.arange(24).reshape(2, 3, 4)), "cubo tiene que tener los números del 0 al 23 en orden de lectura: datos.reshape(2, 3, 4)"
+      assert tabla is not Ellipsis, "Falta tabla = cubo.reshape(6, -1)"
+      assert np.shape(tabla) == (6, 4), f"tabla tiene forma {np.shape(tabla)}; con 6 filas y 24 elementos salen 4 columnas: reshape(6, -1)"
+      assert dims is not Ellipsis and dims == 3, "dims es el atributo ndim de cubo: cubo.ndim (sin paréntesis)"
+      assert columna is not Ellipsis, "Falta columna = v.reshape(-1, 1)"
+      assert np.shape(columna) == (5, 1), f"columna tiene forma {np.shape(columna)}; un vector columna es (5, 1): v.reshape(-1, 1)"
+      assert np.array_equal(np.ravel(columna), [3, 1, 4, 1, 5]), "columna tiene que tener los valores de v"
+
+  - id: filtrar
+    concepto: índices-troceado-y-vistas
+    titulo: Filtrar las lecturas de un sensor
+    enunciado: |
+      `temps` tiene las temperaturas de 3 sensores (filas) en 5 momentos (columnas). Cuando un sensor falla, apunta
+      **−99**. Calcula:
+
+      - `sensor1`: todas las lecturas del sensor 1 (la segunda fila).
+      - `calor`: las lecturas **mayores que 30**, en un array de una dimensión (con una máscara).
+      - `n_fallos`: cuántas lecturas son −99.
+      - `limpias`: una **copia** de `temps` en la que los −99 se han cambiado por 0. `temps` **no debe cambiar**.
+    inicial: |
+      import numpy as np
+
+      temps = np.array([[21.5, 23.0, -99.0, 31.2, 29.8],
+                        [18.0, 32.5, 33.1, -99.0, 27.4],
+                        [25.3, 26.1, 30.4, 34.0, -99.0]])
+
+      sensor1 = ...
+      calor = ...
+      n_fallos = ...
+      limpias = ...
+    solucion: |
+      import numpy as np
+
+      temps = np.array([[21.5, 23.0, -99.0, 31.2, 29.8],
+                        [18.0, 32.5, 33.1, -99.0, 27.4],
+                        [25.3, 26.1, 30.4, 34.0, -99.0]])
+
+      sensor1 = temps[1, :]
+      calor = temps[temps > 30]
+      n_fallos = np.sum(temps == -99)
+      limpias = temps.copy()
+      limpias[limpias == -99] = 0
+      print(sensor1, calor, n_fallos)
+      print(limpias)
+    comprobaciones: |
+      import numpy as np
+      _t = np.array([[21.5, 23.0, -99.0, 31.2, 29.8], [18.0, 32.5, 33.1, -99.0, 27.4], [25.3, 26.1, 30.4, 34.0, -99.0]])
+      assert sensor1 is not Ellipsis, "Falta sensor1: la fila 1 de temps"
+      assert np.array_equal(sensor1, _t[1]), "sensor1 es la fila de índice 1 (la segunda): temps[1, :] o temps[1]"
+      assert calor is not Ellipsis, "Falta calor = temps[temps > 30]"
+      assert np.ndim(calor) == 1, "calor tiene que ser de una dimensión: indexa con la máscara, temps[temps > 30]"
+      assert np.array_equal(calor, _t[_t > 30]), "calor tiene que tener las lecturas mayores que 30, en orden de lectura"
+      assert n_fallos is not Ellipsis and int(n_fallos) == 3, "n_fallos: cuenta los True de la máscara temps == -99 con np.sum"
+      assert limpias is not Ellipsis, "Falta limpias"
+      assert np.array_equal(temps, _t), "¡Has modificado temps! Haz primero una copia (temps.copy()) y cambia los -99 en la copia"
+      assert np.shape(limpias) == (3, 5) and not np.any(limpias == -99), "En limpias no puede quedar ningún -99"
+      assert np.array_equal(limpias, np.where(_t == -99, 0, _t)), "limpias tiene que ser temps con los -99 cambiados por 0 (y lo demás igual)"
+
+  - id: vectorizar
+    concepto: operaciones-vectorizadas
+    titulo: Sin bucles
+    enunciado: |
+      Una tienda vende 5 productos. Calcula **sin ningún bucle**:
+
+      - `importes`: lo recaudado con cada producto (precio por cantidad vendida), un array de 5 valores.
+      - `total`: la recaudación total (un número).
+      - `n_caros`: cuántos productos cuestan más de 10 €.
+
+      Después, en la segunda parte, `X` tiene 4 clientes (filas) y 3 características, y `W` los pesos de una capa con 2
+      neuronas. Calcula `Y`, la salida de la capa para cada cliente, con el **producto matricial**.
+    inicial: |
+      import numpy as np
+
+      precios = np.array([2.5, 12.0, 7.25, 30.0, 11.5])
+      cantidades = np.array([10, 3, 8, 1, 4])
+
+      importes = ...
+      total = ...
+      n_caros = ...
+
+      X = np.arange(12).reshape(4, 3) / 10
+      W = np.array([[1.0, -1.0], [0.5, 0.0], [0.0, 2.0]])
+      Y = ...
+    solucion: |
+      import numpy as np
+
+      precios = np.array([2.5, 12.0, 7.25, 30.0, 11.5])
+      cantidades = np.array([10, 3, 8, 1, 4])
+
+      importes = precios * cantidades
+      total = importes.sum()
+      n_caros = np.sum(precios > 10)
+      print(importes, total, n_caros)
+
+      X = np.arange(12).reshape(4, 3) / 10
+      W = np.array([[1.0, -1.0], [0.5, 0.0], [0.0, 2.0]])
+      Y = X @ W
+      print(Y)
+    comprobaciones: |
+      import numpy as np
+      assert importes is not Ellipsis, "Falta importes = precios * cantidades"
+      assert np.allclose(importes, [25.0, 36.0, 58.0, 30.0, 46.0]), "importes: multiplica los dos arrays elemento a elemento"
+      assert total is not Ellipsis and abs(float(total) - 195.0) < 1e-9, "total es la suma de importes: importes.sum()"
+      assert n_caros is not Ellipsis and int(n_caros) == 3, "n_caros: np.sum(precios > 10), porque cada True cuenta como 1"
+      assert Y is not Ellipsis, "Falta Y = X @ W"
+      assert np.shape(Y) == (4, 2), f"Y tiene forma {np.shape(Y)}; (4, 3) @ (3, 2) da (4, 2). ¿Has usado * en vez de @?"
+      assert np.allclose(Y, (np.arange(12).reshape(4, 3) / 10) @ np.array([[1.0, -1.0], [0.5, 0.0], [0.0, 2.0]])), "Y = X @ W (producto matricial)"
+
+  - id: tiendas
+    concepto: broadcasting
+    titulo: Un valor por columna y un valor por fila
+    enunciado: |
+      `precios` tiene el precio de 4 productos (columnas) en 3 tiendas (filas). Sin bucles:
+
+      - `con_iva`: los precios con el IVA de cada **producto**, que está en `iva` (un porcentaje por producto). Cada
+        precio se multiplica por `1 + iva / 100` de su columna.
+      - `rebajados`: los precios **sin IVA** con el descuento de cada **tienda**, que está en `descuento` (un porcentaje
+        por tienda): cada precio se multiplica por `1 - descuento / 100` de su fila. Ojo: `descuento` tiene 3 valores,
+        uno por fila, así que hay que convertirlo en columna.
+    inicial: |
+      import numpy as np
+
+      precios = np.array([[10.0, 4.0, 25.0, 8.0],
+                          [12.0, 3.5, 22.0, 9.0],
+                          [9.0, 4.5, 27.0, 7.5]])
+      iva = np.array([21, 10, 21, 4])          # uno por producto (columna)
+      descuento = np.array([0, 10, 20])        # uno por tienda (fila)
+
+      con_iva = ...
+      rebajados = ...
+    solucion: |
+      import numpy as np
+
+      precios = np.array([[10.0, 4.0, 25.0, 8.0],
+                          [12.0, 3.5, 22.0, 9.0],
+                          [9.0, 4.5, 27.0, 7.5]])
+      iva = np.array([21, 10, 21, 4])          # uno por producto (columna)
+      descuento = np.array([0, 10, 20])        # uno por tienda (fila)
+
+      con_iva = precios * (1 + iva / 100)
+      rebajados = precios * (1 - descuento / 100).reshape(-1, 1)
+      print(con_iva.round(2))
+      print(rebajados.round(2))
+    comprobaciones: |
+      import numpy as np
+      _p = np.array([[10.0, 4.0, 25.0, 8.0], [12.0, 3.5, 22.0, 9.0], [9.0, 4.5, 27.0, 7.5]])
+      assert con_iva is not Ellipsis, "Falta con_iva"
+      assert np.shape(con_iva) == (3, 4), f"con_iva tiene que tener la forma de precios, (3, 4); tiene {np.shape(con_iva)}"
+      assert np.allclose(con_iva, _p * np.array([1.21, 1.10, 1.21, 1.04])), "con_iva = precios * (1 + iva / 100): el vector de 4 se repite en cada fila"
+      assert rebajados is not Ellipsis, "Falta rebajados. Pista: (1 - descuento / 100).reshape(-1, 1) tiene forma (3, 1)"
+      assert np.shape(rebajados) == (3, 4), f"rebajados tiene que ser (3, 4); tiene {np.shape(rebajados)}"
+      assert np.allclose(rebajados, _p * np.array([[1.0], [0.9], [0.8]])), "rebajados: la tienda 0 sin descuento, la 1 al 90 % y la 2 al 80 %. El descuento va por FILAS: conviértelo en columna con reshape(-1, 1)"
+
+  - id: ejes
+    concepto: el-parámetro-axis
+    titulo: Medias por alumno y por asignatura
+    enunciado: |
+      `notas` tiene 5 alumnos (filas) y 4 asignaturas (columnas). Calcula:
+
+      - `media_asig`: la media de cada **asignatura** (4 valores).
+      - `media_alumno`: la media de cada **alumno** (5 valores).
+      - `mejor`: para cada alumno, la **posición** de la asignatura en la que saca más nota.
+      - `aprobados`: cuántos alumnos aprueban (nota ≥ 5) cada asignatura (4 valores).
+    inicial: |
+      import numpy as np
+
+      notas = np.array([[6.5, 8.0, 4.5, 7.0],
+                        [9.0, 5.5, 6.0, 8.5],
+                        [3.5, 4.0, 5.0, 6.5],
+                        [7.0, 9.5, 8.0, 6.0],
+                        [5.0, 6.0, 3.0, 9.0]])
+
+      media_asig = ...
+      media_alumno = ...
+      mejor = ...
+      aprobados = ...
+    solucion: |
+      import numpy as np
+
+      notas = np.array([[6.5, 8.0, 4.5, 7.0],
+                        [9.0, 5.5, 6.0, 8.5],
+                        [3.5, 4.0, 5.0, 6.5],
+                        [7.0, 9.5, 8.0, 6.0],
+                        [5.0, 6.0, 3.0, 9.0]])
+
+      media_asig = notas.mean(axis=0)
+      media_alumno = notas.mean(axis=1)
+      mejor = notas.argmax(axis=1)
+      aprobados = np.sum(notas >= 5, axis=0)
+      print(media_asig, media_alumno, mejor, aprobados)
+    comprobaciones: |
+      import numpy as np
+      assert media_asig is not Ellipsis and media_alumno is not Ellipsis, "Falta media_asig o media_alumno"
+      assert np.shape(media_asig) == (4,), f"media_asig tiene forma {np.shape(media_asig)}: una por asignatura es (4,). Para eso se aplastan las FILAS: axis=0"
+      assert np.allclose(media_asig, [6.2, 6.6, 5.3, 7.4]), "media_asig = notas.mean(axis=0)"
+      assert np.shape(media_alumno) == (5,), f"media_alumno tiene forma {np.shape(media_alumno)}: una por alumno es (5,). Aplasta las columnas: axis=1"
+      assert np.allclose(media_alumno, [6.5, 7.25, 4.75, 7.625, 5.75]), "media_alumno = notas.mean(axis=1)"
+      assert mejor is not Ellipsis, "Falta mejor: argmax a lo largo de las asignaturas"
+      assert np.array_equal(mejor, [1, 0, 3, 1, 3]), "mejor = notas.argmax(axis=1): la POSICIÓN del máximo de cada fila (no el valor, que sería max)"
+      assert aprobados is not Ellipsis, "Falta aprobados"
+      assert np.array_equal(aprobados, [4, 4, 3, 5]), "aprobados = np.sum(notas >= 5, axis=0): cuenta los True de cada columna"
+
+  - id: montecarlo
+    concepto: números-aleatorios
+    titulo: ¿Cuánto sale un 7 con dos dados?
+    enunciado: |
+      Estima por **Montecarlo** la probabilidad de que la suma de dos dados sea 7:
+
+      - `dado1` y `dado2`: 10 000 tiradas de cada dado (enteros del 1 al 6) con `np.random.randint`. Cuidado con el
+        límite superior.
+      - `suma`: la suma de las dos tiradas, elemento a elemento.
+      - `p7`: la **proporción** de tiradas en las que la suma es 7 (pista: la media de una máscara).
+
+      La probabilidad exacta es 6/36 = 1/6 ≈ 0.167: tu estimación tiene que salir cerca.
+    inicial: |
+      import numpy as np
+      np.random.seed(1)
+
+      dado1 = ...
+      dado2 = ...
+      suma = ...
+      p7 = ...
+    solucion: |
+      import numpy as np
+      np.random.seed(1)
+
+      dado1 = np.random.randint(1, 7, size=10_000)
+      dado2 = np.random.randint(1, 7, size=10_000)
+      suma = dado1 + dado2
+      p7 = np.mean(suma == 7)
+      print(p7, 1 / 6)
+    comprobaciones: |
+      import numpy as np
+      assert dado1 is not Ellipsis and dado2 is not Ellipsis, "Falta generar dado1 y dado2 con np.random.randint"
+      assert np.shape(dado1) == (10000,) and np.shape(dado2) == (10000,), "dado1 y dado2 tienen que tener 10 000 tiradas cada uno: size=10_000"
+      assert np.min(dado1) >= 1 and np.min(dado2) >= 1, "Sale algún valor menor que 1: los dados empiezan en 1, low=1"
+      assert np.max(dado1) <= 6 and np.max(dado2) <= 6, "Salen valores mayores que 6: el límite superior de randint no se incluye, así que para un dado es randint(1, 7)"
+      assert np.max(dado1) == 6 and np.max(dado2) == 6, "Nunca sale un 6: en randint el límite superior NO se incluye, tiene que ser randint(1, 7)"
+      assert suma is not Ellipsis and np.array_equal(suma, dado1 + dado2), "suma = dado1 + dado2"
+      assert p7 is not Ellipsis, "Falta p7 = np.mean(suma == 7)"
+      assert abs(float(p7) - np.mean(suma == 7)) < 1e-12, "p7 tiene que ser la proporción de sumas iguales a 7: np.mean(suma == 7)"
+      assert 0.15 < float(p7) < 0.185, f"p7 = {float(p7):.3f} está lejos de 1/6 ≈ 0.167"
+
+  # ---- Práctica ----
+  - id: p-np-generar
+    concepto: números-aleatorios
+    practica: "Un dataset de pacientes solo con NumPy"
+    titulo: "Generar los pacientes"
+    enunciado: |
+      Vas a inventar un dataset de **200 pacientes** con tres columnas: edad (años), peso (kg) y altura (cm).
+
+      Crea `X`, de forma `(200, 3)`, con `np.random.normal`, de modo que la edad tenga media 50 y desviación típica 15, el
+      peso media 70 y desviación 12, y la altura media 170 y desviación 10. Truco: `loc` y `scale` admiten **una lista con un
+      valor por columna** (es broadcasting): `np.random.normal(loc=[...], scale=[...], size=(n, 3))`.
+
+      Redondea a un decimal con `.round(1)`. La semilla ya está fijada, así que siempre saldrán los mismos pacientes.
+    inicial: |
+      import numpy as np
+      np.random.seed(0)
+      n = 200
+      columnas = ["edad", "peso", "altura"]
+
+      X = ...
+    solucion: |
+      import numpy as np
+      np.random.seed(0)
+      n = 200
+      columnas = ["edad", "peso", "altura"]
+
+      X = np.random.normal(loc=[50, 70, 170], scale=[15, 12, 10], size=(n, 3)).round(1)
+      print(X.shape)
+      print(X[:3])
+    comprobaciones: |
+      import numpy as np
+      assert X is not Ellipsis, "Falta crear X con np.random.normal"
+      assert isinstance(X, np.ndarray), "X tiene que ser un array de NumPy"
+      assert X.shape == (200, 3), f"X tiene forma {X.shape} y tiene que ser (200, 3): size=(n, 3)"
+      _m = X.mean(axis=0)
+      assert abs(_m[0] - 50) < 4 and abs(_m[1] - 70) < 4 and abs(_m[2] - 170) < 4, f"Las medias de las columnas salen {_m.round(1)}; tendrían que estar cerca de [50, 70, 170] (loc)"
+      _s = X.std(axis=0)
+      assert abs(_s[0] - 15) < 3 and abs(_s[1] - 12) < 3 and abs(_s[2] - 10) < 3, f"Las desviaciones salen {_s.round(1)}; tendrían que estar cerca de [15, 12, 10] (scale)"
+      assert np.allclose(X, X.round(1)), "Redondea X a un decimal con .round(1)"
+
+  - id: p-np-resumen
+    concepto: el-parámetro-axis
+    practica: "Un dataset de pacientes solo con NumPy"
+    titulo: "Resumir cada columna"
+    enunciado: |
+      Antes de nada, mira los datos. Calcula, **para cada columna** (edad, peso y altura):
+
+      - `medias`: la media, con forma `(3,)`.
+      - `desv`: la desviación típica (`std`), con forma `(3,)`.
+
+      Y guarda en `mas_alto` la **posición** (el número de fila) del paciente más alto. Piensa qué eje hay que aplastar en
+      cada caso.
+    inicial: |
+      import numpy as np
+      np.random.seed(0)
+      n = 200
+      columnas = ["edad", "peso", "altura"]
+
+      X = np.random.normal(loc=[50, 70, 170], scale=[15, 12, 10], size=(n, 3)).round(1)
+
+      medias = ...
+      desv = ...
+      mas_alto = ...
+    solucion: |
+      import numpy as np
+      np.random.seed(0)
+      n = 200
+      columnas = ["edad", "peso", "altura"]
+
+      X = np.random.normal(loc=[50, 70, 170], scale=[15, 12, 10], size=(n, 3)).round(1)
+
+      medias = X.mean(axis=0)
+      desv = X.std(axis=0)
+      mas_alto = X[:, 2].argmax()
+      for nombre, m, s in zip(columnas, medias, desv):
+          print(f"{nombre}: media {m:.1f}, desviación {s:.1f}")
+      print("el más alto es el paciente", mas_alto, "con", X[mas_alto, 2], "cm")
+    comprobaciones: |
+      import numpy as np
+      assert medias is not Ellipsis and desv is not Ellipsis, "Falta calcular medias y desv"
+      assert np.shape(medias) == (3,), f"medias tiene forma {np.shape(medias)}: tiene que haber una por COLUMNA, (3,). Aplasta las filas: axis=0"
+      assert np.allclose(medias, X.mean(axis=0)), "medias tiene que ser X.mean(axis=0)"
+      assert np.shape(desv) == (3,) and np.allclose(desv, X.std(axis=0)), "desv tiene que ser X.std(axis=0), una por columna"
+      assert mas_alto is not Ellipsis, "Falta mas_alto: la posición del máximo de la columna de la altura (argmax)"
+      assert int(mas_alto) == int(X[:, 2].argmax()), "mas_alto es la POSICIÓN del máximo de la columna 2: X[:, 2].argmax()"
+
+  - id: p-np-estandarizar
+    concepto: broadcasting
+    practica: "Un dataset de pacientes solo con NumPy"
+    titulo: "Estandarizar"
+    enunciado: |
+      Las tres columnas están en escalas muy distintas (decenas de años, centenares de centímetros). Muchos modelos
+      funcionan mejor si cada columna tiene **media 0 y desviación típica 1**: es la **estandarización** que usarás en SAA,
+
+      `z = (x - media) / desviación`
+
+      Calcula `Z` con **una sola línea**, sin bucles: `X` tiene forma `(200, 3)` y `medias` y `desv`, forma `(3,)`, así que
+      el broadcasting aplica a cada columna su media y su desviación.
+    inicial: |
+      import numpy as np
+      np.random.seed(0)
+      n = 200
+      columnas = ["edad", "peso", "altura"]
+
+      X = np.random.normal(loc=[50, 70, 170], scale=[15, 12, 10], size=(n, 3)).round(1)
+
+      medias = X.mean(axis=0)
+      desv = X.std(axis=0)
+      mas_alto = X[:, 2].argmax()
+
+      Z = ...
+    solucion: |
+      import numpy as np
+      np.random.seed(0)
+      n = 200
+      columnas = ["edad", "peso", "altura"]
+
+      X = np.random.normal(loc=[50, 70, 170], scale=[15, 12, 10], size=(n, 3)).round(1)
+
+      medias = X.mean(axis=0)
+      desv = X.std(axis=0)
+      mas_alto = X[:, 2].argmax()
+
+      Z = (X - medias) / desv
+      print(Z.mean(axis=0).round(6))
+      print(Z.std(axis=0).round(6))
+    comprobaciones: |
+      import numpy as np
+      assert Z is not Ellipsis, "Falta calcular Z"
+      assert isinstance(Z, np.ndarray) and Z.shape == (200, 3), f"Z tiene que tener la misma forma que X, (200, 3)"
+      assert np.allclose(Z.mean(axis=0), 0, atol=1e-9), "Cada columna de Z tiene que tener media 0: resta las medias"
+      assert np.allclose(Z.std(axis=0), 1), "Cada columna de Z tiene que tener desviación 1: divide entre desv"
+      assert np.allclose(Z, (X - X.mean(axis=0)) / X.std(axis=0)), "Z = (X - medias) / desv"
+
+  - id: p-np-filtrar
+    concepto: índices-troceado-y-vistas
+    practica: "Un dataset de pacientes solo con NumPy"
+    titulo: "Filtrar y calcular una columna nueva"
+    enunciado: |
+      Dos tareas típicas con máscaras y columnas:
+
+      1. `mayores`: las **filas completas** de `X` de los pacientes de **65 años o más** (la edad es la columna 0). Tiene que
+         ser una tabla de 3 columnas. Guarda también cuántos son en `n_mayores`.
+      2. `imc`: el índice de masa corporal de cada paciente, `peso / altura²` con la altura **en metros**, como un vector de
+         200 valores. Sin bucles: opera con las columnas enteras.
+    inicial: |
+      import numpy as np
+      np.random.seed(0)
+      n = 200
+      columnas = ["edad", "peso", "altura"]
+
+      X = np.random.normal(loc=[50, 70, 170], scale=[15, 12, 10], size=(n, 3)).round(1)
+
+      medias = X.mean(axis=0)
+      desv = X.std(axis=0)
+      mas_alto = X[:, 2].argmax()
+
+      Z = (X - medias) / desv
+
+      mayores = ...
+      n_mayores = ...
+      imc = ...
+    solucion: |
+      import numpy as np
+      np.random.seed(0)
+      n = 200
+      columnas = ["edad", "peso", "altura"]
+
+      X = np.random.normal(loc=[50, 70, 170], scale=[15, 12, 10], size=(n, 3)).round(1)
+
+      medias = X.mean(axis=0)
+      desv = X.std(axis=0)
+      mas_alto = X[:, 2].argmax()
+
+      Z = (X - medias) / desv
+
+      mayores = X[X[:, 0] >= 65]
+      n_mayores = len(mayores)
+      imc = X[:, 1] / (X[:, 2] / 100) ** 2
+      print(n_mayores, "pacientes de 65 o más")
+      print("IMC medio:", imc.mean().round(1))
+    comprobaciones: |
+      import numpy as np
+      assert mayores is not Ellipsis, "Falta mayores: X[máscara] con la máscara X[:, 0] >= 65"
+      _ref = X[X[:, 0] >= 65]
+      assert np.ndim(mayores) == 2 and np.shape(mayores)[1] == 3, f"mayores tiene forma {np.shape(mayores)}: tienen que ser filas completas (3 columnas). Usa la máscara como índice de filas: X[X[:, 0] >= 65]"
+      assert np.shape(mayores) == _ref.shape and np.allclose(mayores, _ref), "mayores tiene que tener las filas con edad >= 65 (¿has usado > en vez de >=?)"
+      assert n_mayores is not Ellipsis and int(n_mayores) == len(_ref), f"n_mayores tiene que ser cuántas filas tiene mayores ({len(_ref)})"
+      assert imc is not Ellipsis, "Falta imc"
+      assert np.shape(imc) == (200,), f"imc tiene forma {np.shape(imc)}; tiene que ser un valor por paciente, (200,)"
+      assert np.allclose(imc, X[:, 1] / (X[:, 2] / 100) ** 2), "imc = peso / (altura en metros) ** 2: X[:, 1] / (X[:, 2] / 100) ** 2"
+
+  - id: p-np-repartir
+    concepto: números-aleatorios
+    practica: "Un dataset de pacientes solo con NumPy"
+    titulo: "Repartir en entrenamiento y prueba"
+    enunciado: |
+      Reparte los pacientes **estandarizados** (`Z`) en un 80 % para entrenar y un 20 % para probar, **sin que
+      ningún paciente esté en los dos**:
+
+      1. Baraja los índices de 0 a 199 con `np.random.permutation(n)` y guárdalos en `indices`.
+      2. `Z_train`: las filas de `Z` de los 160 primeros índices barajados; `Z_test`: las de los 40 restantes. (Indexar con
+         un array de índices coge esas filas.)
+    inicial: |
+      import numpy as np
+      np.random.seed(0)
+      n = 200
+      columnas = ["edad", "peso", "altura"]
+
+      X = np.random.normal(loc=[50, 70, 170], scale=[15, 12, 10], size=(n, 3)).round(1)
+
+      medias = X.mean(axis=0)
+      desv = X.std(axis=0)
+      mas_alto = X[:, 2].argmax()
+
+      Z = (X - medias) / desv
+
+      mayores = X[X[:, 0] >= 65]
+      n_mayores = len(mayores)
+      imc = X[:, 1] / (X[:, 2] / 100) ** 2
+
+      indices = ...
+      Z_train = ...
+      Z_test = ...
+    solucion: |
+      import numpy as np
+      np.random.seed(0)
+      n = 200
+      columnas = ["edad", "peso", "altura"]
+
+      X = np.random.normal(loc=[50, 70, 170], scale=[15, 12, 10], size=(n, 3)).round(1)
+
+      medias = X.mean(axis=0)
+      desv = X.std(axis=0)
+      mas_alto = X[:, 2].argmax()
+
+      Z = (X - medias) / desv
+
+      mayores = X[X[:, 0] >= 65]
+      n_mayores = len(mayores)
+      imc = X[:, 1] / (X[:, 2] / 100) ** 2
+
+      indices = np.random.permutation(n)
+      Z_train = Z[indices[:160]]
+      Z_test = Z[indices[160:]]
+      print(Z_train.shape, Z_test.shape)
+    comprobaciones: |
+      import numpy as np
+      assert indices is not Ellipsis, "Falta indices = np.random.permutation(n)"
+      assert np.shape(indices) == (200,) and sorted(np.asarray(indices).tolist()) == list(range(200)), "indices tiene que tener los números de 0 a 199, cada uno una vez y barajados: np.random.permutation(n)"
+      assert not np.array_equal(indices, np.arange(200)), "indices no está barajado: usa np.random.permutation(n)"
+      assert Z_train is not Ellipsis and Z_test is not Ellipsis, "Falta Z_train o Z_test"
+      assert np.shape(Z_train) == (160, 3) and np.shape(Z_test) == (40, 3), f"Z_train tiene que ser (160, 3) y Z_test (40, 3); salen {np.shape(Z_train)} y {np.shape(Z_test)}"
+      assert np.allclose(Z_train, Z[indices[:160]]) and np.allclose(Z_test, Z[indices[160:]]), "Z_train = Z[indices[:160]] y Z_test = Z[indices[160:]]"
+      _todas = np.concatenate([Z_train, Z_test])
+      assert len(np.unique(_todas, axis=0)) == 200, "Algún paciente está repetido entre entrenamiento y prueba"
+
+  - id: p-np-neurona
+    concepto: operaciones-vectorizadas
+    practica: "Un dataset de pacientes solo con NumPy"
+    titulo: "Una neurona artificial"
+    enunciado: |
+      Una neurona recibe las tres características de un paciente, multiplica cada una por un **peso**, las suma y
+      añade un **sesgo**: `y = x1·w1 + x2·w2 + x3·w3 + b`. Para todos los pacientes a la vez, es un producto matricial.
+
+      1. Inicializa los pesos `w` con una normal de media 0 y desviación 0.1, **forma `(3,)`**, y el sesgo `b = 0.0`.
+      2. `salida`: la salida de la neurona para cada paciente de `Z_test`, con `@`. Forma `(40,)`.
+      3. `prediccion`: 1 si la salida es mayor que 0 y 0 si no, como enteros (pista: `(salida > 0).astype(int)`).
+
+      Los pesos son aleatorios, así que las predicciones todavía no significan nada: **entrenar** es ir ajustando `w` y `b`
+      para que acierten, y lo verás en SAA.
+    inicial: |
+      import numpy as np
+      np.random.seed(0)
+      n = 200
+      columnas = ["edad", "peso", "altura"]
+
+      X = np.random.normal(loc=[50, 70, 170], scale=[15, 12, 10], size=(n, 3)).round(1)
+
+      medias = X.mean(axis=0)
+      desv = X.std(axis=0)
+      mas_alto = X[:, 2].argmax()
+
+      Z = (X - medias) / desv
+
+      mayores = X[X[:, 0] >= 65]
+      n_mayores = len(mayores)
+      imc = X[:, 1] / (X[:, 2] / 100) ** 2
+
+      indices = np.random.permutation(n)
+      Z_train = Z[indices[:160]]
+      Z_test = Z[indices[160:]]
+
+      w = ...
+      b = ...
+      salida = ...
+      prediccion = ...
+    solucion: |
+      import numpy as np
+      np.random.seed(0)
+      n = 200
+      columnas = ["edad", "peso", "altura"]
+
+      X = np.random.normal(loc=[50, 70, 170], scale=[15, 12, 10], size=(n, 3)).round(1)
+
+      medias = X.mean(axis=0)
+      desv = X.std(axis=0)
+      mas_alto = X[:, 2].argmax()
+
+      Z = (X - medias) / desv
+
+      mayores = X[X[:, 0] >= 65]
+      n_mayores = len(mayores)
+      imc = X[:, 1] / (X[:, 2] / 100) ** 2
+
+      indices = np.random.permutation(n)
+      Z_train = Z[indices[:160]]
+      Z_test = Z[indices[160:]]
+
+      w = np.random.normal(0, 0.1, size=3)
+      b = 0.0
+      salida = Z_test @ w + b
+      prediccion = (salida > 0).astype(int)
+      print("pesos:", w.round(3))
+      print("salida de los 5 primeros:", salida[:5].round(3))
+      print("predice 1 en", prediccion.sum(), "de", len(prediccion))
+    comprobaciones: |
+      import numpy as np
+      assert w is not Ellipsis and b is not Ellipsis, "Falta inicializar w y b"
+      assert np.shape(w) == (3,), f"w tiene forma {np.shape(w)}; tiene que ser un peso por característica, (3,)"
+      assert np.all(np.abs(w) < 0.6) and np.std(w) > 0, "w tiene que salir de una normal de media 0 y desviación 0.1: np.random.normal(0, 0.1, size=3)"
+      assert salida is not Ellipsis, "Falta salida = Z_test @ w + b"
+      assert np.shape(salida) == (40,), f"salida tiene forma {np.shape(salida)}; con Z_test (40, 3) @ w (3,) sale (40,)"
+      assert np.allclose(salida, Z_test @ w + b), "salida = Z_test @ w + b"
+      assert prediccion is not Ellipsis, "Falta prediccion"
+      assert np.array_equal(prediccion, (salida > 0).astype(int)), "prediccion = (salida > 0).astype(int)"
+      assert np.asarray(prediccion).dtype.kind in "iu", "prediccion tiene que ser de enteros: .astype(int)"
+
