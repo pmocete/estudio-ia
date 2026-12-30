@@ -1,0 +1,559 @@
+---
+title: '10. De los arrays a los grafos'
+description: Cómo pasar de un mapa guardado en un array de NumPy a un grafo con el que un robot puede planificar. Qué es un grafo, la matriz y la lista de adyacencia, construir el diccionario de vecinos, NetworkX, dibujar el grafo, la búsqueda en anchura y los caminos con coste.
+tema: pia-a/10-grafos
+sidebar:
+  order: 10
+conceptos:
+  - { id: el-mapa-como-array, nombre: El mapa como array }
+  - { id: qué-es-un-grafo, nombre: Qué es un grafo }
+  - { id: matriz-o-lista-de-adyacencia, nombre: Matriz o lista de adyacencia }
+  - { id: del-mapa-al-diccionario-de-adyacencia, nombre: Del mapa al diccionario de adyacencia }
+  - { id: networkx, nombre: NetworkX }
+  - { id: dibujar-el-grafo, nombre: Dibujar el grafo }
+  - { id: la-búsqueda-en-anchura, nombre: La búsqueda en anchura }
+  - { id: caminos-con-coste, nombre: Caminos con coste }
+fuentes:
+  - 'UD3. Network: de los arrays a los grafos (presentación y ejercicios propuestos)'
+---
+
+import ConceptList from '../../../components/ConceptList.astro';
+import QuizBlock from '../../../components/QuizBlock.astro';
+import ExerciseBlock from '../../../components/ExerciseBlock.astro';
+import PythonCell from '../../../components/PythonCell';
+import Fuentes from '../../../components/Fuentes.astro';
+import Simuladores from '../../../components/Simuladores.astro';
+import { Aside } from '@astrojs/starlight/components';
+
+Un array de NumPy es perfecto para una tabla: pacientes por filas, medidas por columnas. Pero mucha IA no trabaja con tablas, sino con **relaciones**: qué casilla del mapa toca a cuál, qué persona sigue a quién en una red social, a qué situación se llega desde otra moviendo una ficha. Para eso se usa otra estructura, el **grafo**.
+
+Este tema hace el viaje completo con un ejemplo que se repite en robótica y videojuegos: un robot en un mapa de baldosas. Primero el mapa se guarda en un **array 2D** (lo que ya sabes del tema 9). Después se convierte en un **diccionario de vecinos**, que es un grafo (con lo que viste en los temas 5, 7 y 8: bucles, diccionarios y funciones). Luego se carga en **NetworkX**, la librería de grafos de Python, para preguntarle cosas y dibujarlo. Y al final se programa a mano la búsqueda que encuentra el camino más corto, la misma idea que usan los agentes de MIA para planificar.
+
+<ConceptList />
+
+## El mapa como array
+
+Imagina el suelo de un almacén dividido en baldosas. Cada baldosa está **libre** (el robot puede pisarla) o **bloqueada** (una estantería, un muro). Eso es una tabla de ceros y unos, y una tabla de números es un array 2D:
+
+<PythonCell client:visible codigo={`import numpy as np
+
+# 0 = libre, 1 = muro
+mapa = np.array([
+    [0, 0, 0, 1, 0, 0],
+    [0, 1, 0, 1, 0, 1],
+    [0, 1, 0, 0, 0, 0],
+    [0, 0, 1, 1, 1, 0],
+    [1, 0, 0, 0, 1, 0],
+])
+filas, cols = mapa.shape
+print("forma:", mapa.shape, "->", filas, "filas y", cols, "columnas")
+print("¿qué hay en la fila 0, columna 3?", mapa[0, 3])
+print("casillas libres:", (mapa == 0).sum(), "de", mapa.size)
+
+# Recorrer el mapa casilla a casilla: un bucle dentro de otro
+for f in range(filas):
+    linea = ""
+    for c in range(cols):
+        linea += "  " if mapa[f, c] == 0 else "██"
+    print(linea)`} />
+
+Cada casilla se nombra con su **coordenada `(fila, columna)`**, contando desde 0 y desde la **esquina superior izquierda**. La `(0, 3)` es la fila de arriba, cuarta columna. En NumPy se lee con `mapa[f, c]`; con una lista de listas, con `mapa[f][c]` (las dos formas funcionan con un array).
+
+El orden importa: **primero la fila, luego la columna**. Es lo contrario de las coordenadas `(x, y)` de matemáticas, donde la primera es la horizontal. La fila es la altura (la `y`, y además crece hacia **abajo**) y la columna es la `x`. Confundirlas es el error más común de este tema, y lo veremos otra vez al dibujar.
+
+Un mapa se puede construir fila a fila, igual que en los apuntes se construye un edificio planta a planta: cada fila es un array 1D y `np.array([fila_0, fila_1, …])` las apila en una matriz. A partir de ahí ya no es una lista de listas, sino un array con forma, y se puede operar con él como en el tema 9: `(mapa == 0).sum()` cuenta las casillas libres sin ningún bucle.
+
+### Varias propiedades por casilla: un array 3D
+
+A veces una casilla tiene más de un dato. En un mapa de un videojuego puede interesar si se puede pisar **y** cuánto cuesta atravesarla (la carretera es rápida, el barro lento). Igual que una imagen en color guarda tres números por píxel (rojo, verde y azul), el mapa guarda varios números por casilla en una **tercera dimensión**: forma `(filas, columnas, propiedades)`.
+
+<PythonCell client:visible codigo={`import numpy as np
+
+# Capa 0: transitable (1 = sí, 0 = muro). Capa 1: coste de entrar en la casilla.
+transitable = np.array([[1, 1, 1],
+                        [1, 0, 1],
+                        [1, 1, 1]])
+coste = np.array([[1, 1, 1],
+                  [5, 9, 1],
+                  [5, 5, 1]])
+terreno = np.stack([transitable, coste], axis=2)   # un eje nuevo al final
+print(terreno.shape)          # (3, 3, 2): 3 filas, 3 columnas, 2 propiedades
+print(terreno[1, 0])          # todo lo que se sabe de la casilla (1, 0)
+print(terreno[:, :, 1])       # la capa de costes entera`} />
+
+Al final del tema usaremos esa capa de costes para buscar el camino **más barato**, que no siempre es el más corto.
+
+<Aside type="note" title="Dos erratas de los apuntes">
+En la presentación, el mapa se crea con `Mapa=np,array([...])`: con una coma en vez de un punto, Python lo lee como una tupla con `np` y un nombre `array` que no existe, y da `NameError`. Es `np.array`. Y el ejemplo que suma las puertas de una planta empieza con `total=-1`, así que el resultado sale una unidad por debajo: un acumulador de una suma empieza en **0**. Además, el «edificio» que se dice que NumPy apila es una lista de Python (para tener un array hay que pasarla por `np.array`), y el recorrido de las plantas usa `edificio_1_array`, una variable que nunca se ha creado (`NameError`).
+</Aside>
+
+### Errores típicos
+
+- **Usar `(x, y)` en vez de `(fila, columna)`.** `mapa[2, 0]` es la fila 2, columna 0: abajo a la izquierda, no a la derecha.
+- **Salirse del mapa con índices negativos sin enterarse.** `mapa[-1, 0]` no da error: es la **última** fila. Cuando busquemos los vecinos de una casilla del borde, el vecino «de arriba» de la fila 0 sería la fila −1, y Python lo aceptaría en silencio. Hay que comprobar los límites a mano.
+- **Coordenadas que salen de NumPy.** `np.argwhere(mapa == 0)` da las coordenadas de las casillas libres, pero sus números son de NumPy: `tuple(...)` imprime `(np.int64(0), np.int64(1))` (o `np.int32`, según el ordenador). Funcionan como claves de un diccionario, pero se leen mal; con `(int(f), int(c))` quedan limpias.
+
+<ExerciseBlock tema="pia-a/10-grafos" id="libres" />
+
+## Qué es un grafo
+
+El array dice qué casillas están libres, pero no dice **adónde se puede ir desde cada una**. Un humano mira el dibujo y ve enseguida por dónde se pasa; un programa solo tiene ceros y unos. Para planificar, necesita la lista de movimientos posibles escrita: que desde `(2, 3)` se llega a `(2, 2)` y a `(2, 4)`, pero no a `(1, 3)`, porque ahí hay una estantería. Esa información, qué está conectado con qué, es un grafo.
+
+Un **grafo** es un conjunto de **nodos** (también *vértices*) unidos por **aristas** (también *arcos* o *enlaces*). Nada más: no importa dónde se dibujen los puntos ni lo largas que sean las rayas, solo **quién está unido con quién**.
+
+| Palabra | Qué es | En el mapa del robot |
+|---|---|---|
+| **Nodo** | Un elemento | Una casilla libre |
+| **Arista** | Una conexión entre dos nodos | Un paso posible entre dos casillas vecinas |
+| **Vecinos** (o adyacentes) | Los nodos unidos a uno por una arista | Las casillas a las que puede ir en un paso |
+| **Grado** | Cuántos vecinos tiene un nodo | Cuántas salidas tiene una casilla |
+| **Camino** | Una secuencia de nodos unidos uno con el siguiente | Una ruta, paso a paso |
+| **Longitud de un camino** | Cuántas aristas recorre | Cuántos pasos da el robot |
+| **Componente conexa** | Un trozo del grafo en el que todos se pueden alcanzar entre sí | Una zona del almacén aislada del resto |
+
+Hay varios tipos de grafo, según cómo sean sus aristas:
+
+- **No dirigido:** la conexión vale en los dos sentidos. Si el robot pasa de A a B, puede volver de B a A. Es el caso del mapa, de una red de amistades o de las calles peatonales.
+- **Dirigido:** cada arista es una flecha, de un origen a un destino. Las calles de sentido único, «sigue a» en una red social o «la tarea B necesita que antes esté la A».
+- **Ponderado:** cada arista tiene un **peso**: una distancia, un tiempo, un coste. Un GPS trabaja con un grafo dirigido y ponderado.
+
+Un **árbol**, como el árbol genealógico o el árbol de decisiones que nombran los apuntes, es un caso particular: un grafo conexo **sin ciclos** (no hay forma de salir de un nodo y volver a él sin repetir una arista).
+
+En IA aparecen grafos por todas partes: el mapa de un robot o de un personaje de videojuego, una red social, las rutas de reparto, una red de metro, las dependencias entre paquetes que resuelve `pip`, e incluso los **espacios de estados** de MIA, donde cada nodo es una situación de un problema (la posición de las fichas de un puzle) y cada arista, una acción.
+
+En Python, un grafo pequeño se escribe con lo que ya tienes: un **diccionario** cuyas claves son los nodos y cuyos valores son las listas de vecinos.
+
+<PythonCell client:visible codigo={`# Planta de un edificio: qué sala comunica con cuál (no dirigido)
+planta = {
+    "Recepción":   ["Pasillo"],
+    "Pasillo":     ["Recepción", "Laboratorio", "Almacén"],
+    "Laboratorio": ["Pasillo", "Almacén"],
+    "Almacén":     ["Pasillo", "Laboratorio", "Salida"],
+    "Salida":      ["Almacén"],
+}
+for sala, vecinas in planta.items():
+    print(f"{sala:12} grado {len(vecinas)}: {vecinas}")
+
+suma_grados = sum(len(v) for v in planta.values())
+print("suma de los grados:", suma_grados)
+print("aristas:", suma_grados // 2)    # cada arista se cuenta en sus dos extremos`} />
+
+La última línea usa una propiedad que conviene recordar: en un grafo no dirigido, **la suma de los grados es el doble del número de aristas**, porque cada arista A–B aparece dos veces, en la lista de A y en la de B.
+
+### Errores típicos
+
+- **Pensar que el dibujo es el grafo.** Dos dibujos muy distintos pueden ser el mismo grafo si unen los mismos nodos. Lo que cuenta son las conexiones.
+- **Olvidar una de las dos direcciones.** En un diccionario no dirigido, si `"Pasillo"` está en la lista de `"Recepción"`, `"Recepción"` tiene que estar en la de `"Pasillo"`. Si falta, sin querer has hecho un grafo dirigido.
+
+## Matriz o lista de adyacencia
+
+Hay dos formas clásicas de guardar un grafo en memoria:
+
+- **Matriz de adyacencia:** una tabla de `n × n` (con `n` nodos) en la que la casilla `[i, j]` vale 1 si hay arista de `i` a `j` y 0 si no. Es un array de NumPy. En un grafo no dirigido es **simétrica**: `M[i, j] == M[j, i]`.
+- **Lista de adyacencia:** para cada nodo, la lista de sus vecinos. En Python, el diccionario que acabas de ver. Solo guarda las aristas que existen.
+
+| | Matriz de adyacencia | Lista de adyacencia (diccionario) |
+|---|---|---|
+| Memoria | Siempre `n × n` casillas | Proporcional a las aristas que hay |
+| ¿Hay arista entre A y B? | Inmediato: `M[a, b]` | Buscar B en la lista de A |
+| Vecinos de A | Recorrer toda la fila de A | Inmediato: `grafo[A]` |
+| Grado de cada nodo | `M.sum(axis=1)` | `len(grafo[A])` |
+| Cuándo conviene | Grafos pequeños o con muchísimas aristas; cálculos con NumPy | Casi siempre: mapas, redes, búsquedas |
+
+Pon y quita aristas y compara las dos representaciones:
+
+<Simuladores tema="estructuras" solo={0} />
+
+En un mapa de cuadrícula cada casilla tiene como mucho 4 vecinas, así que casi toda la matriz serían ceros. Por eso para mapas se usa la lista de adyacencia. Aun así, la matriz tiene su gracia cuando se combina con lo que sabes de NumPy:
+
+<PythonCell client:visible codigo={`import numpy as np
+
+planta = {
+    "Recepción":   ["Pasillo"],
+    "Pasillo":     ["Recepción", "Laboratorio", "Almacén"],
+    "Laboratorio": ["Pasillo", "Almacén"],
+    "Almacén":     ["Pasillo", "Laboratorio", "Salida"],
+    "Salida":      ["Almacén"],
+}
+nodos = list(planta)                          # el orden de filas y columnas
+indice = {n: i for i, n in enumerate(nodos)}  # nombre -> número de fila
+
+M = np.zeros((len(nodos), len(nodos)), dtype=int)
+for n, vecinos in planta.items():
+    for v in vecinos:
+        M[indice[n], indice[v]] = 1
+print(M)
+print("¿simétrica?", (M == M.T).all())
+print("grados:", M.sum(axis=1))               # sumar cada fila
+print("¿Recepción con Almacén?", M[indice["Recepción"], indice["Almacén"]])`} />
+
+<Aside type="caution" title="El mapa no es la matriz de adyacencia">
+Los apuntes dicen que un array 2D «puede representar una rejilla de un mapa o una matriz de adyacencia de un grafo». Las dos cosas son arrays 2D de ceros y unos, pero **no son lo mismo**. El mapa tiene una casilla por **baldosa**: un mapa de 3 × 3 es un array de 3 × 3. La matriz de adyacencia tiene una fila y una columna por **nodo**, es decir, por casilla **libre**: ese mismo mapa, si no tiene muros, daría una matriz de **9 × 9**, en la que `[i, j]` dice si la casilla `i` y la casilla `j` se tocan. Del mapa no se lee directamente quién es vecino de quién; hay que calcularlo, y eso es lo que hace la sección siguiente.
+</Aside>
+
+<ExerciseBlock tema="pia-a/10-grafos" id="matriz" />
+
+## Del mapa al diccionario de adyacencia
+
+Ahora sí: convertir el mapa en un grafo. La receta, casilla a casilla:
+
+1. Si la casilla es un muro, **se salta**: el robot no puede estar dentro de una estantería, así que los muros no son nodos.
+2. Si está libre, se miran sus cuatro vecinas: arriba `(f − 1, c)`, abajo `(f + 1, c)`, izquierda `(f, c − 1)` y derecha `(f, c + 1)`.
+3. Cada vecina se acepta solo si **está dentro del mapa** y **está libre**.
+4. Se guarda `grafo[(f, c)] = [vecinas aceptadas]`. La clave es la coordenada como **tupla**, que puede ser clave de un diccionario porque es inmutable (tema 7).
+
+Las cuatro direcciones se escriben como una lista de desplazamientos `(df, dc)`, para no repetir cuatro veces el mismo `if`:
+
+<PythonCell client:visible codigo={`import numpy as np
+
+def array_a_grafo(mapa):
+    """Devuelve el diccionario {casilla libre: [casillas libres vecinas]}."""
+    filas, cols = len(mapa), len(mapa[0])
+    grafo = {}
+    for f in range(filas):
+        for c in range(cols):
+            if mapa[f][c] != 0:            # muro: no es un nodo
+                continue
+            vecinos = []
+            for df, dc in [(-1, 0), (1, 0), (0, -1), (0, 1)]:   # arriba, abajo, izq., dcha.
+                nf, nc = f + df, c + dc
+                if 0 <= nf < filas and 0 <= nc < cols and mapa[nf][nc] == 0:
+                    vecinos.append((nf, nc))
+            grafo[(f, c)] = vecinos
+    return grafo
+
+mapa = np.array([
+    [0, 0, 1],
+    [0, 0, 0],
+    [1, 0, 0],
+])
+grafo = array_a_grafo(mapa)
+for casilla, vecinos in grafo.items():
+    print(f"Desde {casilla} el robot puede ir a {vecinos}")
+print(len(grafo), "nodos;", (0, 2) in grafo, "-> el muro (0, 2) no está")`} />
+
+Fíjate en el orden de la condición: **primero los límites y después el valor**. Python evalúa `and` de izquierda a derecha y se para en cuanto algo es falso, así que `mapa[nf][nc]` solo se lee cuando la coordenada está dentro. Al revés, la vecina de abajo de la última fila (o la de la derecha de la última columna) daría `IndexError`, porque se leería el mapa antes de comprobar nada. Y si además faltara `0 <= nf`, la vecina de arriba de la fila 0, que es la fila −1, se leería **sin error** desde el otro extremo del mapa y se aceptaría: el robot «atravesaría» el borde. La función acepta tanto un array de NumPy como una lista de listas, porque `mapa[f][c]` funciona con los dos.
+
+Pon y quita muros y mira cómo cambian los nodos, las aristas y el diccionario:
+
+<Simuladores tema="grafos" solo={0} />
+
+### Otras reglas de movimiento
+
+La lista de desplazamientos **es la regla de movimiento**. Cambiándola, con la misma función, salen grafos distintos:
+
+- **8 direcciones:** se añaden las diagonales `(-1, -1)`, `(-1, 1)`, `(1, -1)` y `(1, 1)`. Sirve para un dron, que vuela. Para un robot con ruedas hay una trampa: con las 8 direcciones puede pasar en diagonal **entre dos muros que se tocan por la esquina**, colándose por un hueco que no existe. Si eso no vale, hay que exigir además que las dos casillas ortogonales de esa diagonal estén libres.
+- **Solo derecha y abajo:** `[(0, 1), (1, 0)]`. Una cinta de producción que solo avanza. Ahora `(0, 0)` lleva a `(0, 1)`, pero no al revés: el grafo es **dirigido**.
+
+<PythonCell client:visible codigo={`import numpy as np
+
+def array_a_grafo(mapa, direcciones):
+    filas, cols = len(mapa), len(mapa[0])
+    grafo = {}
+    for f in range(filas):
+        for c in range(cols):
+            if mapa[f][c] == 0:
+                grafo[(f, c)] = [(f + df, c + dc) for df, dc in direcciones
+                                 if 0 <= f + df < filas and 0 <= c + dc < cols
+                                 and mapa[f + df][c + dc] == 0]
+    return grafo
+
+CUATRO = [(-1, 0), (1, 0), (0, -1), (0, 1)]
+OCHO = CUATRO + [(-1, -1), (-1, 1), (1, -1), (1, 1)]
+AVANCE = [(0, 1), (1, 0)]
+
+mapa = np.array([[0, 1, 0],
+                 [1, 0, 0],
+                 [0, 0, 0]])
+for nombre, dirs in [("4 vecinos", CUATRO), ("8 vecinos", OCHO), ("solo avance", AVANCE)]:
+    g = array_a_grafo(mapa, dirs)
+    entradas = sum(len(v) for v in g.values())
+    print(f"{nombre:12} (0, 0) -> {g[(0, 0)]}   entradas en las listas: {entradas}")`} />
+
+Con 4 vecinos, la casilla `(0, 0)` está **aislada**: sus dos vecinas son muros. Con 8, se escapa en diagonal hasta `(1, 1)` colándose entre los dos muros. Y en el grafo de solo avance, cada arista aparece una sola vez en las listas; en los no dirigidos, dos.
+
+### Errores típicos
+
+- **Comprobar el valor antes que los límites**, o no comprobar los límites: errores con `IndexError` o, peor, caminos que atraviesan el borde del mapa por los índices negativos.
+- **Meter los muros como nodos**, o como vecinos. Un muro no debe aparecer ni como clave ni dentro de ninguna lista.
+- **Usar listas como claves.** `grafo[[0, 1]]` da `TypeError: unhashable type: 'list'`. La coordenada tiene que ser una tupla.
+- **Olvidar las casillas libres sin salida.** Una casilla libre rodeada de muros es un nodo con la lista **vacía**, no una casilla que no existe.
+
+<ExerciseBlock tema="pia-a/10-grafos" id="avance" />
+
+## NetworkX
+
+Con el diccionario ya tienes el grafo. Pero responder preguntas sobre él (¿hay camino entre estas dos casillas?, ¿cuál es el más corto?, ¿en cuántas zonas aisladas se divide el almacén?) exige programar algoritmos que otros ya han escrito y probado. **NetworkX** es la librería de Python para grafos: crea el grafo como un objeto, trae cientos de algoritmos y lo dibuja con matplotlib. Se instala con `pip install networkx` (en Colab y en esta web ya está) y se importa siempre así:
+
+```python
+import networkx as nx
+```
+
+Los dos tipos de grafo con los que se empieza son **`nx.Graph()`**, no dirigido, y **`nx.DiGraph()`**, dirigido. Los pasos son siempre los mismos: crear el grafo vacío, añadir nodos y aristas y consultarlo.
+
+| Para… | Se escribe |
+|---|---|
+| Añadir un nodo o varios | `G.add_node(n)`, `G.add_nodes_from([...])` |
+| Añadir una arista o varias | `G.add_edge(a, b)`, `G.add_edges_from([(a, b), ...])` (si los nodos no existen, se crean) |
+| Ver nodos y aristas | `list(G.nodes())`, `list(G.edges())` |
+| Contarlos | `G.number_of_nodes()`, `G.number_of_edges()` |
+| Vecinos y grado | `list(G.neighbors(n))`, `G.degree(n)` |
+| ¿Hay camino? | `nx.has_path(G, a, b)` |
+| Camino más corto y su longitud | `nx.shortest_path(G, a, b)`, `nx.shortest_path_length(G, a, b)` |
+| Zonas aisladas | `list(nx.connected_components(G))` (solo en `Graph`) |
+
+<PythonCell client:visible codigo={`import networkx as nx
+
+G = nx.Graph()
+G.add_nodes_from(["Recepción", "Pasillo", "Laboratorio", "Almacén", "Salida"])
+G.add_edges_from([
+    ("Recepción", "Pasillo"), ("Pasillo", "Laboratorio"),
+    ("Pasillo", "Almacén"), ("Laboratorio", "Almacén"), ("Almacén", "Salida"),
+])
+print("nodos:", G.number_of_nodes(), " aristas:", G.number_of_edges())
+print("vecinos del Pasillo:", list(G.neighbors("Pasillo")))
+print("grado del Almacén:", G.degree("Almacén"))
+print("camino:", nx.shortest_path(G, "Recepción", "Salida"))
+print("pasos:", nx.shortest_path_length(G, "Recepción", "Salida"))`} />
+
+### Del diccionario a NetworkX
+
+Si ya tienes el diccionario de adyacencia, no hace falta añadir las aristas una a una: **`nx.Graph(grafo)`** (o `nx.DiGraph(grafo)`) lo convierte directamente. En un `Graph`, la entrada `(0, 0) → (0, 1)` y la entrada `(0, 1) → (0, 0)` son **una sola arista**, así que el número de aristas es la mitad de las entradas de las listas.
+
+<PythonCell client:visible codigo={`import numpy as np
+import networkx as nx
+
+def array_a_grafo(mapa):
+    filas, cols = len(mapa), len(mapa[0])
+    grafo = {}
+    for f in range(filas):
+        for c in range(cols):
+            if mapa[f][c] == 0:
+                grafo[(f, c)] = [(f + df, c + dc) for df, dc in [(-1, 0), (1, 0), (0, -1), (0, 1)]
+                                 if 0 <= f + df < filas and 0 <= c + dc < cols
+                                 and mapa[f + df][c + dc] == 0]
+    return grafo
+
+mapa = np.array([
+    [0, 0, 0, 1],
+    [1, 1, 0, 1],
+    [0, 1, 0, 0],
+    [0, 1, 1, 0],
+])
+grafo = array_a_grafo(mapa)
+G = nx.Graph(grafo)
+print("nodos:", G.number_of_nodes(), " aristas:", G.number_of_edges())
+print("zonas:", list(nx.connected_components(G)))
+print("¿(0, 0) llega a (3, 3)?", nx.has_path(G, (0, 0), (3, 3)))
+print("¿(0, 0) llega a (3, 0)?", nx.has_path(G, (0, 0), (3, 0)))
+try:
+    nx.shortest_path(G, (0, 0), (3, 0))
+except nx.NetworkXNoPath as e:
+    print("Error:", e)`} />
+
+Si no hay camino, `shortest_path` no devuelve `None`: **lanza una excepción**, `nx.NetworkXNoPath`. Antes de pedir un camino, pregunta con `nx.has_path`, o envuelve la llamada en `try` / `except` (tema 8).
+
+<Aside type="caution" title="El bucle de los apuntes pierde los nodos aislados">
+Los apuntes cargan el diccionario recorriéndolo y llamando a `G.add_edge(nodo, v)` para cada vecino. Funciona mientras todas las casillas tengan algún vecino. Pero una casilla libre rodeada de muros tiene la lista vacía, así que nunca se llama a `add_edge` con ella y **desaparece del grafo**: no estará en `G.nodes()` y `nx.has_path` dará error porque ese nodo no existe. Hay dos arreglos: hacer `G.add_node(nodo)` antes del bucle de vecinos, o, más sencillo, `nx.Graph(grafo)`, que conserva todas las claves.
+</Aside>
+
+<Aside type="note" title="Dos ejercicios de los apuntes sin solución">
+En el ejercicio propuesto 13 (reparto en un mapa de 4 × 3 con cortes en `(1, 0)`, `(1, 1)` y `(2, 2)`) se pide un camino de `(0, 0)` a `(3, 2)`. No existe: esos tres cortes parten el mapa en dos zonas, y `nx.has_path` devuelve `False`. Lo mismo pasa en el 10 (nave de 4 × 2 con bloqueos en `(1, 1)` y `(2, 0)`): de `(0, 0)` no se llega a `(3, 1)`. Es un buen recordatorio de por qué hay que preguntar antes de pedir el camino.
+</Aside>
+
+### Un atajo para cuadrículas
+
+NetworkX trae ya hecho el grafo de una cuadrícula sin muros: `nx.grid_2d_graph(filas, cols)` crea un nodo `(f, c)` por casilla, unido a sus 4 vecinas. Para un mapa con muros basta quitar los nodos bloqueados con `G.remove_nodes_from(...)`, que se lleva también sus aristas. Es útil para comprobar que tu `array_a_grafo` da lo mismo.
+
+### Errores típicos
+
+- **Usar `Graph` cuando el movimiento solo va en un sentido.** Si cargas el diccionario de «solo derecha y abajo» en un `nx.Graph`, las flechas se pierden y el robot podrá volver hacia atrás. Para eso está `nx.DiGraph`.
+- **Esperar `None` cuando no hay camino.** Es una excepción.
+- **Preguntar por un nodo que no existe.** Un muro no es un nodo: `list(G.neighbors((0, 2)))` da `NetworkXError` y `nx.has_path(G, (0, 2), ...)`, `NodeNotFound`. Con `G.degree((0, 2))` es peor: no falla, porque NetworkX interpreta la tupla como una colección de nodos (el `0` y el `2`) y devuelve una vista vacía. Comprueba antes con `(0, 2) in G`.
+
+<ExerciseBlock tema="pia-a/10-grafos" id="zonas" />
+
+## Dibujar el grafo
+
+Un grafo se puede revisar de dos formas: **imprimiendo el diccionario**, donde se puede repasar casilla por casilla si falta o sobra alguna conexión, o **dibujándolo**, donde un error salta a la vista: una arista que cruza un muro, una zona que queda suelta, una ruta que da un rodeo absurdo. NetworkX dibuja con `nx.draw`, que usa matplotlib por debajo:
+
+<PythonCell client:visible codigo={`import numpy as np
+import networkx as nx
+import matplotlib.pyplot as plt
+
+mapa = np.array([
+    [0, 0, 0, 1],
+    [0, 1, 0, 0],
+    [0, 1, 0, 1],
+    [0, 0, 0, 0],
+])
+G = nx.grid_2d_graph(*mapa.shape)                      # cuadrícula completa
+G.remove_nodes_from([(int(f), int(c)) for f, c in np.argwhere(mapa == 1)])   # sin los muros
+
+camino = nx.shortest_path(G, (0, 0), (1, 3))
+aristas_camino = list(zip(camino, camino[1:]))         # pares consecutivos del camino
+
+pos = {(f, c): (c, -f) for f, c in G.nodes()}          # x = columna, y = -fila
+colores = ["tomato" if n in camino else "lightblue" for n in G.nodes()]
+
+plt.figure(figsize=(5, 5))                             # ancho y alto, en pulgadas
+nx.draw(G, pos=pos, with_labels=True, node_color=colores, node_size=1300, font_size=9)
+nx.draw_networkx_edges(G, pos=pos, edgelist=aristas_camino, edge_color="red", width=4)
+plt.title(f"Camino de {len(camino) - 1} pasos")
+plt.axis("equal")
+plt.show()`} />
+
+Lo que hace cada pieza:
+
+- **`pos`** es un diccionario `{nodo: (x, y)}` que dice dónde se pinta cada nodo. Para que el dibujo se parezca al mapa, la `x` es la **columna** y la `y` es **menos la fila**: en matplotlib la `y` crece hacia arriba, y en el mapa la fila crece hacia abajo. Sin el signo menos, el mapa saldría del revés; con `(f, c)` en vez de `(c, -f)`, girado.
+- **Sin `pos`**, NetworkX coloca los nodos con un algoritmo que los distribuye como si fueran muelles, y en cada ejecución pueden salir en otro sitio. El grafo es el mismo, pero ya no se parece al mapa.
+- **`node_color`** puede ser un color para todos o una **lista con un color por nodo**, en el mismo orden que `G.nodes()`: por ejemplo, un color según el tipo de terreno de cada casilla. Igual con `node_size`: por ejemplo, un tamaño proporcional al grado de cada nodo.
+- Con un **`nx.DiGraph`**, `nx.draw` pinta las aristas como flechas (`arrows=True` lo fuerza), y así se ve el sentido de cada movimiento.
+- **`nx.draw_networkx_edges(..., edgelist=...)`** vuelve a pintar solo unas aristas, encima, con otro color y grosor: así se resalta un camino. Los pares del camino se sacan con `zip(camino, camino[1:])`.
+- **`plt.figure(figsize=(ancho, alto))`** fija el tamaño del lienzo en **pulgadas**, y `plt.axis("equal")` hace que las casillas salgan cuadradas.
+
+<Aside type="note" title="plt.show() no dibuja nada por sí solo">
+En los apuntes aparece un `plt.show()` justo después de imprimir el diccionario, con la nota de que «funcionaría» si el grafo se hubiera construido con NetworkX. No es exactamente así: `plt.show()` solo **muestra** lo que ya se ha dibujado. Hace falta llamar antes a `nx.draw(G, ...)`, y para eso el grafo tiene que ser un objeto de NetworkX, no un diccionario.
+</Aside>
+
+## La búsqueda en anchura
+
+`nx.shortest_path` parece magia, pero con un grafo sin pesos hace algo que puedes programar en 15 líneas: una **búsqueda en anchura** (*breadth-first search*, BFS). La idea es explorar **por capas**, como una mancha de aceite: primero todas las casillas a 1 paso del inicio, luego todas las que están a 2, luego a 3… La primera vez que la mancha toca la meta, se ha llegado por un camino con el mínimo de pasos.
+
+Para explorar por capas hace falta una **cola** (FIFO: el primero que entra es el primero que sale): las casillas descubiertas esperan su turno en orden de llegada. Y para poder reconstruir el camino, un diccionario **`padre`** que apunta, para cada casilla descubierta, desde cuál se llegó a ella. Ese diccionario sirve además como lista de visitados: si una casilla ya está en `padre`, no se vuelve a meter en la cola.
+
+<PythonCell client:visible codigo={`from collections import deque
+import numpy as np
+
+def array_a_grafo(mapa):
+    filas, cols = len(mapa), len(mapa[0])
+    return {(f, c): [(f + df, c + dc) for df, dc in [(-1, 0), (1, 0), (0, -1), (0, 1)]
+                     if 0 <= f + df < filas and 0 <= c + dc < cols and mapa[f + df][c + dc] == 0]
+            for f in range(filas) for c in range(cols) if mapa[f][c] == 0}
+
+def bfs(grafo, inicio, meta):
+    cola = deque([inicio])
+    padre = {inicio: None}                 # visitados, y de dónde vino cada uno
+    while cola:
+        actual = cola.popleft()            # el que lleva más tiempo esperando
+        if actual == meta:
+            break
+        for vecino in grafo[actual]:
+            if vecino not in padre:
+                padre[vecino] = actual
+                cola.append(vecino)
+    if meta not in padre:
+        return None                        # la meta nunca se descubrió
+    camino = []
+    nodo = meta
+    while nodo is not None:                # de la meta hacia atrás, siguiendo los padres
+        camino.append(nodo)
+        nodo = padre[nodo]
+    return camino[::-1]
+
+mapa = np.array([
+    [0, 0, 0, 1, 0, 0],
+    [0, 1, 0, 1, 0, 1],
+    [0, 1, 0, 0, 0, 0],
+    [0, 1, 1, 1, 1, 0],
+    [0, 0, 0, 0, 0, 0],
+])
+grafo = array_a_grafo(mapa)
+camino = bfs(grafo, (0, 0), (0, 4))
+print(camino)
+print(len(camino) - 1, "pasos")
+print(bfs(grafo, (0, 0), (0, 0)))      # de una casilla a sí misma: [(0, 0)]`} />
+
+Síguelo paso a paso en el simulador: el número de cada casilla es su distancia al inicio, y verás que se descubren por capas. Prueba la sala sin muros (hay muchísimos caminos igual de cortos) y la meta encerrada (la cola se vacía sin encontrarla):
+
+<Simuladores tema="grafos" solo={1} />
+
+Que la BFS encuentre **un** camino más corto no quiere decir que sea **el mismo** que devuelve `nx.shortest_path`: cuando hay varios empatados, cada implementación se queda con uno según el orden en que mira los vecinos (y NetworkX, además, busca desde los dos extremos a la vez). Si los quieres todos, `nx.all_shortest_paths(G, a, b)` los da uno a uno. Lo que siempre coincide es la **longitud**.
+
+### Si cambias la cola por una pila
+
+Si los pendientes se sacan del **final** (`cola.pop()` en vez de `cola.popleft()`), la estructura pasa a ser una **pila** (LIFO) y la búsqueda se comporta como una **búsqueda en profundidad** (*depth-first search*, DFS; no visita exactamente en el mismo orden que la versión recursiva de MIA, pero la idea es la misma): se mete por un pasillo hasta el fondo antes de probar otro. También llega a la meta si hay camino, pero el camino que encuentra **no tiene por qué ser el más corto**. Compara las dos estructuras:
+
+<Simuladores tema="estructuras" solo={2} />
+
+Las dos búsquedas, junto con otras más listas como A\*, se estudian a fondo en el tema 3 de MIA, sobre espacios de estados que no son mapas.
+
+### Errores típicos
+
+- **Marcar como visitada una casilla al sacarla, no al meterla.** Funciona, pero la misma casilla puede entrar muchas veces en la cola (una por cada vecino que la descubre) y la búsqueda se vuelve mucho más lenta.
+- **Usar una lista con `pop(0)`** en vez de `deque.popleft()`. Da el mismo resultado, pero `pop(0)` tiene que mover todos los demás elementos una posición: con colas grandes, es lento.
+- **No contemplar que no haya camino.** Si la meta nunca entra en `padre`, reconstruir el camino daría `KeyError`.
+- **Contar mal los pasos.** Un camino de 7 casillas tiene **6 pasos**: `len(camino) - 1`.
+
+<ExerciseBlock tema="pia-a/10-grafos" id="distancias" />
+
+## Caminos con coste
+
+La búsqueda en anchura cuenta **pasos**, como si todos costaran lo mismo. En un mapa real no es así: cruzar un barrizal cuesta más que ir por el asfalto, y un repartidor prefiere dar un rodeo por una calle rápida antes que atravesar el centro en hora punta. Para eso se usa un **grafo ponderado**: cada arista lleva un **peso**, y lo que se minimiza ya no es el número de aristas, sino la **suma de los pesos**.
+
+En NetworkX el peso es un atributo de la arista, que se pasa al crearla: `G.add_edge(a, b, weight=5)`. Y para que `shortest_path` lo tenga en cuenta, hay que pedírselo con **`weight="weight"`**; entonces usa el **algoritmo de Dijkstra**, que va ampliando la zona explorada por coste acumulado en vez de por número de pasos.
+
+<Simuladores tema="grafos" solo={2} />
+
+Con una capa de costes como la del principio del tema hay un detalle: si el coste es el de **entrar** en una casilla, ir de A a B no cuesta lo mismo que ir de B a A (en el ejemplo de abajo, entrar en el barro cuesta 9; salir de él a la carretera, 1). Por eso el grafo es **dirigido**, con una arista en cada sentido y el peso de la casilla de destino:
+
+<PythonCell client:visible codigo={`import numpy as np
+import networkx as nx
+
+transitable = np.array([[1, 1, 1, 1],
+                        [1, 1, 1, 1],
+                        [1, 0, 0, 1],
+                        [1, 1, 1, 1]])
+coste = np.array([[1, 1, 1, 1],
+                  [9, 9, 1, 1],
+                  [1, 1, 1, 1],
+                  [1, 1, 1, 1]])
+terreno = np.stack([transitable, coste], axis=2)        # forma (4, 4, 2)
+filas, cols, _ = terreno.shape
+
+G = nx.DiGraph()
+for f in range(filas):
+    for c in range(cols):
+        if terreno[f, c, 0] == 0:
+            continue
+        for df, dc in [(-1, 0), (1, 0), (0, -1), (0, 1)]:
+            nf, nc = f + df, c + dc
+            if 0 <= nf < filas and 0 <= nc < cols and terreno[nf, nc, 0] == 1:
+                G.add_edge((f, c), (nf, nc), weight=int(terreno[nf, nc, 1]))
+
+for nombre, peso in [("sin pesos", None), ("con pesos", "weight")]:
+    camino = nx.shortest_path(G, (0, 0), (3, 0), weight=peso)
+    print(f"{nombre}: {len(camino) - 1} pasos, coste {nx.path_weight(G, camino, weight='weight')}")
+    print("   ", camino)`} />
+
+Sin pesos, el robot baja en línea recta por la columna 0 y paga el barro: 3 pasos, coste 11. Con pesos, rodea el obstáculo por la derecha: 9 pasos, pero coste 9. `nx.path_weight` suma los pesos de un camino ya hecho, útil para comparar.
+
+### Errores típicos
+
+- **Olvidar `weight="weight"`.** Sin ese argumento, `shortest_path` **ignora los pesos** aunque las aristas los tengan, y devuelve el camino con menos pasos.
+- **Usar la BFS en un grafo con pesos.** Encuentra el camino con menos aristas, no el más barato.
+- **Pesos negativos.** Dijkstra supone que ningún paso resta coste; con pesos negativos puede dar respuestas equivocadas (NetworkX tiene otros algoritmos para ese caso, como Bellman-Ford).
+- **Poner el coste de la casilla en un grafo no dirigido.** Si el coste es el de entrar en una casilla, A → B y B → A cuestan distinto, y un `Graph` solo puede guardar un peso por arista.
+
+<ExerciseBlock tema="pia-a/10-grafos" id="coste" />
+
+## Práctica: el robot del almacén
+
+La práctica sigue el ciclo de los ejercicios propuestos en los apuntes, que se repite en cada uno de ellos: representar la situación con un **array 2D**, construir el **diccionario de adyacencia**, cargarlo en **NetworkX** para inspeccionar nodos, aristas y caminos, y **dibujarlo**. Aquí se hace con un único mapa, un almacén en el que un robot tiene que llevar un paquete desde el muelle de carga hasta una estación de recogida, y se añade lo que los apuntes dejan para más adelante: programar la búsqueda a mano. Cada paso empieza con el código de los anteriores ya resuelto.
+
+<ExerciseBlock tema="pia-a/10-grafos" id="p-gr-mapa" />
+
+<ExerciseBlock tema="pia-a/10-grafos" id="p-gr-diccionario" />
+
+<ExerciseBlock tema="pia-a/10-grafos" id="p-gr-networkx" />
+
+<ExerciseBlock tema="pia-a/10-grafos" id="p-gr-bfs" />
+
+<ExerciseBlock tema="pia-a/10-grafos" id="p-gr-dibujo" />
+{/* práctica: fin */}
+
+## Cuestionario
+
+<QuizBlock tema="pia-a/10-grafos" />
+
+<Fuentes />

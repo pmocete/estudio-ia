@@ -28,6 +28,7 @@ const PAGINAS: Record<string, number> = {
   '/estudio-ia/pia-a/07-diccionarios-y-json/': 4,
   '/estudio-ia/pia-a/08-funciones/': 3,
   '/estudio-ia/pia-a/09-numpy/': 7,
+  '/estudio-ia/pia-a/10-grafos/': 5,
 };
 
 for (const [url, n] of Object.entries(PAGINAS)) {
@@ -865,4 +866,36 @@ test('PIA·A 9: reshape, vistas, axis en 3D, unir arrays y aleatorios', async ({
   const media = Number(await p.locator('[data-media]').textContent());
   expect(media).toBeGreaterThan(3.45);
   expect(media).toBeLessThan(3.55);
+});
+
+test('PIA·A 10: del mapa al grafo, búsqueda en anchura y pasos frente a coste', async ({ page }) => {
+  const url = '/estudio-ia/pia-a/10-grafos/';
+  const sim = async (i: number) => { const q = page.locator('[data-sim-tema="grafos"]').nth(i); await q.scrollIntoViewIfNeeded(); await expect(q).toHaveAttribute('data-sim-listo', ''); return q; };
+  // 0: el mapa de ejemplo tiene 20 casillas libres y 19 aristas, todo conectado
+  let p = await panel(page, url, 'grafos', 0);
+  await expect(p.locator('[data-nodos]')).toHaveText('20');
+  await expect(p.locator('[data-aristas]')).toHaveText('19');
+  await expect(p.locator('[data-componentes]')).toHaveText('1');
+  await expect(p.locator('[data-entrada]')).toHaveText('(0, 0): [(1, 0), (0, 1)],');
+  await p.getByRole('combobox', { name: 'Movimientos' }).selectOption('avance');
+  await expect(p.locator('[data-entrada]')).toHaveText('(0, 0): [(0, 1), (1, 0)],');
+  await p.getByRole('button', { name: 'Sin muros' }).click();
+  await expect(p.locator('[data-nodos]')).toHaveText('30');
+  await expect(p.locator('[data-aristas]')).toHaveText('49'); // 5 × 5 hacia la derecha + 4 × 6 hacia abajo
+  // 1: BFS, el mismo camino de 8 pasos que la celda de Python
+  p = await sim(1);
+  await p.getByRole('button', { name: '1 paso' }).click();
+  await expect(p.locator('[data-sacado]')).toHaveText('(0, 0)');
+  await expect(p.locator('[data-cola]')).toHaveText('cola = deque([(1, 0), (0, 1)])');
+  await p.getByRole('button', { name: 'Hasta el final' }).click();
+  await expect(p.locator('[data-camino]')).toHaveText('8 pasos');
+  await p.getByRole('combobox', { name: 'Mapa' }).selectOption({ label: 'Meta encerrada' });
+  await p.getByRole('button', { name: 'Hasta el final' }).click();
+  await expect(p.locator('[data-camino]')).toHaveText('No hay camino: devuelve None');
+  // 2: anchura atraviesa el barro, Dijkstra lo rodea
+  p = await sim(2);
+  await expect(p.locator('[data-bfs]')).toHaveText('10 pasos, coste 46');
+  await expect(p.locator('[data-dijkstra]')).toHaveText('16 pasos, coste 16');
+  await p.getByRole('combobox', { name: 'Mapa' }).selectOption({ label: 'Sin barro' });
+  await expect(p.locator('[data-dijkstra]')).toHaveText('10 pasos, coste 10');
 });

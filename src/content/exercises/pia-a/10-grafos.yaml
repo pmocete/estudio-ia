@@ -1,0 +1,945 @@
+tema: pia-a/10-grafos
+ejercicios:
+  - id: libres
+    concepto: el-mapa-como-array
+    titulo: Leer un mapa de baldosas
+    enunciado: |
+      `mapa` es un almacén de 3 filas y 4 columnas (0 = libre, 1 = estantería). Calcula, con NumPy:
+
+      - `libres`: cuántas casillas libres hay, como `int`.
+      - `muros`: la lista de coordenadas `(fila, columna)` de las estanterías, **en orden de lectura** (de izquierda a
+        derecha y de arriba abajo) y con números de Python, no de NumPy. Pista: `np.argwhere(mapa == 1)` da las
+        coordenadas, y `int(...)` las limpia.
+      - `abajo_dcha`: el valor de la casilla de abajo a la derecha, **sin escribir 2 ni 3**: usa `mapa.shape` o índices
+        negativos.
+    inicial: |
+      import numpy as np
+
+      mapa = np.array([
+          [0, 1, 0, 0],
+          [0, 1, 0, 1],
+          [0, 0, 0, 1],
+      ])
+
+      libres = ...
+      muros = ...
+      abajo_dcha = ...
+    solucion: |
+      import numpy as np
+
+      mapa = np.array([
+          [0, 1, 0, 0],
+          [0, 1, 0, 1],
+          [0, 0, 0, 1],
+      ])
+
+      libres = int((mapa == 0).sum())
+      muros = [(int(f), int(c)) for f, c in np.argwhere(mapa == 1)]
+      abajo_dcha = mapa[-1, -1]
+      print(libres, muros, abajo_dcha)
+    comprobaciones: |
+      assert libres is not Ellipsis, "Falta libres: compara el mapa con 0 y suma los True"
+      assert libres == 8, f"libres vale {libres} y hay 8 casillas libres: (mapa == 0).sum()"
+      assert muros is not Ellipsis, "Falta muros: np.argwhere(mapa == 1)"
+      _m = [tuple(x) for x in muros]
+      assert sorted(_m) == [(0, 1), (1, 1), (1, 3), (2, 3)], f"muros tiene que tener las 4 estanterías como (fila, columna); sale {_m}"
+      assert _m == [(0, 1), (1, 1), (1, 3), (2, 3)], "Las coordenadas están bien, pero no en orden de lectura (por filas)"
+      assert all(type(v) is int for t in muros for v in t), "Las coordenadas son números de NumPy: conviértelas con (int(f), int(c))"
+      assert abajo_dcha is not Ellipsis, "Falta abajo_dcha: mapa[-1, -1] o mapa[filas - 1, cols - 1]"
+      assert abajo_dcha == 1, f"abajo_dcha vale {abajo_dcha}; la casilla de abajo a la derecha es una estantería (1). Es la última fila y la última columna: mapa[-1, -1]"
+
+  - id: matriz
+    concepto: matriz-o-lista-de-adyacencia
+    titulo: Del diccionario a la matriz de adyacencia
+    enunciado: |
+      `metro` es una red de cinco estaciones guardada como lista de adyacencia (no dirigida). Construye su matriz de
+      adyacencia con NumPy, con las filas y columnas en el orden de `nodos`:
+
+      - `indice`: un diccionario `{nombre: posición}` (con `enumerate`).
+      - `M`: una matriz de enteros de 5 × 5 con un 1 en `[i, j]` si hay vía entre la estación `i` y la `j`.
+      - `grados`: el número de conexiones de cada estación, **sumando las filas** de `M`.
+      - `n_aristas`: cuántas vías hay, sacado de `M` (cuidado: cada vía aparece dos veces).
+    inicial: |
+      import numpy as np
+
+      metro = {
+          "Plaza":       ["Puerto", "Museo", "Estadio"],
+          "Puerto":      ["Plaza"],
+          "Museo":       ["Plaza", "Estadio", "Universidad"],
+          "Estadio":     ["Plaza", "Museo"],
+          "Universidad": ["Museo"],
+      }
+      nodos = list(metro)
+
+      indice = ...
+      M = ...
+      grados = ...
+      n_aristas = ...
+    solucion: |
+      import numpy as np
+
+      metro = {
+          "Plaza":       ["Puerto", "Museo", "Estadio"],
+          "Puerto":      ["Plaza"],
+          "Museo":       ["Plaza", "Estadio", "Universidad"],
+          "Estadio":     ["Plaza", "Museo"],
+          "Universidad": ["Museo"],
+      }
+      nodos = list(metro)
+
+      indice = {n: i for i, n in enumerate(nodos)}
+      M = np.zeros((len(nodos), len(nodos)), dtype=int)
+      for n, vecinos in metro.items():
+          for v in vecinos:
+              M[indice[n], indice[v]] = 1
+      grados = M.sum(axis=1)
+      n_aristas = int(M.sum()) // 2
+      print(M)
+      print(grados, n_aristas)
+    comprobaciones: |
+      import numpy as np
+      assert indice is not Ellipsis, "Falta indice: {n: i for i, n in enumerate(nodos)}"
+      assert indice == {"Plaza": 0, "Puerto": 1, "Museo": 2, "Estadio": 3, "Universidad": 4}, f"indice tiene que dar la posición de cada estación en nodos; sale {indice}"
+      assert M is not Ellipsis, "Falta M: empieza con np.zeros((5, 5), dtype=int) y pon un 1 por cada vecino"
+      assert isinstance(M, np.ndarray) and M.shape == (5, 5), "M tiene que ser un array de forma (5, 5)"
+      _esp = np.array([[0, 1, 1, 1, 0], [1, 0, 0, 0, 0], [1, 0, 0, 1, 1], [1, 0, 1, 0, 0], [0, 0, 1, 0, 0]])
+      assert (M == M.T).all(), "M no es simétrica: en un grafo no dirigido, M[i, j] y M[j, i] tienen que valer lo mismo"
+      assert (M == _esp).all(), f"M no coincide con las vías de metro:\n{M}\nRecorre metro.items() y, para cada vecino v de n, pon M[indice[n], indice[v]] = 1"
+      assert grados is not Ellipsis, "Falta grados: M.sum(axis=1)"
+      assert list(np.asarray(grados)) == [3, 1, 3, 2, 1], f"grados sale {grados}; suma cada fila: M.sum(axis=1)"
+      assert n_aristas is not Ellipsis, "Falta n_aristas"
+      assert n_aristas != 10, "M.sum() cuenta cada vía dos veces (una en cada sentido): divide entre 2"
+      assert n_aristas == 5, f"n_aristas vale {n_aristas} y hay 5 vías: M.sum() // 2"
+
+  - id: avance
+    concepto: del-mapa-al-diccionario-de-adyacencia
+    titulo: Una cinta que solo avanza
+    enunciado: |
+      Una cinta de producción solo deja mover las piezas **a la derecha o hacia abajo**. Completa:
+
+      - `AVANCE`: la lista de desplazamientos `(df, dc)` de esos dos movimientos.
+      - La condición del `if` de `array_a_grafo`: la vecina se acepta si está **dentro del mapa** y **libre** (en ese orden).
+      - `n_flechas`: el número total de aristas, sumando las longitudes de las listas del diccionario.
+      - `puede_volver`: si desde `(0, 1)` se puede pasar a `(0, 0)` (búscalo en el diccionario).
+    inicial: |
+      import numpy as np
+
+      AVANCE = []          # rellena: derecha y abajo
+
+      def array_a_grafo(mapa, direcciones):
+          filas, cols = len(mapa), len(mapa[0])
+          grafo = {}
+          for f in range(filas):
+              for c in range(cols):
+                  if mapa[f][c] != 0:
+                      continue
+                  vecinos = []
+                  for df, dc in direcciones:
+                      nf, nc = f + df, c + dc
+                      if ...:   # dentro del mapa y libre
+                          vecinos.append((nf, nc))
+                  grafo[(f, c)] = vecinos
+          return grafo
+
+      mapa = np.array([
+          [0, 0, 0],
+          [0, 1, 0],
+          [0, 0, 0],
+      ])
+      grafo = array_a_grafo(mapa, AVANCE)
+
+      n_flechas = ...
+      puede_volver = ...
+    solucion: |
+      import numpy as np
+
+      AVANCE = [(0, 1), (1, 0)]
+
+      def array_a_grafo(mapa, direcciones):
+          filas, cols = len(mapa), len(mapa[0])
+          grafo = {}
+          for f in range(filas):
+              for c in range(cols):
+                  if mapa[f][c] != 0:
+                      continue
+                  vecinos = []
+                  for df, dc in direcciones:
+                      nf, nc = f + df, c + dc
+                      if 0 <= nf < filas and 0 <= nc < cols and mapa[nf][nc] == 0:
+                          vecinos.append((nf, nc))
+                  grafo[(f, c)] = vecinos
+          return grafo
+
+      mapa = np.array([
+          [0, 0, 0],
+          [0, 1, 0],
+          [0, 0, 0],
+      ])
+      grafo = array_a_grafo(mapa, AVANCE)
+
+      n_flechas = sum(len(v) for v in grafo.values())
+      puede_volver = (0, 0) in grafo[(0, 1)]
+      for casilla, vecinos in grafo.items():
+          print(casilla, "->", vecinos)
+      print(n_flechas, puede_volver)
+    comprobaciones: |
+      assert sorted(AVANCE) == [(0, 1), (1, 0)], f"AVANCE vale {AVANCE}; derecha es (0, 1) (misma fila, una columna más) y abajo (1, 0)"
+      _esp = {(0, 0): [(0, 1), (1, 0)], (0, 1): [(0, 2)], (0, 2): [(1, 2)], (1, 0): [(2, 0)], (1, 2): [(2, 2)], (2, 0): [(2, 1)], (2, 1): [(2, 2)], (2, 2): []}
+      assert (1, 1) not in grafo, "El muro (1, 1) no debe ser una clave del diccionario"
+      assert all(0 <= f < 3 and 0 <= c < 3 for vs in grafo.values() for f, c in vs), "Hay vecinos fuera del mapa: comprueba 0 <= nf < filas y 0 <= nc < cols"
+      assert all((1, 1) not in vs for vs in grafo.values()), "El muro (1, 1) aparece como vecino: comprueba también que mapa[nf][nc] == 0"
+      assert {k: sorted(v) for k, v in grafo.items()} == {k: sorted(v) for k, v in _esp.items()}, f"El diccionario no es el esperado: {grafo}"
+      assert n_flechas is not Ellipsis, "Falta n_flechas: sum(len(v) for v in grafo.values())"
+      assert n_flechas == 8, f"n_flechas vale {n_flechas} y hay 8 flechas"
+      assert puede_volver is not Ellipsis, "Falta puede_volver: (0, 0) in grafo[(0, 1)]"
+      assert puede_volver is False or puede_volver == False, "Desde (0, 1) solo se puede ir a la derecha o abajo, así que no se vuelve a (0, 0): el grafo es dirigido"
+
+  - id: zonas
+    concepto: networkx
+    titulo: Zonas aisladas del almacén
+    enunciado: |
+      Carga el diccionario del mapa en NetworkX y responde:
+
+      - `G`: el grafo no dirigido, creado a partir de `grafo` **sin perder ningún nodo**.
+      - `n_zonas`: en cuántas zonas aisladas (componentes conexas) se divide el almacén.
+      - `aislados`: la lista de casillas libres sin ningún vecino (usa `G.degree(n)`).
+      - `hay_camino`: si hay camino de `(0, 0)` a `(3, 0)`.
+    inicial: |
+      import numpy as np
+      import networkx as nx
+
+      def array_a_grafo(mapa):
+          filas, cols = len(mapa), len(mapa[0])
+          return {(f, c): [(f + df, c + dc) for df, dc in [(-1, 0), (1, 0), (0, -1), (0, 1)]
+                           if 0 <= f + df < filas and 0 <= c + dc < cols and mapa[f + df][c + dc] == 0]
+                  for f in range(filas) for c in range(cols) if mapa[f][c] == 0}
+
+      mapa = np.array([
+          [0, 0, 1, 1, 0],
+          [1, 0, 1, 0, 1],
+          [0, 1, 1, 0, 0],
+          [0, 0, 1, 1, 0],
+      ])
+      grafo = array_a_grafo(mapa)
+
+      G = ...
+      n_zonas = ...
+      aislados = ...
+      hay_camino = ...
+    solucion: |
+      import numpy as np
+      import networkx as nx
+
+      def array_a_grafo(mapa):
+          filas, cols = len(mapa), len(mapa[0])
+          return {(f, c): [(f + df, c + dc) for df, dc in [(-1, 0), (1, 0), (0, -1), (0, 1)]
+                           if 0 <= f + df < filas and 0 <= c + dc < cols and mapa[f + df][c + dc] == 0]
+                  for f in range(filas) for c in range(cols) if mapa[f][c] == 0}
+
+      mapa = np.array([
+          [0, 0, 1, 1, 0],
+          [1, 0, 1, 0, 1],
+          [0, 1, 1, 0, 0],
+          [0, 0, 1, 1, 0],
+      ])
+      grafo = array_a_grafo(mapa)
+
+      G = nx.Graph(grafo)
+      n_zonas = nx.number_connected_components(G)
+      aislados = [n for n in G.nodes() if G.degree(n) == 0]
+      hay_camino = nx.has_path(G, (0, 0), (3, 0))
+      print(list(nx.connected_components(G)))
+      print(n_zonas, aislados, hay_camino)
+    comprobaciones: |
+      import networkx as nx
+      assert G is not Ellipsis, "Falta G: nx.Graph(grafo)"
+      assert isinstance(G, nx.Graph) and not G.is_directed(), "G tiene que ser un nx.Graph (no dirigido)"
+      assert G.number_of_nodes() == len(grafo), f"G tiene {G.number_of_nodes()} nodos y hay {len(grafo)} casillas libres: si añades solo aristas, se pierden las casillas sin vecinos. Usa nx.Graph(grafo)"
+      assert G.number_of_edges() == 7, f"G tiene {G.number_of_edges()} aristas y tendría que tener 7"
+      assert n_zonas is not Ellipsis, "Falta n_zonas: len(list(nx.connected_components(G)))"
+      assert n_zonas == 4, f"n_zonas vale {n_zonas}; mira list(nx.connected_components(G)): son 4 zonas"
+      assert aislados is not Ellipsis, "Falta aislados"
+      assert list(aislados) == [(0, 4)], f"aislados vale {aislados}; la única casilla libre sin vecinos es (0, 4)"
+      assert hay_camino is not Ellipsis, "Falta hay_camino: nx.has_path(G, (0, 0), (3, 0))"
+      assert hay_camino == False, "(0, 0) y (3, 0) están en zonas distintas: no hay camino"
+
+  - id: distancias
+    concepto: la-búsqueda-en-anchura
+    titulo: A cuántos pasos está cada sala
+    enunciado: |
+      Completa `distancias(grafo, inicio)` para que devuelva un diccionario `{nodo: pasos desde inicio}` con **todos**
+      los nodos alcanzables. Es una búsqueda en anchura sin meta: saca de la cola con `popleft` y, para cada vecino que
+      aún no esté en `dist`, apunta su distancia (la del actual más 1) y mételo en la cola.
+
+      Después, `mas_lejano`: el nodo con la distancia más alta (pista: `max(d, key=d.get)`).
+    inicial: |
+      from collections import deque
+
+      red = {
+          "A": ["B", "C"],
+          "B": ["A", "D"],
+          "C": ["A", "D", "E"],
+          "D": ["B", "C", "F"],
+          "E": ["C", "F"],
+          "F": ["D", "E", "G"],
+          "G": ["F"],
+      }
+
+      def distancias(grafo, inicio):
+          dist = {inicio: 0}
+          cola = deque([inicio])
+          ...
+          return dist
+
+      d = distancias(red, "A")
+      mas_lejano = ...
+    solucion: |
+      from collections import deque
+
+      red = {
+          "A": ["B", "C"],
+          "B": ["A", "D"],
+          "C": ["A", "D", "E"],
+          "D": ["B", "C", "F"],
+          "E": ["C", "F"],
+          "F": ["D", "E", "G"],
+          "G": ["F"],
+      }
+
+      def distancias(grafo, inicio):
+          dist = {inicio: 0}
+          cola = deque([inicio])
+          while cola:
+              actual = cola.popleft()
+              for vecino in grafo[actual]:
+                  if vecino not in dist:
+                      dist[vecino] = dist[actual] + 1
+                      cola.append(vecino)
+          return dist
+
+      d = distancias(red, "A")
+      mas_lejano = max(d, key=d.get)
+      print(d)
+      print(mas_lejano)
+    comprobaciones: |
+      import networkx as nx
+      _esp = {"A": 0, "B": 1, "C": 1, "D": 2, "E": 2, "F": 3, "G": 4}
+      assert isinstance(d, dict), "distancias tiene que devolver un diccionario"
+      assert len(d) > 1, "Solo está el inicio: falta el bucle while cola: ... que saca nodos y apunta a sus vecinos"
+      assert set(d) == set(_esp), f"Faltan nodos: d tiene {sorted(d)} y tienen que estar todos, de A a G"
+      assert d == _esp, f"Alguna distancia está mal: {d}. La distancia de un vecino es la del actual + 1, y solo se apunta la primera vez que se descubre"
+      _otra = {1: [2, 3], 2: [1, 4], 3: [1, 4], 4: [2, 3, 5], 5: [4]}
+      assert distancias(_otra, 1) == dict(nx.single_source_shortest_path_length(nx.Graph(_otra), 1)), "La función no da las distancias correctas con otro grafo: no dependas de los nombres de red"
+      assert mas_lejano is not Ellipsis, "Falta mas_lejano: max(d, key=d.get)"
+      assert mas_lejano == "G", f"mas_lejano vale {mas_lejano!r}; la sala más alejada de A es G, a 4 pasos"
+
+  - id: coste
+    concepto: caminos-con-coste
+    titulo: La ruta más corta y la más rápida
+    enunciado: |
+      `G` son las carreteras entre cinco pueblos, con los minutos que se tarda en cada tramo como peso (`weight`).
+
+      - Escribe `coste_camino(G, camino)`, que sume los minutos de un camino (una lista de pueblos) **leyendo los pesos
+        del grafo**: el peso de la arista entre `a` y `b` es `G[a][b]["weight"]`, y los tramos son `zip(camino, camino[1:])`.
+      - `corto`: el camino de `"Alba"` a `"Faro"` con **menos tramos**.
+      - `rapido`: el camino de `"Alba"` a `"Faro"` con **menos minutos**.
+    inicial: |
+      import networkx as nx
+
+      G = nx.Graph()
+      G.add_edge("Alba", "Bosque", weight=30)
+      G.add_edge("Bosque", "Faro", weight=40)
+      G.add_edge("Alba", "Cala", weight=10)
+      G.add_edge("Cala", "Duna", weight=15)
+      G.add_edge("Duna", "Faro", weight=20)
+      G.add_edge("Cala", "Bosque", weight=25)
+
+      def coste_camino(G, camino):
+          return ...
+
+      corto = ...
+      rapido = ...
+    solucion: |
+      import networkx as nx
+
+      G = nx.Graph()
+      G.add_edge("Alba", "Bosque", weight=30)
+      G.add_edge("Bosque", "Faro", weight=40)
+      G.add_edge("Alba", "Cala", weight=10)
+      G.add_edge("Cala", "Duna", weight=15)
+      G.add_edge("Duna", "Faro", weight=20)
+      G.add_edge("Cala", "Bosque", weight=25)
+
+      def coste_camino(G, camino):
+          return sum(G[a][b]["weight"] for a, b in zip(camino, camino[1:]))
+
+      corto = nx.shortest_path(G, "Alba", "Faro")
+      rapido = nx.shortest_path(G, "Alba", "Faro", weight="weight")
+      print(corto, coste_camino(G, corto), "minutos")
+      print(rapido, coste_camino(G, rapido), "minutos")
+    comprobaciones: |
+      import networkx as nx
+      assert coste_camino(G, ["Alba", "Bosque"]) is not Ellipsis, "Falta el return de coste_camino"
+      assert coste_camino(G, ["Alba", "Bosque", "Faro"]) == 70, "coste_camino(G, ['Alba', 'Bosque', 'Faro']) tiene que dar 30 + 40 = 70: suma G[a][b]['weight'] para cada par consecutivo"
+      assert coste_camino(G, ["Faro", "Duna", "Cala", "Bosque"]) == 60, "coste_camino falla con otros caminos: no escribas los números a mano, léelos de G"
+      assert coste_camino(G, ["Alba"]) == 0, "Un camino de un solo pueblo no tiene tramos: tiene que costar 0"
+      assert corto is not Ellipsis, "Falta corto: nx.shortest_path(G, 'Alba', 'Faro')"
+      assert list(corto) == ["Alba", "Bosque", "Faro"], f"corto vale {corto}; sin weight, shortest_path minimiza los tramos: Alba, Bosque, Faro"
+      assert rapido is not Ellipsis, "Falta rapido: nx.shortest_path con weight='weight'"
+      assert list(rapido) != ["Alba", "Bosque", "Faro"], "rapido salió igual que corto: falta weight='weight', sin él NetworkX ignora los minutos"
+      assert list(rapido) == ["Alba", "Cala", "Duna", "Faro"], f"rapido vale {rapido}; el más rápido es Alba, Cala, Duna, Faro (45 minutos)"
+
+  - id: p-gr-mapa
+    concepto: el-mapa-como-array
+    practica: "El robot del almacén"
+    titulo: "El plano del almacén"
+    enunciado: |
+      El plano del almacén está en una lista de listas (0 = pasillo libre, 1 = estantería). El robot empieza en el
+      muelle `(0, 0)` y tiene que llegar a la estación de recogida `(5, 6)`.
+
+      - `almacen`: el plano convertido en array de NumPy.
+      - `libres`: cuántas casillas libres hay, como `int`.
+      - Completa `transitable(mapa, f, c)`: devuelve `True` si la casilla `(f, c)` **está dentro del mapa y está libre**, y
+        `False` en otro caso, también si `f` o `c` son negativos o se salen por abajo o por la derecha. Los límites se
+        comprueban **antes** de leer el mapa.
+    inicial: |
+      import numpy as np
+
+      plano = [
+          [0, 0, 0, 0, 1, 0, 0],
+          [0, 1, 1, 0, 1, 0, 1],
+          [0, 1, 0, 0, 0, 0, 0],
+          [0, 1, 0, 1, 1, 1, 0],
+          [1, 0, 0, 1, 0, 0, 0],
+          [0, 1, 0, 0, 0, 1, 0],
+      ]
+      muelle, estacion = (0, 0), (5, 6)
+
+      almacen = ...
+      libres = ...
+
+      def transitable(mapa, f, c):
+          """True si (f, c) está dentro del mapa y libre."""
+          filas, cols = mapa.shape
+          return ...
+    solucion: |
+      import numpy as np
+
+      plano = [
+          [0, 0, 0, 0, 1, 0, 0],
+          [0, 1, 1, 0, 1, 0, 1],
+          [0, 1, 0, 0, 0, 0, 0],
+          [0, 1, 0, 1, 1, 1, 0],
+          [1, 0, 0, 1, 0, 0, 0],
+          [0, 1, 0, 0, 0, 1, 0],
+      ]
+      muelle, estacion = (0, 0), (5, 6)
+
+      almacen = np.array(plano)
+      libres = int((almacen == 0).sum())
+
+      def transitable(mapa, f, c):
+          """True si (f, c) está dentro del mapa y libre."""
+          filas, cols = mapa.shape
+          return 0 <= f < filas and 0 <= c < cols and mapa[f, c] == 0
+
+      print(almacen.shape, libres)
+      print(transitable(almacen, *muelle), transitable(almacen, *estacion), transitable(almacen, -1, 0))
+    comprobaciones: |
+      import numpy as np
+      assert almacen is not Ellipsis, "Falta almacen: np.array(plano)"
+      assert isinstance(almacen, np.ndarray) and almacen.shape == (6, 7), "almacen tiene que ser un array de forma (6, 7)"
+      assert libres is not Ellipsis, "Falta libres: (almacen == 0).sum()"
+      assert libres == 28, f"libres vale {libres} y hay 28 casillas libres: (almacen == 0).sum()"
+      assert transitable(almacen, 0, 0) is not Ellipsis, "Falta el return de transitable"
+      assert transitable(almacen, 0, 0) and transitable(almacen, 5, 6) and transitable(almacen, 5, 0), "transitable tiene que dar True en las casillas libres, como (0, 0) o (5, 6)"
+      assert not transitable(almacen, 0, 4) and not transitable(almacen, 1, 1), "transitable tiene que dar False en las estanterías, como (0, 4)"
+      assert not transitable(almacen, -1, 0) and not transitable(almacen, 0, -1), "Con un índice negativo, transitable tiene que dar False: sin comprobar 0 <= f, la fila -1 es la última del mapa"
+      try:
+          _fuera = [transitable(almacen, 6, 0), transitable(almacen, 0, 7)]
+      except IndexError:
+          raise AssertionError("transitable(almacen, 6, 0) da IndexError: comprueba los límites ANTES de leer mapa[f, c]")
+      assert not any(_fuera), "Fuera del mapa por abajo o por la derecha, transitable tiene que dar False"
+
+  - id: p-gr-diccionario
+    concepto: del-mapa-al-diccionario-de-adyacencia
+    practica: "El robot del almacén"
+    titulo: "El diccionario de vecinos"
+    enunciado: |
+      Escribe `array_a_grafo(mapa)`, que devuelva el diccionario de adyacencia `{(f, c): [vecinas]}`: una clave por cada
+      casilla transitable y, como valor, la lista de sus vecinas transitables, probando en este orden arriba, abajo,
+      izquierda y derecha. Usa `transitable` del paso anterior, que ya hace las comprobaciones.
+
+      Después, `aislados`: la lista de casillas libres que no tienen ninguna vecina libre.
+    inicial: |
+      import numpy as np
+
+      plano = [
+          [0, 0, 0, 0, 1, 0, 0],
+          [0, 1, 1, 0, 1, 0, 1],
+          [0, 1, 0, 0, 0, 0, 0],
+          [0, 1, 0, 1, 1, 1, 0],
+          [1, 0, 0, 1, 0, 0, 0],
+          [0, 1, 0, 0, 0, 1, 0],
+      ]
+      muelle, estacion = (0, 0), (5, 6)
+      almacen = np.array(plano)
+      libres = int((almacen == 0).sum())
+
+      def transitable(mapa, f, c):
+          filas, cols = mapa.shape
+          return 0 <= f < filas and 0 <= c < cols and mapa[f, c] == 0
+
+      DIRECCIONES = [(-1, 0), (1, 0), (0, -1), (0, 1)]   # arriba, abajo, izquierda, derecha
+
+      def array_a_grafo(mapa):
+          grafo = {}
+          # para cada casilla transitable, guarda la lista de sus vecinas transitables
+          ...
+          return grafo
+
+      grafo = array_a_grafo(almacen)
+      aislados = ...
+    solucion: |
+      import numpy as np
+
+      plano = [
+          [0, 0, 0, 0, 1, 0, 0],
+          [0, 1, 1, 0, 1, 0, 1],
+          [0, 1, 0, 0, 0, 0, 0],
+          [0, 1, 0, 1, 1, 1, 0],
+          [1, 0, 0, 1, 0, 0, 0],
+          [0, 1, 0, 0, 0, 1, 0],
+      ]
+      muelle, estacion = (0, 0), (5, 6)
+      almacen = np.array(plano)
+      libres = int((almacen == 0).sum())
+
+      def transitable(mapa, f, c):
+          filas, cols = mapa.shape
+          return 0 <= f < filas and 0 <= c < cols and mapa[f, c] == 0
+
+      DIRECCIONES = [(-1, 0), (1, 0), (0, -1), (0, 1)]   # arriba, abajo, izquierda, derecha
+
+      def array_a_grafo(mapa):
+          grafo = {}
+          filas, cols = mapa.shape
+          for f in range(filas):
+              for c in range(cols):
+                  if transitable(mapa, f, c):
+                      grafo[(f, c)] = [(f + df, c + dc) for df, dc in DIRECCIONES
+                                       if transitable(mapa, f + df, c + dc)]
+          return grafo
+
+      grafo = array_a_grafo(almacen)
+      aislados = [casilla for casilla, vecinas in grafo.items() if not vecinas]
+      print(len(grafo), "nodos")
+      print("desde el muelle:", grafo[muelle])
+      print("aislados:", aislados)
+    comprobaciones: |
+      import numpy as np
+      assert isinstance(grafo, dict), "array_a_grafo tiene que devolver un diccionario"
+      assert len(grafo) > 0, "El diccionario está vacío: recorre filas y columnas y añade cada casilla transitable"
+      assert all(isinstance(k, tuple) and len(k) == 2 for k in grafo), "Las claves tienen que ser tuplas (fila, columna)"
+      assert (0, 4) not in grafo and (1, 1) not in grafo, "Las estanterías no son nodos: añade solo las casillas transitables"
+      assert len(grafo) == libres, f"El diccionario tiene {len(grafo)} claves y hay {libres} casillas libres: ¿se te escapa alguna, como las que no tienen vecinas?"
+      assert all(almacen[f, c] == 0 for vs in grafo.values() for f, c in vs), "Hay estanterías como vecinas: acepta solo las vecinas transitables"
+      assert grafo[(0, 0)] == [(1, 0), (0, 1)], f"Desde el muelle salen {grafo[(0, 0)]}; tendrían que ser [(1, 0), (0, 1)], probando arriba, abajo, izquierda y derecha en ese orden"
+      assert grafo[(2, 3)] == [(1, 3), (2, 2), (2, 4)], f"Los vecinos de (2, 3) salen {grafo[(2, 3)]} y son [(1, 3), (2, 2), (2, 4)]"
+      _sim = all(k in grafo[v] for k, vs in grafo.items() for v in vs)
+      assert _sim, "El diccionario no es simétrico: si B es vecina de A, A tiene que ser vecina de B"
+      assert aislados is not Ellipsis, "Falta aislados: las claves cuya lista de vecinas está vacía"
+      assert list(aislados) == [(5, 0)], f"aislados vale {aislados}; la única casilla libre encerrada es (5, 0)"
+
+  - id: p-gr-networkx
+    concepto: networkx
+    practica: "El robot del almacén"
+    titulo: "Preguntarle al grafo"
+    enunciado: |
+      Carga el diccionario en NetworkX y averigua:
+
+      - `G`: el grafo no dirigido, con **todos** los nodos (también el aislado).
+      - `n_aristas`: cuántos pasos distintos puede dar el robot entre casillas.
+      - `n_zonas`: en cuántas zonas incomunicadas se divide el almacén.
+      - `hay_camino`: si el robot puede ir del muelle a la estación.
+      - `pasos_nx`: cuántos pasos tiene el camino más corto entre los dos, según NetworkX.
+    inicial: |
+      import numpy as np
+      import networkx as nx
+
+      plano = [
+          [0, 0, 0, 0, 1, 0, 0],
+          [0, 1, 1, 0, 1, 0, 1],
+          [0, 1, 0, 0, 0, 0, 0],
+          [0, 1, 0, 1, 1, 1, 0],
+          [1, 0, 0, 1, 0, 0, 0],
+          [0, 1, 0, 0, 0, 1, 0],
+      ]
+      muelle, estacion = (0, 0), (5, 6)
+      almacen = np.array(plano)
+      libres = int((almacen == 0).sum())
+
+      def transitable(mapa, f, c):
+          filas, cols = mapa.shape
+          return 0 <= f < filas and 0 <= c < cols and mapa[f, c] == 0
+
+      DIRECCIONES = [(-1, 0), (1, 0), (0, -1), (0, 1)]
+
+      def array_a_grafo(mapa):
+          grafo = {}
+          filas, cols = mapa.shape
+          for f in range(filas):
+              for c in range(cols):
+                  if transitable(mapa, f, c):
+                      grafo[(f, c)] = [(f + df, c + dc) for df, dc in DIRECCIONES
+                                       if transitable(mapa, f + df, c + dc)]
+          return grafo
+
+      grafo = array_a_grafo(almacen)
+
+      G = ...
+      n_aristas = ...
+      n_zonas = ...
+      hay_camino = ...
+      pasos_nx = ...
+    solucion: |
+      import numpy as np
+      import networkx as nx
+
+      plano = [
+          [0, 0, 0, 0, 1, 0, 0],
+          [0, 1, 1, 0, 1, 0, 1],
+          [0, 1, 0, 0, 0, 0, 0],
+          [0, 1, 0, 1, 1, 1, 0],
+          [1, 0, 0, 1, 0, 0, 0],
+          [0, 1, 0, 0, 0, 1, 0],
+      ]
+      muelle, estacion = (0, 0), (5, 6)
+      almacen = np.array(plano)
+      libres = int((almacen == 0).sum())
+
+      def transitable(mapa, f, c):
+          filas, cols = mapa.shape
+          return 0 <= f < filas and 0 <= c < cols and mapa[f, c] == 0
+
+      DIRECCIONES = [(-1, 0), (1, 0), (0, -1), (0, 1)]
+
+      def array_a_grafo(mapa):
+          grafo = {}
+          filas, cols = mapa.shape
+          for f in range(filas):
+              for c in range(cols):
+                  if transitable(mapa, f, c):
+                      grafo[(f, c)] = [(f + df, c + dc) for df, dc in DIRECCIONES
+                                       if transitable(mapa, f + df, c + dc)]
+          return grafo
+
+      grafo = array_a_grafo(almacen)
+
+      G = nx.Graph(grafo)
+      n_aristas = G.number_of_edges()
+      n_zonas = nx.number_connected_components(G)
+      hay_camino = nx.has_path(G, muelle, estacion)
+      pasos_nx = nx.shortest_path_length(G, muelle, estacion)
+      print(G.number_of_nodes(), "nodos,", n_aristas, "aristas,", n_zonas, "zonas")
+      print(hay_camino, pasos_nx)
+    comprobaciones: |
+      import networkx as nx
+      assert G is not Ellipsis, "Falta G: nx.Graph(grafo)"
+      assert isinstance(G, nx.Graph) and not G.is_directed(), "G tiene que ser un nx.Graph"
+      assert G.number_of_nodes() == libres, f"G tiene {G.number_of_nodes()} nodos y debería tener {libres}: el aislado (5, 0) se pierde si solo añades aristas. Usa nx.Graph(grafo)"
+      _ar = sum(len(v) for v in grafo.values()) // 2
+      assert n_aristas is not Ellipsis, "Falta n_aristas: G.number_of_edges()"
+      assert n_aristas == _ar, f"n_aristas vale {n_aristas} y hay {_ar} aristas"
+      assert n_zonas is not Ellipsis, "Falta n_zonas"
+      assert n_zonas == 2, f"n_zonas vale {n_zonas}; hay 2 zonas: casi todo el almacén y la casilla encerrada (5, 0)"
+      assert hay_camino is not Ellipsis, "Falta hay_camino: nx.has_path(G, muelle, estacion)"
+      assert hay_camino == True, "Sí hay camino del muelle a la estación"
+      assert pasos_nx is not Ellipsis, "Falta pasos_nx: nx.shortest_path_length(G, muelle, estacion)"
+      assert pasos_nx == nx.shortest_path_length(G, (0, 0), (5, 6)), f"pasos_nx vale {pasos_nx}; usa nx.shortest_path_length, que cuenta pasos (aristas), no casillas"
+
+  - id: p-gr-bfs
+    concepto: la-búsqueda-en-anchura
+    practica: "El robot del almacén"
+    titulo: "La búsqueda programada a mano"
+    enunciado: |
+      Programa tú la búsqueda en anchura: `bfs(grafo, inicio, meta)` tiene que devolver el camino (la lista de casillas
+      del inicio a la meta, las dos incluidas) con el **mínimo de pasos**, o `None` si no hay camino. Usa una `deque` como
+      cola y un diccionario `padre` para apuntar de dónde viene cada casilla descubierta; al final, reconstruye el camino
+      desde la meta hacia atrás.
+
+      Guarda en `camino` el resultado del muelle a la estación. Las comprobaciones verán que tiene tantos pasos como el
+      de NetworkX (puede ser otro camino distinto, igual de corto).
+    inicial: |
+      from collections import deque
+      import numpy as np
+      import networkx as nx
+
+      plano = [
+          [0, 0, 0, 0, 1, 0, 0],
+          [0, 1, 1, 0, 1, 0, 1],
+          [0, 1, 0, 0, 0, 0, 0],
+          [0, 1, 0, 1, 1, 1, 0],
+          [1, 0, 0, 1, 0, 0, 0],
+          [0, 1, 0, 0, 0, 1, 0],
+      ]
+      muelle, estacion = (0, 0), (5, 6)
+      almacen = np.array(plano)
+
+      def transitable(mapa, f, c):
+          filas, cols = mapa.shape
+          return 0 <= f < filas and 0 <= c < cols and mapa[f, c] == 0
+
+      DIRECCIONES = [(-1, 0), (1, 0), (0, -1), (0, 1)]
+
+      def array_a_grafo(mapa):
+          grafo = {}
+          filas, cols = mapa.shape
+          for f in range(filas):
+              for c in range(cols):
+                  if transitable(mapa, f, c):
+                      grafo[(f, c)] = [(f + df, c + dc) for df, dc in DIRECCIONES
+                                       if transitable(mapa, f + df, c + dc)]
+          return grafo
+
+      grafo = array_a_grafo(almacen)
+      G = nx.Graph(grafo)
+      pasos_nx = nx.shortest_path_length(G, muelle, estacion)
+
+      def bfs(grafo, inicio, meta):
+          cola = deque([inicio])
+          padre = {inicio: None}
+          ...
+          return None
+
+      camino = bfs(grafo, muelle, estacion)
+    solucion: |
+      from collections import deque
+      import numpy as np
+      import networkx as nx
+
+      plano = [
+          [0, 0, 0, 0, 1, 0, 0],
+          [0, 1, 1, 0, 1, 0, 1],
+          [0, 1, 0, 0, 0, 0, 0],
+          [0, 1, 0, 1, 1, 1, 0],
+          [1, 0, 0, 1, 0, 0, 0],
+          [0, 1, 0, 0, 0, 1, 0],
+      ]
+      muelle, estacion = (0, 0), (5, 6)
+      almacen = np.array(plano)
+
+      def transitable(mapa, f, c):
+          filas, cols = mapa.shape
+          return 0 <= f < filas and 0 <= c < cols and mapa[f, c] == 0
+
+      DIRECCIONES = [(-1, 0), (1, 0), (0, -1), (0, 1)]
+
+      def array_a_grafo(mapa):
+          grafo = {}
+          filas, cols = mapa.shape
+          for f in range(filas):
+              for c in range(cols):
+                  if transitable(mapa, f, c):
+                      grafo[(f, c)] = [(f + df, c + dc) for df, dc in DIRECCIONES
+                                       if transitable(mapa, f + df, c + dc)]
+          return grafo
+
+      grafo = array_a_grafo(almacen)
+      G = nx.Graph(grafo)
+      pasos_nx = nx.shortest_path_length(G, muelle, estacion)
+
+      def bfs(grafo, inicio, meta):
+          cola = deque([inicio])
+          padre = {inicio: None}
+          while cola:
+              actual = cola.popleft()
+              if actual == meta:
+                  break
+              for vecino in grafo[actual]:
+                  if vecino not in padre:
+                      padre[vecino] = actual
+                      cola.append(vecino)
+          if meta not in padre:
+              return None
+          camino = []
+          nodo = meta
+          while nodo is not None:
+              camino.append(nodo)
+              nodo = padre[nodo]
+          return camino[::-1]
+
+      camino = bfs(grafo, muelle, estacion)
+      print(camino)
+      print(len(camino) - 1, "pasos; NetworkX:", pasos_nx)
+      print(bfs(grafo, muelle, (5, 0)))
+    comprobaciones: |
+      assert camino is not None, "bfs devuelve None: falta el bucle while cola: ..., y luego reconstruir el camino siguiendo padre desde la meta"
+      assert isinstance(camino, list), "bfs tiene que devolver una lista de casillas"
+      assert camino[0] == muelle, f"El camino tiene que empezar en el muelle {muelle}, y empieza en {camino[0]}. ¿Te falta darle la vuelta con [::-1]?"
+      assert camino[-1] == estacion, f"El camino tiene que acabar en la estación {estacion}"
+      assert all(b in grafo[a] for a, b in zip(camino, camino[1:])), "En el camino hay dos casillas seguidas que no son vecinas"
+      assert len(camino) - 1 == pasos_nx, f"Tu camino tiene {len(camino) - 1} pasos y el más corto tiene {pasos_nx}: ¿sacas de la cola con popleft (y no con pop)?"
+      assert bfs(grafo, muelle, (5, 0)) is None, "Si la meta no se puede alcanzar, bfs tiene que devolver None"
+      assert bfs(grafo, (2, 3), (2, 3)) == [(2, 3)], "De una casilla a sí misma, el camino es [casilla]"
+
+  - id: p-gr-dibujo
+    concepto: dibujar-el-grafo
+    practica: "El robot del almacén"
+    titulo: "Dibujar el almacén y la ruta"
+    enunciado: |
+      Prepara lo necesario para dibujar el grafo con la ruta resaltada:
+
+      - `pos`: un diccionario `{(f, c): (x, y)}` para cada nodo de `G`, de forma que el dibujo se parezca al plano: la `x`
+        es la columna y la `y`, **menos** la fila.
+      - `colores`: una lista con un color por nodo, en el orden de `G.nodes()`: `"tomato"` si el nodo está en `camino` y
+        `"lightblue"` si no.
+      - `aristas_camino`: la lista de pares consecutivos del camino, `[(c0, c1), (c1, c2), …]`.
+
+      Cuando los tengas, quita los `#` de las líneas de dibujo y ejecuta.
+    inicial: |
+      from collections import deque
+      import numpy as np
+      import networkx as nx
+      import matplotlib.pyplot as plt
+
+      plano = [
+          [0, 0, 0, 0, 1, 0, 0],
+          [0, 1, 1, 0, 1, 0, 1],
+          [0, 1, 0, 0, 0, 0, 0],
+          [0, 1, 0, 1, 1, 1, 0],
+          [1, 0, 0, 1, 0, 0, 0],
+          [0, 1, 0, 0, 0, 1, 0],
+      ]
+      muelle, estacion = (0, 0), (5, 6)
+      almacen = np.array(plano)
+
+      def transitable(mapa, f, c):
+          filas, cols = mapa.shape
+          return 0 <= f < filas and 0 <= c < cols and mapa[f, c] == 0
+
+      DIRECCIONES = [(-1, 0), (1, 0), (0, -1), (0, 1)]
+
+      def array_a_grafo(mapa):
+          grafo = {}
+          filas, cols = mapa.shape
+          for f in range(filas):
+              for c in range(cols):
+                  if transitable(mapa, f, c):
+                      grafo[(f, c)] = [(f + df, c + dc) for df, dc in DIRECCIONES
+                                       if transitable(mapa, f + df, c + dc)]
+          return grafo
+
+      def bfs(grafo, inicio, meta):
+          cola = deque([inicio])
+          padre = {inicio: None}
+          while cola:
+              actual = cola.popleft()
+              if actual == meta:
+                  break
+              for vecino in grafo[actual]:
+                  if vecino not in padre:
+                      padre[vecino] = actual
+                      cola.append(vecino)
+          if meta not in padre:
+              return None
+          camino = []
+          nodo = meta
+          while nodo is not None:
+              camino.append(nodo)
+              nodo = padre[nodo]
+          return camino[::-1]
+
+      grafo = array_a_grafo(almacen)
+      G = nx.Graph(grafo)
+      camino = bfs(grafo, muelle, estacion)
+
+      pos = ...
+      colores = ...
+      aristas_camino = ...
+
+      # plt.figure(figsize=(7, 6))
+      # nx.draw(G, pos=pos, with_labels=True, node_color=colores, node_size=900, font_size=8)
+      # nx.draw_networkx_edges(G, pos=pos, edgelist=aristas_camino, edge_color="red", width=4)
+      # plt.title(f"Del muelle a la estación: {len(camino) - 1} pasos")
+      # plt.axis("equal")
+      # plt.show()
+    solucion: |
+      from collections import deque
+      import numpy as np
+      import networkx as nx
+      import matplotlib.pyplot as plt
+
+      plano = [
+          [0, 0, 0, 0, 1, 0, 0],
+          [0, 1, 1, 0, 1, 0, 1],
+          [0, 1, 0, 0, 0, 0, 0],
+          [0, 1, 0, 1, 1, 1, 0],
+          [1, 0, 0, 1, 0, 0, 0],
+          [0, 1, 0, 0, 0, 1, 0],
+      ]
+      muelle, estacion = (0, 0), (5, 6)
+      almacen = np.array(plano)
+
+      def transitable(mapa, f, c):
+          filas, cols = mapa.shape
+          return 0 <= f < filas and 0 <= c < cols and mapa[f, c] == 0
+
+      DIRECCIONES = [(-1, 0), (1, 0), (0, -1), (0, 1)]
+
+      def array_a_grafo(mapa):
+          grafo = {}
+          filas, cols = mapa.shape
+          for f in range(filas):
+              for c in range(cols):
+                  if transitable(mapa, f, c):
+                      grafo[(f, c)] = [(f + df, c + dc) for df, dc in DIRECCIONES
+                                       if transitable(mapa, f + df, c + dc)]
+          return grafo
+
+      def bfs(grafo, inicio, meta):
+          cola = deque([inicio])
+          padre = {inicio: None}
+          while cola:
+              actual = cola.popleft()
+              if actual == meta:
+                  break
+              for vecino in grafo[actual]:
+                  if vecino not in padre:
+                      padre[vecino] = actual
+                      cola.append(vecino)
+          if meta not in padre:
+              return None
+          camino = []
+          nodo = meta
+          while nodo is not None:
+              camino.append(nodo)
+              nodo = padre[nodo]
+          return camino[::-1]
+
+      grafo = array_a_grafo(almacen)
+      G = nx.Graph(grafo)
+      camino = bfs(grafo, muelle, estacion)
+
+      pos = {(f, c): (c, -f) for f, c in G.nodes()}
+      colores = ["tomato" if n in camino else "lightblue" for n in G.nodes()]
+      aristas_camino = list(zip(camino, camino[1:]))
+
+      plt.figure(figsize=(7, 6))
+      nx.draw(G, pos=pos, with_labels=True, node_color=colores, node_size=900, font_size=8)
+      nx.draw_networkx_edges(G, pos=pos, edgelist=aristas_camino, edge_color="red", width=4)
+      plt.title(f"Del muelle a la estación: {len(camino) - 1} pasos")
+      plt.axis("equal")
+      plt.show()
+    comprobaciones: |
+      assert pos is not Ellipsis, "Falta pos: {(f, c): (c, -f) for f, c in G.nodes()}"
+      assert isinstance(pos, dict) and set(pos) == set(G.nodes()), "pos tiene que tener una entrada por cada nodo de G"
+      assert tuple(pos[(0, 0)]) == (0, 0), f"pos[(0, 0)] vale {pos[(0, 0)]} y tiene que ser (0, 0)"
+      assert tuple(pos[(2, 3)]) != (2, -3), "Has puesto (fila, -columna): la x tiene que ser la columna, (c, -f)"
+      assert tuple(pos[(2, 3)]) != (3, 2), "Sin el signo menos, el plano sale del revés: la y crece hacia arriba, así que es -fila"
+      assert tuple(pos[(2, 3)]) == (3, -2), f"pos[(2, 3)] vale {pos[(2, 3)]} y tiene que ser (3, -2): x = columna, y = -fila"
+      assert colores is not Ellipsis, "Falta colores: una lista por comprensión sobre G.nodes()"
+      assert len(colores) == G.number_of_nodes(), f"colores tiene {len(colores)} elementos y G tiene {G.number_of_nodes()} nodos: uno por nodo"
+      assert all(c == ("tomato" if n in camino else "lightblue") for n, c in zip(G.nodes(), colores)), "Algún color no corresponde: 'tomato' si el nodo está en camino, 'lightblue' si no, en el orden de G.nodes()"
+      assert aristas_camino is not Ellipsis, "Falta aristas_camino: list(zip(camino, camino[1:]))"
+      assert [tuple(p) for p in aristas_camino] == list(zip(camino, camino[1:])), "aristas_camino tiene que ser la lista de pares consecutivos: list(zip(camino, camino[1:]))"

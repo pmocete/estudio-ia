@@ -1,0 +1,182 @@
+{
+  "tema": "pia-a/10-grafos",
+  "preguntas": [
+    {
+      "id": "fila-columna",
+      "concepto": "el-mapa-como-array",
+      "tipo": "unica",
+      "enunciado": "`mapa` tiene forma `(4, 6)`. ¿Qué casilla es `mapa[3, 0]`?",
+      "opciones": [
+        "La de arriba a la derecha",
+        "La de abajo a la izquierda",
+        "La de arriba a la izquierda",
+        "Da `IndexError`: el mapa solo tiene 3 columnas"
+      ],
+      "correcta": 1,
+      "explicacion": "El primer índice es la **fila** y el segundo la **columna**, contando desde la esquina superior izquierda. La fila 3 es la última (hay 4: de la 0 a la 3) y la columna 0 es la primera: abajo a la izquierda. Si lo leíste como `(x, y)` habrías ido a la derecha."
+    },
+    {
+      "id": "indice-negativo",
+      "concepto": "el-mapa-como-array",
+      "tipo": "vf",
+      "enunciado": "Con un array `mapa` de 5 filas, `mapa[-1, 0]` da error porque la fila −1 no existe.",
+      "correcta": false,
+      "explicacion": "En Python y en NumPy los índices negativos cuentan desde el final: `mapa[-1, 0]` es la **última** fila, sin ningún error. Por eso, al buscar el vecino de arriba de una casilla de la fila 0, hay que comprobar `0 <= nf` a mano; si no, el robot «atravesaría» el borde y aparecería abajo."
+    },
+    {
+      "id": "suma-grados",
+      "concepto": "qué-es-un-grafo",
+      "tipo": "numerica",
+      "enunciado": "En un grafo no dirigido, los grados de los nodos son 3, 2, 2, 4 y 1. ¿Cuántas aristas tiene?",
+      "correcta": 6,
+      "tolerancia": 0,
+      "explicacion": "Cada arista une dos nodos, así que suma 1 al grado de cada uno de sus extremos: la suma de los grados es el **doble** del número de aristas. 3 + 2 + 2 + 4 + 1 = 12, y 12 / 2 = **6** aristas."
+    },
+    {
+      "id": "tipos-grafo",
+      "concepto": "qué-es-un-grafo",
+      "tipo": "multiple",
+      "enunciado": "¿Qué situaciones se modelan de forma natural con un grafo **dirigido**?",
+      "opciones": [
+        "Las calles de una ciudad con calles de sentido único",
+        "«Sigue a» en una red social en la que seguir no tiene por qué ser mutuo",
+        "Las amistades de una red en la que la amistad siempre es mutua",
+        "Las tareas de un proyecto, donde algunas necesitan que otra esté hecha antes"
+      ],
+      "correcta": [0, 1, 3],
+      "explicacion": "Un grafo es dirigido cuando la relación tiene **sentido**: que A lleve a B no implica que B lleve a A. Pasa con el sentido único, con «sigue a» y con «B depende de A». La amistad mutua es simétrica: si A es amiga de B, B lo es de A, así que basta un grafo **no dirigido**."
+    },
+    {
+      "id": "matriz-tamano",
+      "concepto": "matriz-o-lista-de-adyacencia",
+      "tipo": "numerica",
+      "enunciado": "Un mapa de 3 × 4 baldosas está **todo libre**. ¿Cuántas casillas tiene su **matriz de adyacencia** (filas × columnas)?",
+      "correcta": 144,
+      "tolerancia": 0,
+      "explicacion": "La matriz de adyacencia tiene una fila y una columna por **nodo**, no por fila del mapa. Hay 3 × 4 = 12 casillas libres, es decir, 12 nodos, así que la matriz es de 12 × 12 = **144** casillas, casi todas a 0 (cada casilla toca como mucho a 4). Por eso, para mapas, se usa la lista de adyacencia."
+    },
+    {
+      "id": "matriz-simetrica",
+      "concepto": "matriz-o-lista-de-adyacencia",
+      "tipo": "unica",
+      "enunciado": "Tienes la matriz de adyacencia `M` de un grafo. ¿Qué te dice `(M == M.T).all()` si sale `False`?",
+      "opciones": [
+        "Que el grafo tiene algún nodo aislado",
+        "Que hay alguna arista que solo va en un sentido: el grafo es dirigido",
+        "Que el grafo no es conexo",
+        "Que la matriz está mal construida, porque una matriz de adyacencia siempre es simétrica"
+      ],
+      "correcta": 1,
+      "explicacion": "`M.T` es la traspuesta: `M.T[i, j]` vale `M[j, i]`. Si no coinciden, hay algún par con arista de `i` a `j` pero no de `j` a `i`: una flecha en un solo sentido. Las matrices de los grafos **no dirigidos** son simétricas; las de los dirigidos, en general, no."
+    },
+    {
+      "id": "orden-condicion",
+      "concepto": "del-mapa-al-diccionario-de-adyacencia",
+      "tipo": "unica",
+      "enunciado": "Para aceptar la vecina `(nf, nc)` se escribe `if mapa[nf][nc] == 0 and 0 <= nf < filas and 0 <= nc < cols:`. ¿Qué pasa con una casilla de la **última fila**?",
+      "opciones": [
+        "Nada: la condición es la misma escrita en otro orden",
+        "Su vecina de abajo da `IndexError`, porque se lee el mapa antes de comprobar los límites",
+        "Su vecina de abajo se acepta aunque esté fuera del mapa",
+        "Se salta la casilla entera"
+      ],
+      "correcta": 1,
+      "explicacion": "`and` se evalúa de izquierda a derecha y se para en cuanto algo es falso. Aquí lo primero es `mapa[nf][nc]`: en la última fila, `nf` vale `filas`, que se sale del array, y salta `IndexError` antes de llegar a las comprobaciones. Con la fila de arriba no pasa nada grave: `mapa[-1][c]` se lee (es la última fila), pero la comprobación `0 <= nf` que viene después lo descarta. Por eso los límites van **primero**, y por eso no pueden faltar."
+    },
+    {
+      "id": "aislada-dict",
+      "concepto": "del-mapa-al-diccionario-de-adyacencia",
+      "tipo": "unica",
+      "enunciado": "En el diccionario de adyacencia de un mapa, ¿cómo aparece una casilla **libre** rodeada de muros por sus cuatro lados?",
+      "opciones": [
+        "No aparece: solo están las casillas con vecinos",
+        "Como clave, con la lista vacía `[]`",
+        "Como clave, con sus cuatro muros como vecinos",
+        "Como clave, con el valor `None`"
+      ],
+      "correcta": 1,
+      "explicacion": "Es una casilla libre, así que es un **nodo** y tiene su clave; lo que pasa es que no tiene ninguna vecina transitable, y su lista queda vacía. Los muros nunca entran en el diccionario, ni como claves ni como vecinos. Cuidado al pasarlo a NetworkX: si solo añades aristas, ese nodo se pierde."
+    },
+    {
+      "id": "graph-aristas",
+      "concepto": "networkx",
+      "tipo": "numerica",
+      "enunciado": "`grafo = {\"A\": [\"B\", \"C\"], \"B\": [\"A\"], \"C\": [\"A\"]}`. ¿Cuánto da `nx.Graph(grafo).number_of_edges()`?",
+      "correcta": 2,
+      "tolerancia": 0,
+      "explicacion": "Las listas tienen 4 entradas, pero en un `nx.Graph` (no dirigido) A → B y B → A son **la misma arista**, igual que A → C y C → A. Quedan **2** aristas: A–B y A–C. Con `nx.DiGraph(grafo)` serían 4 flechas."
+    },
+    {
+      "id": "nopath",
+      "concepto": "networkx",
+      "tipo": "unica",
+      "enunciado": "¿Qué ocurre con `nx.shortest_path(G, a, b)` si `a` y `b` están en zonas distintas del grafo?",
+      "opciones": [
+        "Devuelve `None`",
+        "Devuelve una lista vacía",
+        "Lanza la excepción `nx.NetworkXNoPath`",
+        "Devuelve el camino más corto pasando por encima de los muros"
+      ],
+      "correcta": 2,
+      "explicacion": "NetworkX no devuelve un valor especial: **lanza una excepción**, `NetworkXNoPath`. Si no sabes si hay camino, pregunta antes con `nx.has_path(G, a, b)` o envuelve la llamada en `try` / `except nx.NetworkXNoPath`."
+    },
+    {
+      "id": "pos-signo",
+      "concepto": "dibujar-el-grafo",
+      "tipo": "unica",
+      "enunciado": "Para que `nx.draw` dibuje el grafo de un mapa con la misma orientación que el mapa, ¿qué `pos` se usa para el nodo `(f, c)`?",
+      "opciones": [
+        "`(f, c)`",
+        "`(c, f)`",
+        "`(c, -f)`",
+        "`(-f, c)`"
+      ],
+      "correcta": 2,
+      "explicacion": "`pos` da coordenadas `(x, y)` de matplotlib. La `x` (horizontal) es la **columna**. La `y` es la fila, pero en matplotlib la `y` crece hacia **arriba** y en el mapa la fila crece hacia **abajo**, así que se le cambia el signo: `(c, -f)`. Con `(c, f)` el mapa saldría del revés, y con `(f, c)`, girado."
+    },
+    {
+      "id": "bfs-cola",
+      "concepto": "la-búsqueda-en-anchura",
+      "tipo": "unica",
+      "enunciado": "¿Por qué la búsqueda en anchura encuentra un camino con el **mínimo de pasos**?",
+      "opciones": [
+        "Porque mira primero los vecinos que están más cerca de la meta",
+        "Porque la cola hace que se descubran todos los nodos a distancia 1, luego todos los de distancia 2, etc.",
+        "Porque prueba todos los caminos posibles y se queda con el más corto",
+        "Porque marca los muros como visitados"
+      ],
+      "correcta": 1,
+      "explicacion": "La cola es FIFO: los nodos salen en el orden en que se descubrieron. Así, la búsqueda avanza **por capas** de distancia, como una mancha que crece. Cuando llega a la meta por primera vez, no puede haber un camino más corto, porque se habría descubierto en una capa anterior. No usa ninguna idea de «dónde está la meta» (eso lo hacen la voraz y A\\*) ni prueba todos los caminos."
+    },
+    {
+      "id": "bfs-pila",
+      "concepto": "la-búsqueda-en-anchura",
+      "tipo": "vf",
+      "enunciado": "Si en la búsqueda en anchura cambias `cola.popleft()` por `cola.pop()`, el algoritmo sigue encontrando siempre el camino con menos pasos.",
+      "correcta": false,
+      "explicacion": "`pop()` saca del **final**: la cola pasa a ser una **pila** y la búsqueda se convierte en una búsqueda en profundidad. Sigue encontrando un camino si existe (porque no repite nodos), pero se mete por un pasillo hasta el fondo antes de probar otros, y el camino que devuelve puede ser mucho más largo que el más corto."
+    },
+    {
+      "id": "weight",
+      "concepto": "caminos-con-coste",
+      "tipo": "unica",
+      "enunciado": "Las aristas de `G` tienen el atributo `weight` con los minutos de cada tramo. ¿Qué camino devuelve `nx.shortest_path(G, a, b)`?",
+      "opciones": [
+        "El de menos minutos: NetworkX usa los pesos si las aristas los tienen",
+        "El de menos tramos: sin `weight=\"weight\"`, los pesos se ignoran",
+        "Da error porque el grafo tiene pesos y no se ha dicho cuál usar",
+        "El de más minutos"
+      ],
+      "correcta": 1,
+      "explicacion": "Por defecto, `shortest_path` **no mira los pesos**: cuenta aristas y devuelve el camino con menos tramos. Para minimizar los minutos hay que pedirlo: `nx.shortest_path(G, a, b, weight=\"weight\")`, que usa el algoritmo de Dijkstra. Es un despiste muy habitual, porque no da ningún error."
+    },
+    {
+      "id": "coste-dirigido",
+      "concepto": "caminos-con-coste",
+      "tipo": "vf",
+      "enunciado": "Si el peso de cada paso es el coste de **entrar** en la casilla de destino, un `nx.Graph` no dirigido basta para representar el mapa con sus costes.",
+      "correcta": false,
+      "explicacion": "Entrar en el barro desde la carretera cuesta, por ejemplo, 5, y volver del barro a la carretera, 1: el paso de A a B y el de B a A **cuestan distinto**. Un `nx.Graph` solo guarda un peso por arista, para los dos sentidos. Hace falta un `nx.DiGraph`, con una arista en cada sentido y el peso de su casilla de destino."
+    }
+  ]
+}
