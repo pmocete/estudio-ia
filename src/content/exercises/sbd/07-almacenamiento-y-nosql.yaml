@@ -1,0 +1,238 @@
+tema: sbd/07-almacenamiento-y-nosql
+ejercicios:
+  - id: pedido-documento
+    concepto: sql-frente-a-nosql
+    titulo: "De tres tablas a un documento"
+    enunciado: |
+      Los pedidos están en tres tablas relacionales: `clientes`, `pedidos` y `lineas`. Escribe `a_documento(id_pedido)`, que
+      devuelva **el pedido entero como un documento** (un diccionario), con esta forma:
+
+      ```python
+      {"_id": 901, "cliente": "Marta Gil", "ciudad": "Valencia", "estado": "entregado",
+       "lineas": [{"producto": "Silla", "uds": 4}, {"producto": "Mesa", "uds": 1}]}
+      ```
+
+      Las líneas, en el orden en que aparecen en la tabla. Los números tienen que ser `int` de Python (usa `int(...)`), no de
+      NumPy. Guarda en `documentos` la lista con los documentos de los tres pedidos.
+    inicial: |
+      import pandas as pd
+
+      clientes = pd.DataFrame({"id_cliente": [1, 2, 3], "nombre": ["Marta Gil", "Iván Soler", "Nuria Vidal"],
+                               "ciudad": ["Valencia", "Murcia", "Valencia"]})
+      pedidos = pd.DataFrame({"id_pedido": [901, 902, 903], "id_cliente": [1, 3, 1],
+                              "estado": ["entregado", "en ruta", "pendiente"]})
+      lineas = pd.DataFrame({"id_pedido": [901, 901, 902, 903, 903, 903],
+                             "producto": ["Silla", "Mesa", "Lámpara", "Estantería", "Tornillos", "Cola"],
+                             "uds": [4, 1, 2, 1, 50, 2]})
+
+      def a_documento(id_pedido):
+          p = pedidos[pedidos.id_pedido == id_pedido].iloc[0]
+          c = clientes[clientes.id_cliente == p.id_cliente].iloc[0]
+          ls = lineas[lineas.id_pedido == id_pedido]
+          return ...
+
+      documentos = [a_documento(i) for i in pedidos.id_pedido]
+    solucion: |
+      import pandas as pd
+
+      clientes = pd.DataFrame({"id_cliente": [1, 2, 3], "nombre": ["Marta Gil", "Iván Soler", "Nuria Vidal"],
+                               "ciudad": ["Valencia", "Murcia", "Valencia"]})
+      pedidos = pd.DataFrame({"id_pedido": [901, 902, 903], "id_cliente": [1, 3, 1],
+                              "estado": ["entregado", "en ruta", "pendiente"]})
+      lineas = pd.DataFrame({"id_pedido": [901, 901, 902, 903, 903, 903],
+                             "producto": ["Silla", "Mesa", "Lámpara", "Estantería", "Tornillos", "Cola"],
+                             "uds": [4, 1, 2, 1, 50, 2]})
+
+      def a_documento(id_pedido):
+          p = pedidos[pedidos.id_pedido == id_pedido].iloc[0]
+          c = clientes[clientes.id_cliente == p.id_cliente].iloc[0]
+          ls = lineas[lineas.id_pedido == id_pedido]
+          return {
+              "_id": int(id_pedido),
+              "cliente": c.nombre,
+              "ciudad": c.ciudad,
+              "estado": p.estado,
+              "lineas": [{"producto": f.producto, "uds": int(f.uds)} for f in ls.itertuples()],
+          }
+
+      documentos = [a_documento(i) for i in pedidos.id_pedido]
+      for d in documentos:
+          print(d)
+    comprobaciones: |
+      _d = a_documento(901)
+      assert isinstance(_d, dict), "a_documento tiene que devolver un diccionario"
+      assert set(_d) == {"_id", "cliente", "ciudad", "estado", "lineas"}, f"El documento tiene que tener las claves _id, cliente, ciudad, estado y lineas; tiene {sorted(_d)}"
+      assert _d == {"_id": 901, "cliente": "Marta Gil", "ciudad": "Valencia", "estado": "entregado", "lineas": [{"producto": "Silla", "uds": 4}, {"producto": "Mesa", "uds": 1}]}, f"El pedido 901 no queda bien: {_d}"
+      assert type(_d["_id"]) is int and all(type(l["uds"]) is int for l in _d["lineas"]), "Convierte _id y uds a int de Python con int(...)"
+      assert isinstance(documentos, list) and len(documentos) == 3, "documentos tiene que ser la lista de los tres pedidos"
+      assert documentos[1]["cliente"] == "Nuria Vidal" and len(documentos[2]["lineas"]) == 3, "Revisa los pedidos 902 y 903: cliente y número de líneas"
+
+  - id: transferencia-acid
+    concepto: sql-frente-a-nosql
+    titulo: "Una transferencia todo o nada"
+    enunciado: |
+      Una transferencia tiene dos pasos: quitar el dinero de una cuenta y ponerlo en otra. Hay dos garantías de ACID en juego:
+
+      - **Consistencia**: antes de empezar, se comprueban las reglas. Si alguna cuenta no existe, el importe no es positivo o
+        no hay saldo suficiente, se devuelve `False` sin tocar nada.
+      - **Atomicidad**: aunque las reglas se cumplan, el segundo paso puede **fallar** (aquí, `cuentas` lanza un
+        `RuntimeError` al escribir en una cuenta bloqueada). Si pasa, hay que **deshacer** el primer paso, dejar los saldos
+        como estaban y devolver `False`.
+
+      Escribe `transferir(cuentas, origen, destino, importe)`, que devuelva `True` si la transferencia se hace entera.
+      Pista: guarda los saldos de antes y usa `try` / `except`.
+    inicial: |
+      class Cuentas(dict):
+          """Un diccionario de saldos que simula un fallo: escribir en una cuenta «bloqueada» da error."""
+          bloqueadas = set()
+          def __setitem__(self, k, v):
+              if k in self.bloqueadas:
+                  raise RuntimeError(f"fallo al escribir en {k}")
+              super().__setitem__(k, v)
+
+      cuentas = Cuentas({"ES01": 500.0, "ES02": 120.0, "ES03": 0.0})
+
+      def transferir(cuentas, origen, destino, importe):
+          cuentas[origen] -= importe
+          cuentas[destino] += importe
+          return True
+    solucion: |
+      class Cuentas(dict):
+          """Un diccionario de saldos que simula un fallo: escribir en una cuenta «bloqueada» da error."""
+          bloqueadas = set()
+          def __setitem__(self, k, v):
+              if k in self.bloqueadas:
+                  raise RuntimeError(f"fallo al escribir en {k}")
+              super().__setitem__(k, v)
+
+      cuentas = Cuentas({"ES01": 500.0, "ES02": 120.0, "ES03": 0.0})
+
+      def transferir(cuentas, origen, destino, importe):
+          # Consistencia: las reglas, antes de tocar nada
+          if origen not in cuentas or destino not in cuentas:
+              return False
+          if importe <= 0 or cuentas[origen] < importe:
+              return False
+          # Atomicidad: si algo falla a mitad, se deshace lo hecho
+          antes = (cuentas[origen], cuentas[destino])
+          try:
+              cuentas[origen] -= importe
+              cuentas[destino] += importe
+          except RuntimeError:
+              dict.__setitem__(cuentas, origen, antes[0])
+              dict.__setitem__(cuentas, destino, antes[1])
+              return False
+          return True
+
+      print(transferir(cuentas, "ES01", "ES02", 200), dict(cuentas))
+      Cuentas.bloqueadas = {"ES03"}
+      print(transferir(cuentas, "ES01", "ES03", 50), dict(cuentas))
+      Cuentas.bloqueadas = set()
+    comprobaciones: |
+      Cuentas.bloqueadas = set()
+      _c = Cuentas({"A": 100.0, "B": 10.0})
+      assert transferir(_c, "A", "B", 30) is True and dict(_c) == {"A": 70.0, "B": 40.0}, f"Una transferencia válida tiene que restar en el origen, sumar en el destino y devolver True; queda {dict(_c)}"
+      _c = Cuentas({"A": 100.0, "B": 10.0})
+      try:
+          _r = transferir(_c, "A", "Z", 30)
+      except Exception:
+          _r = "error"
+      assert _r is False and dict(_c) == {"A": 100.0, "B": 10.0}, f"Con un destino que no existe no se toca nada y se devuelve False; queda {dict(_c)} y devuelves {_r}"
+      _c = Cuentas({"A": 100.0, "B": 10.0})
+      assert transferir(_c, "B", "A", 50) is False and dict(_c) == {"A": 100.0, "B": 10.0}, "Sin saldo suficiente no se toca nada y se devuelve False"
+      _c = Cuentas({"A": 100.0, "B": 10.0})
+      assert transferir(_c, "A", "B", -20) is False and dict(_c) == {"A": 100.0, "B": 10.0}, "Un importe negativo o cero no es una transferencia: devuelve False sin tocar nada"
+      Cuentas.bloqueadas = {"B"}
+      _c = Cuentas({"A": 100.0, "B": 10.0})
+      try:
+          _r = transferir(_c, "A", "B", 30)
+      except Exception:
+          _r = "error"
+      Cuentas.bloqueadas = set()
+      assert _r is False and dict(_c) == {"A": 100.0, "B": 10.0}, f"Si falla la escritura en el destino, hay que deshacer la resta del origen y devolver False; queda {dict(_c)} y devuelves {_r}"
+
+  - id: trozos-vivos
+    concepto: sharding-y-replicación
+    titulo: "¿Qué trozos siguen disponibles?"
+    enunciado: |
+      La colección de pedidos está partida en cuatro trozos (*sharding*) y cada trozo tiene tres copias en nodos distintos
+      (*replicación*), como dice `copias`.
+
+      - Escribe `perdidos(copias, caidos)`: la lista **ordenada** de trozos que no tienen **ninguna** copia en un nodo vivo,
+        si han caído los nodos del conjunto `caidos`.
+      - Guarda en `minimo` el **menor número de nodos** que tienen que caer para que se pierda algún trozo, en esta
+        colocación. (Piénsalo, o pruébalo con tu función.)
+    inicial: |
+      # Qué nodos guardan una copia de cada trozo de la colección de pedidos
+      copias = {
+          "T1": ["n1", "n2", "n3"],
+          "T2": ["n2", "n3", "n4"],
+          "T3": ["n3", "n4", "n1"],
+          "T4": ["n4", "n1", "n2"],
+      }
+
+      def perdidos(copias, caidos):
+          ...
+
+      minimo = ...
+    solucion: |
+      # Qué nodos guardan una copia de cada trozo de la colección de pedidos
+      copias = {
+          "T1": ["n1", "n2", "n3"],
+          "T2": ["n2", "n3", "n4"],
+          "T3": ["n3", "n4", "n1"],
+          "T4": ["n4", "n1", "n2"],
+      }
+
+      def perdidos(copias, caidos):
+          return sorted(t for t, nodos in copias.items() if all(n in caidos for n in nodos))
+
+      from itertools import combinations
+      nodos = sorted({n for ns in copias.values() for n in ns})
+      minimo = min(k for k in range(1, len(nodos) + 1)
+                   if any(perdidos(copias, set(c)) for c in combinations(nodos, k)))
+      print(perdidos(copias, {"n1", "n3"}), perdidos(copias, {"n2", "n3", "n4"}))
+      print("mínimo de caídas para perder un trozo:", minimo)
+    comprobaciones: |
+      assert perdidos(copias, set()) == [], "Si no cae ningún nodo, no se pierde nada: devuelve []"
+      assert perdidos(copias, {"n1", "n3"}) == [], f"Con n1 y n3 caídos, cada trozo conserva alguna copia; te sale {perdidos(copias, {'n1', 'n3'})}"
+      assert perdidos(copias, {"n2", "n3", "n4"}) == ["T2"], f"Con n2, n3 y n4 caídos solo se pierde T2; te sale {perdidos(copias, {'n2', 'n3', 'n4'})}"
+      assert perdidos({"X": ["a"], "Y": ["b", "c"]}, {"a", "b"}) == ["X"], "Tiene que funcionar con cualquier colocación"
+      assert minimo == 3, f"minimo vale {minimo}, y no es lo que sale: prueba tu función con todos los grupos de 1, 2, 3… nodos caídos (itertools.combinations) y busca el primer tamaño que pierde algún trozo"
+
+  - id: elegir-familia
+    concepto: las-cuatro-familias-nosql
+    titulo: "Cada dato, en su familia"
+    enunciado: |
+      Para cada caso, guarda en el diccionario `familia` cuál de las cuatro familias de NoSQL encaja mejor:
+      `"clave-valor"`, `"documental"`, `"columna ancha"` o `"grafos"`.
+
+      - `"carrito"`: el carrito de la tienda web de FL, que se lee y se guarda siempre entero por el identificador de la sesión.
+      - `"almacenes"`: la ficha de cada almacén, cada una con equipamiento distinto (unos tienen cámaras de frío, otros grúas,
+        otros muelles para tráileres) y con listas anidadas de muelles y horarios.
+      - `"lecturas"`: cada código de barras que leen los escáneres de todas las cintas, cientos de miles por hora,
+        guardados durante años.
+      - `"recomendaciones"`: qué productos suelen comprar juntos los clientes que compraron lo mismo que tú.
+    inicial: |
+      familia = {
+          "carrito": ...,
+          "almacenes": ...,
+          "lecturas": ...,
+          "recomendaciones": ...,
+      }
+    solucion: |
+      familia = {
+          "carrito": "clave-valor",
+          "almacenes": "documental",
+          "lecturas": "columna ancha",
+          "recomendaciones": "grafos",
+      }
+      print(familia)
+    comprobaciones: |
+      _ok = {"clave-valor", "documental", "columna ancha", "grafos"}
+      assert isinstance(familia, dict) and set(familia) == {"carrito", "almacenes", "lecturas", "recomendaciones"}, "familia tiene que tener las cuatro claves del enunciado"
+      assert all(v in _ok for v in familia.values()), f"Usa exactamente uno de estos nombres: {sorted(_ok)}"
+      assert familia["carrito"] == "clave-valor", "carrito: ¿por qué se busca siempre? ¿Hace falta mirar dentro para filtrar?"
+      assert familia["almacenes"] == "documental", "almacenes: cada ficha tiene campos distintos y listas anidadas. ¿Qué familia guarda eso tal cual?"
+      assert familia["lecturas"] == "columna ancha", "lecturas: un chorro continuo de escrituras, enorme y durante años, repartido en un clúster"
+      assert familia["recomendaciones"] == "grafos", "recomendaciones: lo que importa son las relaciones cliente-producto-cliente y recorrerlas"

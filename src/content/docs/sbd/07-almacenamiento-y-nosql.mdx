@@ -1,0 +1,315 @@
+---
+title: '7. Almacenamiento y NoSQL'
+description: 'Dónde se guarda cada dato y por qué. Los criterios para elegir, los sitios donde puede vivir un dato y el lakehouse, por qué nace NoSQL, SQL frente a NoSQL (ACID y BASE), sharding y replicación, el teorema CAP, las cuatro familias de NoSQL y por qué MongoDB para los pedidos.'
+tema: sbd/07-almacenamiento-y-nosql
+sidebar:
+  order: 7
+conceptos:
+  - { id: cuatro-criterios-para-elegir, nombre: Cuatro criterios para elegir }
+  - { id: dónde-puede-vivir-un-dato, nombre: Dónde puede vivir un dato }
+  - { id: por-qué-nosql, nombre: Por qué NoSQL }
+  - { id: sql-frente-a-nosql, nombre: SQL frente a NoSQL }
+  - { id: sharding-y-replicación, nombre: Sharding y replicación }
+  - { id: el-teorema-cap, nombre: El teorema CAP }
+  - { id: las-cuatro-familias-nosql, nombre: Las cuatro familias NoSQL }
+  - { id: por-qué-mongodb, nombre: Por qué MongoDB }
+fuentes:
+  - 'UD2. Almacenamiento distribuido e introducción a NoSQL (presentación y hoja de teoría)'
+---
+
+import ConceptList from '../../../components/ConceptList.astro';
+import QuizBlock from '../../../components/QuizBlock.astro';
+import ExerciseBlock from '../../../components/ExerciseBlock.astro';
+import PythonCell from '../../../components/PythonCell';
+import Fuentes from '../../../components/Fuentes.astro';
+import Simuladores from '../../../components/Simuladores.astro';
+import { Aside } from '@astrojs/starlight/components';
+
+FL Logistics tiene ya **dos millones de pedidos**, y la app de los clientes tiene que enseñar cualquiera de ellos en **menos de un segundo**. Dentro de unos años pueden ser doscientos millones. ¿Dónde se guardan? Un CSV no sirve: para encontrar un pedido hay que leerlo entero. Una tabla en una base de datos de toda la vida, quizá, pero ¿aguantará el crecimiento?
+
+Los temas 1 a 6 iban del **camino** del dato: cómo llega, cómo se limpia, cuándo se procesa. Esta empieza por el **destino**: qué sistema elegir para guardar cada tipo de dato según cómo se va a usar. Primero, los criterios para juzgar un sistema y los sitios donde puede vivir un dato. Después, **NoSQL**: por qué nació, en qué se diferencia de SQL y cómo reparte los datos entre muchas máquinas. Y al final, por qué para los pedidos de FL se elige **MongoDB**, que es el protagonista del tema siguiente.
+
+<ConceptList />
+
+## Cuatro criterios para elegir
+
+Ningún sistema de almacenamiento es el mejor en todo. Para comparar unos con otros se miran cuatro cosas:
+
+- **Escalabilidad**: ¿puede crecer (más datos, más usuarios) sin que se hunda el rendimiento? Y, sobre todo, ¿cómo crece? Cambiando la máquina por otra más potente (**escalado vertical**, que tiene un techo y cada salto es más caro) o añadiendo máquinas (**escalado horizontal**, el modelo del Big Data; lo viste en el tema 2).
+- **Rendimiento**: ¿cuánto tarda y cuánto aguanta? Se mide con dos números distintos. La **latencia** es el tiempo de **una** operación (encontrar un pedido: 5 milisegundos). El **throughput** (o caudal) es cuántas operaciones atiende por unidad de tiempo (20 000 consultas por segundo). Un sistema puede tener mucho caudal y latencias altas, o al revés.
+- **Disponibilidad**: ¿sigue respondiendo si falla una máquina? Se consigue teniendo **copias** de los datos en varias.
+- **Consistencia**: si hay copias, ¿todas dicen lo mismo en cada momento? Con **consistencia fuerte**, cualquier lectura devuelve el último dato confirmado. Con **consistencia eventual**, las copias pueden ir un poco por detrás unos instantes, y a cambio el sistema es más rápido y crece mejor.
+
+Mejorar una suele empeorar otra: más copias dan más disponibilidad, pero mantenerlas iguales cuesta tiempo. Elegir sistema es elegir **qué equilibrio** conviene a cada dato.
+
+### Errores típicos
+
+- **Confundir latencia con throughput.** «El sistema va lento» puede querer decir que cada consulta tarda mucho (latencia) o que no da abasto con tantas (caudal). Se arreglan de forma distinta.
+- **Buscar el sistema perfecto.** No existe: siempre se renuncia a algo. La pregunta es a qué se puede renunciar con cada dato.
+
+## Dónde puede vivir un dato
+
+Hay cuatro grandes destinos, y casi todos están hoy en la **nube** (AWS, Google Cloud, Azure), donde se paga por lo que se usa y se crece cuando hace falta:
+
+| Destino | Ejemplos | Qué guarda bien |
+|---|---|---|
+| **Almacenamiento de ficheros u objetos** | Amazon S3, Google Cloud Storage, Azure Blob (antes, el sistema de ficheros HDFS de Hadoop hacía ese papel) | Cualquier fichero, en bruto, muy barato. Es la base de un **data lake** |
+| **Data warehouse** | BigQuery, Snowflake | Datos limpios y estructurados, para informes y análisis |
+| **Base de datos NoSQL** | MongoDB, Redis, Cassandra | Los datos del día a día de una aplicación: lecturas y escrituras rápidas, estructura flexible |
+| **Base de datos relacional** | PostgreSQL, MySQL | Datos con estructura fija y operaciones que no pueden quedar a medias (facturas, cobros) |
+
+Los dos primeros ya los conoces del tema 3. Entre ellos ha aparecido un híbrido, el **lakehouse**: ficheros Parquet en un data lake, baratos y en cualquier formato, a los que se añade lo que tenía el warehouse: **tablas** que se consultan con SQL, **transacciones** (una escritura se hace entera o no se hace) y un **historial de versiones**. **Delta Lake**, el formato de Databricks, es un ejemplo. El Parquet que guardaste en la práctica del tema 6 sería la pieza de abajo.
+
+Para decidir, ayudan tres preguntas. Son una guía para pensar, no una receta:
+
+1. **¿La estructura es fija o cambia?** Siempre las mismas columnas apunta a una base relacional o a un warehouse. Registros con campos distintos, o sin esquema conocido, apunta a NoSQL o a un data lake.
+2. **¿Quién lo va a leer, y con qué prisa?** Una aplicación que necesita la respuesta en milisegundos necesita una base **operacional**, la que la aplicación lee y escribe en su día a día (relacional o NoSQL). Un informe que se calcula de noche, un warehouse. Si nadie lo va a leer todavía y se guarda por si acaso, un data lake.
+3. **¿Cuánto va a crecer y se admite un dato desfasado un momento?** Si crece poco, una base relacional suele bastar. Si crece mucho y un desfase de unos segundos no hace daño, un NoSQL repartido en varias máquinas. Crecer mucho **sin** admitir ningún desfase es posible, pero sale caro en latencia y en dinero: hay que configurar el NoSQL para que espere a sus copias, o recurrir a una base relacional que se reparta en varias máquinas.
+
+<Simuladores tema="nosql" solo={2} />
+
+### Errores típicos
+
+- **Guardarlo todo en el mismo sitio.** Las fotos de los albaranes, los pedidos y las nóminas tienen usos muy distintos. Lo normal es que una empresa tenga varios sistemas, cada uno con lo suyo.
+- **Pensar que el lakehouse es un tercer almacén.** Es un data lake (los mismos ficheros) con una capa encima que le da las garantías de un warehouse.
+
+## Por qué NoSQL
+
+Una base de datos relacional guarda los datos en **tablas** con columnas fijas y los relaciona mediante claves, y se consulta con **SQL**. Es la tecnología más probada que hay, y para muchos problemas sigue siendo la mejor. Pero tiene tres puntos donde se atasca cuando los datos crecen mucho o cambian a menudo:
+
+- **El esquema hay que fijarlo antes.** Añadir una columna nueva (la temperatura de los pedidos de frío, por ejemplo) a una tabla de dos millones de filas es una **migración**: hay que cambiar el esquema, adaptar el código que lo usa y, a veces, rellenar o reescribir la tabla entera, que es lo que puede dejarla bloqueada un rato. (Las bases modernas añaden una columna vacía al instante; lo costoso es cambiar tipos o rellenar datos.)
+- **Crece sobre todo hacia arriba.** Una base relacional clásica vive en una máquina; con más usuarios hace falta una máquina mayor, con su techo y su precio.
+- **Reunir un objeto cuesta JOINs.** Un pedido está repartido en varias tablas (el pedido, el cliente, las líneas), y montarlo obliga a cruzarlas. Con millones de filas y muchas consultas por segundo, eso se nota.
+
+<PythonCell client:visible codigo={`import json
+import pandas as pd
+
+# El mismo pedido en un modelo relacional: tres tablas normalizadas
+clientes = pd.DataFrame({"id_cliente": [7, 8], "nombre": ["Lucía Ferrer", "Joan Ribes"], "ciudad": ["Valencia", "Alicante"]})
+pedidos = pd.DataFrame({"id_pedido": [5310, 5311], "id_cliente": [7, 8], "estado": ["entregado", "en ruta"]})
+lineas = pd.DataFrame({"id_pedido": [5310, 5310, 5311], "producto": ["Portátil", "Ratón", "Monitor"], "uds": [2, 5, 1]})
+
+# Para reunir el pedido 5310 hay que cruzar las tres (dos JOIN)
+p = (pedidos[pedidos.id_pedido == 5310]
+       .merge(clientes, on="id_cliente")
+       .merge(lineas, on="id_pedido"))
+print(p, "\\n")
+
+# En un modelo documental, el pedido entero es un solo documento: se lee de una vez
+doc = {
+    "_id": 5310,
+    "cliente": "Lucía Ferrer",
+    "ciudad": "Valencia",
+    "estado": "entregado",
+    "lineas": [{"producto": "Portátil", "uds": 2}, {"producto": "Ratón", "uds": 5}],
+}
+# Y otro documento de la misma colección puede traer campos que el primero no tiene
+frio = {"_id": 5318, "cliente": "Joan Ribes", "ciudad": "Alicante", "estado": "en ruta",
+        "lineas": [{"producto": "Vacunas", "uds": 40}], "temperatura_max_c": 8}
+print(json.dumps(doc, ensure_ascii=False, indent=2))
+print("campos que solo tiene el pedido de frío:", set(frio) - set(doc))`} />
+
+**NoSQL** es el nombre de las bases de datos que nacieron para esos tres casos. Se lee «*Not only SQL*», **no solo SQL**, y no «no a SQL»: no vienen a sustituir a las relacionales, sino a cubrir lo que a ellas les cuesta. Es una etiqueta muy amplia, que agrupa cientos de productos. Lo que tienen en común:
+
+- Están pensadas para **repartirse en un clúster**, añadiendo máquinas.
+- Admiten **modelos de datos variados**: documentos, pares clave-valor, columnas, grafos.
+- Tienen un **esquema flexible**: cada registro puede traer campos distintos sin migrar nada.
+
+Encajan con datos **semiestructurados o cambiantes** (JSON de una API, eventos, logs), con aplicaciones que leen y escriben **muy deprisa**, y con volúmenes que piden **repartirse** entre muchas máquinas.
+
+### Errores típicos
+
+- **Pensar que NoSQL significa «sin SQL».** Muchas NoSQL tienen lenguajes parecidos, y hay bases relacionales que se reparten en clústeres. El nombre habla de alternativas, no de prohibiciones.
+- **Pensar que NoSQL es «mejor» que SQL.** Es mejor **para ciertos casos**. Para la contabilidad de una empresa, una relacional sigue siendo lo sensato.
+
+## SQL frente a NoSQL
+
+| | Relacional (SQL) | NoSQL |
+|---|---|---|
+| Forma de los datos | Tablas con columnas fijas, definidas antes | Esquema flexible: cada registro puede ser distinto |
+| Cómo crece | Sobre todo con una máquina mayor | Añadiendo máquinas al clúster |
+| Cómo se relacionan los datos | Tablas separadas que se cruzan con JOIN: cada dato se guarda en un solo sitio (datos **normalizados**) | Datos anidados o repetidos dentro de cada registro, para leerlo de una vez (datos **desnormalizados**) |
+| Garantías | ACID | Normalmente BASE, aunque depende del motor |
+| Casos típicos | Contabilidad, facturación, cobros | Catálogos de productos, perfiles de usuario, carritos, pedidos de una app |
+
+Las dos siglas de la fila de garantías resumen dos filosofías.
+
+**ACID** son las cuatro garantías de una **transacción** (un grupo de operaciones que van juntas):
+
+- **Atomicidad**: o se hacen todas las operaciones, o ninguna. Si en una devolución se anula la venta pero falla el reembolso, se deshace también la anulación.
+- **Consistencia**: la transacción deja la base cumpliendo sus reglas (un stock nunca negativo, una clave que apunta a algo que existe).
+- **Aislamiento** (*isolation*): dos transacciones a la vez no se pisan; en el nivel más estricto, el resultado es como si fueran una detrás de otra (muchos motores usan por defecto un nivel algo más laxo).
+- **Durabilidad**: lo confirmado no se pierde, aunque se vaya la luz justo después.
+
+**BASE** renuncia a parte de esa inmediatez para crecer y responder siempre: **B**ásicamente disponible (siempre contesta), estado blando (*Soft state*: las copias pueden estar cambiando aunque nadie escriba, mientras se sincronizan) y consistencia **E**ventual (si se deja de escribir, al final todas las copias coinciden). El número de visitas de un vídeo que tarda unos segundos en ser igual en todos los móviles es un caso típico: nadie sale perjudicado.
+
+Para elegir, imagina el peor caso: un usuario ve el valor de hace cinco segundos. En un contador de visitas no pasa nada. En el saldo de una tarjeta, alguien puede pagar dos veces con el mismo dinero.
+
+<Aside type="caution" title="Tres «consistencias» distintas">
+La palabra sale con tres sentidos en este tema. En los **criterios**, que las copias digan lo mismo. En **ACID**, que una transacción deje la base cumpliendo sus reglas (un stock no negativo). En **CAP**, más abajo, que cualquier lectura devuelva el último dato escrito. Se parecen, pero no son lo mismo: un sistema puede cumplir sus reglas (C de ACID) y aun así dar una lectura vieja (sin la C de CAP).
+</Aside>
+
+<ExerciseBlock tema="sbd/07-almacenamiento-y-nosql" id="pedido-documento" />
+
+<ExerciseBlock tema="sbd/07-almacenamiento-y-nosql" id="transferencia-acid" />
+
+La flexibilidad no sale gratis. Quien aprende SQL puede trabajar con PostgreSQL, MySQL u Oracle casi sin cambios; quien aprende MongoDB tiene que volver a aprender con Cassandra o Redis, porque cada una tiene su propia forma de consultar. El modelo de datos se piensa al revés: primero se decide qué pantallas o informes se van a leer y luego cómo guardar los datos para que salgan de una vez, aunque eso obligue a repetir el nombre del cliente en cada pedido (y a cambiarlo en todos si se casa y lo cambia). La garantía de leer lo último ya no viene de serie: es un ajuste que alguien tiene que elegir. Y encontrar a alguien con experiencia es más difícil.
+
+Por todo eso, lo normal no es elegir un bando: una empresa guarda los cobros en una relacional y, a su lado, tiene uno o varios NoSQL para lo que pide crecer o cambiar de forma.
+
+### Errores típicos
+
+- **Pensar que «SQL = ACID y NoSQL = BASE» siempre.** Es la tendencia, no una regla. MongoDB, por ejemplo, admite transacciones ACID, y hay relacionales distribuidas que relajan la consistencia.
+- **Desnormalizar sin pensar.** Repetir el nombre del cliente en cada pedido acelera la lectura, pero si el cliente cambia de nombre hay que actualizar todos sus pedidos.
+
+## Sharding y replicación
+
+Cuando una sola máquina no basta, un sistema distribuido usa dos mecanismos a la vez:
+
+- **Sharding** (particionado): **partir** los datos en trozos (*shards*) y repartirlos entre varios nodos. (Un **nodo** es cada máquina del clúster.) Cada nodo guarda y atiende solo una parte, así que crecer es añadir nodos. Sirve para la **escalabilidad**.
+- **Replicación**: guardar **copias** de cada trozo en varios nodos. Si uno cae, otro tiene la misma información y sigue respondiendo; además, las lecturas se pueden repartir entre las copias. Sirve para la **disponibilidad**.
+
+Dicho corto: el sharding da **capacidad** y la replicación da **resistencia a fallos**.
+
+¿Cómo se decide a qué trozo va cada dato? Con una **clave de reparto** (*shard key*). Hay dos formas típicas:
+
+<PythonCell client:visible codigo={`import zlib
+import numpy as np
+import pandas as pd
+
+rng = np.random.default_rng(4)
+n = 100_000
+pedidos = pd.DataFrame({
+    "id_pedido": [f"P-{i:06d}" for i in range(n)],
+    "ciudad": rng.choice(["Valencia", "Alicante", "Madrid", "Castellón", "Murcia", "Sevilla"], n,
+                         p=[0.40, 0.18, 0.16, 0.10, 0.09, 0.07]),
+})
+NODOS = 3
+
+# Reparto 1, por rangos de ciudad: cada nodo se queda con unas ciudades
+por_ciudad = {"Alicante": 0, "Castellón": 0, "Valencia": 1, "Madrid": 2, "Murcia": 2, "Sevilla": 2}
+pedidos["nodo_ciudad"] = pedidos.ciudad.map(por_ciudad)
+
+# Reparto 2, por hash del id: un número «aleatorio» pero fijo para cada id, módulo el número de nodos
+pedidos["nodo_hash"] = [zlib.crc32(i.encode()) % NODOS for i in pedidos.id_pedido]
+
+for col in ["nodo_ciudad", "nodo_hash"]:
+    print(col, pedidos[col].value_counts().sort_index().tolist())
+
+# ¿A cuántos nodos tiene que preguntar «dame los pedidos de Valencia»?
+val = pedidos[pedidos.ciudad == "Valencia"]
+print("pedidos de Valencia → nodos con ciudad:", val.nodo_ciudad.nunique(), "· con hash:", val.nodo_hash.nunique())`} />
+
+Repartiendo **por ciudad** (por rangos de un valor), los pedidos de Valencia están todos en un nodo y una consulta por ciudad pregunta solo a ese. Pero Valencia tiene el 40 % de los pedidos, así que su nodo guarda 40 021 y los otros 28 046 y 31 933: la carga queda **desigual**. Repartiendo **por hash** del identificador (el mismo truco que el Shuffle del tema 4), los tres nodos quedan casi iguales (unos 33 000 cada uno), pero cualquier consulta por ciudad tiene que **preguntar a todos** y juntar las respuestas. La clave de reparto se elige pensando en qué consultas serán las más frecuentes. Y el `% NODOS` de la celda tiene una trampa: si se añade un cuarto nodo, casi todos los pedidos cambian de nodo. Los sistemas reales reparten en muchos trozos pequeños (MongoDB los llama *chunks*) o en un anillo (*hash consistente*), de modo que añadir un nodo solo mueve una parte.
+
+Las copias se organizan de dos maneras:
+
+- **Con un nodo principal** (primario y secundarios; en textos antiguos, maestro y esclavos). Todas las escrituras van al **primario**, que las copia a los **secundarios**. Cuando el primario deja de responder, los secundarios votan y uno pasa a ser el nuevo primario; mientras tanto, las escrituras esperan. Es el modelo de **MongoDB**, que llama a ese grupo *replica set*. Leer de un secundario reparte la carga, pero puede devolver un dato algo viejo.
+- **Sin nodo principal** (*leaderless* o *peer-to-peer*). Todos los nodos son iguales y cualquiera acepta escrituras, así que la caída de uno no detiene nada. El precio: dos escrituras sobre el mismo dato en nodos distintos pueden chocar, y alguien tiene que decidir cuál vale. Es el modelo de **Cassandra**, que por defecto se queda con la más reciente (*last write wins*).
+
+En el simulador, cada trozo tiene sus copias en nodos distintos. Tira nodos (pulsando sobre ellos) y mira cuándo se pierde algún trozo:
+
+<Simuladores tema="nosql" solo={0} />
+
+<ExerciseBlock tema="sbd/07-almacenamiento-y-nosql" id="trozos-vivos" />
+
+### Errores típicos
+
+- **Confundir sharding con replicación.** El sharding **parte** (cada nodo tiene datos distintos); la replicación **copia** (varios nodos tienen los mismos). Uno da capacidad; el otro, resistencia a fallos.
+- **Pensar que una copia es una copia de seguridad.** Si alguien borra un pedido por error, el borrado se replica a todas las copias en segundos. Las copias de seguridad, guardadas aparte, siguen haciendo falta.
+- **Elegir la clave de reparto sin mirar las consultas.** Una clave con pocos valores, o muy desigual, deja un nodo saturado y los demás ociosos.
+
+## El teorema CAP
+
+Las copias tienen que hablar entre sí para mantenerse iguales. ¿Qué pasa si se corta la red y una parte de los nodos no puede comunicarse con la otra? A ese corte se le llama **partición**, y en un sistema repartido entre muchas máquinas antes o después ocurre.
+
+El **teorema CAP** dice que, durante una partición, un sistema replicado no puede garantizar a la vez estas dos cosas:
+
+- **C, consistencia** (*Consistency*): toda lectura devuelve el último dato escrito, esté en el nodo que esté.
+- **A, disponibilidad** (*Availability*): toda petición recibe una respuesta (no un error), aunque algún nodo no pueda hablar con los demás.
+
+La tercera letra, **P, tolerancia a particiones** (*Partition tolerance*), es seguir funcionando aunque la red se corte. Como en un clúster las particiones van a ocurrir, P no se puede elegir: hay que tenerla. Así que la decisión real es **qué se sacrifica cuando se corta la red**:
+
+- **CP**: se prioriza la consistencia. Los nodos que se quedan aislados dejan de atender (o hacen esperar) antes que devolver un dato que puede estar viejo. Encaja con el stock de un almacén o el saldo de una cuenta. **MongoDB**, con su configuración por defecto, se comporta así.
+- **AP**: se prioriza la disponibilidad. Todos los nodos siguen contestando con lo que tienen, y las copias se ponen de acuerdo cuando vuelve la red. Encaja con un carrito de la compra o un muro de publicaciones. **Cassandra**, por defecto, se comporta así.
+
+En el simulador quedan 3 unidades de un producto, con una copia del stock a cada lado del clúster. Corta la red e intenta vender en los dos lados, primero en CP y luego en AP:
+
+<Simuladores tema="nosql" solo={1} />
+
+<Aside type="caution" title="Lo que el teorema CAP no dice">
+CAP se suele resumir como «de las tres propiedades, elige dos», y es una simplificación que lleva a error. Solo habla de lo que pasa **durante una partición**: con la red funcionando bien, un sistema puede ser consistente y disponible a la vez. Pero incluso sin cortes hay un equilibrio entre **latencia y consistencia** (esperar a que todas las copias confirmen una escritura cuesta tiempo); a esa versión ampliada se la llama **PACELC**. Además, «MongoDB es CP» y «Cassandra es AP» describen su **configuración por defecto**: en MongoDB se puede leer de los secundarios y aceptar datos algo viejos, y en Cassandra se puede exigir que lea y escriba la mayoría de las copias (*QUORUM*) y ganar consistencia. Es un ajuste, no una etiqueta fija.
+</Aside>
+
+### Errores típicos
+
+- **Pensar que se puede elegir «CA».** En un sistema repartido en varias máquinas, las particiones ocurren; renunciar a P no es una opción real.
+- **Creer que en AP todo se arregla solo al volver la red.** Las lecturas desfasadas duran poco, pero las escrituras hechas a la vez en los dos lados hay que reconciliarlas, y pueden dejar errores permanentes: una venta de más, o una actualización que se pierde.
+- **Creer que un sistema AP da datos erróneos siempre.** Con la red bien y las copias sincronizadas, responde lo mismo que uno CP.
+
+## Las cuatro familias NoSQL
+
+Las bases NoSQL se agrupan en cuatro familias según **cómo guardan** los datos:
+
+| Familia | Cómo guarda | Productos | Un uso en FL Logistics |
+|---|---|---|---|
+| **Clave-valor** | Un valor al que solo se llega por su clave, como un diccionario de Python | Redis, DynamoDB | La sesión abierta de cada repartidor en la app, o el contador de entregas del día, que se consulta y se suma miles de veces por minuto |
+| **Documental** | Documentos tipo JSON (MongoDB los guarda en un formato binario, BSON), con campos flexibles y datos anidados | MongoDB, CouchDB | Los pedidos, cada uno con sus líneas y sus campos propios |
+| **Columna ancha** | Filas que pueden tener muchísimas columnas, agrupadas en familias, pensadas para escribir sin parar y repartirse en un clúster | Cassandra, HBase | Cada lectura de los sensores de las cámaras frigoríficas de los almacenes, millones al día |
+| **Grafos** | **Nodos** y las **relaciones** entre ellos, que se recorren muy deprisa | Neo4j | Qué almacenes están conectados por carretera, para encontrar una ruta alternativa si se corta una |
+
+<Aside type="caution" title="«Columnar» son dos cosas distintas">
+**Columna ancha** (Cassandra, HBase) es una **familia de bases NoSQL**, pensada para escrituras masivas repartidas en un clúster. **Almacenamiento columnar** (Parquet, BigQuery) es una **forma de guardar** una tabla en disco en la que los valores de cada columna van juntos, de modo que una consulta sobre tres columnas de cincuenta no toca las otras cuarenta y siete (tema 3). Comparten la palabra «columna» y poco más: Cassandra no guarda sus datos por columnas en el sentido de Parquet.
+</Aside>
+
+<ExerciseBlock tema="sbd/07-almacenamiento-y-nosql" id="elegir-familia" />
+
+### Errores típicos
+
+- **Usar una clave-valor para buscar por contenido.** En una clave-valor pura, «dame las sesiones de los repartidores de Murcia» obliga a recorrerlas todas: solo se busca bien por la clave.
+- **Pensar que un grafo es solo para redes sociales.** Sirve para cualquier dato donde lo importante son las **conexiones**: rutas, recomendaciones, detección de fraude.
+
+## Por qué MongoDB
+
+Aplicando las tres preguntas a los pedidos de FL Logistics:
+
+| Pregunta | Los pedidos de FL | Qué sugiere |
+|---|---|---|
+| ¿La estructura es fija? | No: los de medicamentos llevan lote y caducidad, los internacionales llevan aduana, y el número de líneas varía | Documentos flexibles |
+| ¿Quién lo lee y con qué prisa? | La app de seguimiento, cada vez que un cliente la abre | Una base operacional |
+| ¿Cuánto crece? ¿Se admite un desfase? | Cien veces más en unos años; que el «en reparto» tarde un instante en aparecer no causa ningún daño | Repartido en varias máquinas, sin exigir consistencia fuerte en todo |
+
+Todo apunta a una base **documental** que se reparta en un clúster, y la más extendida es **MongoDB**:
+
+- Un pedido es **un documento**: la app pide uno y recibe todo lo que necesita para la pantalla en una sola lectura.
+- Su esquema es **flexible**: un campo nuevo no obliga a migrar nada.
+- Trae **sharding y réplicas** de serie.
+- Por defecto prioriza la **consistencia**, y admite **transacciones ACID** cuando hacen falta (por ejemplo, al mover stock entre dos almacenes). Que la mayoría de los datos admitan un desfase no impide exigir más a los pocos que no lo admiten: se configura por operación.
+- **MongoDB Atlas** la ofrece como servicio en la nube, con un clúster gratuito para practicar.
+
+No es que MongoDB sea «la mejor base de datos»: es la que encaja **con estos datos y este uso**. Para los saldos de un banco, la elección sería otra.
+
+Si conoces SQL, estas equivalencias te orientan:
+
+| En una base relacional | En MongoDB |
+|---|---|
+| Base de datos | Base de datos |
+| Tabla | **Colección** |
+| Fila | **Documento** |
+| Columna | **Campo** |
+| JOIN | Datos anidados en el documento, o `$lookup`, una operación de las agregaciones (se ven más adelante) que hace algo parecido a un JOIN |
+
+<Aside type="note" title="Tu clúster de Atlas ya tiene réplicas">
+En clase se crea una cuenta gratuita en MongoDB Atlas, un clúster gratuito (el nivel M0), un usuario de base de datos y un permiso de acceso desde tu IP, y se conecta con **Compass**, la aplicación de escritorio para explorar los datos. Aunque sea gratuito, Atlas no lo monta en una sola máquina: por debajo son **tres nodos** (uno primario y dos secundarios), con lo que la replicación de este tema funciona desde el primer día. Para conectar, Atlas te da una cadena de conexión que empieza por `mongodb+srv://`, con tu usuario y tu contraseña.
+</Aside>
+
+### Errores típicos
+
+- **Elegir MongoDB para todo «porque es flexible».** Si los datos tienen una estructura fija y muchas relaciones entre tablas, una relacional suele ser más sencilla y más segura.
+- **Traducir tabla a tabla.** Pasar a MongoDB las tablas `pedidos`, `clientes` y `lineas` como tres colecciones separadas pierde la gracia: se vuelven a necesitar cruces. Se diseña el documento pensando en cómo se va a leer.
+
+## Cuestionario
+
+<QuizBlock tema="sbd/07-almacenamiento-y-nosql" />
+
+<Fuentes />

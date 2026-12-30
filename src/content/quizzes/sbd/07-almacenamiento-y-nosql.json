@@ -1,0 +1,205 @@
+{
+  "tema": "sbd/07-almacenamiento-y-nosql",
+  "preguntas": [
+    {
+      "id": "latencia-throughput",
+      "concepto": "cuatro-criterios-para-elegir",
+      "tipo": "unica",
+      "enunciado": "Una base atiende 20 000 consultas por segundo, pero cada una tarda 900 ms en volver. ¿Qué número es malo?",
+      "opciones": [
+        "El throughput",
+        "La latencia",
+        "La disponibilidad",
+        "Ninguno: son lo mismo"
+      ],
+      "correcta": 1,
+      "explicacion": "La **latencia** es lo que tarda **una** operación: 900 ms es mucho para una app. El **throughput** (20 000 por segundo) mide cuántas atiende, y es alto. Son números distintos y se arreglan de forma distinta."
+    },
+    {
+      "id": "destino-fotos",
+      "concepto": "dónde-puede-vivir-un-dato",
+      "tipo": "unica",
+      "enunciado": "FL guarda fotos de albaranes que nadie consulta de momento, por si algún día se analizan. ¿Dónde encajan mejor?",
+      "opciones": [
+        "En un data warehouse",
+        "En una base relacional",
+        "En almacenamiento de objetos (un data lake)",
+        "En una base clave-valor"
+      ],
+      "correcta": 2,
+      "explicacion": "Ficheros en bruto que **nadie lee todavía**: lo barato y flexible es el **almacenamiento de objetos** (S3, GCS, Azure Blob), la base de un data lake."
+    },
+    {
+      "id": "lakehouse",
+      "concepto": "dónde-puede-vivir-un-dato",
+      "tipo": "unica",
+      "enunciado": "¿Qué es un lakehouse?",
+      "opciones": [
+        "Un warehouse más barato que no admite SQL",
+        "Un data lake con una capa encima que añade tablas, transacciones y versiones",
+        "Una base NoSQL documental",
+        "Una copia del data lake en otra región"
+      ],
+      "correcta": 1,
+      "explicacion": "Son los **mismos ficheros** del data lake (Parquet, por ejemplo) con una capa, como **Delta Lake**, que les da lo que tenía el warehouse: tablas consultables con SQL, transacciones e historial de versiones."
+    },
+    {
+      "id": "not-only-sql",
+      "concepto": "por-qué-nosql",
+      "tipo": "unica",
+      "enunciado": "¿Qué significa NoSQL?",
+      "opciones": [
+        "Bases de datos que prohíben SQL",
+        "«Not only SQL»: alternativas a las relacionales para lo que a ellas les cuesta",
+        "Bases sin ningún lenguaje de consulta",
+        "Una versión nueva de SQL"
+      ],
+      "correcta": 1,
+      "explicacion": "«**Not only SQL**», no solo SQL. No vienen a sustituir a las relacionales, sino a cubrir lo que les cuesta: esquemas cambiantes, crecer añadiendo máquinas y leer objetos enteros sin JOINs."
+    },
+    {
+      "id": "limites-relacional",
+      "concepto": "por-qué-nosql",
+      "tipo": "multiple",
+      "enunciado": "¿Cuáles son puntos donde una base relacional clásica se atasca con datos que crecen mucho o cambian a menudo? (Marca todas.)",
+      "opciones": [
+        "Hay que fijar el esquema antes, y cambiarlo es una migración",
+        "Crece sobre todo con una máquina mayor",
+        "Reunir un objeto repartido en varias tablas obliga a hacer JOINs",
+        "No puede garantizar transacciones"
+      ],
+      "correcta": [
+        0,
+        1,
+        2
+      ],
+      "explicacion": "Los tres primeros son sus límites típicos. El cuarto es falso: las transacciones **ACID** son precisamente su punto fuerte."
+    },
+    {
+      "id": "atomicidad",
+      "concepto": "sql-frente-a-nosql",
+      "tipo": "unica",
+      "enunciado": "En una transferencia se resta el dinero de una cuenta y, al ir a sumarlo en la otra, falla el sistema. Con ACID, ¿qué pasa?",
+      "opciones": [
+        "El dinero queda restado y se avisa al cliente",
+        "Se deshace también la resta: o las dos operaciones o ninguna",
+        "Se suma más tarde, cuando vuelva el sistema",
+        "Depende de la consistencia eventual"
+      ],
+      "correcta": 1,
+      "explicacion": "Es la **atomicidad**, la A de ACID: la transacción se hace **entera o no se hace**. Si falla el segundo paso, el primero se deshace."
+    },
+    {
+      "id": "acid-o-base",
+      "concepto": "sql-frente-a-nosql",
+      "tipo": "unica",
+      "enunciado": "¿En cuál de estos casos es aceptable que una lectura devuelva un dato con unos segundos de retraso?",
+      "opciones": [
+        "El saldo disponible de una tarjeta",
+        "El número de «me gusta» de una publicación",
+        "El stock de la última unidad de un producto",
+        "Si una factura está pagada o pendiente de cobro"
+      ],
+      "correcta": 1,
+      "explicacion": "Que un contador de «me gusta» tarde unos segundos en ser igual en todas partes no perjudica a nadie: encaja con **BASE**. En los otros tres, un dato viejo hace daño: gastar dos veces el mismo saldo, vender una unidad que ya no está o reclamar una factura ya pagada."
+    },
+    {
+      "id": "sharding-replicacion",
+      "concepto": "sharding-y-replicación",
+      "tipo": "unica",
+      "enunciado": "Un nodo del clúster se estropea y el sistema sigue sirviendo todos los datos. ¿Qué mecanismo lo ha hecho posible?",
+      "opciones": [
+        "El sharding",
+        "La replicación",
+        "La normalización",
+        "El escalado vertical"
+      ],
+      "correcta": 1,
+      "explicacion": "La **replicación** guarda copias de cada trozo en varios nodos: si uno cae, otro responde. El **sharding** parte los datos para crecer."
+    },
+    {
+      "id": "clave-ciudad",
+      "concepto": "sharding-y-replicación",
+      "tipo": "unica",
+      "enunciado": "Se reparten los pedidos por ciudad, y Valencia tiene el 40 % de ellos. ¿Qué problema aparece?",
+      "opciones": [
+        "Las consultas por ciudad tienen que preguntar a todos los nodos",
+        "El nodo de Valencia guarda y atiende mucho más que los demás",
+        "Se pierden pedidos al repartir",
+        "No se pueden hacer copias"
+      ],
+      "correcta": 1,
+      "explicacion": "Con una clave **desigual**, un nodo queda saturado. Con el hash del id la carga sale casi igual, pero entonces las consultas por ciudad sí tienen que preguntar a todos."
+    },
+    {
+      "id": "cap-particion",
+      "concepto": "el-teorema-cap",
+      "tipo": "unica",
+      "enunciado": "Se corta la red entre dos partes de un clúster CP. ¿Qué hace la parte que se queda en minoría?",
+      "opciones": [
+        "Sigue respondiendo con su copia",
+        "Deja de atender (o hace esperar) antes que dar un dato que puede estar viejo",
+        "Borra sus datos",
+        "Se convierte en primaria"
+      ],
+      "correcta": 1,
+      "explicacion": "En **CP** se prioriza la consistencia: la parte aislada rechaza o hace esperar. En **AP** las dos partes seguirían contestando y las copias se separarían."
+    },
+    {
+      "id": "cap-no-ca",
+      "concepto": "el-teorema-cap",
+      "tipo": "vf",
+      "enunciado": "En un sistema repartido en muchas máquinas se puede elegir ser «CA», renunciando a la tolerancia a particiones.",
+      "correcta": false,
+      "explicacion": "Falso. En un clúster los cortes de red **ocurren**, así que P no se elige: la decisión real es qué se sacrifica, C o A, **durante** una partición."
+    },
+    {
+      "id": "familia-rutas",
+      "concepto": "las-cuatro-familias-nosql",
+      "tipo": "unica",
+      "enunciado": "Un banco quiere detectar fraude buscando clientes que comparten dirección, teléfono o tarjeta con otros ya marcados como fraudulentos, a dos o tres saltos de distancia. ¿Qué familia NoSQL encaja mejor?",
+      "opciones": [
+        "Clave-valor",
+        "Documental",
+        "Columna ancha",
+        "Grafos"
+      ],
+      "correcta": 3,
+      "explicacion": "Lo importante son las **relaciones** entre clientes y los caminos de varios saltos: un **grafo** (Neo4j) recorre conexiones muy deprisa, mientras que en las demás familias habría que cruzar datos una y otra vez."
+    },
+    {
+      "id": "columna-ancha-columnar",
+      "concepto": "las-cuatro-familias-nosql",
+      "tipo": "vf",
+      "enunciado": "Cassandra (columna ancha) y Parquet (almacenamiento columnar) son lo mismo: guardan las tablas columna a columna.",
+      "correcta": false,
+      "explicacion": "Falso. **Columna ancha** es una familia de bases NoSQL para escrituras masivas en un clúster. **Columnar** es una forma de guardar una tabla en disco que acelera los análisis. Comparten la palabra y poco más."
+    },
+    {
+      "id": "por-que-mongo",
+      "concepto": "por-qué-mongodb",
+      "tipo": "multiple",
+      "enunciado": "¿Qué rasgos de los pedidos de FL apuntan a MongoDB? (Marca todos.)",
+      "opciones": [
+        "Cada pedido tiene campos y un número de líneas distintos",
+        "La app los lee en milisegundos",
+        "Van a crecer de 2 a 200 millones",
+        "Necesitan cruzarse con muchas tablas en cada informe"
+      ],
+      "correcta": [
+        0,
+        1,
+        2
+      ],
+      "explicacion": "Estructura cambiante, lectura operacional rápida y mucho crecimiento: una **documental** repartida. Lo cuarto apuntaría más bien a una relacional o a un warehouse."
+    },
+    {
+      "id": "con-o-sin-primario",
+      "concepto": "sharding-y-replicación",
+      "tipo": "vf",
+      "enunciado": "En un replica set de MongoDB, cualquier nodo acepta escrituras.",
+      "correcta": false,
+      "explicacion": "Falso. MongoDB replica **con un nodo principal**: todas las escrituras van al primario, que las copia a los secundarios. Que cualquier nodo acepte escrituras es el modelo **sin nodo principal**, el de Cassandra."
+    }
+  ]
+}

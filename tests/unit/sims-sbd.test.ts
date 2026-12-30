@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { trocear, colocar, cap, recomendar } from '../../src/sims/nosql.js';
 import { bloquesLeidos } from '../../src/sims/arquitectura.js';
 import { vDeFuente } from '../../src/sims/introbd.js';
 import { nMaximo, pasosDistribuido, ROADRUNNER } from '../../src/sims/escalabilidad.js';
@@ -111,5 +112,26 @@ describe('simuladores de SBD', () => {
     const lote = loteSucio();
     expect(limpiar(lote).map((p) => p.filas.length)).toEqual([2040, 2000, 2000, 1982, 1945]);
     expect(limpiar(lote, { conservarNulos: false }).at(-1)!.filas.length).toBeLessThan(1700);
+  });
+
+  it('sharding: por ciudad un trozo enorme, por hash casi iguales; las copias van a nodos distintos', () => {
+    expect(trocear('ciudad').map((t) => t.n)).toEqual([480, 216, 192, 120, 108, 84]);
+    const h = trocear('hash').map((t) => t.n);
+    expect(Math.max(...h) - Math.min(...h)).toBeLessThan(30);
+    for (const ns of colocar(4, 3)) expect(new Set(ns).size).toBe(3);
+  });
+
+  it('CAP: en CP el lado B rechaza; en AP se puede vender lo que no hay', () => {
+    const cp = cap('CP', ['cortar', 'vender-A', 'vender-B', 'vender-B', 'unir']);
+    expect([cp.a, cp.b, cp.ventas]).toEqual([2, 2, 1]);
+    const ap = cap('AP', ['cortar', 'vender-A', 'vender-A', 'vender-B', 'vender-B', 'unir']);
+    expect([ap.ventas, ap.sobreventa, ap.a]).toEqual([4, 1, -1]);
+  });
+
+  it('guía: cada caso a su sitio', () => {
+    expect(recomendar({ estructura: 'cambia', quien: 'nadie', crece: 'mucho', desfase: 'si' }).sitio).toMatch(/Data lake/);
+    expect(recomendar({ estructura: 'fija', quien: 'informe', crece: 'mucho', desfase: 'si' }).sitio).toBe('Data warehouse');
+    expect(recomendar({ estructura: 'fija', quien: 'app', crece: 'poco', desfase: 'no' }).sitio).toBe('Base relacional');
+    expect(recomendar({ estructura: 'cambia', quien: 'app', crece: 'mucho', desfase: 'si' }).sitio).toBe('NoSQL documental distribuido');
   });
 });
