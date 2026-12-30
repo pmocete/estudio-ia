@@ -1,0 +1,397 @@
+tema: sbd/08-mongodb-practico-i
+ejercicios:
+  - id: fecha-del-objectid
+    concepto: el-_id-y-el-objectid
+    titulo: "La fecha escondida en un ObjectId"
+    datasets: [sbd/minimongo.py]
+    enunciado: |
+      Las 8 primeras cifras hexadecimales de un ObjectId son los **segundos desde el 1 de enero de 1970** (en UTC) en que se
+      creó.
+
+      Escribe `fecha_de(hex_id)`, que reciba un ObjectId como texto de 24 cifras y devuelva esa fecha como un `datetime`
+      con zona horaria UTC, **sin usar** `ObjectId`: convierte las 8 cifras con `int(..., 16)` y los segundos con
+      `datetime.fromtimestamp(segundos, timezone.utc)`.
+
+      Guarda en `creado` la fecha del ObjectId `"6a2f0e80c0ffee12345600a1"`.
+    inicial: |
+      from datetime import datetime, timezone
+
+      def fecha_de(hex_id):
+          segundos = ...
+          return ...
+
+      creado = fecha_de("6a2f0e80c0ffee12345600a1")
+    solucion: |
+      from datetime import datetime, timezone
+
+      def fecha_de(hex_id):
+          segundos = int(hex_id[:8], 16)
+          return datetime.fromtimestamp(segundos, timezone.utc)
+
+      creado = fecha_de("6a2f0e80c0ffee12345600a1")
+      print(creado)
+    comprobaciones: |
+      from minimongo import ObjectId as _O
+      from datetime import datetime as _dt, timezone as _tz
+      for _h in ["6a2f0e80c0ffee12345600a1", "000000010000000000000000", "6b3528c5a4259a187d8df660"]:
+          _r = fecha_de(_h)
+          assert isinstance(_r, _dt), f"fecha_de tiene que devolver un datetime; devuelve {type(_r).__name__}"
+          assert _r.tzinfo is not None, "Usa timezone.utc al crear la fecha, para que lleve la zona horaria"
+          assert _r == _O(_h).generation_time, f"Para {_h} sale {_r}; ¿has tomado solo las 8 primeras cifras y las has leído en base 16?"
+      assert creado == _dt(2026, 6, 14, 20, 26, 40, tzinfo=_tz.utc), f"creado vale {creado}"
+
+  - id: lote-con-repetidos
+    concepto: insertar-documentos
+    titulo: "Un lote con repetidos"
+    datasets: [sbd/minimongo.py]
+    enunciado: |
+      La colección `devoluciones` ya tiene las devoluciones `"D-1"` y `"D-2"`. Llega un lote `entrantes` con seis más, y
+      algunas están repetidas.
+
+      - Insértalo con `insert_many` de forma que entren **todas las que se puedan** (piensa qué valor de `ordered` hace falta).
+      - `insert_many` lanzará un `BulkWriteError`: captúralo con `try` / `except` y guarda en `insertados` cuántas entraron
+        (`e.details["nInserted"]`).
+      - Guarda en `repetidos` la lista de los `_id` que **no** entraron, en el orden del lote. Cada error de
+        `e.details["writeErrors"]` trae el `"index"` de su documento dentro de `entrantes`.
+    inicial: |
+      from minimongo import MongoClient, BulkWriteError
+
+      devoluciones = MongoClient()["fl"].devoluciones
+      devoluciones.insert_many([{"_id": "D-1", "pedido": 1003}, {"_id": "D-2", "pedido": 1007}])
+
+      entrantes = [
+          {"_id": "D-3", "pedido": 1010}, {"_id": "D-1", "pedido": 1003}, {"_id": "D-4", "pedido": 1012},
+          {"_id": "D-5", "pedido": 1001}, {"_id": "D-3", "pedido": 1010}, {"_id": "D-6", "pedido": 1008},
+      ]
+
+      insertados = ...
+      repetidos = ...
+    solucion: |
+      from minimongo import MongoClient, BulkWriteError
+
+      devoluciones = MongoClient()["fl"].devoluciones
+      devoluciones.insert_many([{"_id": "D-1", "pedido": 1003}, {"_id": "D-2", "pedido": 1007}])
+
+      entrantes = [
+          {"_id": "D-3", "pedido": 1010}, {"_id": "D-1", "pedido": 1003}, {"_id": "D-4", "pedido": 1012},
+          {"_id": "D-5", "pedido": 1001}, {"_id": "D-3", "pedido": 1010}, {"_id": "D-6", "pedido": 1008},
+      ]
+
+      try:
+          devoluciones.insert_many(entrantes, ordered=False)
+          insertados, repetidos = len(entrantes), []
+      except BulkWriteError as e:
+          insertados = e.details["nInserted"]
+          repetidos = [entrantes[err["index"]]["_id"] for err in e.details["writeErrors"]]
+
+      print(insertados, repetidos, devoluciones.count_documents({}))
+    comprobaciones: |
+      assert insertados == 4, f"Con ordered=False entran D-3, D-4, D-5 y D-6: insertados tiene que valer 4, no {insertados}. ¿Has usado ordered=False?"
+      assert repetidos == ["D-1", "D-3"], f"Fallan el D-1 (ya existía) y el segundo D-3 (repetido en el propio lote): {repetidos}"
+      assert devoluciones.count_documents({}) == 6, f"La colección tiene que quedar con 6 devoluciones; tiene {devoluciones.count_documents({})}"
+
+  - id: cuatro-filtros
+    concepto: los-operadores-de-consulta
+    titulo: "Cuatro filtros"
+    datasets: [sbd/minimongo.py]
+    enunciado: |
+      Escribe los cuatro filtros sobre la colección `pedidos` de la base de ejemplo. Puedes probarlos con `ids(filtro)`,
+      que devuelve los `_id` de lo que encuentran (o en el simulador de arriba, que tiene los mismos pedidos).
+
+      - `f1`: los pedidos de **Alicante o Murcia**.
+      - `f2`: los pedidos con estado `"entregado"` (exactamente así) **y** un total de **80 o más**.
+      - `f3`: los que tienen la etiqueta `"urgente"` y **todavía no tienen** el campo `entrega`.
+      - `f4`: los que necesitaron **más de un intento** de entrega **o** tienen la etiqueta `"fragil"`.
+    inicial: |
+      from minimongo import base_de_ejemplo
+
+      pedidos = base_de_ejemplo()["fl"].pedidos
+      ids = lambda filtro: [d["_id"] for d in pedidos.find(filtro, {"_id": 1})]
+
+      f1 = ...
+      f2 = ...
+      f3 = ...
+      f4 = ...
+    solucion: |
+      from minimongo import base_de_ejemplo
+
+      pedidos = base_de_ejemplo()["fl"].pedidos
+      ids = lambda filtro: [d["_id"] for d in pedidos.find(filtro, {"_id": 1})]
+
+      f1 = {"ciudad": {"$in": ["Alicante", "Murcia"]}}
+      f2 = {"estado": "entregado", "total": {"$gte": 80}}
+      f3 = {"etiquetas": "urgente", "entrega": {"$exists": False}}
+      f4 = {"$or": [{"entrega.intentos": {"$gt": 1}}, {"etiquetas": "fragil"}]}
+      for f in (f1, f2, f3, f4):
+          print(f, "→", ids(f))
+    comprobaciones: |
+      for _n, _f in [("f1", f1), ("f2", f2), ("f3", f3), ("f4", f4)]:
+          assert isinstance(_f, dict), f"{_n} tiene que ser un diccionario, como un filtro de mongosh con las claves entre comillas"
+      assert ids(f1) == [1002, 1004, 1008, 1012], f"f1 encuentra {ids(f1)}; los de Alicante o Murcia son 1002, 1004, 1008 y 1012 (prueba $in)"
+      assert ids(f2) == [1001, 1007, 1008], f"f2 encuentra {ids(f2)}; ¿has usado $gte (80 o más) y el estado en minúsculas?"
+      assert ids(f3) == [1002], f"f3 encuentra {ids(f3)}; un array se busca con el valor tal cual, y que falte un campo con $exists: False"
+      assert ids(f4) == [1003, 1004, 1007, 1012], f"f4 encuentra {ids(f4)}; el O es $or con una lista, y los intentos están en \"entrega.intentos\""
+
+  - id: paginar
+    concepto: proyección-orden-y-límite
+    titulo: "Páginas de pedidos"
+    datasets: [sbd/minimongo.py]
+    enunciado: |
+      La app enseña los pedidos de **más reciente a más antiguo** (por `_id` de mayor a menor), de 5 en 5.
+
+      Escribe `pagina(n, tam=5)`, que devuelva la lista de **nombres de cliente** de la página `n` (la primera es la 1).
+      Usa `find` con una proyección que traiga solo `cliente` (sin `_id`), y encadena `sort`, `skip` y `limit`.
+    inicial: |
+      from minimongo import base_de_ejemplo
+
+      pedidos = base_de_ejemplo()["fl"].pedidos
+      ids = lambda filtro: [d["_id"] for d in pedidos.find(filtro, {"_id": 1})]
+
+      def pagina(n, tam=5):
+          cursor = pedidos.find({}, {"cliente": 1, "_id": 0})   # falta ordenar, saltar y limitar
+          return [d["cliente"] for d in cursor]
+
+      print(pagina(1))
+    solucion: |
+      from minimongo import base_de_ejemplo
+
+      pedidos = base_de_ejemplo()["fl"].pedidos
+      ids = lambda filtro: [d["_id"] for d in pedidos.find(filtro, {"_id": 1})]
+
+      def pagina(n, tam=5):
+          cursor = pedidos.find({}, {"cliente": 1, "_id": 0}).sort("_id", -1).skip((n - 1) * tam).limit(tam)
+          return [d["cliente"] for d in cursor]
+
+      for n in (1, 2, 3):
+          print(n, pagina(n))
+    comprobaciones: |
+      _esperado = [d["cliente"] for d in sorted(pedidos.find(), key=lambda d: -d["_id"])]
+      assert pagina(1) == _esperado[:5], f"La página 1 tiene que ser {_esperado[:5]}; sale {pagina(1)}. ¿Ordenas por _id de mayor a menor (-1)?"
+      assert pagina(2) == _esperado[5:10], f"La página 2 tiene que ser {_esperado[5:10]}; sale {pagina(2)}. La página n se salta (n - 1) * tam"
+      assert pagina(3) == _esperado[10:], f"La página 3 solo tiene 2 pedidos; sale {pagina(3)}"
+      assert pagina(4) == [], "Una página más allá del final está vacía"
+      assert pagina(1, tam=3) == _esperado[:3], "Usa el parámetro tam, no un 5 fijo"
+
+  - id: p-mongo-explorar
+    concepto: proyección-orden-y-límite
+    practica: "Consultas sobre los pedidos de FL"
+    titulo: "Paso 1: conocer la colección"
+    datasets: [sbd/minimongo.py]
+    enunciado: |
+      Antes de consultar nada, mira qué hay. Con la colección `pedidos` de la base de ejemplo:
+
+      - `n_pedidos`: cuántos documentos tiene en total, con el método rápido que no admite filtro.
+      - `estados`: la lista de valores distintos del campo `estado`.
+      - `n_entregados`: cuántos pedidos están entregados. Mira bien `estados` antes: el mismo estado está escrito de dos
+        formas, y hay que contar las dos (con `$in`).
+
+      **Predicción**: ¿cuántos estados distintos crees que saldrán?
+    inicial: |
+      from minimongo import base_de_ejemplo
+
+      cliente = base_de_ejemplo()
+      db = cliente["fl"]
+      pedidos = db.pedidos
+
+      n_pedidos = ...
+      estados = ...
+      n_entregados = ...
+    solucion: |
+      from minimongo import base_de_ejemplo
+
+      cliente = base_de_ejemplo()
+      db = cliente["fl"]
+      pedidos = db.pedidos
+
+      # Paso 1: explorar
+      n_pedidos = pedidos.estimated_document_count()
+      estados = pedidos.distinct("estado")
+      n_entregados = pedidos.count_documents({"estado": {"$in": ["entregado", "Entregado"]}})
+
+      print(n_pedidos, estados, n_entregados)
+    comprobaciones: |
+      assert n_pedidos == 12, f"La colección tiene 12 pedidos; n_pedidos vale {n_pedidos}. Busca el método rápido que cuenta toda la colección sin filtro"
+      assert sorted(estados, key=str.lower) == sorted(["Entregado", "cancelado", "en ruta", "entregado", "pendiente"], key=str.lower), f"estados tiene que ser lo que devuelve distinct('estado'); vale {estados}"
+      assert n_entregados == 7, f"Hay 6 «entregado» y 1 «Entregado»: n_entregados tiene que valer 7, no {n_entregados}"
+
+  - id: p-mongo-buscar
+    concepto: los-operadores-de-consulta
+    practica: "Consultas sobre los pedidos de FL"
+    titulo: "Paso 2: tres búsquedas"
+    datasets: [sbd/minimongo.py]
+    enunciado: |
+      - `frio_estricto`: los `_id` de los pedidos con la etiqueta `"frio"` y una `temperatura_max_c` **menor que 8**.
+      - `urgentes_sin_entregar`: los `_id` de los pedidos con la etiqueta `"urgente"` que todavía no tienen `entrega`.
+      - `varios_intentos`: los **nombres de cliente** de los pedidos con **2 o más** intentos de entrega, ordenados
+        alfabéticamente (con `sort` en la consulta, no con `sorted`).
+    inicial: |
+      from minimongo import base_de_ejemplo
+
+      cliente = base_de_ejemplo()
+      db = cliente["fl"]
+      pedidos = db.pedidos
+
+      # Paso 1: explorar
+      n_pedidos = pedidos.estimated_document_count()
+      estados = pedidos.distinct("estado")
+      n_entregados = pedidos.count_documents({"estado": {"$in": ["entregado", "Entregado"]}})
+
+      frio_estricto = ...
+      urgentes_sin_entregar = ...
+      varios_intentos = ...
+    solucion: |
+      from minimongo import base_de_ejemplo
+
+      cliente = base_de_ejemplo()
+      db = cliente["fl"]
+      pedidos = db.pedidos
+
+      # Paso 1: explorar
+      n_pedidos = pedidos.estimated_document_count()
+      estados = pedidos.distinct("estado")
+      n_entregados = pedidos.count_documents({"estado": {"$in": ["entregado", "Entregado"]}})
+
+      # Paso 2: buscar
+      frio_estricto = [d["_id"] for d in pedidos.find({"etiquetas": "frio", "temperatura_max_c": {"$lt": 8}}, {"_id": 1})]
+      urgentes_sin_entregar = [d["_id"] for d in pedidos.find({"etiquetas": "urgente", "entrega": {"$exists": False}}, {"_id": 1})]
+      varios_intentos = [d["cliente"] for d in pedidos.find({"entrega.intentos": {"$gte": 2}}, {"cliente": 1, "_id": 0}).sort("cliente", 1)]
+
+      print(frio_estricto, urgentes_sin_entregar, varios_intentos)
+    comprobaciones: |
+      assert frio_estricto == [1008], f"Solo el 1008 va a menos de 8 °C (los otros de frío, a 8 justos); sale {frio_estricto}"
+      assert urgentes_sin_entregar == [1002], f"Solo el 1002 es urgente y no tiene entrega; sale {urgentes_sin_entregar}"
+      assert varios_intentos == ["Carmen Ortiz", "Elena Ruiz", "Marta Gil"], f"Con 2 o más intentos: Carmen Ortiz, Elena Ruiz y Marta Gil, en orden alfabético; sale {varios_intentos}"
+
+  - id: p-mongo-informe
+    concepto: tipos-mezclados-un-antipatrón
+    practica: "Consultas sobre los pedidos de FL"
+    titulo: "Paso 3: los tres más caros"
+    datasets: [sbd/minimongo.py]
+    enunciado: |
+      Dirección quiere los **tres pedidos de mayor importe**, solo con `cliente` y `total` (sin `_id`).
+
+      Guarda en `top3` la lista de esos tres documentos, de mayor a menor. Hazlo primero con un `sort` por `total` de mayor a
+      menor y mira qué sale arriba. Luego arréglalo: añade un filtro para quedarte solo con los totales que **son números**
+      (`$type` acepta `"number"`, que vale para enteros y decimales).
+
+      **Predicción**: ¿qué crees que saldrá el primero si ordenas sin filtrar?
+    inicial: |
+      from minimongo import base_de_ejemplo
+
+      cliente = base_de_ejemplo()
+      db = cliente["fl"]
+      pedidos = db.pedidos
+
+      # Paso 1: explorar
+      n_pedidos = pedidos.estimated_document_count()
+      estados = pedidos.distinct("estado")
+      n_entregados = pedidos.count_documents({"estado": {"$in": ["entregado", "Entregado"]}})
+
+      # Paso 2: buscar
+      frio_estricto = [d["_id"] for d in pedidos.find({"etiquetas": "frio", "temperatura_max_c": {"$lt": 8}}, {"_id": 1})]
+      urgentes_sin_entregar = [d["_id"] for d in pedidos.find({"etiquetas": "urgente", "entrega": {"$exists": False}}, {"_id": 1})]
+      varios_intentos = [d["cliente"] for d in pedidos.find({"entrega.intentos": {"$gte": 2}}, {"cliente": 1, "_id": 0}).sort("cliente", 1)]
+
+      top3 = list(pedidos.find({}, {"cliente": 1, "total": 1, "_id": 0}).sort("total", -1).limit(3))
+      print(top3)
+    solucion: |
+      from minimongo import base_de_ejemplo
+
+      cliente = base_de_ejemplo()
+      db = cliente["fl"]
+      pedidos = db.pedidos
+
+      # Paso 1: explorar
+      n_pedidos = pedidos.estimated_document_count()
+      estados = pedidos.distinct("estado")
+      n_entregados = pedidos.count_documents({"estado": {"$in": ["entregado", "Entregado"]}})
+
+      # Paso 2: buscar
+      frio_estricto = [d["_id"] for d in pedidos.find({"etiquetas": "frio", "temperatura_max_c": {"$lt": 8}}, {"_id": 1})]
+      urgentes_sin_entregar = [d["_id"] for d in pedidos.find({"etiquetas": "urgente", "entrega": {"$exists": False}}, {"_id": 1})]
+      varios_intentos = [d["cliente"] for d in pedidos.find({"entrega.intentos": {"$gte": 2}}, {"cliente": 1, "_id": 0}).sort("cliente", 1)]
+
+      # Paso 3: el informe de los más caros
+      top3 = list(pedidos.find({"total": {"$type": "number"}}, {"cliente": 1, "total": 1, "_id": 0}).sort("total", -1).limit(3))
+
+      print(top3)
+    comprobaciones: |
+      assert isinstance(top3, list) and len(top3) == 3, "top3 tiene que ser una lista con tres documentos (usa list(...) y limit(3))"
+      assert all(set(d) == {"cliente", "total"} for d in top3), f"Cada documento solo con cliente y total, sin _id: {top3}"
+      assert not any(isinstance(d["total"], str) for d in top3), "Han salido totales de texto: al ordenar de mayor a menor, los textos van antes que los números. Filtra por tipo con $type"
+      assert top3 == [{"cliente": "Iván Soler", "total": 410.0}, {"cliente": "Sergio Polo", "total": 310.0}, {"cliente": "Lucía Ferrer", "total": 184.5}], f"Los tres más caros son 410, 310 y 184,5; sale {top3}"
+
+  - id: p-mongo-tipos
+    concepto: tipos-mezclados-un-antipatrón
+    practica: "Consultas sobre los pedidos de FL"
+    titulo: "Paso 4: una colección limpia"
+    datasets: [sbd/minimongo.py]
+    enunciado: |
+      Los tipos mezclados no se arreglan en cada consulta: se limpian una vez.
+
+      - `en_texto`: los `_id` de los pedidos cuyo `total` está guardado como texto.
+      - Crea la colección `db.pedidos_limpios` con **todos** los pedidos, cada uno con el `total` convertido a `float` y el
+        `estado` en minúsculas (recorre `pedidos.find()` e inserta cada documento).
+      - `antes` y `despues`: cuántos pedidos tienen un total **mayor que 50** en `pedidos` y en `pedidos_limpios`.
+
+      **Predicción**: ¿cuántos pedidos de más encontrará el filtro en la colección limpia?
+    inicial: |
+      from minimongo import base_de_ejemplo
+
+      cliente = base_de_ejemplo()
+      db = cliente["fl"]
+      pedidos = db.pedidos
+
+      # Paso 1: explorar
+      n_pedidos = pedidos.estimated_document_count()
+      estados = pedidos.distinct("estado")
+      n_entregados = pedidos.count_documents({"estado": {"$in": ["entregado", "Entregado"]}})
+
+      # Paso 2: buscar
+      frio_estricto = [d["_id"] for d in pedidos.find({"etiquetas": "frio", "temperatura_max_c": {"$lt": 8}}, {"_id": 1})]
+      urgentes_sin_entregar = [d["_id"] for d in pedidos.find({"etiquetas": "urgente", "entrega": {"$exists": False}}, {"_id": 1})]
+      varios_intentos = [d["cliente"] for d in pedidos.find({"entrega.intentos": {"$gte": 2}}, {"cliente": 1, "_id": 0}).sort("cliente", 1)]
+
+      # Paso 3: el informe de los más caros
+      top3 = list(pedidos.find({"total": {"$type": "number"}}, {"cliente": 1, "total": 1, "_id": 0}).sort("total", -1).limit(3))
+
+      en_texto = ...
+      # crea aquí db.pedidos_limpios
+      antes = ...
+      despues = ...
+    solucion: |
+      from minimongo import base_de_ejemplo
+
+      cliente = base_de_ejemplo()
+      db = cliente["fl"]
+      pedidos = db.pedidos
+
+      # Paso 1: explorar
+      n_pedidos = pedidos.estimated_document_count()
+      estados = pedidos.distinct("estado")
+      n_entregados = pedidos.count_documents({"estado": {"$in": ["entregado", "Entregado"]}})
+
+      # Paso 2: buscar
+      frio_estricto = [d["_id"] for d in pedidos.find({"etiquetas": "frio", "temperatura_max_c": {"$lt": 8}}, {"_id": 1})]
+      urgentes_sin_entregar = [d["_id"] for d in pedidos.find({"etiquetas": "urgente", "entrega": {"$exists": False}}, {"_id": 1})]
+      varios_intentos = [d["cliente"] for d in pedidos.find({"entrega.intentos": {"$gte": 2}}, {"cliente": 1, "_id": 0}).sort("cliente", 1)]
+
+      # Paso 3: el informe de los más caros
+      top3 = list(pedidos.find({"total": {"$type": "number"}}, {"cliente": 1, "total": 1, "_id": 0}).sort("total", -1).limit(3))
+
+      # Paso 4: los tipos mezclados
+      en_texto = [d["_id"] for d in pedidos.find({"total": {"$type": "string"}}, {"_id": 1})]
+      for d in pedidos.find():
+          d["total"] = float(d["total"])
+          d["estado"] = d["estado"].lower()
+          db.pedidos_limpios.insert_one(d)
+      antes = pedidos.count_documents({"total": {"$gt": 50}})
+      despues = db.pedidos_limpios.count_documents({"total": {"$gt": 50}})
+
+      print(en_texto, antes, despues, db.pedidos_limpios.distinct("estado"))
+    comprobaciones: |
+      assert en_texto == [1005, 1011], f"Los totales en texto son los de 1005 y 1011; sale {en_texto}"
+      assert "pedidos_limpios" in db.list_collection_names() and db.pedidos_limpios.count_documents({}) == 12, "pedidos_limpios tiene que tener los 12 pedidos"
+      assert db.pedidos_limpios.count_documents({"total": {"$type": "string"}}) == 0, "En pedidos_limpios no puede quedar ningún total de texto: conviértelos con float(...)"
+      assert db.pedidos_limpios.distinct("estado") == ["cancelado", "en ruta", "entregado", "pendiente"], f"Los estados limpios, en minúsculas: {db.pedidos_limpios.distinct('estado')}"
+      assert (antes, despues) == (7, 8), f"Con más de 50: 7 en pedidos (el \"54.90\" no entra) y 8 en pedidos_limpios; sale ({antes}, {despues})"

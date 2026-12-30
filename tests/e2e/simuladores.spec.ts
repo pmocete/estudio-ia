@@ -36,6 +36,7 @@ const PAGINAS: Record<string, number> = {
   '/estudio-ia/sbd/05-del-dato-bruto-al-dato-util/': 3,
   '/estudio-ia/sbd/06-calidad-del-dato-y-gobernanza/': 3,
   '/estudio-ia/sbd/07-almacenamiento-y-nosql/': 3,
+  '/estudio-ia/sbd/08-mongodb-practico-i/': 3,
 };
 
 for (const [url, n] of Object.entries(PAGINAS)) {
@@ -55,7 +56,7 @@ for (const [url, n] of Object.entries(PAGINAS)) {
       await expect(p.locator('.ei-sim__error')).toHaveCount(0);
       await expect(p.locator('h3')).not.toHaveText(/Cargando/);
       // Algo visible que manipular: un lienzo o una tabla, y controles
-      expect(await p.locator('canvas, table, .ei-ter, .ei-reglas, .ei-formato, .ei-pasos, .ei-codigo').count()).toBeGreaterThan(0);
+      expect(await p.locator('canvas, table, .ei-ter, .ei-reglas, .ei-formato, .ei-pasos, .ei-codigo, .ei-mongo__res').count()).toBeGreaterThan(0);
       expect(await p.locator('button, input, select').count()).toBeGreaterThan(0);
       // Pulsar el primer botón del simulador no debe romper nada
       const boton = p.locator('.sim button:not([disabled])').first();

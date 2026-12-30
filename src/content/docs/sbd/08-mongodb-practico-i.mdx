@@ -1,0 +1,405 @@
+---
+title: '8. MongoDB práctico I'
+description: 'Primeros pasos con MongoDB: bases, colecciones y documentos, BSON y sus tipos, el _id y el ObjectId, insertar, buscar con find, los operadores de consulta, proyección, orden y límite, y el antipatrón de los tipos mezclados. Con mongosh y con Python.'
+tema: sbd/08-mongodb-practico-i
+sidebar:
+  order: 8
+conceptos:
+  - { id: bases-colecciones-y-documentos, nombre: 'Bases, colecciones y documentos' }
+  - { id: json-por-fuera-bson-por-dentro, nombre: JSON por fuera, BSON por dentro }
+  - { id: el-_id-y-el-objectid, nombre: El _id y el ObjectId }
+  - { id: insertar-documentos, nombre: Insertar documentos }
+  - { id: buscar-con-find, nombre: Buscar con find }
+  - { id: los-operadores-de-consulta, nombre: Los operadores de consulta }
+  - { id: proyección-orden-y-límite, nombre: 'Proyección, orden y límite' }
+  - { id: tipos-mezclados-un-antipatrón, nombre: 'Tipos mezclados: un antipatrón' }
+fuentes:
+  - 'UD2. MongoDB práctico I (documento de apoyo y chuleta de mongosh)'
+---
+
+import ConceptList from '../../../components/ConceptList.astro';
+import QuizBlock from '../../../components/QuizBlock.astro';
+import ExerciseBlock from '../../../components/ExerciseBlock.astro';
+import PythonCell from '../../../components/PythonCell';
+import Fuentes from '../../../components/Fuentes.astro';
+import Simuladores from '../../../components/Simuladores.astro';
+import { Aside } from '@astrojs/starlight/components';
+
+El tema 7 acabó eligiendo **MongoDB** para los pedidos de FL Logistics. Este tema es la parte práctica: guardar documentos, buscarlos y escoger qué campos devolver, en qué orden y cuántos. Todo lo que se hace en una base de datos real empieza por aquí.
+
+En clase se trabaja con **mongosh**, la consola de MongoDB, conectada a un clúster de Atlas. Aquí cada operación aparece primero como se escribe en mongosh y después en **Python**, que es como se usa MongoDB desde un programa. En Python se trabaja con **pymongo**, el driver oficial, y en el navegador no hay un servidor de MongoDB, así que las celdas usan `minimongo`: una imitación pequeña, escrita para este tema, que tiene los **mismos nombres que pymongo** y se comporta como MongoDB en lo que se ve aquí. Los métodos, los filtros y las proyecciones se escriben igual que en pymongo con un servidor de verdad; solo cambian la conexión y dos imports (con pymongo, `from bson import ObjectId` y `from pymongo.errors import DuplicateKeyError, BulkWriteError`).
+
+<ConceptList />
+
+## Bases, colecciones y documentos
+
+MongoDB organiza los datos en tres niveles:
+
+| MongoDB | Lo más parecido en SQL | Qué es |
+|---|---|---|
+| **Base de datos** | Base de datos | Un grupo de colecciones de un mismo proyecto (`fl`, la de FL Logistics) |
+| **Colección** | Tabla | Un grupo de documentos del mismo tipo (`pedidos`, `devoluciones`) |
+| **Documento** | Fila | Un registro, escrito como un objeto JSON |
+| **Campo** | Columna | Cada dato de un documento (`cliente`, `total`) |
+
+La diferencia con una tabla es que una colección **no tiene esquema**: dos documentos de la misma colección pueden tener campos distintos. Y ni la base ni la colección hace falta crearlas antes: **se crean solas al insertar el primer documento**.
+
+En mongosh, para moverse:
+
+```js
+show dbs              // las bases que tienen algún dato
+use fl                // pasar a la base «fl» (aún no se crea: solo al insertar)
+db                    // en qué base estás
+show collections      // las colecciones de la base actual
+```
+
+En Python, `MongoClient()` es la conexión, `cliente["fl"]` equivale a `use fl` y `db.devoluciones` (o `db["devoluciones"]`) es una colección. Con un servidor real se escribiría `MongoClient("mongodb+srv://…")` con la cadena de conexión de Atlas:
+
+<PythonCell client:visible datasets={["sbd/minimongo.py"]} codigo={`from minimongo import MongoClient
+
+cliente = MongoClient()
+db = cliente["fl"]                       # como «use fl» en mongosh: todavía no crea nada
+print("bases:", cliente.list_database_names(), "· colecciones:", db.list_collection_names())
+
+# Al insertar el primer documento se crean la base y la colección
+db.devoluciones.insert_one({"pedido": 1003, "motivo": "llegó roto"})
+print("bases:", cliente.list_database_names(), "· colecciones:", db.list_collection_names())
+
+# Cada documento puede traer campos distintos: no hay esquema que respetar
+db.devoluciones.insert_one({"pedido": 1007, "motivo": "talla", "fotos": 2, "recogida": {"franja": "mañana"}})
+for d in db.devoluciones.find({}, {"_id": 0}):
+    print(d)`} />
+
+Crearla a mano solo tiene sentido si necesitas que nazca con alguna característica especial. El ejemplo típico es un registro de actividad que no debe crecer sin fin: `db.createCollection("actividad", { capped: true, size: 1048576 })` la deja con un tamaño máximo fijo, y cuando se llena cada documento nuevo desplaza al más antiguo.
+
+### Errores típicos
+
+- **Buscar la base en `show dbs` justo después del `use`.** No aparece hasta que tiene algún documento.
+- **Pensar que una colección obliga a tener los mismos campos.** No obliga a nada. Que todos los documentos se parezcan es responsabilidad de quien los inserta (o de las reglas de validación del final del tema).
+
+## JSON por fuera, BSON por dentro
+
+Tú escribes los documentos en **JSON**, pero en disco no se guardan como texto: MongoDB los convierte a **BSON** (*Binary JSON*). Al ser binario, la base lo lee sin tener que interpretar texto, y además distingue tipos que JSON no tiene, como las fechas o los enteros frente a los decimales:
+
+| Tipo | En mongosh | En Python |
+|---|---|---|
+| Texto | `"Valencia"` | `"Valencia"` (`str`) |
+| Número entero o decimal | `40`, `184.5` | `40`, `184.5` (`int`, `float`) |
+| Booleano | `true` | `True` |
+| Nulo | `null` | `None` |
+| Array (lista) | `["frio", "urgente"]` | `["frio", "urgente"]` (`list`) |
+| Documento dentro de otro | `{ fecha: …, intentos: 1 }` | `{"fecha": …, "intentos": 1}` (`dict`) |
+| Fecha | `ISODate("2026-10-02")` | `datetime(2026, 10, 2)` |
+| Identificador | `ObjectId("6b35…")` | `ObjectId("6b35…")` |
+
+Fíjate en las dos diferencias de escritura: en Python las claves van **siempre entre comillas** y se escribe `True`/`False`/`None` en lugar de `true`/`false`/`null`.
+
+Un filtro compara **exactamente**: `"Valencia"` y `"valencia"` son valores distintos, `ciudad` y `Ciudad` son campos distintos, y el número `62` no es el texto `"62"` (aunque `62` y `62.0` sí se consideran iguales: son números los dos). La celda lo prueba con tres pedidos que a simple vista parecen el mismo:
+
+<PythonCell client:visible datasets={["sbd/minimongo.py"]} codigo={`from minimongo import MongoClient
+
+prueba = MongoClient()["prueba"].pedidos
+prueba.insert_many([{"ciudad": "Valencia", "total": 62},
+                    {"ciudad": "valencia", "total": "62"},
+                    {"Ciudad": "Valencia", "total": 62.0}])
+
+# Mayúsculas y tipos cuentan
+print('{"ciudad": "Valencia"} →', prueba.count_documents({"ciudad": "Valencia"}))   # ni "valencia" ni "Ciudad"
+print('{"total": 62}          →', prueba.count_documents({"total": 62}))            # 62 y 62.0 son números; "62" no
+
+# Si no se escribe _id, se genera un ObjectId (y el _id va siempre el primero)
+d = prueba.find_one({"Ciudad": "Valencia"})
+print(d)
+oid = d["_id"]
+print(len(oid.binary), "bytes ·", len(str(oid)), "cifras hexadecimales")
+h = str(oid)
+print("fecha:", h[:8], "· aleatorio del proceso:", h[8:18], "· contador:", h[18:])
+print("creado el", oid.generation_time)`} />
+
+Algunos límites más. Un documento no puede pasar de **16 MB**: si se acerca, es señal de que está guardando demasiado junto. Los nombres de campo son siempre texto, y no conviene que empiecen por `$` ni que lleven un punto, porque MongoDB los confundiría con un operador o con un campo anidado. Y el `_id` va siempre el primero; el resto de campos se guarda en el orden en que se escribieron.
+
+<Aside type="note" title="El orden de los campos importa al comparar subdocumentos">
+`{ entrega: { intentos: 1, fecha: … } }` busca un subdocumento **idéntico**, con esos campos y en ese orden: si en la base está guardado como `{ fecha: …, intentos: 1 }`, no lo encuentra. Para buscar por un campo de dentro se usa la notación con punto, `{ "entrega.intentos": 1 }`, que no depende del orden.
+</Aside>
+
+### Errores típicos
+
+- **Escribir `true` o `null` en Python**, o claves sin comillas. Python da un `NameError`: ahí va `True`, `None` y `"clave"`.
+- **Guardar números como texto** (`"18"` en lugar de `18`). Parece lo mismo y no lo es: es el antipatrón del final del tema.
+
+## El _id y el ObjectId
+
+Todo documento tiene un campo **`_id`**, único dentro de su colección: es su clave primaria. Si no lo escribes, se genera un **ObjectId** (normalmente lo crea el driver en tu programa, antes de enviar el documento): un identificador de **12 bytes**, que se escribe como 24 cifras hexadecimales (cada byte son dos), con tres partes:
+
+| Bytes | Cifras | Qué guarda |
+|---|---|---|
+| 4 | 8 | La **fecha de creación**, en segundos desde 1970 |
+| 5 | 10 | Un valor **aleatorio**, fijo para cada máquina y proceso |
+| 3 | 6 | Un **contador** que sube con cada ObjectId nuevo |
+
+Con eso, dos clientes distintos casi nunca generan el mismo, sin tener que preguntarse nada. Y como lleva la fecha dentro, se puede saber cuándo se creó el documento: en mongosh con `_id.getTimestamp()`, en pymongo con `_id.generation_time`. Un ObjectId no se puede cambiar una vez creado. Tampoco conviene suponer que van en orden: dos clientes con el reloj desajustado generan fechas que no cuadran con el orden real.
+
+<Simuladores tema="mongo" solo={1} />
+
+Nada obliga a usar ObjectId: si tus datos ya traen un identificador natural, como el código de un almacén (`"VLC-1"`) o el número de pedido, puede hacer de `_id`. La condición es que sea único: un segundo documento con el mismo `_id` se rechaza con un error de clave duplicada.
+
+<ExerciseBlock tema="sbd/08-mongodb-practico-i" id="fecha-del-objectid" />
+
+### Errores típicos
+
+- **Usar el ObjectId para ordenar por fecha de creación con exactitud.** Va casi en orden, pero no está garantizado. Si el orden importa, guarda tu propio campo de fecha.
+- **Elegir como `_id` algo que puede repetirse**, como el nombre del cliente.
+
+## Insertar documentos
+
+```js
+db.pedidos.insertOne({ cliente: "Lucía Ferrer", ciudad: "Valencia", total: 184.5 })
+db.pedidos.insertMany([
+  { cliente: "Joan Ribes", ciudad: "Alicante" },
+  { cliente: "Marta Gil", etiquetas: ["fragil"] }
+])
+```
+
+En pymongo son `insert_one` e `insert_many`. La respuesta trae `acknowledged: true`, la confirmación de que el servidor aceptó la escritura, y los `_id` que han quedado (útil cuando los ha generado él). Con lotes grandes entran en juego dos ajustes:
+
+- **`ordered`**: con `true` (por defecto), se para en el **primer error**, por ejemplo un `_id` repetido, y no inserta lo que venía detrás. Con `false`, se salta los que fallan e **intenta todos los demás**.
+- **`writeConcern`**: a cuántos nodos espera la respuesta. En el replica set de Atlas, de tres nodos, `{ w: 2 }` no contesta hasta que la escritura está en dos de ellos: si el primario cae justo después, otro ya la tiene. Es el equilibrio entre rapidez y seguridad del tema 7, elegido para cada operación (en mongosh, `insertMany(docs, { writeConcern: { w: 2 } })`; en pymongo, con `coleccion.with_options(write_concern=WriteConcern(w=2))`).
+
+<PythonCell client:visible datasets={["sbd/minimongo.py"]} codigo={`from minimongo import MongoClient, DuplicateKeyError, BulkWriteError
+
+almacenes = MongoClient()["fl"].almacenes
+r = almacenes.insert_one({"_id": "VLC-1", "ciudad": "Valencia", "muelles": 12})
+print(r)                                       # acknowledged=True y el _id insertado
+
+try:
+    almacenes.insert_one({"_id": "VLC-1", "ciudad": "Paterna"})
+except DuplicateKeyError as e:
+    print("Error:", e)
+
+lote = [{"_id": "ALC-1"}, {"_id": "VLC-1"}, {"_id": "MUR-1"}]   # el segundo está repetido
+try:
+    almacenes.insert_many(lote)                # ordered=True: se para en el primer error
+except BulkWriteError as e:
+    print("ordered=True  → insertados:", e.details["nInserted"], "·", almacenes.distinct("_id"))
+
+lote2 = [{"_id": "SEV-1"}, {"_id": "VLC-1"}, {"_id": "MAD-1"}]
+try:
+    almacenes.insert_many(lote2, ordered=False)   # sigue con los demás
+except BulkWriteError as e:
+    print("ordered=False → insertados:", e.details["nInserted"], "·", almacenes.distinct("_id"))`} />
+
+Con `ordered=True` se insertó `ALC-1` y se paró en `VLC-1`, así que `MUR-1` no llegó a entrar. Con `ordered=False`, `VLC-1` volvió a fallar, pero `SEV-1` y `MAD-1` sí entraron.
+
+<ExerciseBlock tema="sbd/08-mongodb-practico-i" id="lote-con-repetidos" />
+
+### Errores típicos
+
+- **Reintentar un lote entero tras un error.** Con `ordered=True` parte del lote ya está dentro: reinsertarlo todo choca con esos `_id`. El error dice cuántos entraron.
+- **Pensar que `acknowledged` significa «guardado en todos los nodos».** Solo dice que el servidor la ha aceptado con el `writeConcern` pedido.
+
+## Buscar con find
+
+```js
+db.pedidos.find({ ciudad: "Valencia" })      // todos los que cumplen el filtro
+db.pedidos.findOne({ _id: 1002 })            // solo el primero
+db.pedidos.find({})                          // sin filtro: todos
+db.pedidos.countDocuments({ ciudad: "Valencia" })   // solo cuántos
+```
+
+El primer argumento de `find` es el **filtro**: un documento que dice qué tienen que cumplir los resultados, como el `WHERE` de SQL. `{ ciudad: "Valencia" }` significa «el campo `ciudad` vale `"Valencia"`».
+
+Lo que devuelve `find` no es una lista, sino un **cursor**: algo que va trayendo los resultados por tandas, a medida que se piden, para no mandar de golpe un millón de documentos. En mongosh verás una primera tanda y escribiendo `it` llegan más; en Python se recorre con un `for` o con `list(...)`, y **solo una vez**: recorrido, queda agotado. Si nadie lo usa durante unos minutos (10, por defecto), el servidor lo cierra. Cuando basta con un documento, `findOne` (en pymongo, `find_one`) lo devuelve directamente, sin cursor.
+
+Desde aquí, las celdas usan `base_de_ejemplo()`, que da la base `fl` con 12 pedidos ya cargados. Son los mismos del simulador del concepto siguiente:
+
+<PythonCell client:visible datasets={["sbd/minimongo.py"]} codigo={`from minimongo import base_de_ejemplo
+
+pedidos = base_de_ejemplo()["fl"].pedidos
+print(pedidos.find_one({"_id": 1002}))
+print()
+for d in pedidos.find({"ciudad": "Valencia"}, {"cliente": 1, "estado": 1}):
+    print(d)
+print("Pedidos de Valencia:", pedidos.count_documents({"ciudad": "Valencia"}))`} />
+
+### Errores típicos
+
+- **Imprimir el cursor y esperar los documentos.** `print(pedidos.find(...))` muestra el cursor, no lo que hay dentro. Hay que recorrerlo.
+- **Olvidar que las búsquedas distinguen mayúsculas.** `{ciudad: "valencia"}` no encuentra nada.
+
+## Los operadores de consulta
+
+Para algo más que «es igual a», el valor del campo se cambia por un documento con un **operador**, que siempre empieza por `$`:
+
+| Operador | Significa | Ejemplo |
+|---|---|---|
+| `$gt`, `$gte` | mayor que, mayor o igual | `{ total: { $gt: 100 } }` |
+| `$lt`, `$lte` | menor que, menor o igual | `{ total: { $lte: 50 } }` |
+| `$ne` | distinto de | `{ estado: { $ne: "cancelado" } }` |
+| `$in`, `$nin` | está (o no está) en la lista | `{ estado: { $in: ["pendiente", "en ruta"] } }` |
+| `$exists` | el campo existe (o no) | `{ entrega: { $exists: false } }` |
+| `$type` | el valor es de un tipo | `{ total: { $type: "string" } }` |
+| `$not` | niega la condición | `{ total: { $not: { $gt: 100 } } }` |
+
+Para combinar condiciones:
+
+- **Y**: basta con ponerlas en el mismo documento, separadas por comas: `{ ciudad: "Valencia", estado: "entregado" }`. También hay un `$and` explícito, útil sobre todo para juntar dos `$or`.
+- **O**: `$or` con una lista de condiciones: `{ $or: [ { ciudad: "Madrid" }, { estado: "en ruta" } ] }`. `$nor` es lo contrario: no cumple **ninguna**.
+
+Dos casos especiales, por cómo son los documentos:
+
+- **Campos dentro de otro**, con un punto y **entre comillas**: `{ "entrega.intentos": { $gt: 1 } }`. Funciona también a través de arrays: `{ "lineas.producto": "Vacunas" }` busca en cada línea.
+- **Arrays**: `{ etiquetas: "frio" }` se cumple si **alguno** de los elementos es `"frio"`. Para casos más finos hay `$all` (contiene todos), `$size` (tiene tantos elementos) y `$elemMatch` (un mismo elemento cumple varias condiciones).
+
+<PythonCell client:visible datasets={["sbd/minimongo.py"]} codigo={`from minimongo import base_de_ejemplo
+
+pedidos = base_de_ejemplo()["fl"].pedidos
+ids = lambda filtro: [d["_id"] for d in pedidos.find(filtro, {"_id": 1})]
+
+print("total > 100:              ", ids({"total": {"$gt": 100}}))
+print("Valencia Y entregado:     ", ids({"ciudad": "Valencia", "estado": "entregado"}))
+print("Madrid O en ruta:         ", ids({"$or": [{"ciudad": "Madrid"}, {"estado": "en ruta"}]}))
+print("estado en la lista:       ", ids({"estado": {"$in": ["pendiente", "en ruta"]}}))
+print("etiqueta frio (array):    ", ids({"etiquetas": "frio"}))
+print("alguna línea de vacunas:  ", ids({"lineas.producto": "Vacunas"}))
+print("más de 1 intento (punto): ", ids({"entrega.intentos": {"$gt": 1}}))
+print("sin entrega todavía:      ", ids({"entrega": {"$exists": False}}))
+print("NO total > 100 ($not):    ", ids({"total": {"$not": {"$gt": 100}}}))
+print("temperatura distinta de 8:", ids({"temperatura_max_c": {"$ne": 8}}))   # ¡también los que no tienen el campo!
+
+from datetime import datetime
+print("creados desde el 5-10:    ", ids({"creado": {"$gte": datetime(2026, 10, 5)}}))`} />
+
+Fíjate en dos líneas. «Temperatura distinta de 8» trae, además del 1008, todos los pedidos que **no tienen** ese campo: `$ne` y `$nin` dejan pasar a quien no tiene el campo (y `{ campo: null }` encuentra tanto los nulos como los que no lo tienen). Y «no mayor que 100» trae los pedidos de 100 o menos, pero **también el 1005 y el 1011**, que tienen el total guardado como texto. `$not` devuelve todo lo que no cumple la condición, y un texto nunca es mayor que 100. Se vuelve a ello al final del tema.
+
+En el simulador puedes escribir tus propios filtros sobre esos 12 pedidos. Empieza por los ejemplos del desplegable y luego cámbialos:
+
+<Simuladores tema="mongo" solo={0} />
+
+<ExerciseBlock tema="sbd/08-mongodb-practico-i" id="cuatro-filtros" />
+
+### Errores típicos
+
+- **Olvidar el `$`.** `{ total: { gt: 100 } }` no da error: busca pedidos cuyo total sea **el documento** `{gt: 100}`, y no encuentra ninguno. Pruébalo en el simulador.
+- **Escribir el campo anidado sin comillas.** En mongosh, `entrega.intentos: 1` sin comillas es un error de sintaxis; va `"entrega.intentos"`.
+- **Olvidar que `$ne` incluye a quien no tiene el campo.** Si solo quieres los que lo tienen y es distinto, añade `$exists: true`: `{ temperatura_max_c: { $exists: true, $ne: 8 } }`.
+- **Poner dos veces la misma clave para un rango.** `{ total: { $gt: 50 }, total: { $lt: 100 } }` se queda solo con la última. Va `{ total: { $gt: 50, $lt: 100 } }`.
+
+## Proyección, orden y límite
+
+El segundo argumento de `find` es la **proyección**, el equivalente a escribir las columnas en un `SELECT`. Funciona en uno de dos modos: o enumeras con `1` lo que quieres ver, o enumeras con `0` lo que no quieres ver, pero no los dos a la vez. El `_id` es especial: viene aunque no lo pidas, y quitarlo con `_id: 0` es lo único que se permite añadir a una lista de unos. Además de ordenar la salida, ahorra tiempo: si la pantalla solo necesita el cliente y el total, no tiene sentido traer las líneas de cada pedido.
+
+Después se encadenan, en el cursor:
+
+- **`.sort({ campo: 1 })`**: ordena, con `1` de menor a mayor y `-1` al revés. En pymongo, `.sort("campo", 1)`, o `.sort([("a", 1), ("b", -1)])` para varios campos.
+- **`.limit(n)`**: como mucho `n` documentos.
+- **`.skip(n)`**: se salta los `n` primeros. Con `limit`, sirve para **paginar**: la página 3, de 10 en 10, es `.skip(20).limit(10)`.
+
+Como el cursor no se ejecuta hasta que se lee, MongoDB aplica siempre primero el orden, luego el `skip` y luego el `limit`, da igual en qué orden los encadenes.
+
+Para contar y resumir:
+
+- **`countDocuments(filtro)`** recorre los documentos que cumplen el filtro y da el número exacto.
+- **`estimatedDocumentCount()`** responde casi al instante cuántos hay en **toda** la colección, porque mira un contador que la base ya lleva; por eso no acepta filtro.
+- **`distinct("campo")`** dice qué valores aparecen en un campo, cada uno una vez (como `SELECT DISTINCT`).
+
+<PythonCell client:visible datasets={["sbd/minimongo.py"]} codigo={`from minimongo import base_de_ejemplo
+
+pedidos = base_de_ejemplo()["fl"].pedidos
+
+# Los 3 entregados más recientes, solo con cliente y fecha de entrega
+cursor = (pedidos.find({"estado": "entregado"}, {"cliente": 1, "entrega.fecha": 1, "_id": 0})
+                 .sort("entrega.fecha", -1)
+                 .limit(3))
+for d in cursor:
+    print(d["cliente"], d["entrega"]["fecha"].date())
+
+# Paginar: 4 pedidos por página, ordenados por _id
+for pagina in (1, 2, 3):
+    p = pedidos.find({}, {"_id": 1}).sort("_id", 1).skip((pagina - 1) * 4).limit(4)
+    print("página", pagina, [d["_id"] for d in p])
+
+print("estados distintos:", pedidos.distinct("estado"))
+print("exactos:", pedidos.count_documents({"estado": "entregado"}), "· estimación de toda la colección:", pedidos.estimated_document_count())`} />
+
+`distinct` saca a la luz un problema de calidad que ya conoces del tema 6: hay un `"Entregado"` con mayúscula, y por eso `countDocuments({estado: "entregado"})` cuenta 6 y no 7.
+
+| SQL | MongoDB |
+|---|---|
+| `SELECT cliente, total` | proyección `{ cliente: 1, total: 1 }` |
+| `WHERE ciudad = 'Valencia'` | filtro `{ ciudad: "Valencia" }` |
+| `ORDER BY total DESC` | `.sort({ total: -1 })` |
+| `LIMIT 5 OFFSET 10` | `.skip(10).limit(5)` |
+| `COUNT(*)` | `countDocuments({ … })` |
+| `SELECT DISTINCT estado` | `distinct("estado")` |
+| `IN (…)` | `$in: [ … ]` |
+
+<ExerciseBlock tema="sbd/08-mongodb-practico-i" id="paginar" />
+
+### Errores típicos
+
+- **Mezclar 1 y 0 en la proyección.** `{ cliente: 1, total: 0 }` da error: o eliges lo que sale o lo que no. Solo `_id: 0` se puede añadir a una proyección de unos.
+- **Paginar sin ordenar.** Sin `sort`, el orden no está garantizado y un documento puede salir en dos páginas o en ninguna.
+
+## Tipos mezclados: un antipatrón
+
+La libertad de no tener esquema tiene una cara mala: si unos pedidos llegaron de la app con el total como número y otros de un CSV que nadie convirtió, la colección acaba con el mismo campo en dos tipos. Esto tiene nombre, **polimorfismo de un campo**, y se considera un **antipatrón**: algo que se repite en muchos proyectos y que siempre acaba dando problemas.
+
+- **Las comparaciones no mezclan tipos.** `{ total: { $gt: 50 } }` solo compara con números: un `"54.90"` no entra, aunque sea mayor que 50.
+- **Al ordenar, primero se agrupa por tipo.** MongoDB tiene un orden fijo entre tipos y, de menor a mayor, los números van **antes** que los textos. Así que todos los totales de texto salen al final de un orden ascendente, y al principio de uno descendente.
+
+<PythonCell client:visible datasets={["sbd/minimongo.py"]} codigo={`from minimongo import base_de_ejemplo
+
+pedidos = base_de_ejemplo()["fl"].pedidos
+
+texto = list(pedidos.find({"total": {"$type": "string"}}, {"total": 1}))
+print("totales guardados como texto:", texto)
+
+mas_de_50 = pedidos.count_documents({"total": {"$gt": 50}})
+de_verdad = sum(1 for d in pedidos.find() if float(d["total"]) > 50)
+print("$gt: 50 encuentra", mas_de_50, "pedidos, pero hay", de_verdad, "con un total mayor que 50")
+
+orden = [d["total"] for d in pedidos.find({}, {"total": 1}).sort("total", 1)]
+print("ordenados de menor a mayor:", orden)`} />
+
+<Aside type="caution" title="Números antes que textos">
+Entre los tipos de este tema, el orden de menor a mayor es: nulo (y los campos que no existen), números, textos, documentos, arrays, ObjectId, booleanos y fechas (hay otros tipos, menos comunes, intercalados). Hay apuntes que dicen que los textos van antes que los números: es al revés, como sale en la celda y en el simulador.
+</Aside>
+
+<Simuladores tema="mongo" solo={2} />
+
+Se detectan con `$type` (`{ total: { $type: "string" } }`) y se evitan de dos maneras: **limpiando los datos al cargarlos**, como en el tema 6, y con **reglas de validación** (`$jsonSchema`) que hagan que MongoDB rechace un documento cuyo `total` no sea un número. Esas reglas se ven al hablar de modelado de datos.
+
+### Errores típicos
+
+- **Fiarse de un `$gt` sobre un campo sin revisar.** Antes de filtrar por un número, comprueba con `$type` que todos los valores lo son.
+- **Arreglarlo en cada consulta.** Convertir en cada lectura es lento y fácil de olvidar: se limpia una vez, al cargar.
+
+### Cuando una consulta falla
+
+| Lo que pasa | Lo primero que hay que mirar |
+|---|---|
+| No sale nada y no hay error | Un operador sin `$`, o un valor con otra mayúscula o con otro tipo (`"62"` frente a `62`) |
+| Error de sintaxis en mongosh al filtrar por un subcampo | La clave con punto sin comillas: va `"entrega.intentos"` |
+| Error en la proyección | Unos y ceros mezclados; solo `_id: 0` puede acompañar a los unos |
+| Faltan documentos que deberían salir con `$gt` o `$lt` | Hay valores guardados con otro tipo: búscalos con `$type` |
+| Salen documentos que no tienen el campo | Un `$ne`, `$nin` o `$not`: también dejan pasar a los que no lo tienen |
+
+## Práctica: consultas sobre los pedidos de FL
+
+Es la práctica de clase llevada a los pedidos de FL Logistics, con `minimongo` en lugar de mongosh y un clúster de Atlas: los filtros, las proyecciones y los órdenes se escriben igual. En cada paso empiezas desde la base de ejemplo y con el código de los pasos anteriores ya resuelto. Antes de ejecutar, **apunta tu predicción**.
+
+<ExerciseBlock tema="sbd/08-mongodb-practico-i" id="p-mongo-explorar" />
+
+<ExerciseBlock tema="sbd/08-mongodb-practico-i" id="p-mongo-buscar" />
+
+<ExerciseBlock tema="sbd/08-mongodb-practico-i" id="p-mongo-informe" />
+
+<ExerciseBlock tema="sbd/08-mongodb-practico-i" id="p-mongo-tipos" />
+
+{/* práctica: fin */}
+
+## Cuestionario
+
+<QuizBlock tema="sbd/08-mongodb-practico-i" />
+
+<Fuentes />

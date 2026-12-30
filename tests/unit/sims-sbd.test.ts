@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { PEDIDOS, buscar, parsear, objectId, fechaDe } from '../../src/sims/mongo.js';
 import { trocear, colocar, cap, recomendar } from '../../src/sims/nosql.js';
 import { bloquesLeidos } from '../../src/sims/arquitectura.js';
 import { vDeFuente } from '../../src/sims/introbd.js';
@@ -133,5 +134,28 @@ describe('simuladores de SBD', () => {
     expect(recomendar({ estructura: 'fija', quien: 'informe', crece: 'mucho', desfase: 'si' }).sitio).toBe('Data warehouse');
     expect(recomendar({ estructura: 'fija', quien: 'app', crece: 'poco', desfase: 'no' }).sitio).toBe('Base relacional');
     expect(recomendar({ estructura: 'cambia', quien: 'app', crece: 'mucho', desfase: 'si' }).sitio).toBe('NoSQL documental distribuido');
+  });
+
+  it('mini-Mongo: filtros, tipos mezclados, orden y proyección como en MongoDB', () => {
+    const ids = (f: string) => buscar(PEDIDOS, parsear(f)).map((d: any) => d._id);
+    expect(ids('{ total: { $gt: 100 } }')).toEqual([1001, 1004, 1007, 1010]);
+    expect(ids('{ "lineas.producto": "Vacunas" }')).toEqual([1002, 1012]);
+    expect(ids('{ total: { $not: { $gt: 100 } } }')).toContain(1005); // un texto nunca es > 100
+    expect(ids('{ total: { gt: 100 } }')).toEqual([]); // sin $: igualdad con un documento
+    expect(ids('{ creado: { $gte: ISODate("2026-10-05") } }')).toEqual([1009, 1010, 1011, 1012]);
+    expect(buscar(PEDIDOS, {}, { orden: { total: 1 } }).slice(-2).map((d: any) => d.total)).toEqual(['17', '54.90']);
+    expect(() => buscar(PEDIDOS, {}, { proyeccion: { cliente: 1, total: 0 } })).toThrow(/mezclar/);
+    expect(buscar(PEDIDOS, { _id: 1004 }, { proyeccion: { cliente: 1, 'entrega.fecha': 1, _id: 0 } })).toEqual([{ cliente: 'Iván Soler' }]);
+    expect(buscar(PEDIDOS, { _id: 1001 }, { proyeccion: { _id: 1 } })).toEqual([{ _id: 1001 }]);
+    expect(ids('{ etiquetas: { $elemMatch: { $eq: "frio" } } }')).toEqual([1002, 1008, 1012]);
+    expect(ids('{ etiquetas: { $all: [] } }')).toEqual([]);
+    expect(ids('{ temperatura_max_c: { $ne: 8 } }')).toContain(1001); // $ne deja pasar a quien no tiene el campo
+    expect(() => parsear('{ entrega.intentos: 2 }')).toThrow(/comillas/);
+  });
+
+  it('ObjectId: 24 cifras con la fecha en las 8 primeras', () => {
+    const h = objectId(1781468800, 'a4259a187d', 0x8df660);
+    expect(h).toBe('6a2f0e80a4259a187d8df660');
+    expect(fechaDe(h).toISOString()).toBe('2026-06-14T20:26:40.000Z');
   });
 });

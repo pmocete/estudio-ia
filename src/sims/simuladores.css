@@ -175,3 +175,13 @@
 .ei-sim .ei-marco b { display: block; margin-bottom: 2px; }
 .ei-sim .ei-marco--activo { border-color: var(--sig); }
 @media (max-width: 640px) { .ei-sim .ei-traza { max-height: none; } }
+/* Tema 8 de SBD: patio de consultas de MongoDB */
+.ei-sim .ei-mongo__campo { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; width: 100%; }
+.ei-sim .ei-mongo__campo input { font-family: ui-monospace, Menlo, monospace; font-size: 15px; }
+.ei-sim .ei-mongo__consulta { font-family: ui-monospace, Menlo, monospace; font-size: 13px; background: var(--card); border: 1.5px solid var(--line); border-radius: 8px; padding: 8px 10px; white-space: pre-wrap; word-break: break-word; margin: 4px 0 8px; }
+.ei-sim .ei-mongo__res { max-height: 420px; overflow-y: auto; }
+.ei-sim .ei-mongo__doc { font-family: ui-monospace, Menlo, monospace; font-size: 12.5px; line-height: 1.45; background: var(--card); border-left: 3px solid var(--line); border-radius: 4px; padding: 6px 10px; margin: 0 0 6px; white-space: pre; }
+.ei-sim .ei-mongo__doc .m-s { color: var(--good); }
+.ei-sim .ei-mongo__doc .m-n { color: var(--sig); }
+.ei-sim .ei-mongo__doc .m-d { color: var(--muted); }
+.ei-sim .ei-oid code { font-size: 14px; letter-spacing: 0.02em; }
