@@ -61,6 +61,8 @@
 .ei-ex__enunciado { margin-top: 0.6rem; color: var(--sl-color-gray-2); }
 .ei-ex__enunciado p { margin: 0.4rem 0; }
 .ei-ex__enunciado code { font-size: 0.88em; padding: 0.1em 0.35em; border-radius: 5px; background: var(--sl-color-bg-inline-code); }
+.ei-ex__enunciado pre { overflow-x: auto; max-width: 100%; padding: 0.6rem 0.8rem; border-radius: 8px; background: var(--sl-color-bg-inline-code); }
+.ei-ex__enunciado pre code { padding: 0; background: none; }
 
 .ei-veredicto { padding: 0.7rem 1rem; font-size: 0.92rem; border-top: 1px solid var(--ei-border); }
 .ei-veredicto pre { margin: 0.4rem 0 0; white-space: pre-wrap; font-size: 0.82rem; background: none; border: 0; padding: 0; }

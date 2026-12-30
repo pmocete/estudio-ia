@@ -1,0 +1,189 @@
+{
+  "tema": "sbd/04-mapreduce-hadoop-y-spark",
+  "preguntas": [
+    {
+      "id": "calculo-a-datos",
+      "concepto": "qué-es-mapreduce",
+      "tipo": "unica",
+      "enunciado": "¿Por qué se dice que en MapReduce «el cálculo va a los datos»?",
+      "opciones": [
+        "Porque los datos se copian a una máquina central antes de calcular",
+        "Porque se manda el programa, que ocupa poco, a los nodos que ya tienen los datos, en vez de mover los datos por la red",
+        "Porque el cálculo se hace en la nube",
+        "Porque los datos se calculan solos al guardarse"
+      ],
+      "correcta": 1,
+      "explicacion": "Los datos ya están repartidos por los discos de los nodos. Mover terabytes por la red es lentísimo; mover el programa, unos kilobytes, no. Por eso cada nodo ejecuta el Map sobre **sus** datos, sin moverlos. Los datos solo viajan en el Shuffle, y ya transformados en pares."
+    },
+    {
+      "id": "modelo-no-programa",
+      "concepto": "qué-es-mapreduce",
+      "tipo": "vf",
+      "enunciado": "MapReduce es un modelo de programación; Hadoop MapReduce es una de sus implementaciones.",
+      "correcta": true,
+      "explicacion": "MapReduce es la **idea**: expresar un cálculo como Map (datos → pares clave-valor), Shuffle (agrupar por clave) y Reduce (combinar cada grupo). Google la describió en 2004; Hadoop fue su primera implementación de código abierto, y Spark aplica la misma idea por debajo de sus operaciones."
+    },
+    {
+      "id": "clave-almacen",
+      "concepto": "pares-clave-valor",
+      "tipo": "unica",
+      "enunciado": "Quieres el **retraso medio por almacén** con MapReduce. ¿Qué par debe emitir el Map por cada envío?",
+      "opciones": [
+        "(id_envio, retraso)",
+        "(almacen, (retraso, 1))",
+        "(retraso, almacen)",
+        "(\"total\", retraso)"
+      ],
+      "correcta": 1,
+      "explicacion": "La **clave decide cómo se agrupa**: para tener un resultado por almacén, la clave es el almacén. El valor `(retraso, 1)` permite que el Reduce sume retrasos y cuentas y divida al final (como la media distribuida). Con el id del envío cada grupo tendría un solo elemento, y con `\"total\"` saldría una sola media para todos."
+    },
+    {
+      "id": "quien-escribe",
+      "concepto": "map-shuffle-y-reduce",
+      "tipo": "multiple",
+      "enunciado": "¿Qué etapas de MapReduce escribe el programador?",
+      "opciones": [
+        "Map",
+        "Shuffle",
+        "Reduce",
+        "Ninguna: todas son automáticas"
+      ],
+      "correcta": [
+        0,
+        2
+      ],
+      "explicacion": "El programador escribe la función **Map** (cómo convertir cada dato en pares) y la **Reduce** (cómo combinar los valores de cada clave). El **Shuffle** (agrupar por clave y mandar cada grupo a su nodo) lo hace el sistema solo, junto con la escritura, ordenación y reintentos que no se ven."
+    },
+    {
+      "id": "etapa-cara",
+      "concepto": "map-shuffle-y-reduce",
+      "tipo": "unica",
+      "enunciado": "¿Qué etapa suele ser la más costosa de un trabajo MapReduce, y por qué?",
+      "opciones": [
+        "El Map, porque lee todos los datos",
+        "El Shuffle, porque mueve los pares entre nodos por la red",
+        "El Reduce, porque hace las sumas",
+        "Todas cuestan lo mismo"
+      ],
+      "correcta": 1,
+      "explicacion": "En el Map, cada nodo trabaja con lo que tiene en su disco, en paralelo. En el **Shuffle**, cada nodo manda pares a todos los demás: los escribe, los ordena por clave y los envía por una red que comparten todos a la vez. Por eso suele ser la etapa más cara, y se intenta mover lo mínimo, por ejemplo con un combinador."
+    },
+    {
+      "id": "pares-wordcount",
+      "concepto": "map-shuffle-y-reduce",
+      "tipo": "numerica",
+      "enunciado": "Un nodo tiene el texto «a b a c a b». En un contador de palabras **sin combinador**, ¿cuántos pares emite su Map?",
+      "correcta": 6,
+      "tolerancia": 0,
+      "explicacion": "Sin combinador, el Map emite un par `(palabra, 1)` **por cada aparición**: seis palabras, seis pares. Con combinador, el nodo sumaría antes las suyas y mandaría solo tres: `(a, 3)`, `(b, 2)`, `(c, 1)`. El resultado final es el mismo, pero por la red viaja la mitad."
+    },
+    {
+      "id": "combinador",
+      "concepto": "map-shuffle-y-reduce",
+      "tipo": "vf",
+      "enunciado": "Usar un combinador (agregación parcial en cada nodo) cambia el resultado final del contador de palabras.",
+      "correcta": false,
+      "explicacion": "La suma se puede hacer por partes: sumar primero dentro de cada nodo y después los parciales da lo mismo que sumarlo todo de golpe. El combinador **solo reduce lo que viaja en el Shuffle**. Sirve para operaciones así (suma, cuenta, máximo); para una media hay que combinar sumas y cuentas, no medias."
+    },
+    {
+      "id": "hdfs",
+      "concepto": "hadoop-hdfs-y-mapreduce",
+      "tipo": "unica",
+      "enunciado": "En Hadoop, ¿qué es HDFS?",
+      "opciones": [
+        "El motor que ejecuta los Map y los Reduce",
+        "El sistema de ficheros distribuido que guarda los datos en bloques repartidos y con copias entre muchos nodos",
+        "Un lenguaje para escribir consultas",
+        "La versión de Hadoop para la nube"
+      ],
+      "correcta": 1,
+      "explicacion": "Hadoop tiene dos piezas: **HDFS**, el almacenamiento (ficheros partidos en bloques, repartidos y replicados), y **MapReduce**, el procesamiento. Hoy el motor MapReduce se usa poco, sustituido por Spark, pero HDFS sigue presente en muchas empresas."
+    },
+    {
+      "id": "disco-memoria",
+      "concepto": "el-cuello-de-botella-del-disco",
+      "tipo": "numerica",
+      "enunciado": "Un clúster de 25 nodos tiene que leer 1 TB (1 000 000 MB) desde disco a 200 MB/s. Cada nodo lee su parte a la vez que los demás. ¿Cuántos **segundos** tarda?",
+      "correcta": 200,
+      "tolerancia": 0,
+      "explicacion": "Cada nodo lee 1 000 000 / 25 = 40 000 MB, y a 200 MB/s tarda 40 000 / 200 = **200 s**. Desde memoria (10 000 MB/s) serían 4 s. La diferencia se multiplica si el cálculo repite pasadas sobre los mismos datos."
+    },
+    {
+      "id": "iterativo",
+      "concepto": "el-cuello-de-botella-del-disco",
+      "tipo": "unica",
+      "enunciado": "¿En qué tipo de trabajo se nota más la ventaja de Spark sobre Hadoop MapReduce?",
+      "opciones": [
+        "En contar las filas de un fichero una sola vez",
+        "En algoritmos que recorren los mismos datos muchas veces, como el entrenamiento de un modelo de machine learning",
+        "En copiar ficheros de un disco a otro",
+        "En ninguno: son igual de rápidos"
+      ],
+      "correcta": 1,
+      "explicacion": "Hadoop MapReduce escribe y lee de **disco** en cada paso; Spark encadena los pasos en **memoria** y, si se le pide con `cache()`, guarda allí la tabla que se reutiliza. Con una sola pasada los dos tienen que leer de disco al menos una vez y la diferencia es pequeña; con decenas de pasadas (descenso del gradiente, K-means), Spark solo paga el disco la primera."
+    },
+    {
+      "id": "spark-vs-hadoop",
+      "concepto": "spark",
+      "tipo": "multiple",
+      "enunciado": "¿Qué afirmaciones sobre Spark son correctas?",
+      "opciones": [
+        "Encadena los pasos en memoria y puede guardar en ella una tabla que se usa varias veces",
+        "Puede procesar datos que llegan sin parar (streaming), no solo lotes",
+        "Sustituye a HDFS como sistema de almacenamiento",
+        "Se programa con tablas (DataFrames) y operaciones, en Python, SQL o Scala"
+      ],
+      "correcta": [
+        0,
+        1,
+        3
+      ],
+      "explicacion": "Spark es un motor de **procesamiento**: trabaja en memoria, hace batch y streaming y se programa con DataFrames. **No almacena**: lee los datos de donde estén (HDFS, S3, un volumen de Databricks…)."
+    },
+    {
+      "id": "lazy",
+      "concepto": "spark",
+      "tipo": "vf",
+      "enunciado": "En PySpark, la línea `df2 = df.filter(df.estado == \"entregado\")` recorre los datos y filtra en el momento en que se ejecuta.",
+      "correcta": false,
+      "explicacion": "Spark es **perezoso**: un `filter`, un `withColumn` o un `groupBy` solo se apuntan en un plan. Los datos se recorren cuando se pide un **resultado** (`count`, `show`, `display`, guardar). Así Spark puede optimizar el plan entero antes de ejecutarlo, y verlo con `.explain()`."
+    },
+    {
+      "id": "databricks",
+      "concepto": "spark",
+      "tipo": "unica",
+      "enunciado": "¿Qué relación hay entre Spark y Databricks?",
+      "opciones": [
+        "Son el mismo programa con dos nombres",
+        "Spark es el motor de procesamiento; Databricks, una plataforma en la nube construida alrededor (cuadernos, almacenamiento, SQL, usuarios)",
+        "Databricks es el motor y Spark su interfaz gráfica",
+        "Databricks es la versión de Spark para Java"
+      ],
+      "correcta": 1,
+      "explicacion": "**Spark** hace el trabajo de procesar; **Databricks**, empresa fundada por los creadores de Spark, pone alrededor lo necesario para usarlo cómodamente (cuadernos, almacenamiento, SQL, permisos). Spark se puede usar sin Databricks."
+    },
+    {
+      "id": "and-amp",
+      "concepto": "de-pandas-a-pyspark",
+      "tipo": "unica",
+      "enunciado": "¿Cuál es la forma correcta de filtrar en PySpark los envíos entregados **a Valencia**?",
+      "opciones": [
+        "df.filter(df.estado == \"entregado\" and df.ciudad == \"Valencia\")",
+        "df.filter((df.estado == \"entregado\") & (df.ciudad == \"Valencia\"))",
+        "df.filter(df.estado = \"entregado\" & df.ciudad = \"Valencia\")",
+        "df.filter(df.estado == \"entregado\" & df.ciudad == \"Valencia\")"
+      ],
+      "correcta": 1,
+      "explicacion": "Las condiciones sobre columnas se combinan con `&`, `|` y `~`, **cada una entre paréntesis**: `&` tiene más prioridad que `==` y, sin paréntesis, Python intentaría calcular `\"entregado\" & df.ciudad` primero. Con `and` da error, y con `=` (asignación) ni siquiera es Python válido. Igual en pandas."
+    },
+    {
+      "id": "filas-groupby",
+      "concepto": "de-pandas-a-pyspark",
+      "tipo": "numerica",
+      "enunciado": "Tras filtrar, quedan 1840 envíos a Valencia que salen de 10 almacenes distintos. ¿Cuántas filas tiene el resultado de `groupBy(\"almacen_origen\").agg(F.avg(\"retraso_horas\"))`?",
+      "correcta": 10,
+      "tolerancia": 0,
+      "explicacion": "Agrupar deja **una fila por valor distinto de la clave**: 10 almacenes, 10 filas. Es el Reduce de MapReduce: de 1840 filas a 10 resúmenes. Y en Spark esa agrupación es la que provoca el Shuffle, porque los envíos de cada almacén están repartidos por todos los nodos."
+    }
+  ]
+}

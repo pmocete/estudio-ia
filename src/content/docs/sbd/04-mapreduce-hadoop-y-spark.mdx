@@ -1,0 +1,295 @@
+---
+title: '4. MapReduce, Hadoop y Spark'
+description: El procesamiento masivo en paralelo. El modelo MapReduce (pares clave-valor, Map, Shuffle y Reduce), el contador de palabras, Hadoop con HDFS, por qué el disco es el cuello de botella, Spark y su trabajo en memoria, y cómo se pasa de pandas a PySpark en Databricks.
+tema: sbd/04-mapreduce-hadoop-y-spark
+sidebar:
+  order: 4
+conceptos:
+  - { id: qué-es-mapreduce, nombre: Qué es MapReduce }
+  - { id: pares-clave-valor, nombre: Pares clave-valor }
+  - { id: map-shuffle-y-reduce, nombre: 'Map, Shuffle y Reduce' }
+  - { id: hadoop-hdfs-y-mapreduce, nombre: 'Hadoop: HDFS y MapReduce' }
+  - { id: el-cuello-de-botella-del-disco, nombre: El cuello de botella del disco }
+  - { id: spark, nombre: Spark }
+  - { id: de-pandas-a-pyspark, nombre: De pandas a PySpark }
+fuentes:
+  - 'UD1. Procesamiento masivo paralelo (sesión 3): MapReduce, de Hadoop a Spark, Databricks'
+  - 'UD1. Del dato bruto al dato útil (sesión 4): introducción a PySpark'
+---
+
+import ConceptList from '../../../components/ConceptList.astro';
+import QuizBlock from '../../../components/QuizBlock.astro';
+import ExerciseBlock from '../../../components/ExerciseBlock.astro';
+import PythonCell from '../../../components/PythonCell';
+import Fuentes from '../../../components/Fuentes.astro';
+import Simuladores from '../../../components/Simuladores.astro';
+import { Aside } from '@astrojs/starlight/components';
+
+En el tema 2 repartiste una media entre varios ordenadores: cada uno resumía su trozo y uno final juntaba los resúmenes. Esa receta, generalizada, tiene nombre: **MapReduce**. Es la idea que hizo posible el Big Data a principios de los 2000, y aunque hoy casi nadie la programe a mano, sigue funcionando por debajo de las herramientas actuales.
+
+Este tema va de la idea a las herramientas. Primero, el **modelo**: pares clave-valor y sus tres etapas, Map, Shuffle y Reduce. Después, **Hadoop**, el software que lo llevó a la práctica, y su punto débil: el disco. Y por último **Spark**, que hace lo mismo en memoria y con una forma de programar mucho más cómoda, y cómo se escribe en **PySpark** si ya sabes pandas.
+
+<ConceptList />
+
+## Qué es MapReduce
+
+Piensa en corregir 3 000 exámenes de selectividad. Una sola persona tardaría semanas. Si se reparten entre treinta correctores, cada uno corrige cien a la vez que los demás y en una tarde está hecho; después solo falta **juntar las notas de cada asignatura** para sacar sus medias. Corregir cada examen por separado y luego reunir por asignatura: eso, con datos, es MapReduce.
+
+**MapReduce** es una forma de escribir cálculos para un clúster: tú describes qué hacer con cada dato y cómo combinar los resultados, y el sistema se encarga de repartir el trabajo entre los nodos y de ejecutarlo en paralelo. Tiene dos fases que escribe el programador, **Map** y **Reduce**, y una intermedia que hace el sistema solo, **Shuffle**:
+
+- **Map:** cada nodo toma **sus** datos de entrada y los transforma en **pares clave-valor**.
+- **Shuffle:** el sistema reúne en un mismo nodo todos los pares que tienen la **misma clave**. Para decidir en cuál, calcula un **hash** de la clave (un número que sale siempre igual para el mismo texto) y se queda con el resto de dividirlo entre el número de reductores: `reductor = hash(clave) % reductores`.
+- **Reduce:** cada nodo combina los valores de las claves que le han llegado y produce un resultado más pequeño, **agregado** (una suma, una cuenta, un máximo).
+
+Una idea clave del modelo es que **el cálculo va a los datos**, y no al revés. Los datos ya están repartidos por los nodos (tema 3), así que en vez de traerlos por la red a una máquina central, se manda el programa (que ocupa muy poco) a cada nodo, y cada uno trabaja con lo que tiene en su disco.
+
+### Errores típicos
+
+- **Pensar que MapReduce es un programa.** Es un **modelo**, una forma de plantear el cálculo. Hadoop MapReduce es una implementación; Spark usa la misma idea con otra.
+- **Pensar que todo cálculo encaja bien en MapReduce.** Encaja lo que se puede expresar como «transformar cada dato en pares» y «combinar los valores de cada clave». Le cuestan los cálculos **iterativos** (cada pasada es un trabajo nuevo que lee y escribe en disco), las cadenas de muchos pasos y lo que necesita una respuesta inmediata.
+
+## Pares clave-valor
+
+En MapReduce todo se organiza en **pares** $\langle k, v \rangle$: una **clave** y un **valor**.
+
+- La **clave** indica **con qué otros datos se reúne** este: todos los pares que comparten clave terminan en el mismo nodo para el Reduce.
+- El **valor** puede ser cualquier cosa: un número, un texto, una tupla, una lista.
+
+Por ejemplo, con tres envíos de FL Logistics, la clave es el almacén de origen y el valor, el retraso en horas:
+
+```
+ALM-03 → 2.5
+ALM-07 → 0.0
+ALM-03 → 4.0
+```
+
+Con esa clave, el sistema reúne en un mismo nodo todos los retrasos de cada almacén, y el Reduce puede sumarlos, contarlos o quedarse con el mayor. **Elegir la clave es elegir cómo se agrupa**: si la clave fuera la ciudad de destino, los retrasos se agruparían por ciudad.
+
+<ExerciseBlock tema="sbd/04-mapreduce-hadoop-y-spark" id="elegir-clave" />
+
+### Errores típicos
+
+- **Elegir una clave que no es la de la pregunta.** Para «retraso medio **por almacén**», la clave es el almacén. Si pones el id del envío, cada grupo tiene un solo envío y no has agregado nada.
+- **Elegir una clave con muy pocos valores distintos.** Si la clave solo puede valer «sí» o «no», todo el trabajo del Reduce acaba en dos nodos, y los demás esperan sin hacer nada.
+
+## Map, Shuffle y Reduce
+
+| Etapa | Qué pasa | Quién lo escribe |
+|---|---|---|
+| **Map** | Recorre los datos que el nodo ya tiene y emite pares (clave, valor) | Tú |
+| **Shuffle** | Reúne en un mismo nodo los pares que comparten clave, vengan de donde vengan | El sistema, automáticamente |
+| **Reduce** | Recibe cada clave con la lista de sus valores y la resume en un resultado | Tú |
+
+El ejemplo clásico es el **contador de palabras** (*word count*): contar cuántas veces aparece cada palabra en un montón de documentos repartidos entre nodos.
+
+- **Map:** cada nodo parte su texto en palabras y emite el par `(palabra, 1)` por cada una.
+- **Shuffle:** todos los `("el", 1)` de todos los nodos viajan al mismo sitio, y lo mismo con cada palabra.
+- **Reduce:** para cada palabra, se suman sus unos.
+
+<PythonCell client:visible codigo={`from collections import defaultdict
+
+# Cada nodo tiene su trozo del texto
+nodos = {
+    "nodo 1": "el dato viaja al nodo y el nodo calcula",
+    "nodo 2": "el shuffle mueve el dato por la red",
+    "nodo 3": "la red es lenta y el disco también",
+}
+
+# MAP (en paralelo, cada nodo con lo suyo): texto -> pares (palabra, 1)
+def mapear(texto):
+    return [(palabra, 1) for palabra in texto.split()]
+
+mapeado = {nodo: mapear(texto) for nodo, texto in nodos.items()}
+print("Map del nodo 1:", mapeado["nodo 1"])
+
+# SHUFFLE (lo hace el sistema): reunir los valores de cada clave
+grupos = defaultdict(list)
+for pares in mapeado.values():
+    for clave, valor in pares:
+        grupos[clave].append(valor)
+print("Tras el shuffle, 'el' ->", grupos["el"])
+
+# REDUCE: combinar los valores de cada clave
+def reducir(valores):
+    return sum(valores)
+
+cuentas = {clave: reducir(valores) for clave, valores in grupos.items()}
+print("Más frecuentes:", sorted(cuentas.items(), key=lambda kv: -kv[1])[:4])
+print("Pares que viajan por la red en el shuffle:", sum(len(p) for p in mapeado.values()))`} />
+
+Ahora mira dónde está el coste. En el Map, cada nodo trabaja con sus datos **sin moverlos**. En el **Shuffle**, en cambio, cada nodo tiene que mandar pares a **todos** los demás: los escribe en su disco, los ordena por clave y los envía por una red que usan todos a la vez. Por eso el Shuffle **suele ser la etapa más cara** de un trabajo, y reducir lo que se mueve en él es lo que más se nota.
+
+Una forma de reducirlo es hacer una **agregación parcial** antes de mandar nada: cada nodo suma ya sus propios unos (el nodo 1 manda `("el", 2)` en vez de dos `("el", 1)`). A esa pequeña reducción local se le llama **combinador** (*combiner*), y es exactamente la «agregación parcial» que verás en el plan de ejecución de Spark. Solo vale para operaciones que se pueden hacer **por partes y en cualquier orden** (en matemáticas, *asociativas* y *conmutativas*): sumar, contar, quedarse con el máximo. La media no, salvo que se combinen sumas y cuentas; la mediana, tampoco. Pruébalo en el simulador:
+
+<Simuladores tema="mapreduce" solo={0} />
+
+La **media distribuida** del tema 2 ya tenía esta forma. Los nodos resumían su trozo en dos números, una suma y una cuenta: era el Map, con una misma clave para todos (por ejemplo, `"total"`). Esos resúmenes se juntaban en un solo sitio, que es el Shuffle. Y allí se combinaban en la media final, que es el Reduce.
+
+Con esta plantilla se resuelven muchos problemas reales: las peticiones por página en los **logs** de un servidor, la media de las **lecturas de sensores** de cada máquina, el **índice** de un buscador (para cada palabra, la lista de documentos donde aparece) o el **PageRank** con el que Google ordenaba las páginas, este repitiendo el trabajo muchas veces.
+
+### Errores típicos
+
+- **Pensar que el Shuffle es gratis porque no lo escribes tú.** Suele ser la etapa más cara: mueve datos de todos los nodos a todos.
+- **Hacer la media en el Reduce con medias parciales.** Igual que en el tema 2: hay que mandar suma y cuenta, no la media de cada nodo.
+- **Olvidar que el sistema esconde mucho.** Entre las etapas hay escritura, lectura, ordenación y mezcla de datos, y reintentos si un nodo falla. Que no lo veas no significa que no ocurra.
+
+<ExerciseBlock tema="sbd/04-mapreduce-hadoop-y-spark" id="mapreduce-a-mano" />
+
+## Hadoop: HDFS y MapReduce
+
+MapReduce es la **idea**; **Hadoop** fue su primera implementación libre (de código abierto), a mediados de los 2000, inspirada en la que Google había descrito en 2004. Tiene dos piezas que se corresponden con dos capas de la arquitectura:
+
+- **HDFS** (*Hadoop Distributed File System*): el **almacenamiento**. Guarda los ficheros partidos en bloques grandes repartidos entre muchos nodos, con varias copias de cada bloque.
+- **MapReduce**: el **procesamiento**. Ejecuta los programas Map y Reduce sobre esos bloques, en los nodos donde están.
+
+Los apuntes lo comparan con una receta y una cocina: **MapReduce es la receta y Hadoop, la cocina** que la prepara.
+
+Hoy el motor MapReduce de Hadoop se usa poco, porque Spark lo hace mejor. **HDFS** se sigue viendo en muchas empresas, aunque en la nube lo habitual es el almacenamiento de objetos (S3 y equivalentes). Los detalles de HDFS (bloques, réplicas, el NameNode) los verás en la asignatura de Big Data Aplicado.
+
+### Errores típicos
+
+- **Usar «Hadoop» y «MapReduce» como sinónimos.** MapReduce es el modelo (y también el nombre del motor de Hadoop); Hadoop es el sistema completo, con su almacenamiento.
+- **Pensar que Hadoop ha desaparecido.** Su motor de procesamiento sí ha quedado atrás, pero HDFS y muchas ideas de su ecosistema siguen en uso.
+
+## El cuello de botella del disco
+
+El punto débil de Hadoop MapReduce es que entre un paso y el siguiente **todo pasa por el disco**: el resultado de cada etapa se guarda en ficheros y la etapa siguiente los vuelve a leer. Y leer de disco cuesta mucho más que leer de memoria.
+
+Hagamos la cuenta de los apuntes. Un clúster de **20 nodos** tiene que leer **1 TB**. Cada nodo lee su parte, 1 TB / 20 = 50 000 MB. ¿Cuánto tarda si la lee de disco o si la tiene en memoria?
+
+<PythonCell client:visible codigo={`tb = 1_000_000          # 1 TB en MB
+nodos = 20
+por_nodo = tb / nodos   # MB que lee cada nodo, a la vez que los demás
+
+for medio, velocidad in [("disco duro", 200), ("memoria RAM", 10_000)]:   # MB/s
+    print(f"{medio:>12}: {por_nodo:,.0f} MB / {velocidad:,} MB/s = {por_nodo / velocidad:,.0f} s")
+
+# Un algoritmo que repite 10 pasadas sobre los mismos datos (típico en machine learning)
+pasadas = 10
+print()
+print(f"10 pasadas leyendo de disco cada vez:           {pasadas * por_nodo / 200:,.0f} s")
+print(f"10 pasadas con los datos cacheados en memoria:  {por_nodo / 200 + (pasadas - 1) * por_nodo / 10_000:,.0f} s "
+      "(la primera lectura es de disco)")`} />
+
+250 segundos contra 5: la memoria es unas **50 veces más rápida** que el disco en este ejemplo. Y la diferencia se multiplica cuando un cálculo **repite pasadas** sobre los mismos datos, como hacen casi todos los algoritmos de machine learning (el descenso del gradiente, K-means): si cada pasada vuelve al disco, se paga el disco cada vez. (Con discos SSD, de 500 a 7 000 MB/s, la diferencia se reduce, pero la memoria sigue siendo bastante más rápida.)
+
+<Simuladores tema="mapreduce" solo={1} />
+
+### Errores típicos
+
+- **Pensar que todo cabe en memoria.** La memoria es mucho más cara que el disco y tiene límite. Spark trabaja en memoria **cuando puede**, y si no cabe, usa el disco.
+- **Comparar solo una lectura.** Para un cálculo de una sola pasada, la ventaja de la memoria es menor; donde se dispara es en los cálculos iterativos.
+
+## Spark
+
+**Apache Spark** nació para resolver ese cuello de botella: encadena en **memoria** los pasos de un cálculo sin escribir cada resultado intermedio en disco, y puede **guardar en memoria** una tabla que se va a usar varias veces, si se le pide con `df.cache()`. Además cambia la forma de programar: en vez de escribir funciones Map y Reduce, se trabaja con **tablas** (*DataFrames*) y **operaciones** sobre ellas (filtrar, agrupar, unir), en Python, SQL, Scala o Java.
+
+| | Hadoop MapReduce | Apache Spark |
+|---|---|---|
+| Entre un paso y el siguiente | Escribe en disco y vuelve a leer | Sigue en memoria (el Shuffle sí escribe en disco) |
+| Tipo de procesamiento | Por lotes (*batch*) | Por lotes y en flujo continuo (*streaming*, en micro-lotes) |
+| Forma de programar | Clases Map y Reduce, casi siempre en Java | DataFrames y SQL, desde Python, Scala, Java o R |
+| Algoritmos que repiten pasadas | Pagan el disco en cada pasada | Leen de memoria si se cachean los datos |
+| Uso actual | Sobre todo en sistemas antiguos | Lo más usado para procesar datos en clúster |
+
+Los papeles son los del tema 3. El **Driver** es el proceso que recibe tu programa, lo parte en tareas y decide dónde va cada una (el jefe de cocina). Los **Executors** son procesos que corren en los nodos trabajadores y ejecutan esas tareas, cada uno sobre una parte de los datos. Y un **gestor de recursos** (YARN, Kubernetes o el propio de Databricks) decide qué máquinas y cuánta memoria recibe cada trabajo.
+
+Un detalle importante: Spark es **perezoso** (*lazy*). Cuando escribes un filtro o una agrupación, no se ejecuta en ese momento: Spark apunta lo que quieres y construye un **plan**. Solo cuando pides un resultado (mostrar la tabla, contar filas, guardar) optimiza el plan completo y lo ejecuta. Ese plan se puede ver con `.explain()`, y en él aparecen las etapas de MapReduce: una **agregación parcial** en cada nodo, un **intercambio** de datos entre nodos (el Shuffle; en el plan se llama *Exchange*) y una **agregación final**. En Databricks el plan lo ejecuta **Photon**, su motor propio, y esas operaciones aparecen con el prefijo «Photon» (por ejemplo, `PhotonGroupingAgg` para la agregación).
+
+**Databricks** es una empresa fundada por los creadores de Spark, y su plataforma en la nube pone alrededor del motor lo necesario para trabajar con él: cuadernos (*notebooks*) para escribir código, almacenamiento para los datos, un editor SQL y la gestión de usuarios y permisos. Spark hace el cálculo; Databricks lo hace cómodo de usar. Tiene una versión gratuita (*Free Edition*) para practicar.
+
+<Aside type="note" title="Spark no corre en esta web">
+Spark necesita una máquina virtual de Java (JVM), que no existe en el navegador, así que no se puede ejecutar aquí. En esta web, el papel de Spark lo hace **pandas**, que ejecuta las mismas operaciones (filtrar, crear columnas, agrupar) en una sola máquina. La lógica es la misma; lo que cambia es la sintaxis, y la siguiente sección te da la equivalencia exacta para pasar a Databricks.
+</Aside>
+
+### Errores típicos
+
+- **Pensar que Spark sustituye a HDFS.** Spark es un motor de **procesamiento**: lee de donde estén los datos (HDFS, S3, el volumen de Databricks, una base de datos).
+- **Esperar que una línea de PySpark haga algo al momento.** Las transformaciones son perezosas: hasta que no pides un resultado, no se recorre ningún dato, así que los errores que dependen de los datos solo aparecen entonces. (Un nombre de columna que no existe puede saltar antes.)
+- **Confundir Spark y Databricks.** Uno es el motor, libre; la otra, una plataforma comercial construida alrededor.
+
+## De pandas a PySpark
+
+**PySpark** es la forma de usar Spark desde Python. Si sabes pandas, la mayoría de operaciones se traducen casi una a una:
+
+| Acción | pandas | PySpark |
+|---|---|---|
+| Importar funciones | | `from pyspark.sql import functions as F` |
+| Leer un CSV | `pd.read_csv(ruta)` | `spark.read.csv(ruta, header=True, inferSchema=True)` |
+| Filtrar | `df[df.estado == "entregado"]` | `df.filter(df.estado == "entregado")` |
+| Columna nueva | `df["h"] = df.retraso_min / 60` | `df = df.withColumn("h", df.retraso_min / 60)` |
+| Agrupar | `df.groupby("a").agg(...)` | `df.groupBy("a").agg(F.avg("h"))` |
+| Ver | `df.head()` | `display(df)` (en Databricks) o `df.show()` |
+| Ordenar | `df.sort_values("h", ascending=False)` | `df.orderBy(F.desc("h"))` |
+| Contar filas | `len(df)` | `df.count()` |
+
+Tres diferencias que conviene tener presentes:
+
+- **Varias condiciones:** en los dos se combinan con `&` (y), `|` (o) y `~` (no), **cada condición entre paréntesis**. Con `and` y `or` de Python da error.
+- **Los DataFrames de Spark no se modifican**: `withColumn` **devuelve** una tabla nueva, así que hay que guardarla (`df = df.withColumn(...)`). En pandas, `df["h"] = ...` cambia la tabla en el sitio.
+- `inferSchema=True` le pide a Spark que **adivine los tipos** leyendo los datos (eso supone una pasada extra por el fichero al cargarlo: una excepción a la pereza); sin él, todas las columnas son texto.
+
+Esta es la consulta de la práctica de clase (¿qué almacén retrasa más los envíos a una ciudad?) escrita en pandas, con la versión PySpark en los comentarios:
+
+<PythonCell client:visible codigo={`import numpy as np
+import pandas as pd
+
+# Envíos sintéticos al estilo de FL Logistics
+rng = np.random.default_rng(1)
+n = 20_000
+envios = pd.DataFrame({
+    "almacen_origen": [f"ALM-{k:02d}" for k in rng.integers(1, 11, n)],
+    "ciudad_destino": rng.choice(["Valencia", "Alicante", "Castellón", "Madrid"], n),
+    "estado": rng.choice(["entregado", "cancelado"], n, p=[0.9, 0.1]),
+    "retraso_min": rng.gamma(2, 30, n).round(),
+})
+envios.loc[envios.estado == "cancelado", "retraso_min"] = np.nan   # cancelado: sin retraso
+envios.loc[envios.almacen_origen == "ALM-05", "retraso_min"] += 40  # un almacén que va más lento
+
+# df.filter((df.estado == "entregado") & (df.ciudad_destino == "Valencia"))
+mios = envios[(envios.estado == "entregado") & (envios.ciudad_destino == "Valencia")]
+
+# .withColumn("retraso_horas", F.col("retraso_min") / 60)
+mios = mios.assign(retraso_horas=mios.retraso_min / 60)
+print("filas tras filtrar:", len(mios))
+
+# .groupBy("almacen_origen").agg(F.count("*").alias("envios"), F.avg("retraso_horas").alias("retraso_medio"))
+por_almacen = mios.groupby("almacen_origen").agg(
+    envios=("retraso_horas", "size"), retraso_medio=("retraso_horas", "mean")
+).sort_values("retraso_medio", ascending=False)   # .orderBy(F.desc("retraso_medio"))
+print("filas del groupBy:", len(por_almacen))
+print(por_almacen.round(2))`} />
+
+Fíjate en los dos números que se pedían predecir en clase: tras el filtro quedan unas miles de filas, pero tras el `groupBy` quedan **10**, una por almacén. Agrupar **reduce**: es el Reduce de MapReduce. Y en Spark, ese `groupBy` es justo la operación que provoca el **Shuffle**, porque los envíos de cada almacén están repartidos entre todos los nodos y hay que juntarlos.
+
+<Aside type="caution" title="Los datos de esta web son sintéticos">
+La práctica de clase usa un fichero de 2 000 000 de envíos de FL Logistics que no se publica aquí. Los envíos de esta página se generan con números aleatorios con la misma estructura, así que los resultados (qué almacén retrasa más) **no son los de clase**.
+</Aside>
+
+### Errores típicos
+
+- **Usar `and` en vez de `&`.** Y olvidar los paréntesis: `df.estado == "entregado" & df.ciudad == "Valencia"` se evalúa en mal orden y da error.
+- **Escribir `=` en vez de `==`** en una condición.
+- **Olvidar guardar el resultado de `withColumn`.** La tabla original no cambia.
+- **Contar las filas de un `groupBy` como si fueran las del filtro.** Tras agrupar hay **una fila por valor de la clave**.
+
+<ExerciseBlock tema="sbd/04-mapreduce-hadoop-y-spark" id="pandas-pyspark" />
+
+## Práctica: ¿qué almacén retrasa más?
+
+La práctica de clase en Databricks, adaptada a esta web: con los envíos de FL Logistics, averiguar qué almacén retrasa más los envíos a una ciudad, haciendo antes una **predicción** de cuántas filas quedarán en cada paso. Aquí se hace con pandas sobre datos sintéticos, y se añade un último paso que en Databricks se ve con `.explain()`: hacer la misma agregación **a mano, como un MapReduce**, para localizar dónde está el Shuffle. Cada paso empieza con el código de los anteriores ya resuelto.
+
+<ExerciseBlock tema="sbd/04-mapreduce-hadoop-y-spark" id="p-mr-cargar" />
+
+<ExerciseBlock tema="sbd/04-mapreduce-hadoop-y-spark" id="p-mr-filtrar" />
+
+<ExerciseBlock tema="sbd/04-mapreduce-hadoop-y-spark" id="p-mr-agrupar" />
+
+<ExerciseBlock tema="sbd/04-mapreduce-hadoop-y-spark" id="p-mr-shuffle" />
+{/* práctica: fin */}
+
+## Cuestionario
+
+<QuizBlock tema="sbd/04-mapreduce-hadoop-y-spark" />
+
+<Fuentes />

@@ -1,0 +1,571 @@
+tema: sbd/04-mapreduce-hadoop-y-spark
+ejercicios:
+  - id: elegir-clave
+    concepto: pares-clave-valor
+    titulo: "La clave decide cómo se agrupa"
+    enunciado: |
+      `comentarios` son registros de una red social. Escribe dos funciones Map, cada una devuelve **un par**
+      `(clave, valor)` para un registro:
+
+      - `par_por_usuario(r)`: para contar cuántos comentarios ha escrito cada usuario.
+      - `par_por_dia(r)`: para sumar cuántos «me gusta» se recibieron cada día (la clave es la fecha y el valor, los
+        `likes` del comentario).
+
+      La función `agrupar_y_sumar` (ya escrita) hace el Shuffle y el Reduce. Guarda en `por_usuario` y `por_dia` lo que
+      devuelve con cada una de tus funciones.
+    inicial: |
+      comentarios = [
+          {"usuario": "ana", "fecha": "2026-11-02", "likes": 4},
+          {"usuario": "luis", "fecha": "2026-11-02", "likes": 10},
+          {"usuario": "ana", "fecha": "2026-11-03", "likes": 1},
+          {"usuario": "marta", "fecha": "2026-11-03", "likes": 7},
+          {"usuario": "ana", "fecha": "2026-11-03", "likes": 2},
+      ]
+
+      def agrupar_y_sumar(pares):
+          """Shuffle + Reduce: junta los valores de cada clave y los suma."""
+          total = {}
+          for clave, valor in pares:
+              total[clave] = total.get(clave, 0) + valor
+          return total
+
+      def par_por_usuario(r):
+          return ...
+
+      def par_por_dia(r):
+          return ...
+
+      por_usuario = ...
+      por_dia = ...
+    solucion: |
+      comentarios = [
+          {"usuario": "ana", "fecha": "2026-11-02", "likes": 4},
+          {"usuario": "luis", "fecha": "2026-11-02", "likes": 10},
+          {"usuario": "ana", "fecha": "2026-11-03", "likes": 1},
+          {"usuario": "marta", "fecha": "2026-11-03", "likes": 7},
+          {"usuario": "ana", "fecha": "2026-11-03", "likes": 2},
+      ]
+
+      def agrupar_y_sumar(pares):
+          """Shuffle + Reduce: junta los valores de cada clave y los suma."""
+          total = {}
+          for clave, valor in pares:
+              total[clave] = total.get(clave, 0) + valor
+          return total
+
+      def par_por_usuario(r):
+          return (r["usuario"], 1)
+
+      def par_por_dia(r):
+          return (r["fecha"], r["likes"])
+
+      por_usuario = agrupar_y_sumar(par_por_usuario(r) for r in comentarios)
+      por_dia = agrupar_y_sumar(par_por_dia(r) for r in comentarios)
+      print(por_usuario)
+      print(por_dia)
+    comprobaciones: |
+      _r = {"usuario": "x", "fecha": "f", "likes": 3}
+      assert par_por_usuario(_r) is not Ellipsis, "Falta el return de par_por_usuario"
+      assert tuple(par_por_usuario(_r)) == ("x", 1), f"Para contar comentarios por usuario, la clave es el usuario y el valor, 1 (un comentario); con {_r} devuelves {par_por_usuario(_r)}"
+      assert par_por_dia(_r) is not Ellipsis, "Falta el return de par_por_dia"
+      assert tuple(par_por_dia(_r)) == ("f", 3), f"Para sumar likes por día, la clave es la fecha y el valor, los likes; con {_r} devuelves {par_por_dia(_r)}"
+      assert por_usuario is not Ellipsis and por_usuario == {"ana": 3, "luis": 1, "marta": 1}, f"por_usuario tiene que ser {{'ana': 3, 'luis': 1, 'marta': 1}}; es {por_usuario}"
+      assert por_dia is not Ellipsis and por_dia == {"2026-11-02": 14, "2026-11-03": 10}, f"por_dia tiene que ser {{'2026-11-02': 14, '2026-11-03': 10}}; es {por_dia}"
+
+  - id: mapreduce-a-mano
+    concepto: map-shuffle-y-reduce
+    titulo: "La temperatura máxima de cada ciudad, en MapReduce"
+    enunciado: |
+      Tres nodos guardan lecturas de sensores, una por línea, con el formato `"ciudad;temperatura"`. Calcula la
+      **temperatura máxima de cada ciudad** con las tres etapas:
+
+      - `mapear(linea)`: devuelve el par `(ciudad, temperatura)`, con la temperatura como `float`.
+      - `shuffle`: un diccionario `{ciudad: [temperaturas]}` con los valores de **todos** los nodos. Constrúyelo con un
+        bucle sobre los pares de todos los nodos.
+      - `reducir(valores)`: el máximo de una lista.
+      - `maximas`: `{ciudad: máxima}`, aplicando `reducir` a cada grupo.
+      - `pares_por_la_red`: cuántos pares viajan en el Shuffle (todos los que emiten los Map).
+    inicial: |
+      nodos = [
+          ["Valencia;21.5", "Madrid;18.0", "Valencia;23.1"],
+          ["Madrid;25.4", "Sevilla;30.2"],
+          ["Valencia;19.9", "Sevilla;28.7", "Madrid;17.3", "Sevilla;31.0"],
+      ]
+
+      def mapear(linea):
+          return ...
+
+      pares = [mapear(l) for nodo in nodos for l in nodo]   # lo que emiten los Map de todos los nodos
+
+      shuffle = {}
+      ...
+
+      def reducir(valores):
+          return ...
+
+      maximas = ...
+      pares_por_la_red = ...
+    solucion: |
+      nodos = [
+          ["Valencia;21.5", "Madrid;18.0", "Valencia;23.1"],
+          ["Madrid;25.4", "Sevilla;30.2"],
+          ["Valencia;19.9", "Sevilla;28.7", "Madrid;17.3", "Sevilla;31.0"],
+      ]
+
+      def mapear(linea):
+          ciudad, temp = linea.split(";")
+          return (ciudad, float(temp))
+
+      pares = [mapear(l) for nodo in nodos for l in nodo]   # lo que emiten los Map de todos los nodos
+
+      shuffle = {}
+      for ciudad, temp in pares:
+          shuffle.setdefault(ciudad, []).append(temp)
+
+      def reducir(valores):
+          return max(valores)
+
+      maximas = {c: reducir(v) for c, v in shuffle.items()}
+      pares_por_la_red = len(pares)
+      print(shuffle)
+      print(maximas, pares_por_la_red)
+    comprobaciones: |
+      assert mapear("Bilbao;12.5") is not Ellipsis, "Falta el return de mapear"
+      assert tuple(mapear("Bilbao;12.5")) == ("Bilbao", 12.5), f"mapear('Bilbao;12.5') tiene que dar ('Bilbao', 12.5), con la temperatura como float; da {mapear('Bilbao;12.5')}"
+      assert isinstance(shuffle, dict) and shuffle, "shuffle tiene que ser un diccionario {ciudad: [temperaturas]}"
+      assert sorted(shuffle) == ["Madrid", "Sevilla", "Valencia"], f"shuffle tiene que tener una clave por ciudad; tiene {sorted(shuffle)}"
+      assert sorted(shuffle["Sevilla"]) == [28.7, 30.2, 31.0], f"En el shuffle, Sevilla tiene que reunir las lecturas de todos los nodos: [30.2, 28.7, 31.0]; tiene {shuffle['Sevilla']}"
+      assert reducir([1, 5, 2]) is not Ellipsis and reducir([1, 5, 2]) == 5, "reducir tiene que devolver el máximo de la lista"
+      assert maximas is not Ellipsis and maximas == {"Valencia": 23.1, "Madrid": 25.4, "Sevilla": 31.0}, f"maximas tiene que ser Valencia 23.1, Madrid 25.4 y Sevilla 31.0; es {maximas}"
+      assert pares_por_la_red is not Ellipsis and pares_por_la_red == 9, f"Los Map emiten un par por lectura: 9 pares viajan en el Shuffle; tienes {pares_por_la_red}"
+
+  - id: pandas-pyspark
+    concepto: de-pandas-a-pyspark
+    titulo: "Traducir PySpark a pandas"
+    enunciado: |
+      En Databricks, una compañera ha escrito esta consulta en PySpark:
+
+      ```python
+      from pyspark.sql import functions as F
+      res = (df.filter((df.estado == "entregado") & (df.peso_kg > 10))
+               .withColumn("peso_t", df.peso_kg / 1000)
+               .groupBy("ciudad")
+               .agg(F.count("*").alias("envios"), F.sum("peso_t").alias("toneladas")))
+      ```
+
+      Escríbela en **pandas** sobre el `df` del código:
+
+      - `pesados`: el filtro (entregados **y** de más de 10 kg) con la columna nueva `peso_t`.
+      - `res`: un `DataFrame` con **una fila por ciudad** (la ciudad como índice) y las columnas `envios` y `toneladas`.
+    inicial: |
+      import pandas as pd
+
+      df = pd.DataFrame({
+          "ciudad": ["Valencia", "Madrid", "Valencia", "Sevilla", "Madrid", "Valencia", "Sevilla"],
+          "estado": ["entregado", "entregado", "cancelado", "entregado", "entregado", "entregado", "entregado"],
+          "peso_kg": [12.0, 4.5, 30.0, 18.0, 22.5, 15.5, 8.0],
+      })
+
+      pesados = ...
+      res = ...
+    solucion: |
+      import pandas as pd
+
+      df = pd.DataFrame({
+          "ciudad": ["Valencia", "Madrid", "Valencia", "Sevilla", "Madrid", "Valencia", "Sevilla"],
+          "estado": ["entregado", "entregado", "cancelado", "entregado", "entregado", "entregado", "entregado"],
+          "peso_kg": [12.0, 4.5, 30.0, 18.0, 22.5, 15.5, 8.0],
+      })
+
+      pesados = df[(df.estado == "entregado") & (df.peso_kg > 10)]
+      pesados = pesados.assign(peso_t=pesados.peso_kg / 1000)
+      res = pesados.groupby("ciudad").agg(envios=("peso_t", "size"), toneladas=("peso_t", "sum"))
+      print(res)
+    comprobaciones: |
+      import pandas as pd
+      assert pesados is not Ellipsis and isinstance(pesados, pd.DataFrame), "Falta pesados: filtra con (df.estado == 'entregado') & (df.peso_kg > 10), cada condición entre paréntesis"
+      assert len(pesados) == 4, f"Tras el filtro tienen que quedar 4 envíos (entregados y de más de 10 kg); quedan {len(pesados)}. ¿Has combinado las dos condiciones con & y paréntesis?"
+      assert "peso_t" in pesados.columns, "Falta la columna peso_t en pesados: pesados.assign(peso_t=pesados.peso_kg / 1000)"
+      assert res is not Ellipsis and isinstance(res, pd.DataFrame), "Falta res: pesados.groupby('ciudad').agg(envios=(..., 'size'), toneladas=('peso_t', 'sum'))"
+      assert sorted(res.index) == ["Madrid", "Sevilla", "Valencia"], f"res tiene que tener una fila por ciudad, con la ciudad como índice; su índice es {list(res.index)}"
+      assert {"envios", "toneladas"} <= set(res.columns), f"res tiene que tener las columnas envios y toneladas; tiene {list(res.columns)}"
+      assert res.loc["Valencia", "envios"] == 2 and res.loc["Madrid", "envios"] == 1 and res.loc["Sevilla", "envios"] == 1, "envios: Valencia 2, Madrid 1 y Sevilla 1"
+      assert abs(res.loc["Valencia", "toneladas"] - 0.0275) < 1e-9, f"toneladas de Valencia: (12 + 15,5) / 1000 = 0,0275; tienes {res.loc['Valencia', 'toneladas']}"
+
+  - id: p-mr-cargar
+    concepto: de-pandas-a-pyspark
+    practica: "¿Qué almacén retrasa más?"
+    titulo: "Paso 1: conocer los datos"
+    enunciado: |
+      Los envíos ya están cargados en `envios` (es el paso 1 del cuaderno de clase, que solo pedía la ruta del CSV).
+      Antes de calcular nada, conviene saber qué hay:
+
+      - `n_filas` y `n_columnas`: las dimensiones de la tabla (`envios.shape`).
+      - `n_cancelados`: cuántos envíos tienen `estado == "cancelado"`, como `int`.
+      - `cancelados_sin_retraso`: `True` si **todos** los cancelados tienen `retraso_min` vacío (`NaN`). Pista:
+        `.isna().all()` sobre la columna de los cancelados.
+
+      **Predicción** (en papel, antes de ejecutar): si filtras los entregados a tu ciudad, ¿cuántas filas crees que
+      quedarán, más o menos? Hay 15 ciudades.
+    inicial: |
+      import numpy as np
+      import pandas as pd
+
+      # Paso 1 (ya hecho): «leer» los envíos. Aquí se generan con la misma estructura que el CSV de clase.
+      rng = np.random.default_rng(2026)
+      n = 30_000
+      almacenes = [f"ALM-{k:02d}" for k in range(1, 11)]
+      ciudades = ["Valencia", "Alicante", "Castellón", "Madrid", "Sevilla", "Barcelona", "Murcia", "Bilbao",
+                  "Zaragoza", "Málaga", "Palma", "Valladolid", "Vigo", "Granada", "Córdoba"]
+      almacen = rng.choice(almacenes, n)
+      estado = rng.choice(["entregado", "cancelado"], n, p=[0.92, 0.08])
+      extra = np.select([almacen == "ALM-03", almacen == "ALM-07"], [45, 25], 0)    # dos almacenes más lentos
+      retraso = np.round(rng.gamma(2, 20, n) + extra)
+      envios = pd.DataFrame({
+          "id_envio": np.arange(1, n + 1),
+          "almacen_origen": almacen,
+          "ciudad_destino": rng.choice(ciudades, n),
+          "peso_kg": rng.gamma(2, 3, n).round(2),
+          "estado": estado,
+          "retraso_min": np.where(estado == "entregado", retraso, np.nan),   # vacío si está cancelado
+      })
+      MI_CIUDAD = "Valencia"
+
+      n_filas = ...
+      n_columnas = ...
+      n_cancelados = ...
+      cancelados_sin_retraso = ...
+    solucion: |
+      import numpy as np
+      import pandas as pd
+
+      # Paso 1 (ya hecho): «leer» los envíos. Aquí se generan con la misma estructura que el CSV de clase.
+      rng = np.random.default_rng(2026)
+      n = 30_000
+      almacenes = [f"ALM-{k:02d}" for k in range(1, 11)]
+      ciudades = ["Valencia", "Alicante", "Castellón", "Madrid", "Sevilla", "Barcelona", "Murcia", "Bilbao",
+                  "Zaragoza", "Málaga", "Palma", "Valladolid", "Vigo", "Granada", "Córdoba"]
+      almacen = rng.choice(almacenes, n)
+      estado = rng.choice(["entregado", "cancelado"], n, p=[0.92, 0.08])
+      extra = np.select([almacen == "ALM-03", almacen == "ALM-07"], [45, 25], 0)    # dos almacenes más lentos
+      retraso = np.round(rng.gamma(2, 20, n) + extra)
+      envios = pd.DataFrame({
+          "id_envio": np.arange(1, n + 1),
+          "almacen_origen": almacen,
+          "ciudad_destino": rng.choice(ciudades, n),
+          "peso_kg": rng.gamma(2, 3, n).round(2),
+          "estado": estado,
+          "retraso_min": np.where(estado == "entregado", retraso, np.nan),   # vacío si está cancelado
+      })
+      MI_CIUDAD = "Valencia"
+
+      n_filas, n_columnas = envios.shape
+      n_cancelados = int((envios.estado == "cancelado").sum())
+      cancelados_sin_retraso = bool(envios.loc[envios.estado == "cancelado", "retraso_min"].isna().all())
+      print(n_filas, n_columnas, n_cancelados, cancelados_sin_retraso)
+      print(envios.head())
+    comprobaciones: |
+      assert n_filas is not Ellipsis and n_columnas is not Ellipsis, "Faltan n_filas o n_columnas: n_filas, n_columnas = envios.shape"
+      assert (n_filas, n_columnas) == (30000, 6), f"La tabla tiene 30000 filas y 6 columnas; tienes {(n_filas, n_columnas)}"
+      assert n_cancelados is not Ellipsis, "Falta n_cancelados: (envios.estado == 'cancelado').sum()"
+      assert int(n_cancelados) == int((envios.estado == "cancelado").sum()), f"n_cancelados no coincide con los envíos cancelados; tienes {n_cancelados}"
+      assert cancelados_sin_retraso is not Ellipsis, "Falta cancelados_sin_retraso: envios.loc[envios.estado == 'cancelado', 'retraso_min'].isna().all()"
+      assert cancelados_sin_retraso == True, "Todos los cancelados tienen el retraso vacío: cancelados_sin_retraso tiene que ser True"
+
+  - id: p-mr-filtrar
+    concepto: de-pandas-a-pyspark
+    practica: "¿Qué almacén retrasa más?"
+    titulo: "Paso 2: filtrar y crear retraso_horas"
+    enunciado: |
+      Equivale a `df.filter(...).withColumn("retraso_horas", ...)` en PySpark.
+
+      - `mios`: los envíos **entregados** cuyo destino es `MI_CIUDAD`, con una columna nueva `retraso_horas`
+        (el retraso en horas).
+      - `filas_filtro`: cuántas filas quedan. Compáralo con tu predicción: con 15 ciudades y un 92 % de entregados,
+        unas 30000 × 0,92 / 15.
+    inicial: |
+      import numpy as np
+      import pandas as pd
+
+      # Paso 1 (ya hecho): «leer» los envíos. Aquí se generan con la misma estructura que el CSV de clase.
+      rng = np.random.default_rng(2026)
+      n = 30_000
+      almacenes = [f"ALM-{k:02d}" for k in range(1, 11)]
+      ciudades = ["Valencia", "Alicante", "Castellón", "Madrid", "Sevilla", "Barcelona", "Murcia", "Bilbao",
+                  "Zaragoza", "Málaga", "Palma", "Valladolid", "Vigo", "Granada", "Córdoba"]
+      almacen = rng.choice(almacenes, n)
+      estado = rng.choice(["entregado", "cancelado"], n, p=[0.92, 0.08])
+      extra = np.select([almacen == "ALM-03", almacen == "ALM-07"], [45, 25], 0)    # dos almacenes más lentos
+      retraso = np.round(rng.gamma(2, 20, n) + extra)
+      envios = pd.DataFrame({
+          "id_envio": np.arange(1, n + 1),
+          "almacen_origen": almacen,
+          "ciudad_destino": rng.choice(ciudades, n),
+          "peso_kg": rng.gamma(2, 3, n).round(2),
+          "estado": estado,
+          "retraso_min": np.where(estado == "entregado", retraso, np.nan),   # vacío si está cancelado
+      })
+      MI_CIUDAD = "Valencia"
+
+      mios = ...
+      filas_filtro = ...
+    solucion: |
+      import numpy as np
+      import pandas as pd
+
+      # Paso 1 (ya hecho): «leer» los envíos. Aquí se generan con la misma estructura que el CSV de clase.
+      rng = np.random.default_rng(2026)
+      n = 30_000
+      almacenes = [f"ALM-{k:02d}" for k in range(1, 11)]
+      ciudades = ["Valencia", "Alicante", "Castellón", "Madrid", "Sevilla", "Barcelona", "Murcia", "Bilbao",
+                  "Zaragoza", "Málaga", "Palma", "Valladolid", "Vigo", "Granada", "Córdoba"]
+      almacen = rng.choice(almacenes, n)
+      estado = rng.choice(["entregado", "cancelado"], n, p=[0.92, 0.08])
+      extra = np.select([almacen == "ALM-03", almacen == "ALM-07"], [45, 25], 0)    # dos almacenes más lentos
+      retraso = np.round(rng.gamma(2, 20, n) + extra)
+      envios = pd.DataFrame({
+          "id_envio": np.arange(1, n + 1),
+          "almacen_origen": almacen,
+          "ciudad_destino": rng.choice(ciudades, n),
+          "peso_kg": rng.gamma(2, 3, n).round(2),
+          "estado": estado,
+          "retraso_min": np.where(estado == "entregado", retraso, np.nan),   # vacío si está cancelado
+      })
+      MI_CIUDAD = "Valencia"
+
+      mios = envios[(envios.estado == "entregado") & (envios.ciudad_destino == MI_CIUDAD)]
+      mios = mios.assign(retraso_horas=mios.retraso_min / 60)
+      filas_filtro = len(mios)
+
+      print(filas_filtro, round(30000 * 0.92 / 15))
+      print(mios.head())
+    comprobaciones: |
+      import pandas as pd
+      assert mios is not Ellipsis and isinstance(mios, pd.DataFrame), "Falta mios: filtra con (envios.estado == 'entregado') & (envios.ciudad_destino == MI_CIUDAD)"
+      assert (mios.estado == "entregado").all(), "En mios solo pueden quedar envíos entregados"
+      assert (mios.ciudad_destino == MI_CIUDAD).all(), "En mios solo pueden quedar envíos a MI_CIUDAD"
+      _ok = envios[(envios.estado == "entregado") & (envios.ciudad_destino == MI_CIUDAD)]
+      assert len(mios) == len(_ok), f"mios tiene {len(mios)} filas y tendría que tener {len(_ok)}: los entregados a tu ciudad"
+      assert "retraso_horas" in mios.columns, "Falta la columna retraso_horas: mios.assign(retraso_horas=mios.retraso_min / 60)"
+      assert abs(mios.retraso_horas.sum() - _ok.retraso_min.sum() / 60) < 1e-6, "retraso_horas tiene que ser retraso_min / 60"
+      assert filas_filtro is not Ellipsis and filas_filtro == len(_ok), f"filas_filtro tiene que ser len(mios) = {len(_ok)}"
+
+  - id: p-mr-agrupar
+    concepto: de-pandas-a-pyspark
+    practica: "¿Qué almacén retrasa más?"
+    titulo: "Paso 3: agrupar por almacén"
+    enunciado: |
+      Equivale a `groupBy("almacen_origen").agg(F.count("*"), F.avg("retraso_horas"))`. **Predicción**: ¿cuántas filas
+      tendrá el resultado?
+
+      - `por_almacen`: una fila por almacén (el almacén como índice) con las columnas `envios` (cuántos) y
+        `retraso_medio` (la media de `retraso_horas`), **ordenada de mayor a menor retraso medio**.
+      - `peor` y `mejor`: el nombre del almacén con más y con menos retraso medio.
+    inicial: |
+      import numpy as np
+      import pandas as pd
+
+      # Paso 1 (ya hecho): «leer» los envíos. Aquí se generan con la misma estructura que el CSV de clase.
+      rng = np.random.default_rng(2026)
+      n = 30_000
+      almacenes = [f"ALM-{k:02d}" for k in range(1, 11)]
+      ciudades = ["Valencia", "Alicante", "Castellón", "Madrid", "Sevilla", "Barcelona", "Murcia", "Bilbao",
+                  "Zaragoza", "Málaga", "Palma", "Valladolid", "Vigo", "Granada", "Córdoba"]
+      almacen = rng.choice(almacenes, n)
+      estado = rng.choice(["entregado", "cancelado"], n, p=[0.92, 0.08])
+      extra = np.select([almacen == "ALM-03", almacen == "ALM-07"], [45, 25], 0)    # dos almacenes más lentos
+      retraso = np.round(rng.gamma(2, 20, n) + extra)
+      envios = pd.DataFrame({
+          "id_envio": np.arange(1, n + 1),
+          "almacen_origen": almacen,
+          "ciudad_destino": rng.choice(ciudades, n),
+          "peso_kg": rng.gamma(2, 3, n).round(2),
+          "estado": estado,
+          "retraso_min": np.where(estado == "entregado", retraso, np.nan),   # vacío si está cancelado
+      })
+      MI_CIUDAD = "Valencia"
+
+      mios = envios[(envios.estado == "entregado") & (envios.ciudad_destino == MI_CIUDAD)]
+      mios = mios.assign(retraso_horas=mios.retraso_min / 60)
+      filas_filtro = len(mios)
+
+      por_almacen = ...
+      peor = ...
+      mejor = ...
+    solucion: |
+      import numpy as np
+      import pandas as pd
+
+      # Paso 1 (ya hecho): «leer» los envíos. Aquí se generan con la misma estructura que el CSV de clase.
+      rng = np.random.default_rng(2026)
+      n = 30_000
+      almacenes = [f"ALM-{k:02d}" for k in range(1, 11)]
+      ciudades = ["Valencia", "Alicante", "Castellón", "Madrid", "Sevilla", "Barcelona", "Murcia", "Bilbao",
+                  "Zaragoza", "Málaga", "Palma", "Valladolid", "Vigo", "Granada", "Córdoba"]
+      almacen = rng.choice(almacenes, n)
+      estado = rng.choice(["entregado", "cancelado"], n, p=[0.92, 0.08])
+      extra = np.select([almacen == "ALM-03", almacen == "ALM-07"], [45, 25], 0)    # dos almacenes más lentos
+      retraso = np.round(rng.gamma(2, 20, n) + extra)
+      envios = pd.DataFrame({
+          "id_envio": np.arange(1, n + 1),
+          "almacen_origen": almacen,
+          "ciudad_destino": rng.choice(ciudades, n),
+          "peso_kg": rng.gamma(2, 3, n).round(2),
+          "estado": estado,
+          "retraso_min": np.where(estado == "entregado", retraso, np.nan),   # vacío si está cancelado
+      })
+      MI_CIUDAD = "Valencia"
+
+      mios = envios[(envios.estado == "entregado") & (envios.ciudad_destino == MI_CIUDAD)]
+      mios = mios.assign(retraso_horas=mios.retraso_min / 60)
+      filas_filtro = len(mios)
+
+      por_almacen = (mios.groupby("almacen_origen")
+                         .agg(envios=("retraso_horas", "size"), retraso_medio=("retraso_horas", "mean"))
+                         .sort_values("retraso_medio", ascending=False))
+      peor = por_almacen.index[0]
+      mejor = por_almacen.index[-1]
+
+      print(len(por_almacen), "filas")
+      print(por_almacen.round(2))
+      print("más retraso:", peor, " menos retraso:", mejor)
+    comprobaciones: |
+      import pandas as pd
+      assert por_almacen is not Ellipsis and isinstance(por_almacen, pd.DataFrame), "Falta por_almacen: mios.groupby('almacen_origen').agg(...)"
+      assert len(por_almacen) == 10, f"Tras agrupar queda una fila por almacén: 10. Tienes {len(por_almacen)}"
+      assert {"envios", "retraso_medio"} <= set(por_almacen.columns), f"Las columnas tienen que llamarse envios y retraso_medio; tienes {list(por_almacen.columns)}"
+      assert int(por_almacen["envios"].sum()) == len(mios), "La suma de envios por almacén tiene que ser el total de filas de mios"
+      _m = mios.groupby("almacen_origen").retraso_horas.mean()
+      assert all(abs(por_almacen.loc[a, "retraso_medio"] - _m[a]) < 1e-9 for a in _m.index), "retraso_medio tiene que ser la media de retraso_horas de cada almacén"
+      assert por_almacen["retraso_medio"].is_monotonic_decreasing, "Ordena por_almacen de mayor a menor retraso_medio: .sort_values('retraso_medio', ascending=False)"
+      assert peor is not Ellipsis and peor == _m.idxmax(), f"peor tiene que ser el almacén con más retraso medio ({_m.idxmax()}); tienes {peor}"
+      assert mejor is not Ellipsis and mejor == _m.idxmin(), f"mejor tiene que ser el almacén con menos retraso medio ({_m.idxmin()}); tienes {mejor}"
+
+  - id: p-mr-shuffle
+    concepto: map-shuffle-y-reduce
+    practica: "¿Qué almacén retrasa más?"
+    titulo: "Paso 4: ¿dónde está el Shuffle?"
+    enunciado: |
+      En Databricks, `.explain()` enseña que el `groupBy` se ejecuta en tres partes: una **agregación parcial** en cada
+      nodo, un **intercambio** entre nodos (el Shuffle) y una **agregación final**. Hazlo a mano con `mios` repartido
+      en 4 «nodos» (ya está hecho: cada nodo se queda con una de cada cuatro filas):
+
+      - `parciales`: una lista con, para cada nodo, un diccionario `{almacén: (suma, cuenta)}` de `retraso_horas`.
+        Es la agregación parcial (el combinador): se calcula **sin salir del nodo**.
+      - `shuffle`: un diccionario `{almacén: [(suma, cuenta), ...]}` que reúne los parciales de todos los nodos.
+      - `medias`: `{almacén: media}`, combinando cada lista (suma de sumas entre suma de cuentas).
+      - `pares_con_combinador`: cuántos pares `(almacén, (suma, cuenta))` cruzan la red, y `pares_sin_combinador`:
+        cuántos cruzarían si cada envío mandara su propio par (uno por fila de `mios`).
+    inicial: |
+      import numpy as np
+      import pandas as pd
+
+      # Paso 1 (ya hecho): «leer» los envíos. Aquí se generan con la misma estructura que el CSV de clase.
+      rng = np.random.default_rng(2026)
+      n = 30_000
+      almacenes = [f"ALM-{k:02d}" for k in range(1, 11)]
+      ciudades = ["Valencia", "Alicante", "Castellón", "Madrid", "Sevilla", "Barcelona", "Murcia", "Bilbao",
+                  "Zaragoza", "Málaga", "Palma", "Valladolid", "Vigo", "Granada", "Córdoba"]
+      almacen = rng.choice(almacenes, n)
+      estado = rng.choice(["entregado", "cancelado"], n, p=[0.92, 0.08])
+      extra = np.select([almacen == "ALM-03", almacen == "ALM-07"], [45, 25], 0)    # dos almacenes más lentos
+      retraso = np.round(rng.gamma(2, 20, n) + extra)
+      envios = pd.DataFrame({
+          "id_envio": np.arange(1, n + 1),
+          "almacen_origen": almacen,
+          "ciudad_destino": rng.choice(ciudades, n),
+          "peso_kg": rng.gamma(2, 3, n).round(2),
+          "estado": estado,
+          "retraso_min": np.where(estado == "entregado", retraso, np.nan),   # vacío si está cancelado
+      })
+      MI_CIUDAD = "Valencia"
+
+      mios = envios[(envios.estado == "entregado") & (envios.ciudad_destino == MI_CIUDAD)]
+      mios = mios.assign(retraso_horas=mios.retraso_min / 60)
+      filas_filtro = len(mios)
+
+      por_almacen = (mios.groupby("almacen_origen")
+                         .agg(envios=("retraso_horas", "size"), retraso_medio=("retraso_horas", "mean"))
+                         .sort_values("retraso_medio", ascending=False))
+      peor = por_almacen.index[0]
+      mejor = por_almacen.index[-1]
+
+      nodos = [mios.iloc[k::4] for k in range(4)]     # 4 trozos: cada nodo tiene una de cada 4 filas
+
+      parciales = []
+      for trozo in nodos:
+          ...
+
+      shuffle = {}
+      ...
+
+      medias = ...
+      pares_con_combinador = ...
+      pares_sin_combinador = ...
+    solucion: |
+      import numpy as np
+      import pandas as pd
+
+      # Paso 1 (ya hecho): «leer» los envíos. Aquí se generan con la misma estructura que el CSV de clase.
+      rng = np.random.default_rng(2026)
+      n = 30_000
+      almacenes = [f"ALM-{k:02d}" for k in range(1, 11)]
+      ciudades = ["Valencia", "Alicante", "Castellón", "Madrid", "Sevilla", "Barcelona", "Murcia", "Bilbao",
+                  "Zaragoza", "Málaga", "Palma", "Valladolid", "Vigo", "Granada", "Córdoba"]
+      almacen = rng.choice(almacenes, n)
+      estado = rng.choice(["entregado", "cancelado"], n, p=[0.92, 0.08])
+      extra = np.select([almacen == "ALM-03", almacen == "ALM-07"], [45, 25], 0)    # dos almacenes más lentos
+      retraso = np.round(rng.gamma(2, 20, n) + extra)
+      envios = pd.DataFrame({
+          "id_envio": np.arange(1, n + 1),
+          "almacen_origen": almacen,
+          "ciudad_destino": rng.choice(ciudades, n),
+          "peso_kg": rng.gamma(2, 3, n).round(2),
+          "estado": estado,
+          "retraso_min": np.where(estado == "entregado", retraso, np.nan),   # vacío si está cancelado
+      })
+      MI_CIUDAD = "Valencia"
+
+      mios = envios[(envios.estado == "entregado") & (envios.ciudad_destino == MI_CIUDAD)]
+      mios = mios.assign(retraso_horas=mios.retraso_min / 60)
+      filas_filtro = len(mios)
+
+      por_almacen = (mios.groupby("almacen_origen")
+                         .agg(envios=("retraso_horas", "size"), retraso_medio=("retraso_horas", "mean"))
+                         .sort_values("retraso_medio", ascending=False))
+      peor = por_almacen.index[0]
+      mejor = por_almacen.index[-1]
+
+      nodos = [mios.iloc[k::4] for k in range(4)]     # 4 trozos: cada nodo tiene una de cada 4 filas
+
+      parciales = []
+      for trozo in nodos:
+          p = {}
+          for alm, h in zip(trozo.almacen_origen, trozo.retraso_horas):
+              s, c = p.get(alm, (0.0, 0))
+              p[alm] = (s + h, c + 1)
+          parciales.append(p)
+
+      shuffle = {}
+      for p in parciales:
+          for alm, sc in p.items():
+              shuffle.setdefault(alm, []).append(sc)
+
+      medias = {alm: sum(s for s, c in l) / sum(c for s, c in l) for alm, l in shuffle.items()}
+      pares_con_combinador = sum(len(p) for p in parciales)
+      pares_sin_combinador = len(mios)
+      print(pares_sin_combinador, "pares sin combinador,", pares_con_combinador, "con combinador")
+      print(sorted(medias.items(), key=lambda kv: -kv[1])[:3])
+    comprobaciones: |
+      assert isinstance(parciales, list) and len(parciales) == 4, "parciales tiene que ser una lista con un diccionario por nodo (4)"
+      assert all(isinstance(p, dict) and p for p in parciales), "Cada elemento de parciales tiene que ser un diccionario {almacén: (suma, cuenta)}"
+      _t0 = nodos[0]
+      _a0 = _t0.almacen_origen.iloc[0]
+      _s0 = _t0[_t0.almacen_origen == _a0].retraso_horas
+      assert abs(parciales[0][_a0][0] - _s0.sum()) < 1e-6 and parciales[0][_a0][1] == len(_s0), f"El parcial del nodo 1 para {_a0} tiene que ser (suma, cuenta) de sus retraso_horas, solo con las filas de ese nodo"
+      assert isinstance(shuffle, dict) and len(shuffle) == 10, "shuffle tiene que tener una clave por almacén (10)"
+      assert all(len(v) <= 4 for v in shuffle.values()), "En shuffle, cada almacén reúne como mucho un parcial por nodo (4)"
+      assert medias is not Ellipsis and isinstance(medias, dict), "Falta medias: {almacén: suma de sumas / suma de cuentas}"
+      assert all(abs(medias[a] - por_almacen.loc[a, "retraso_medio"]) < 1e-9 for a in por_almacen.index), "medias tiene que coincidir con el retraso_medio del paso 3: suma de sumas entre suma de cuentas (no la media de las medias)"
+      assert pares_con_combinador == 40, f"Con combinador, cada nodo manda un par por almacén: 4 × 10 = 40; tienes {pares_con_combinador}"
+      assert pares_sin_combinador == len(mios), f"Sin combinador viajaría un par por envío: {len(mios)}; tienes {pares_sin_combinador}"
