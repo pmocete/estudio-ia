@@ -22,7 +22,8 @@ interface Props {
   comprobaciones: string;
   paquetes?: string[];
   datasets?: string[];
-  numero: number;
+  /** «Ejercicio 3» o «Práctica · Paso 2». */
+  etiqueta: string;
 }
 
 type Veredicto = { tipo: 'ok' | 'ko' | 'error'; texto: string } | null;
@@ -69,7 +70,7 @@ export default function Exercise(p: Props) {
   return (
     <section class="ei-ex ei-card not-content" data-ejercicio={p.id} aria-label={`Ejercicio: ${p.titulo}`}>
       <header class="ei-ex__head">
-        <span class="ei-ex__badge">Ejercicio {p.numero}</span>
+        <span class="ei-ex__badge">{p.etiqueta}</span>
         <h4 class="ei-ex__titulo">{p.titulo}</h4>
         <a class="ei-chip" href={`#${p.concepto}`}>{p.conceptoNombre}</a>
       </header>

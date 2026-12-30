@@ -270,3 +270,543 @@ ejercicios:
       assert centroide([0, 10], [0, 0]) is None, "Si todos los grados son 0, el centroide no está definido: devuelve None."
       assert media_del_maximo(puntos, grados) == 22.5, f"El máximo, 0,8, está en 20 y 25: su media es 22,5. Sale {media_del_maximo(puntos, grados)!r}."
       assert media_del_maximo([0, 5, 10], [0.1, 0.9, 0.3]) == 5, "Con un único máximo, el resultado es ese punto."
+  # ---- Práctica (pasos generados) ----
+  - id: p-reg-delante
+    concepto: encadenamiento-hacia-delante-y-hacia-atrás
+    practica: "Un sistema experto y un controlador difuso, a mano"
+    titulo: "El motor de inferencia hacia delante"
+    enunciado: |
+      El cuaderno «Lesiones de rodilla» monta un sistema experto con la librería `experta`. Aquí lo hacemos en Python puro
+      para ver qué hace el motor por dentro. Cada regla es `(condiciones, conclusión)`: si **todas** las condiciones están
+      entre los hechos, se añade la conclusión como hecho nuevo, que a su vez puede disparar otras reglas.
+
+      Completa `hacia_delante(hechos)`: repite pasadas por las reglas, añadiendo conclusiones, hasta que en una pasada
+      completa no se añada nada. Devuelve el conjunto final de hechos.
+    inicial: |
+      # Un sistema experto de juguete sobre dolores de rodilla. Es un ejercicio de programación:
+      # las reglas están simplificadas y NO sirven para diagnosticar a nadie.
+      reglas = [
+          ({"golpe", "deformidad"}, "posible fractura"),
+          ({"golpe", "rodilla hinchada"}, "posible rotura de ligamento o menisco"),
+          ({"golpe", "dolor detrás"}, "posible rotura de isquiotibiales"),
+          ({"rodilla roja", "fiebre"}, "posible artritis"),
+          ({"empeora con el frío"}, "posible artrosis"),
+          ({"bulto detrás"}, "posible quiste de Baker"),
+          ({"posible fractura"}, "acudir a urgencias"),
+          ({"posible rotura de ligamento o menisco"}, "pedir una resonancia"),
+          ({"posible artritis"}, "análisis de sangre"),
+      ]
+
+      def hacia_delante(hechos):
+          hechos = set(hechos)
+          ...
+          return hechos
+
+      print(hacia_delante({"golpe", "deformidad"}))
+    solucion: |
+      # Un sistema experto de juguete sobre dolores de rodilla. Es un ejercicio de programación:
+      # las reglas están simplificadas y NO sirven para diagnosticar a nadie.
+      reglas = [
+          ({"golpe", "deformidad"}, "posible fractura"),
+          ({"golpe", "rodilla hinchada"}, "posible rotura de ligamento o menisco"),
+          ({"golpe", "dolor detrás"}, "posible rotura de isquiotibiales"),
+          ({"rodilla roja", "fiebre"}, "posible artritis"),
+          ({"empeora con el frío"}, "posible artrosis"),
+          ({"bulto detrás"}, "posible quiste de Baker"),
+          ({"posible fractura"}, "acudir a urgencias"),
+          ({"posible rotura de ligamento o menisco"}, "pedir una resonancia"),
+          ({"posible artritis"}, "análisis de sangre"),
+      ]
+
+      def hacia_delante(hechos):
+          hechos = set(hechos)
+          cambia = True
+          while cambia:
+              cambia = False
+              for condiciones, conclusion in reglas:
+                  if condiciones <= hechos and conclusion not in hechos:
+                      hechos.add(conclusion)
+                      cambia = True
+          return hechos
+
+      print(hacia_delante({"golpe", "deformidad"}))
+    comprobaciones: |
+      _r = hacia_delante({"golpe", "deformidad"})
+      assert "posible fractura" in _r, "Con golpe y deformidad tiene que deducirse 'posible fractura'"
+      assert "acudir a urgencias" in _r, "Y de 'posible fractura' se deduce 'acudir a urgencias': hay que seguir dando pasadas mientras se añadan hechos"
+      assert hacia_delante({"fiebre"}) == {"fiebre"}, "Con un solo síntoma de los dos que pide la regla de la artritis no se deduce nada"
+  - id: p-reg-pruebas
+    concepto: sistemas-basados-en-reglas
+    practica: "Un sistema experto y un controlador difuso, a mano"
+    titulo: "Probar el sistema con casos"
+    enunciado: |
+      En el cuaderno las celdas de prueba están vacías: hay que escribirlas. Un sistema experto se prueba igual que
+      cualquier programa, con **casos y su resultado esperado**.
+
+      Escribe `conclusiones(hechos)`: lo que deduce el sistema **quitando los hechos de partida**. Después rellena
+      `casos`, una lista de pares `(hechos, conclusiones esperadas)` con **al menos 4 casos**, que incluya uno en el que
+      no se deduzca nada. Al final, guarda en `fallos` cuántos casos no cumple el sistema (debería ser 0).
+    inicial: |
+      # Un sistema experto de juguete sobre dolores de rodilla. Es un ejercicio de programación:
+      # las reglas están simplificadas y NO sirven para diagnosticar a nadie.
+      reglas = [
+          ({"golpe", "deformidad"}, "posible fractura"),
+          ({"golpe", "rodilla hinchada"}, "posible rotura de ligamento o menisco"),
+          ({"golpe", "dolor detrás"}, "posible rotura de isquiotibiales"),
+          ({"rodilla roja", "fiebre"}, "posible artritis"),
+          ({"empeora con el frío"}, "posible artrosis"),
+          ({"bulto detrás"}, "posible quiste de Baker"),
+          ({"posible fractura"}, "acudir a urgencias"),
+          ({"posible rotura de ligamento o menisco"}, "pedir una resonancia"),
+          ({"posible artritis"}, "análisis de sangre"),
+      ]
+
+      # ---- Paso 1 (resuelto) ----
+      def hacia_delante(hechos):
+          hechos = set(hechos)
+          cambia = True
+          while cambia:
+              cambia = False
+              for condiciones, conclusion in reglas:
+                  if condiciones <= hechos and conclusion not in hechos:
+                      hechos.add(conclusion)
+                      cambia = True
+          return hechos
+
+      # ---- Paso 2 ----
+      def conclusiones(hechos):
+          ...
+
+      casos = [
+          ({"golpe", "deformidad"}, {"posible fractura", "acudir a urgencias"}),
+          # añade más casos
+      ]
+
+      fallos = sum(conclusiones(h) != esperado for h, esperado in casos)
+      print("Fallos:", fallos)
+    solucion: |
+      # Un sistema experto de juguete sobre dolores de rodilla. Es un ejercicio de programación:
+      # las reglas están simplificadas y NO sirven para diagnosticar a nadie.
+      reglas = [
+          ({"golpe", "deformidad"}, "posible fractura"),
+          ({"golpe", "rodilla hinchada"}, "posible rotura de ligamento o menisco"),
+          ({"golpe", "dolor detrás"}, "posible rotura de isquiotibiales"),
+          ({"rodilla roja", "fiebre"}, "posible artritis"),
+          ({"empeora con el frío"}, "posible artrosis"),
+          ({"bulto detrás"}, "posible quiste de Baker"),
+          ({"posible fractura"}, "acudir a urgencias"),
+          ({"posible rotura de ligamento o menisco"}, "pedir una resonancia"),
+          ({"posible artritis"}, "análisis de sangre"),
+      ]
+
+      # ---- Paso 1 (resuelto) ----
+      def hacia_delante(hechos):
+          hechos = set(hechos)
+          cambia = True
+          while cambia:
+              cambia = False
+              for condiciones, conclusion in reglas:
+                  if condiciones <= hechos and conclusion not in hechos:
+                      hechos.add(conclusion)
+                      cambia = True
+          return hechos
+
+      # ---- Paso 2 ----
+      def conclusiones(hechos):
+          return hacia_delante(hechos) - set(hechos)
+
+      casos = [
+          ({"golpe", "deformidad"}, {"posible fractura", "acudir a urgencias"}),
+          ({"golpe", "rodilla hinchada"}, {"posible rotura de ligamento o menisco", "pedir una resonancia"}),
+          ({"rodilla roja", "fiebre"}, {"posible artritis", "análisis de sangre"}),
+          ({"bulto detrás", "empeora con el frío"}, {"posible quiste de Baker", "posible artrosis"}),
+          ({"rodilla roja"}, set()),
+      ]
+
+      fallos = sum(conclusiones(h) != esperado for h, esperado in casos)
+      print("Fallos:", fallos)
+    comprobaciones: |
+      assert conclusiones({"golpe", "dolor detrás"}) == {"posible rotura de isquiotibiales"}, "conclusiones: lo que devuelve hacia_delante quitando los hechos de partida"
+      assert isinstance(casos, list) and len(casos) >= 4, "Escribe al menos 4 casos de prueba"
+      assert any(esp == set() for _, esp in casos), "Incluye un caso en el que el sistema no deba deducir nada"
+      assert fallos == 0 and all(hacia_delante(h) - set(h) == e for h, e in casos), "Algún caso no se cumple: revisa la conclusión esperada (o la regla)"
+  - id: p-reg-atras
+    concepto: encadenamiento-hacia-delante-y-hacia-atrás
+    practica: "Un sistema experto y un controlador difuso, a mano"
+    titulo: "Hacia atrás: ¿qué tendría que preguntar?"
+    enunciado: |
+      El encadenamiento **hacia atrás** parte de una hipótesis («¿hay que acudir a urgencias?») y busca qué reglas la
+      concluyen, y qué hace falta para esas, hasta llegar a hechos que se pueden **preguntar** al paciente.
+
+      Completa `necesita(objetivo)`: devuelve una lista de conjuntos de **síntomas** (hechos que no concluye ninguna regla)
+      que bastan para demostrar `objetivo`, uno por cada camino distinto. Guarda en `para_urgencias` el resultado de
+      `necesita("acudir a urgencias")`.
+    inicial: |
+      # Un sistema experto de juguete sobre dolores de rodilla. Es un ejercicio de programación:
+      # las reglas están simplificadas y NO sirven para diagnosticar a nadie.
+      reglas = [
+          ({"golpe", "deformidad"}, "posible fractura"),
+          ({"golpe", "rodilla hinchada"}, "posible rotura de ligamento o menisco"),
+          ({"golpe", "dolor detrás"}, "posible rotura de isquiotibiales"),
+          ({"rodilla roja", "fiebre"}, "posible artritis"),
+          ({"empeora con el frío"}, "posible artrosis"),
+          ({"bulto detrás"}, "posible quiste de Baker"),
+          ({"posible fractura"}, "acudir a urgencias"),
+          ({"posible rotura de ligamento o menisco"}, "pedir una resonancia"),
+          ({"posible artritis"}, "análisis de sangre"),
+      ]
+
+      # ---- Paso 1 (resuelto) ----
+      def hacia_delante(hechos):
+          hechos = set(hechos)
+          cambia = True
+          while cambia:
+              cambia = False
+              for condiciones, conclusion in reglas:
+                  if condiciones <= hechos and conclusion not in hechos:
+                      hechos.add(conclusion)
+                      cambia = True
+          return hechos
+
+      # ---- Paso 2 (resuelto) ----
+      def conclusiones(hechos):
+          return hacia_delante(hechos) - set(hechos)
+
+      # ---- Paso 3 ----
+      concluibles = {c for _, c in reglas}
+
+      def necesita(objetivo):
+          if objetivo not in concluibles:
+              return [{objetivo}]          # es un síntoma: se pregunta
+          caminos = []
+          for condiciones, conclusion in reglas:
+              if conclusion == objetivo:
+                  ...   # combina las formas de demostrar CADA condición de la regla
+          return caminos
+
+      para_urgencias = necesita("acudir a urgencias")
+    solucion: |
+      # Un sistema experto de juguete sobre dolores de rodilla. Es un ejercicio de programación:
+      # las reglas están simplificadas y NO sirven para diagnosticar a nadie.
+      reglas = [
+          ({"golpe", "deformidad"}, "posible fractura"),
+          ({"golpe", "rodilla hinchada"}, "posible rotura de ligamento o menisco"),
+          ({"golpe", "dolor detrás"}, "posible rotura de isquiotibiales"),
+          ({"rodilla roja", "fiebre"}, "posible artritis"),
+          ({"empeora con el frío"}, "posible artrosis"),
+          ({"bulto detrás"}, "posible quiste de Baker"),
+          ({"posible fractura"}, "acudir a urgencias"),
+          ({"posible rotura de ligamento o menisco"}, "pedir una resonancia"),
+          ({"posible artritis"}, "análisis de sangre"),
+      ]
+
+      # ---- Paso 1 (resuelto) ----
+      def hacia_delante(hechos):
+          hechos = set(hechos)
+          cambia = True
+          while cambia:
+              cambia = False
+              for condiciones, conclusion in reglas:
+                  if condiciones <= hechos and conclusion not in hechos:
+                      hechos.add(conclusion)
+                      cambia = True
+          return hechos
+
+      # ---- Paso 2 (resuelto) ----
+      def conclusiones(hechos):
+          return hacia_delante(hechos) - set(hechos)
+
+      # ---- Paso 3 ----
+      from itertools import product
+
+      concluibles = {c for _, c in reglas}
+
+      def necesita(objetivo):
+          if objetivo not in concluibles:
+              return [{objetivo}]          # es un síntoma: se pregunta
+          caminos = []
+          for condiciones, conclusion in reglas:
+              if conclusion == objetivo:
+                  opciones = [necesita(c) for c in sorted(condiciones)]
+                  for combinacion in product(*opciones):
+                      caminos.append(set().union(*combinacion))
+          return caminos
+
+      para_urgencias = necesita("acudir a urgencias")
+      print(para_urgencias)
+      print(necesita("análisis de sangre"))
+    comprobaciones: |
+      assert para_urgencias == [{"golpe", "deformidad"}], "Para 'acudir a urgencias' hace falta 'posible fractura', y para eso, golpe y deformidad"
+      assert necesita("análisis de sangre") == [{"rodilla roja", "fiebre"}], "necesita('análisis de sangre') tiene que bajar hasta los síntomas: rodilla roja y fiebre"
+      assert necesita("fiebre") == [{"fiebre"}], "Un síntoma se necesita a sí mismo"
+  - id: p-reg-hibrido
+    concepto: sistemas-híbridos-reglas-y-datos
+    practica: "Un sistema experto y un controlador difuso, a mano"
+    titulo: "Una regla escrita a mano con el umbral aprendido de los datos"
+    enunciado: |
+      El cuaderno del Titanic escribe una regla a mano («sobrevive si pagó más de X») y deja que los datos elijan la X con
+      una búsqueda en rejilla. Hacemos lo mismo con los tumores de mama de scikit-learn y una regla de una sola medida:
+      **«es maligno si `worst radius` es mayor que `u`»**.
+
+      1. Escribe `regla(X, u)`, que devuelve un array de 0/1 aplicando la regla a cada fila de `X` (`worst radius` es la
+         columna 20).
+      2. Prueba los umbrales de `np.linspace(10, 25, 61)` sobre el **entrenamiento** y guarda en `mejor_u` el que da más
+         exactitud.
+      3. Guarda en `acc_regla` la exactitud de la regla con `mejor_u` en el **test**.
+
+      Una regla así se entiende y se explica en una frase. ¿Cuánto pierdes respecto a la regresión logística (~0,98)?
+    inicial: |
+      # Un sistema experto de juguete sobre dolores de rodilla. Es un ejercicio de programación:
+      # las reglas están simplificadas y NO sirven para diagnosticar a nadie.
+      reglas = [
+          ({"golpe", "deformidad"}, "posible fractura"),
+          ({"golpe", "rodilla hinchada"}, "posible rotura de ligamento o menisco"),
+          ({"golpe", "dolor detrás"}, "posible rotura de isquiotibiales"),
+          ({"rodilla roja", "fiebre"}, "posible artritis"),
+          ({"empeora con el frío"}, "posible artrosis"),
+          ({"bulto detrás"}, "posible quiste de Baker"),
+          ({"posible fractura"}, "acudir a urgencias"),
+          ({"posible rotura de ligamento o menisco"}, "pedir una resonancia"),
+          ({"posible artritis"}, "análisis de sangre"),
+      ]
+
+      # ---- Paso 4 ----
+      import numpy as np
+      from sklearn.datasets import load_breast_cancer
+      from sklearn.model_selection import train_test_split
+      from sklearn.metrics import accuracy_score
+
+      cancer = load_breast_cancer()
+      X, y = cancer.data, (cancer.target == 0).astype(int)     # 1 = maligno
+      X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, random_state=42)
+
+      def regla(X, u):
+          ...
+
+      mejor_u = ...
+      acc_regla = ...
+    solucion: |
+      # Un sistema experto de juguete sobre dolores de rodilla. Es un ejercicio de programación:
+      # las reglas están simplificadas y NO sirven para diagnosticar a nadie.
+      reglas = [
+          ({"golpe", "deformidad"}, "posible fractura"),
+          ({"golpe", "rodilla hinchada"}, "posible rotura de ligamento o menisco"),
+          ({"golpe", "dolor detrás"}, "posible rotura de isquiotibiales"),
+          ({"rodilla roja", "fiebre"}, "posible artritis"),
+          ({"empeora con el frío"}, "posible artrosis"),
+          ({"bulto detrás"}, "posible quiste de Baker"),
+          ({"posible fractura"}, "acudir a urgencias"),
+          ({"posible rotura de ligamento o menisco"}, "pedir una resonancia"),
+          ({"posible artritis"}, "análisis de sangre"),
+      ]
+
+      # ---- Paso 4 ----
+      import numpy as np
+      from sklearn.datasets import load_breast_cancer
+      from sklearn.model_selection import train_test_split
+      from sklearn.metrics import accuracy_score
+
+      cancer = load_breast_cancer()
+      X, y = cancer.data, (cancer.target == 0).astype(int)     # 1 = maligno
+      X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, random_state=42)
+
+      def regla(X, u):
+          return (X[:, 20] > u).astype(int)
+
+      umbrales = np.linspace(10, 25, 61)
+      exactitudes = [accuracy_score(y_train, regla(X_train, u)) for u in umbrales]
+      mejor_u = umbrales[int(np.argmax(exactitudes))]
+      acc_regla = accuracy_score(y_test, regla(X_test, mejor_u))
+      print("Regla: maligno si worst radius > %.2f · exactitud en test %.3f" % (mejor_u, acc_regla))
+    comprobaciones: |
+      assert regla(X_train, 16) is not None and np.array_equal(regla(X_train, 16), (X_train[:, 20] > 16).astype(int)), "regla(X, u): 1 si la columna 20 (worst radius) es mayor que u, 0 si no"
+      _u = np.linspace(10, 25, 61)
+      _acc = [accuracy_score(y_train, (X_train[:, 20] > u).astype(int)) for u in _u]
+      assert mejor_u is not ... and abs(float(mejor_u) - _u[int(np.argmax(_acc))]) < 1e-9, "mejor_u: el umbral de np.linspace(10, 25, 61) con más exactitud en ENTRENAMIENTO (el primero si hay empate)"
+      assert acc_regla is not ... and abs(acc_regla - accuracy_score(y_test, (X_test[:, 20] > _u[int(np.argmax(_acc))]).astype(int))) < 1e-9, "acc_regla: la exactitud en TEST con mejor_u"
+  - id: p-reg-fuzzificar
+    concepto: lógica-difusa
+    practica: "Un sistema experto y un controlador difuso, a mano"
+    titulo: "¿Quién jugará? Pasar las notas a grados de pertenencia"
+    enunciado: |
+      El cuaderno «¿Quién jugará el próximo partido?» decide los minutos de un jugador con **lógica difusa** y la librería
+      `scikit-fuzzy`. Lo programamos con NumPy. Las entradas son dos notas de 0 a 10: el **rendimiento** en los
+      entrenamientos y la **relación** con el entrenador. Cada nota tiene tres conjuntos difusos triangulares:
+
+      - bajo: triángulo (0, 0, 5) · medio: (0, 5, 10) · alto: (5, 10, 10)
+
+      donde `(a, b, c)` sube de 0 a 1 entre `a` y `b` y baja de 1 a 0 entre `b` y `c`.
+
+      Completa `tri(x, a, b, c)` (que funcione también cuando `a == b` o `b == c`) y `fuzzificar(nota)`, que devuelve un
+      diccionario `{"bajo": …, "medio": …, "alto": …}`.
+    inicial: |
+      # Un sistema experto de juguete sobre dolores de rodilla. Es un ejercicio de programación:
+      # las reglas están simplificadas y NO sirven para diagnosticar a nadie.
+      reglas = [
+          ({"golpe", "deformidad"}, "posible fractura"),
+          ({"golpe", "rodilla hinchada"}, "posible rotura de ligamento o menisco"),
+          ({"golpe", "dolor detrás"}, "posible rotura de isquiotibiales"),
+          ({"rodilla roja", "fiebre"}, "posible artritis"),
+          ({"empeora con el frío"}, "posible artrosis"),
+          ({"bulto detrás"}, "posible quiste de Baker"),
+          ({"posible fractura"}, "acudir a urgencias"),
+          ({"posible rotura de ligamento o menisco"}, "pedir una resonancia"),
+          ({"posible artritis"}, "análisis de sangre"),
+      ]
+
+      # ---- Paso 5 ----
+      import numpy as np
+
+      def tri(x, a, b, c):
+          ...
+
+      def fuzzificar(nota):
+          ...
+
+      print(fuzzificar(8))
+    solucion: |
+      # Un sistema experto de juguete sobre dolores de rodilla. Es un ejercicio de programación:
+      # las reglas están simplificadas y NO sirven para diagnosticar a nadie.
+      reglas = [
+          ({"golpe", "deformidad"}, "posible fractura"),
+          ({"golpe", "rodilla hinchada"}, "posible rotura de ligamento o menisco"),
+          ({"golpe", "dolor detrás"}, "posible rotura de isquiotibiales"),
+          ({"rodilla roja", "fiebre"}, "posible artritis"),
+          ({"empeora con el frío"}, "posible artrosis"),
+          ({"bulto detrás"}, "posible quiste de Baker"),
+          ({"posible fractura"}, "acudir a urgencias"),
+          ({"posible rotura de ligamento o menisco"}, "pedir una resonancia"),
+          ({"posible artritis"}, "análisis de sangre"),
+      ]
+
+      # ---- Paso 5 ----
+      import numpy as np
+
+      def tri(x, a, b, c):
+          x = np.asarray(x, dtype=float)
+          sube = np.ones_like(x) if a == b else (x - a) / (b - a)
+          baja = np.ones_like(x) if b == c else (c - x) / (c - b)
+          return np.clip(np.minimum(sube, baja), 0, 1)
+
+      def fuzzificar(nota):
+          return {"bajo": float(tri(nota, 0, 0, 5)), "medio": float(tri(nota, 0, 5, 10)), "alto": float(tri(nota, 5, 10, 10))}
+
+      print(fuzzificar(8))
+    comprobaciones: |
+      _f = fuzzificar(8)
+      assert isinstance(_f, dict) and set(_f) == {"bajo", "medio", "alto"}, "fuzzificar tiene que devolver un diccionario con bajo, medio y alto"
+      assert abs(_f["bajo"]) < 1e-9 and abs(_f["medio"] - 0.4) < 1e-9 and abs(_f["alto"] - 0.6) < 1e-9, "Con un 8: bajo 0, medio 0,4 y alto 0,6"
+      _g = fuzzificar(0)
+      assert abs(_g["bajo"] - 1) < 1e-9 and abs(_g["medio"]) < 1e-9, "Con un 0: bajo 1 (cuidado con a == b, que dividiría entre 0)"
+      assert abs(fuzzificar(10)["alto"] - 1) < 1e-9, "Con un 10: alto 1 (cuidado con b == c)"
+  - id: p-reg-minutos
+    concepto: razonamiento-impreciso-un-controlador-difuso
+    practica: "Un sistema experto y un controlador difuso, a mano"
+    titulo: "Reglas difusas y centroide: cuántos minutos juega"
+    enunciado: |
+      La salida son los **minutos** (0 a 90) con tres conjuntos: pocos (0, 0, 45), bastantes (0, 45, 90) y muchos
+      (45, 90, 90). Las reglas:
+
+      1. Si el rendimiento es **alto** **o** la relación es **alta** → **muchos** minutos.
+      2. Si el rendimiento es **medio** → **bastantes**.
+      3. Si el rendimiento es **bajo** **y** la relación es **baja** → **pocos**.
+
+      «Y» es el mínimo, «o» el máximo. Cada regla **recorta** su conjunto de salida a la altura de su grado; los tres
+      recortes se **unen** con el máximo y el resultado se **desfuzzifica** con el centroide:
+      Σ x·μ(x) / Σ μ(x) sobre `x = np.linspace(0, 90, 901)`.
+
+      Completa `minutos(rendimiento, relacion)` y guarda en `m_estrella` los minutos de un jugador con rendimiento 8 y
+      relación 3, y en `m_banquillo` los de uno con 2 y 1.
+
+      Fíjate en los minutos del segundo: más de media hora, aunque las reglas digan «pocos». El centroide del conjunto
+      «pocos» recortado no está en 0 sino hacia los 15 minutos, y el grado de «bastantes» tira hacia arriba: es un límite
+      conocido del centroide, que nunca llega a los extremos.
+    inicial: |
+      # Un sistema experto de juguete sobre dolores de rodilla. Es un ejercicio de programación:
+      # las reglas están simplificadas y NO sirven para diagnosticar a nadie.
+      reglas = [
+          ({"golpe", "deformidad"}, "posible fractura"),
+          ({"golpe", "rodilla hinchada"}, "posible rotura de ligamento o menisco"),
+          ({"golpe", "dolor detrás"}, "posible rotura de isquiotibiales"),
+          ({"rodilla roja", "fiebre"}, "posible artritis"),
+          ({"empeora con el frío"}, "posible artrosis"),
+          ({"bulto detrás"}, "posible quiste de Baker"),
+          ({"posible fractura"}, "acudir a urgencias"),
+          ({"posible rotura de ligamento o menisco"}, "pedir una resonancia"),
+          ({"posible artritis"}, "análisis de sangre"),
+      ]
+
+      # ---- Paso 5 (resuelto) ----
+      import numpy as np
+
+      def tri(x, a, b, c):
+          x = np.asarray(x, dtype=float)
+          sube = np.ones_like(x) if a == b else (x - a) / (b - a)
+          baja = np.ones_like(x) if b == c else (c - x) / (c - b)
+          return np.clip(np.minimum(sube, baja), 0, 1)
+
+      def fuzzificar(nota):
+          return {"bajo": float(tri(nota, 0, 0, 5)), "medio": float(tri(nota, 0, 5, 10)), "alto": float(tri(nota, 5, 10, 10))}
+
+      # ---- Paso 6 ----
+      x = np.linspace(0, 90, 901)
+      pocos, bastantes, muchos = tri(x, 0, 0, 45), tri(x, 0, 45, 90), tri(x, 45, 90, 90)
+
+      def minutos(rendimiento, relacion):
+          r, c = fuzzificar(rendimiento), fuzzificar(relacion)
+          ...
+
+      m_estrella = minutos(8, 3)
+      m_banquillo = minutos(2, 1)
+      print(m_estrella, m_banquillo)
+    solucion: |
+      # Un sistema experto de juguete sobre dolores de rodilla. Es un ejercicio de programación:
+      # las reglas están simplificadas y NO sirven para diagnosticar a nadie.
+      reglas = [
+          ({"golpe", "deformidad"}, "posible fractura"),
+          ({"golpe", "rodilla hinchada"}, "posible rotura de ligamento o menisco"),
+          ({"golpe", "dolor detrás"}, "posible rotura de isquiotibiales"),
+          ({"rodilla roja", "fiebre"}, "posible artritis"),
+          ({"empeora con el frío"}, "posible artrosis"),
+          ({"bulto detrás"}, "posible quiste de Baker"),
+          ({"posible fractura"}, "acudir a urgencias"),
+          ({"posible rotura de ligamento o menisco"}, "pedir una resonancia"),
+          ({"posible artritis"}, "análisis de sangre"),
+      ]
+
+      # ---- Paso 5 (resuelto) ----
+      import numpy as np
+
+      def tri(x, a, b, c):
+          x = np.asarray(x, dtype=float)
+          sube = np.ones_like(x) if a == b else (x - a) / (b - a)
+          baja = np.ones_like(x) if b == c else (c - x) / (c - b)
+          return np.clip(np.minimum(sube, baja), 0, 1)
+
+      def fuzzificar(nota):
+          return {"bajo": float(tri(nota, 0, 0, 5)), "medio": float(tri(nota, 0, 5, 10)), "alto": float(tri(nota, 5, 10, 10))}
+
+      # ---- Paso 6 ----
+      x = np.linspace(0, 90, 901)
+      pocos, bastantes, muchos = tri(x, 0, 0, 45), tri(x, 0, 45, 90), tri(x, 45, 90, 90)
+
+      def minutos(rendimiento, relacion):
+          r, c = fuzzificar(rendimiento), fuzzificar(relacion)
+          g_muchos = max(r["alto"], c["alto"])
+          g_bastantes = r["medio"]
+          g_pocos = min(r["bajo"], c["bajo"])
+          union = np.maximum.reduce([np.minimum(muchos, g_muchos), np.minimum(bastantes, g_bastantes), np.minimum(pocos, g_pocos)])
+          return float(np.sum(x * union) / np.sum(union))
+
+      m_estrella = minutos(8, 3)
+      m_banquillo = minutos(2, 1)
+      print("Rendimiento 8, relación 3: %.1f minutos" % m_estrella)
+      print("Rendimiento 2, relación 1: %.1f minutos" % m_banquillo)
+    comprobaciones: |
+      def _min(rd, rl):
+          r, c = fuzzificar(rd), fuzzificar(rl)
+          u = np.maximum.reduce([np.minimum(muchos, max(r["alto"], c["alto"])), np.minimum(bastantes, r["medio"]), np.minimum(pocos, min(r["bajo"], c["bajo"]))])
+          return float(np.sum(x * u) / np.sum(u))
+      assert m_estrella is not None and abs(m_estrella - _min(8, 3)) < 1e-6, "m_estrella no coincide. Regla 1 con el máximo (o), regla 3 con el mínimo (y), recorta cada salida con np.minimum, únelas con np.maximum y aplica el centroide"
+      assert abs(m_banquillo - _min(2, 1)) < 1e-6, "m_banquillo no coincide con el resultado esperado para rendimiento 2 y relación 1"
+      assert m_estrella > m_banquillo, "El buen jugador tiene que salir con más minutos"

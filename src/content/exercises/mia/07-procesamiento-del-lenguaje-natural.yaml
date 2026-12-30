@@ -265,3 +265,298 @@ ejercicios:
       w = pesos([0, 0, 0, 4], [[1, 0, 0, 0], [0, 0, 0, 1], [0, 1, 0, 0], [0, 0, 1, 0]])
       assert max(range(4), key=lambda k: w[k]) == 1, "La query [0, 0, 0, 4] se parece sobre todo a la segunda key, [0, 0, 0, 1]: ahí debe ir el mayor peso."
       assert abs(w[1] - math.exp(2) / (math.exp(2) + 3)) < 1e-9, "Su peso es e² / (e² + 3) ≈ 0,711: la puntuación es 4 / √4 = 2 y las demás valen 0."
+  # ---- Práctica (pasos generados) ----
+  - id: p-pln-tokenizar
+    concepto: tokens-y-tokenización
+    practica: "De una frase a vectores, y de vectores a una clase"
+    titulo: "Partir en oraciones y en palabras"
+    enunciado: |
+      El primer ejercicio del cuaderno de la unidad trabaja con esta frase. En el cuaderno se usa NLTK, que necesita
+      descargar sus datos; aquí lo hacemos con expresiones regulares, que es lo que hay debajo.
+
+      1. Guarda en `oraciones` la lista de oraciones: parte después de cada `.`, `!` o `?` seguido de espacio
+         (`re.split(r"(?<=[.!?])\s+", texto)`).
+      2. Guarda en `palabras` la lista de **palabras y signos** por separado: `re.findall(r"\w+|[^\w\s]", texto)`.
+         `\w` también reconoce la «ç» y las tildes.
+
+      ¿Cuántos tokens salen? ¿Qué pasa con las comas y los puntos?
+    inicial: |
+      import re
+
+      texto = "El Barça es el mejor equipo del mundo. A veces, sin embargo, juega mal."
+
+      oraciones = ...
+      palabras = ...
+    solucion: |
+      import re
+
+      texto = "El Barça es el mejor equipo del mundo. A veces, sin embargo, juega mal."
+
+      oraciones = re.split(r"(?<=[.!?])\s+", texto)
+      palabras = re.findall(r"\w+|[^\w\s]", texto)
+      print(oraciones)
+      print(palabras, len(palabras), "tokens")
+    comprobaciones: |
+      assert oraciones == ["El Barça es el mejor equipo del mundo.", "A veces, sin embargo, juega mal."], "oraciones: tienen que salir las dos oraciones, cada una con su punto"
+      assert isinstance(palabras, list) and "Barça" in palabras and palabras.count(",") == 2 and len(palabras) == 18, "palabras: cada palabra y cada signo por separado (18 tokens); 'Barça' tiene que salir entera"
+  - id: p-pln-stopwords
+    concepto: tokens-y-tokenización
+    practica: "De una frase a vectores, y de vectores a una clase"
+    titulo: "Fuera palabras vacías y signos"
+    enunciado: |
+      Las **palabras vacías** (*stopwords*) son las muy frecuentes que casi no aportan significado: artículos,
+      preposiciones… Con ellas y los signos fuera, queda lo que importa para muchos análisis.
+
+      Guarda en `limpias` las palabras de `palabras` en **minúsculas**, sin signos de puntuación y sin las que estén
+      en `vacias`. Conserva el orden.
+    inicial: |
+      import re
+
+      texto = "El Barça es el mejor equipo del mundo. A veces, sin embargo, juega mal."
+
+      # ---- Paso 1 (resuelto) ----
+      oraciones = re.split(r"(?<=[.!?])\s+", texto)
+      palabras = re.findall(r"\w+|[^\w\s]", texto)
+
+      # ---- Paso 2 ----
+      vacias = {"el", "la", "los", "las", "un", "una", "es", "del", "de", "a", "sin", "embargo", "y", "que"}
+
+      limpias = ...
+    solucion: |
+      import re
+
+      texto = "El Barça es el mejor equipo del mundo. A veces, sin embargo, juega mal."
+
+      # ---- Paso 1 (resuelto) ----
+      oraciones = re.split(r"(?<=[.!?])\s+", texto)
+      palabras = re.findall(r"\w+|[^\w\s]", texto)
+
+      # ---- Paso 2 ----
+      vacias = {"el", "la", "los", "las", "un", "una", "es", "del", "de", "a", "sin", "embargo", "y", "que"}
+
+      limpias = [p.lower() for p in palabras if p.isalnum() and p.lower() not in vacias]
+      print(limpias)
+    comprobaciones: |
+      assert limpias == ["barça", "mejor", "equipo", "mundo", "veces", "juega", "mal"], "limpias: en minúsculas, sin signos (str.isalnum ayuda) y sin las palabras de vacias, en el orden del texto"
+  - id: p-pln-bow
+    concepto: representar-textos-one-hot-bow-y-tf-idf
+    practica: "De una frase a vectores, y de vectores a una clase"
+    titulo: "Bolsa de palabras y TF-IDF"
+    enunciado: |
+      Tomamos cada **oración** como un documento.
+
+      1. Con `CountVectorizer(stop_words=list(vacias))`, crea la **bolsa de palabras** de `oraciones`: guarda la matriz
+         (como array) en `bow` y el vocabulario en `vocab` (`get_feature_names_out()`).
+      2. Con `TfidfVectorizer(stop_words=list(vacias))`, guarda la matriz TF-IDF en `tfidf`.
+
+      Por defecto, scikit-learn ignora las palabras de una sola letra; aquí no cambia nada, porque «a» ya está entre las vacías.
+
+      Aquí todas las palabras de una oración pesan lo mismo, porque cada una sale una vez y en un solo documento.
+      Añade después una tercera oración que repita «juega» (por ejemplo, «Messi juega bien») y mira qué le pasa al peso
+      de «juega» en TF-IDF: una palabra que sale en más documentos distingue menos y pesa menos.
+    inicial: |
+      import re
+
+      texto = "El Barça es el mejor equipo del mundo. A veces, sin embargo, juega mal."
+
+      # ---- Paso 1 (resuelto) ----
+      oraciones = re.split(r"(?<=[.!?])\s+", texto)
+      palabras = re.findall(r"\w+|[^\w\s]", texto)
+
+      # ---- Paso 2 (resuelto) ----
+      vacias = {"el", "la", "los", "las", "un", "una", "es", "del", "de", "a", "sin", "embargo", "y", "que"}
+      limpias = [p.lower() for p in palabras if p.isalnum() and p.lower() not in vacias]
+
+      # ---- Paso 3 ----
+      from sklearn.feature_extraction.text import CountVectorizer, TfidfVectorizer
+
+      bow = ...
+      vocab = ...
+      tfidf = ...
+    solucion: |
+      import re
+
+      texto = "El Barça es el mejor equipo del mundo. A veces, sin embargo, juega mal."
+
+      # ---- Paso 1 (resuelto) ----
+      oraciones = re.split(r"(?<=[.!?])\s+", texto)
+      palabras = re.findall(r"\w+|[^\w\s]", texto)
+
+      # ---- Paso 2 (resuelto) ----
+      vacias = {"el", "la", "los", "las", "un", "una", "es", "del", "de", "a", "sin", "embargo", "y", "que"}
+      limpias = [p.lower() for p in palabras if p.isalnum() and p.lower() not in vacias]
+
+      # ---- Paso 3 ----
+      import pandas as pd
+      from sklearn.feature_extraction.text import CountVectorizer, TfidfVectorizer
+
+      cv = CountVectorizer(stop_words=list(vacias))
+      bow = cv.fit_transform(oraciones).toarray()
+      vocab = list(cv.get_feature_names_out())
+      tv = TfidfVectorizer(stop_words=list(vacias))
+      tfidf = tv.fit_transform(oraciones).toarray()
+      print(pd.DataFrame(bow, columns=vocab))
+      print(pd.DataFrame(tfidf, columns=tv.get_feature_names_out()).round(2))
+    comprobaciones: |
+      import numpy as _np
+      assert list(vocab) == ["barça", "equipo", "juega", "mal", "mejor", "mundo", "veces"], "vocab: el vocabulario de CountVectorizer (ordenado alfabéticamente, sin palabras vacías)"
+      assert _np.array_equal(_np.asarray(bow), [[1, 1, 0, 0, 1, 1, 0], [0, 0, 1, 1, 0, 0, 1]]), "bow: la matriz de CountVectorizer como array (.toarray())"
+      _t = _np.asarray(tfidf)
+      assert _t.shape == (2, 7) and _np.allclose(_np.linalg.norm(_t, axis=1), 1), "tfidf: la matriz de TfidfVectorizer como array; cada fila sale con norma 1"
+  - id: p-pln-bayes
+    concepto: análisis-de-sentimientos
+    practica: "De una frase a vectores, y de vectores a una clase"
+    titulo: "Clasificar opiniones con Naive Bayes"
+    enunciado: |
+      El último ejercicio del cuaderno clasifica la frase *«I think the app is not working properly.»* con el
+      clasificador Naive Bayes de los ejemplos. Aquí entrenamos uno con 12 opiniones inventadas sobre una app, en
+      inglés como la frase, etiquetadas como `"error"`, `"idea"` o `"elogio"`.
+
+      1. Crea un `make_pipeline(CountVectorizer(), MultinomialNB())`, guárdalo en `modelo` y entrénalo.
+      2. Guarda en `prediccion` la clase que le da a `frase`.
+      3. Guarda en `prob` la probabilidad que le asigna a esa clase (`predict_proba`, en el orden de `modelo.classes_`).
+    inicial: |
+      import re
+
+      texto = "El Barça es el mejor equipo del mundo. A veces, sin embargo, juega mal."
+
+      # ---- Paso 4 ----
+      from sklearn.feature_extraction.text import CountVectorizer
+      from sklearn.naive_bayes import MultinomialNB
+      from sklearn.pipeline import make_pipeline
+
+      opiniones = [
+          ("the app crashes when I open it", "error"), ("it is not working since the update", "error"),
+          ("login does not work properly", "error"), ("the screen freezes and nothing works", "error"),
+          ("please add a dark mode", "idea"), ("it would be great to export to pdf", "idea"),
+          ("I think you should add more languages", "idea"), ("maybe add a search button", "idea"),
+          ("I love this app", "elogio"), ("great app, works perfectly", "elogio"),
+          ("the best app I have used", "elogio"), ("very useful and easy to use", "elogio"),
+      ]
+      textos = [t for t, _ in opiniones]
+      etiquetas = [e for _, e in opiniones]
+      frase = "I think the app is not working properly."
+
+      modelo = ...
+      prediccion = ...
+      prob = ...
+    solucion: |
+      import re
+
+      texto = "El Barça es el mejor equipo del mundo. A veces, sin embargo, juega mal."
+
+      # ---- Paso 4 ----
+      from sklearn.feature_extraction.text import CountVectorizer
+      from sklearn.naive_bayes import MultinomialNB
+      from sklearn.pipeline import make_pipeline
+
+      opiniones = [
+          ("the app crashes when I open it", "error"), ("it is not working since the update", "error"),
+          ("login does not work properly", "error"), ("the screen freezes and nothing works", "error"),
+          ("please add a dark mode", "idea"), ("it would be great to export to pdf", "idea"),
+          ("I think you should add more languages", "idea"), ("maybe add a search button", "idea"),
+          ("I love this app", "elogio"), ("great app, works perfectly", "elogio"),
+          ("the best app I have used", "elogio"), ("very useful and easy to use", "elogio"),
+      ]
+      textos = [t for t, _ in opiniones]
+      etiquetas = [e for _, e in opiniones]
+      frase = "I think the app is not working properly."
+
+      modelo = make_pipeline(CountVectorizer(), MultinomialNB()).fit(textos, etiquetas)
+      prediccion = modelo.predict([frase])[0]
+      probs = modelo.predict_proba([frase])[0]
+      prob = probs[list(modelo.classes_).index(prediccion)]
+      print(dict(zip(modelo.classes_.tolist(), probs.round(3).tolist())))
+      print("→", prediccion, "con probabilidad %.2f" % prob)
+    comprobaciones: |
+      from sklearn.feature_extraction.text import CountVectorizer as _CV
+      from sklearn.naive_bayes import MultinomialNB as _NB
+      from sklearn.pipeline import make_pipeline as _mp
+      _m = _mp(_CV(), _NB()).fit(textos, etiquetas)
+      assert hasattr(modelo, "classes_"), "Entrena modelo con textos y etiquetas"
+      assert prediccion == _m.predict([frase])[0], "prediccion: modelo.predict([frase])[0] (fíjate en los corchetes: predict espera una lista)"
+      _p = _m.predict_proba([frase])[0][list(_m.classes_).index(prediccion)]
+      assert prob is not ... and abs(prob - _p) < 1e-9, "prob: la probabilidad de la clase predicha, en la columna de modelo.classes_ que le corresponde"
+  - id: p-pln-coseno
+    concepto: similitud-entre-textos
+    practica: "De una frase a vectores, y de vectores a una clase"
+    titulo: "¿A qué opinión se parece más?"
+    enunciado: |
+      Con TF-IDF cada texto es un vector, y dos textos se parecen si sus vectores apuntan en direcciones parecidas: la
+      **similitud del coseno**.
+
+      1. Ajusta un `TfidfVectorizer()` con `textos` y transforma también `frase`.
+      2. Guarda en `sims` las similitudes del coseno entre `frase` y cada opinión (`cosine_similarity`).
+      3. Guarda en `mas_parecida` el texto de la opinión más parecida.
+
+      ¿Es de la misma clase que ha predicho Naive Bayes?
+    inicial: |
+      import re
+
+      texto = "El Barça es el mejor equipo del mundo. A veces, sin embargo, juega mal."
+
+      # ---- Paso 4 (resuelto) ----
+      from sklearn.feature_extraction.text import CountVectorizer
+      from sklearn.naive_bayes import MultinomialNB
+      from sklearn.pipeline import make_pipeline
+
+      opiniones = [
+          ("the app crashes when I open it", "error"), ("it is not working since the update", "error"),
+          ("login does not work properly", "error"), ("the screen freezes and nothing works", "error"),
+          ("please add a dark mode", "idea"), ("it would be great to export to pdf", "idea"),
+          ("I think you should add more languages", "idea"), ("maybe add a search button", "idea"),
+          ("I love this app", "elogio"), ("great app, works perfectly", "elogio"),
+          ("the best app I have used", "elogio"), ("very useful and easy to use", "elogio"),
+      ]
+      textos = [t for t, _ in opiniones]
+      etiquetas = [e for _, e in opiniones]
+      frase = "I think the app is not working properly."
+      modelo = make_pipeline(CountVectorizer(), MultinomialNB()).fit(textos, etiquetas)
+      prediccion = modelo.predict([frase])[0]
+
+      # ---- Paso 5 ----
+      from sklearn.feature_extraction.text import TfidfVectorizer
+      from sklearn.metrics.pairwise import cosine_similarity
+
+      sims = ...
+      mas_parecida = ...
+    solucion: |
+      import re
+
+      texto = "El Barça es el mejor equipo del mundo. A veces, sin embargo, juega mal."
+
+      # ---- Paso 4 (resuelto) ----
+      from sklearn.feature_extraction.text import CountVectorizer
+      from sklearn.naive_bayes import MultinomialNB
+      from sklearn.pipeline import make_pipeline
+
+      opiniones = [
+          ("the app crashes when I open it", "error"), ("it is not working since the update", "error"),
+          ("login does not work properly", "error"), ("the screen freezes and nothing works", "error"),
+          ("please add a dark mode", "idea"), ("it would be great to export to pdf", "idea"),
+          ("I think you should add more languages", "idea"), ("maybe add a search button", "idea"),
+          ("I love this app", "elogio"), ("great app, works perfectly", "elogio"),
+          ("the best app I have used", "elogio"), ("very useful and easy to use", "elogio"),
+      ]
+      textos = [t for t, _ in opiniones]
+      etiquetas = [e for _, e in opiniones]
+      frase = "I think the app is not working properly."
+      modelo = make_pipeline(CountVectorizer(), MultinomialNB()).fit(textos, etiquetas)
+      prediccion = modelo.predict([frase])[0]
+
+      # ---- Paso 5 ----
+      from sklearn.feature_extraction.text import TfidfVectorizer
+      from sklearn.metrics.pairwise import cosine_similarity
+
+      tv = TfidfVectorizer().fit(textos)
+      sims = cosine_similarity(tv.transform([frase]), tv.transform(textos))[0]
+      mas_parecida = textos[int(sims.argmax())]
+      print("Más parecida: «%s» (%.2f), de clase %s" % (mas_parecida, sims.max(), etiquetas[int(sims.argmax())]))
+    comprobaciones: |
+      from sklearn.feature_extraction.text import TfidfVectorizer as _TV
+      from sklearn.metrics.pairwise import cosine_similarity as _cs
+      _tv = _TV().fit(textos)
+      _s = _cs(_tv.transform([frase]), _tv.transform(textos))[0]
+      import numpy as _np
+      assert sims is not ... and _np.allclose(_np.ravel(sims), _s), "sims: cosine_similarity entre el vector de frase y los de textos (el vectorizador se ajusta con textos)"
+      assert mas_parecida == textos[int(_s.argmax())], "mas_parecida: el texto con la similitud más alta"

@@ -363,3 +363,510 @@ ejercicios:
       assert _v.size == 1, f"`p_maligno` debe ser un solo número y tiene {_v.size} valores. `predict_proba(X_test[:1])` da una fila con dos columnas: elige una con `[0, columna]`."
       assert not np.isclose(_v[0], _pr[1]), "Esa es la probabilidad de **benigno**. Las columnas de `predict_proba` siguen el orden de `modelo.classes_`, que es [0, 1], y aquí 0 = maligno: usa la columna 0."
       assert np.isclose(_v[0], _pr[0]), "`p_maligno` no coincide con la probabilidad de la clase 0 del primer tumor de test: `modelo.predict_proba(X_test[:1])[0, 0]`."
+  # ---- Práctica (pasos generados) ----
+  - id: p-reg-entrenar
+    concepto: regresión-lineal-múltiple
+    practica: "Diabetes: de la regresión lineal a la logística"
+    titulo: "Entrena una regresión lineal múltiple"
+    enunciado: |
+      Esta práctica recorre lo mismo que los ejercicios de clase sobre precios de viviendas, pero con un dataset que
+      viene dentro de scikit-learn: el de **diabetes**. `X` es un DataFrame con 10 columnas y `y` la progresión de la
+      enfermedad un año después (un número entre 25 y 346: más alto, peor).
+
+      1. Mira las primeras filas de `X` con `X.head()` y el tamaño con `X.shape`.
+      2. Crea un `LinearRegression`, guárdalo en `modelo` y entrénalo con **todos** los datos.
+      3. Guarda en `r2` el coeficiente de determinación del modelo sobre esos mismos datos (`modelo.score(X, y)`).
+    inicial: |
+      import numpy as np
+      import pandas as pd
+      from sklearn.datasets import load_diabetes
+      from sklearn.linear_model import LinearRegression
+
+      # 442 pacientes con diabetes. 10 medidas tomadas al empezar el estudio (edad, sexo, índice de masa
+      # corporal, tensión y seis análisis de sangre) y la progresión de la enfermedad un año después (target).
+      datos = load_diabetes(scaled=False, as_frame=True)
+      X = datos.data
+      y = datos.target
+
+      modelo = ...
+      r2 = ...
+    solucion: |
+      import numpy as np
+      import pandas as pd
+      from sklearn.datasets import load_diabetes
+      from sklearn.linear_model import LinearRegression
+
+      # 442 pacientes con diabetes. 10 medidas tomadas al empezar el estudio (edad, sexo, índice de masa
+      # corporal, tensión y seis análisis de sangre) y la progresión de la enfermedad un año después (target).
+      datos = load_diabetes(scaled=False, as_frame=True)
+      X = datos.data
+      y = datos.target
+
+      print(X.head())
+      print(X.shape)
+      modelo = LinearRegression()
+      modelo.fit(X, y)
+      r2 = modelo.score(X, y)
+      print("R² con todos los datos:", round(r2, 3))
+    comprobaciones: |
+      from sklearn.linear_model import LinearRegression as _LR
+      assert isinstance(modelo, _LR), "modelo tiene que ser un LinearRegression"
+      assert hasattr(modelo, "coef_"), "Falta entrenar el modelo: modelo.fit(X, y)"
+      assert len(modelo.coef_) == 10, "Entrena con las 10 columnas de X"
+      _ref = _LR().fit(X, y).score(X, y)
+      assert isinstance(r2, float), "r2 tiene que ser un número: modelo.score(X, y)"
+      assert abs(r2 - _ref) < 1e-9, "r2 no coincide con modelo.score(X, y) sobre todos los datos"
+  - id: p-reg-interpretar
+    concepto: regresión-lineal-múltiple
+    practica: "Diabetes: de la regresión lineal a la logística"
+    titulo: "Qué significa cada coeficiente"
+    enunciado: |
+      Un coeficiente dice **cuánto cambia la predicción si esa variable sube una unidad y las demás no se mueven**.
+
+      1. Guarda en `coefs` una `pd.Series` con los coeficientes del modelo y el nombre de cada columna como índice
+         (`pd.Series(modelo.coef_, index=X.columns)`), y muéstrala junto con `modelo.intercept_`.
+      2. Copia el primer paciente (`paciente = X.iloc[[0]].copy()`; los dobles corchetes lo dejan como tabla de una
+         fila) y súbele el índice de masa corporal (`bmi`) en **5 puntos**.
+      3. Guarda en `diferencia` cuánto sube la predicción del paciente modificado respecto a la del original.
+
+      Antes de ejecutar: ¿qué número esperas en `diferencia` mirando solo `coefs`?
+    inicial: |
+      import numpy as np
+      import pandas as pd
+      from sklearn.datasets import load_diabetes
+      from sklearn.linear_model import LinearRegression
+
+      # 442 pacientes con diabetes. 10 medidas tomadas al empezar el estudio (edad, sexo, índice de masa
+      # corporal, tensión y seis análisis de sangre) y la progresión de la enfermedad un año después (target).
+      datos = load_diabetes(scaled=False, as_frame=True)
+      X = datos.data
+      y = datos.target
+
+      # ---- Paso 1 (resuelto) ----
+      modelo = LinearRegression().fit(X, y)
+
+      # ---- Paso 2 ----
+      coefs = ...
+
+      paciente = X.iloc[[0]].copy()
+      modificado = paciente.copy()
+      # sube el bmi de modificado en 5
+
+      diferencia = ...
+    solucion: |
+      import numpy as np
+      import pandas as pd
+      from sklearn.datasets import load_diabetes
+      from sklearn.linear_model import LinearRegression
+
+      # 442 pacientes con diabetes. 10 medidas tomadas al empezar el estudio (edad, sexo, índice de masa
+      # corporal, tensión y seis análisis de sangre) y la progresión de la enfermedad un año después (target).
+      datos = load_diabetes(scaled=False, as_frame=True)
+      X = datos.data
+      y = datos.target
+
+      # ---- Paso 1 (resuelto) ----
+      modelo = LinearRegression().fit(X, y)
+
+      # ---- Paso 2 ----
+      coefs = pd.Series(modelo.coef_, index=X.columns)
+      print(coefs.round(2))
+      print("Término independiente:", round(modelo.intercept_, 2))
+
+      paciente = X.iloc[[0]].copy()
+      modificado = paciente.copy()
+      modificado["bmi"] += 5
+
+      diferencia = modelo.predict(modificado)[0] - modelo.predict(paciente)[0]
+      print("La predicción sube", round(diferencia, 2), "= 5 ·", round(coefs["bmi"], 2))
+    comprobaciones: |
+      assert isinstance(coefs, pd.Series), "coefs tiene que ser una pd.Series"
+      assert list(coefs.index) == list(X.columns), "Pon como índice de coefs los nombres de las columnas (index=X.columns)"
+      assert np.allclose(coefs.values, modelo.coef_), "Los valores de coefs tienen que ser modelo.coef_"
+      assert diferencia is not ..., "Falta calcular diferencia (modelo.predict devuelve un array: quédate con su [0])"
+      _esperada = 5 * modelo.coef_[list(X.columns).index("bmi")]
+      assert abs(float(np.ravel(diferencia)[0]) - _esperada) < 1e-6, "diferencia tiene que ser predicción(modificado) − predicción(paciente), con el bmi subido en 5"
+  - id: p-reg-test
+    concepto: el-coeficiente-de-determinación
+    practica: "Diabetes: de la regresión lineal a la logística"
+    titulo: "Evalúa con datos que el modelo no ha visto"
+    enunciado: |
+      Medir el R² sobre los mismos datos con los que se ha entrenado es hacer trampa: el modelo ya los conoce.
+
+      1. Separa `X` e `y` en entrenamiento y test con `train_test_split`, el **30 % para test** y `random_state=42`
+         (así cada vez salen las mismas filas y puedes comparar).
+      2. Entrena un `LinearRegression` nuevo, `modelo_tt`, solo con el entrenamiento.
+      3. Guarda en `r2_test` y `mse_test` el R² y el error cuadrático medio sobre **test**.
+
+      ¿El R² de test sale mayor o menor que el del paso 1? ¿Por qué?
+    inicial: |
+      import numpy as np
+      import pandas as pd
+      from sklearn.datasets import load_diabetes
+      from sklearn.linear_model import LinearRegression
+
+      # 442 pacientes con diabetes. 10 medidas tomadas al empezar el estudio (edad, sexo, índice de masa
+      # corporal, tensión y seis análisis de sangre) y la progresión de la enfermedad un año después (target).
+      datos = load_diabetes(scaled=False, as_frame=True)
+      X = datos.data
+      y = datos.target
+
+      # ---- Paso 1 (resuelto) ----
+      modelo = LinearRegression().fit(X, y)
+
+      # ---- Paso 2 (resuelto) ----
+      coefs = pd.Series(modelo.coef_, index=X.columns)
+
+      # ---- Paso 3 ----
+      from sklearn.model_selection import train_test_split
+      from sklearn.metrics import r2_score, mean_squared_error
+
+      X_train, X_test, y_train, y_test = ..., ..., ..., ...   # train_test_split(...)
+      modelo_tt = ...
+      r2_test = ...
+      mse_test = ...
+    solucion: |
+      import numpy as np
+      import pandas as pd
+      from sklearn.datasets import load_diabetes
+      from sklearn.linear_model import LinearRegression
+
+      # 442 pacientes con diabetes. 10 medidas tomadas al empezar el estudio (edad, sexo, índice de masa
+      # corporal, tensión y seis análisis de sangre) y la progresión de la enfermedad un año después (target).
+      datos = load_diabetes(scaled=False, as_frame=True)
+      X = datos.data
+      y = datos.target
+
+      # ---- Paso 1 (resuelto) ----
+      modelo = LinearRegression().fit(X, y)
+
+      # ---- Paso 2 (resuelto) ----
+      coefs = pd.Series(modelo.coef_, index=X.columns)
+
+      # ---- Paso 3 ----
+      from sklearn.model_selection import train_test_split
+      from sklearn.metrics import r2_score, mean_squared_error
+
+      X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, random_state=42)
+      modelo_tt = LinearRegression().fit(X_train, y_train)
+      y_pred = modelo_tt.predict(X_test)
+      r2_test = r2_score(y_test, y_pred)
+      mse_test = mean_squared_error(y_test, y_pred)
+      print("R² test:", round(r2_test, 3), " MSE test:", round(mse_test, 1))
+      print("R² con los datos de entrenamiento:", round(modelo_tt.score(X_train, y_train), 3))
+    comprobaciones: |
+      from sklearn.model_selection import train_test_split as _tts
+      _Xtr, _Xte, _ytr, _yte = _tts(X, y, test_size=0.3, random_state=42)
+      assert len(X_test) == len(_Xte) and list(X_test.index) == list(_Xte.index), "Usa test_size=0.3 y random_state=42 en train_test_split(X, y, ...)"
+      assert hasattr(modelo_tt, "coef_"), "Entrena modelo_tt con X_train e y_train"
+      _p = LinearRegression().fit(_Xtr, _ytr).predict(_Xte)
+      from sklearn.metrics import r2_score as _r2, mean_squared_error as _mse
+      assert r2_test is not ... and abs(r2_test - _r2(_yte, _p)) < 1e-9, "r2_test: r2_score(y_test, predicciones sobre X_test) con el modelo entrenado solo con train"
+      assert mse_test is not ... and abs(mse_test - _mse(_yte, _p)) < 1e-6, "mse_test: mean_squared_error(y_test, predicciones sobre X_test)"
+  - id: p-reg-escalar
+    concepto: regresión-lineal-múltiple
+    practica: "Diabetes: de la regresión lineal a la logística"
+    titulo: "¿Mejora la regresión al estandarizar?"
+    enunciado: |
+      En clase se compara el mismo modelo **sin** y **con** estandarización. Hazlo:
+
+      1. Crea un `StandardScaler`, ajústalo **solo con `X_train`** y transforma `X_train` y `X_test`
+         (`X_train_std`, `X_test_std`).
+      2. Entrena `modelo_std` (un `LinearRegression`) con los datos estandarizados y guarda su R² de test en `r2_test_std`.
+      3. Guarda en `mejora` `True` si el R² de test ha subido **más de 0,001** respecto a `r2_test`, o `False` si no
+         (diferencias más pequeñas son ruido del redondeo).
+    inicial: |
+      import numpy as np
+      import pandas as pd
+      from sklearn.datasets import load_diabetes
+      from sklearn.linear_model import LinearRegression
+
+      # 442 pacientes con diabetes. 10 medidas tomadas al empezar el estudio (edad, sexo, índice de masa
+      # corporal, tensión y seis análisis de sangre) y la progresión de la enfermedad un año después (target).
+      datos = load_diabetes(scaled=False, as_frame=True)
+      X = datos.data
+      y = datos.target
+
+      # ---- Paso 1 (resuelto) ----
+      modelo = LinearRegression().fit(X, y)
+
+      # ---- Paso 2 (resuelto) ----
+      coefs = pd.Series(modelo.coef_, index=X.columns)
+
+      # ---- Paso 3 (resuelto) ----
+      from sklearn.model_selection import train_test_split
+      from sklearn.metrics import r2_score, mean_squared_error
+
+      X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, random_state=42)
+      modelo_tt = LinearRegression().fit(X_train, y_train)
+      r2_test = r2_score(y_test, modelo_tt.predict(X_test))
+
+      # ---- Paso 4 ----
+      from sklearn.preprocessing import StandardScaler
+
+      escalador = ...
+      X_train_std = ...
+      X_test_std = ...
+      modelo_std = ...
+      r2_test_std = ...
+      mejora = ...   # True o False
+    solucion: |
+      import numpy as np
+      import pandas as pd
+      from sklearn.datasets import load_diabetes
+      from sklearn.linear_model import LinearRegression
+
+      # 442 pacientes con diabetes. 10 medidas tomadas al empezar el estudio (edad, sexo, índice de masa
+      # corporal, tensión y seis análisis de sangre) y la progresión de la enfermedad un año después (target).
+      datos = load_diabetes(scaled=False, as_frame=True)
+      X = datos.data
+      y = datos.target
+
+      # ---- Paso 1 (resuelto) ----
+      modelo = LinearRegression().fit(X, y)
+
+      # ---- Paso 2 (resuelto) ----
+      coefs = pd.Series(modelo.coef_, index=X.columns)
+
+      # ---- Paso 3 (resuelto) ----
+      from sklearn.model_selection import train_test_split
+      from sklearn.metrics import r2_score, mean_squared_error
+
+      X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, random_state=42)
+      modelo_tt = LinearRegression().fit(X_train, y_train)
+      r2_test = r2_score(y_test, modelo_tt.predict(X_test))
+
+      # ---- Paso 4 ----
+      from sklearn.preprocessing import StandardScaler
+
+      escalador = StandardScaler().fit(X_train)
+      X_train_std = escalador.transform(X_train)
+      X_test_std = escalador.transform(X_test)
+      modelo_std = LinearRegression().fit(X_train_std, y_train)
+      r2_test_std = modelo_std.score(X_test_std, y_test)
+      print("Sin estandarizar:", round(r2_test, 6), " estandarizando:", round(r2_test_std, 6))
+
+      # La regresión lineal sin regularizar da exactamente las mismas predicciones:
+      # al estandarizar solo cambian las unidades de los coeficientes, no la recta.
+      mejora = False
+      print("Coeficientes estandarizados (ahora sí comparables entre sí):")
+      print(pd.Series(modelo_std.coef_, index=X.columns).round(1))
+    comprobaciones: |
+      from sklearn.preprocessing import StandardScaler as _SS
+      _e = _SS().fit(X_train)
+      assert X_train_std is not ... and np.allclose(X_train_std, _e.transform(X_train)), "Ajusta el escalador solo con X_train y transforma X_train con él"
+      assert X_test_std is not ... and np.allclose(X_test_std, _e.transform(X_test)), "X_test_std: transforma X_test con el MISMO escalador (ajustado con X_train), sin volver a ajustarlo"
+      assert hasattr(modelo_std, "coef_"), "Entrena modelo_std con X_train_std e y_train"
+      assert r2_test_std is not ... and abs(r2_test_std - modelo_std.score(X_test_std, y_test)) < 1e-9, "r2_test_std: el R² de modelo_std sobre X_test_std"
+      assert mejora is not ..., "Falta decidir mejora (True o False)"
+      assert mejora is False, "Compara r2_test y r2_test_std con muchos decimales: ¿de verdad ha cambiado? Piensa qué hace la estandarización con una recta"
+  - id: p-reg-ridge
+    concepto: regresión-lineal-múltiple
+    practica: "Diabetes: de la regresión lineal a la logística"
+    titulo: "Con Ridge, la escala sí importa"
+    enunciado: |
+      En el paso anterior estandarizar no cambió nada. Con un modelo **regularizado** como `Ridge` la historia es otra:
+      Ridge castiga los coeficientes grandes, y el tamaño de un coeficiente depende de las unidades de su variable.
+
+      1. Entrena `Ridge(alpha=10)` con `X_train` **sin** estandarizar y guarda su R² de test en `r2_ridge`.
+      2. Entrena otro `Ridge(alpha=10)` con `X_train_std` y guarda su R² de test en `r2_ridge_std`.
+
+      ¿Cuál sale mejor? Sin estandarizar, Ridge castiga a cada variable según las unidades en que esté medida
+      (no es lo mismo una edad en años que un colesterol en mg/dl), y eso no tiene nada que ver con lo útil que sea.
+      Estandarizando, todas parten de la misma escala y el castigo es justo. Por eso, **antes de regularizar, se estandariza**.
+    inicial: |
+      import numpy as np
+      import pandas as pd
+      from sklearn.datasets import load_diabetes
+      from sklearn.linear_model import LinearRegression
+
+      # 442 pacientes con diabetes. 10 medidas tomadas al empezar el estudio (edad, sexo, índice de masa
+      # corporal, tensión y seis análisis de sangre) y la progresión de la enfermedad un año después (target).
+      datos = load_diabetes(scaled=False, as_frame=True)
+      X = datos.data
+      y = datos.target
+
+      # ---- Paso 1 (resuelto) ----
+      modelo = LinearRegression().fit(X, y)
+
+      # ---- Paso 2 (resuelto) ----
+      coefs = pd.Series(modelo.coef_, index=X.columns)
+
+      # ---- Paso 3 (resuelto) ----
+      from sklearn.model_selection import train_test_split
+      from sklearn.metrics import r2_score, mean_squared_error
+
+      X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, random_state=42)
+      modelo_tt = LinearRegression().fit(X_train, y_train)
+      r2_test = r2_score(y_test, modelo_tt.predict(X_test))
+
+      # ---- Paso 4 (resuelto) ----
+      from sklearn.preprocessing import StandardScaler
+
+      escalador = StandardScaler().fit(X_train)
+      X_train_std = escalador.transform(X_train)
+      X_test_std = escalador.transform(X_test)
+
+      # ---- Paso 5 ----
+      from sklearn.linear_model import Ridge
+
+      r2_ridge = ...
+      r2_ridge_std = ...
+    solucion: |
+      import numpy as np
+      import pandas as pd
+      from sklearn.datasets import load_diabetes
+      from sklearn.linear_model import LinearRegression
+
+      # 442 pacientes con diabetes. 10 medidas tomadas al empezar el estudio (edad, sexo, índice de masa
+      # corporal, tensión y seis análisis de sangre) y la progresión de la enfermedad un año después (target).
+      datos = load_diabetes(scaled=False, as_frame=True)
+      X = datos.data
+      y = datos.target
+
+      # ---- Paso 1 (resuelto) ----
+      modelo = LinearRegression().fit(X, y)
+
+      # ---- Paso 2 (resuelto) ----
+      coefs = pd.Series(modelo.coef_, index=X.columns)
+
+      # ---- Paso 3 (resuelto) ----
+      from sklearn.model_selection import train_test_split
+      from sklearn.metrics import r2_score, mean_squared_error
+
+      X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, random_state=42)
+      modelo_tt = LinearRegression().fit(X_train, y_train)
+      r2_test = r2_score(y_test, modelo_tt.predict(X_test))
+
+      # ---- Paso 4 (resuelto) ----
+      from sklearn.preprocessing import StandardScaler
+
+      escalador = StandardScaler().fit(X_train)
+      X_train_std = escalador.transform(X_train)
+      X_test_std = escalador.transform(X_test)
+
+      # ---- Paso 5 ----
+      from sklearn.linear_model import Ridge
+
+      ridge = Ridge(alpha=10).fit(X_train, y_train)
+      r2_ridge = ridge.score(X_test, y_test)
+      ridge_std = Ridge(alpha=10).fit(X_train_std, y_train)
+      r2_ridge_std = ridge_std.score(X_test_std, y_test)
+      print("Ridge sin estandarizar:", round(r2_ridge, 3), " estandarizado:", round(r2_ridge_std, 3))
+    comprobaciones: |
+      from sklearn.linear_model import Ridge as _R
+      assert r2_ridge is not ... and abs(r2_ridge - _R(alpha=10).fit(X_train, y_train).score(X_test, y_test)) < 1e-9, "r2_ridge: Ridge(alpha=10) entrenado con X_train (sin estandarizar), R² sobre X_test"
+      assert r2_ridge_std is not ... and abs(r2_ridge_std - _R(alpha=10).fit(X_train_std, y_train).score(X_test_std, y_test)) < 1e-9, "r2_ridge_std: Ridge(alpha=10) entrenado con X_train_std, R² sobre X_test_std"
+  - id: p-reg-logistica
+    concepto: regresión-logística
+    practica: "Diabetes: de la regresión lineal a la logística"
+    titulo: "Regresión logística para clasificar flores"
+    enunciado: |
+      El ejercicio de clase clasifica tipos de vidrio; aquí lo hacemos con las **flores iris** (150 flores, 4 medidas
+      y 3 especies), que vienen en scikit-learn. Es el mismo problema: varias clases y variables numéricas.
+
+      1. Carga `load_iris()` y guarda las medidas en `Xi` y la especie en `yi`.
+      2. Sepáralas 70 % / 30 % con `random_state=42` (`Xi_train`, `Xi_test`, `yi_train`, `yi_test`).
+      3. Entrena una `LogisticRegression(max_iter=1000)` y guarda la exactitud (*accuracy*) en entrenamiento y en
+         test en `acc_train` y `acc_test`, con `accuracy_score`.
+
+      Aunque se llame *regresión*, la logística **clasifica**: devuelve la probabilidad de cada clase y se queda con la mayor.
+    inicial: |
+      import numpy as np
+      import pandas as pd
+      from sklearn.datasets import load_diabetes
+      from sklearn.linear_model import LinearRegression
+
+      # 442 pacientes con diabetes. 10 medidas tomadas al empezar el estudio (edad, sexo, índice de masa
+      # corporal, tensión y seis análisis de sangre) y la progresión de la enfermedad un año después (target).
+      datos = load_diabetes(scaled=False, as_frame=True)
+      X = datos.data
+      y = datos.target
+
+      # ---- Paso 1 (resuelto) ----
+      modelo = LinearRegression().fit(X, y)
+
+      # ---- Paso 2 (resuelto) ----
+      coefs = pd.Series(modelo.coef_, index=X.columns)
+
+      # ---- Paso 3 (resuelto) ----
+      from sklearn.model_selection import train_test_split
+      from sklearn.metrics import r2_score, mean_squared_error
+
+      X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, random_state=42)
+      modelo_tt = LinearRegression().fit(X_train, y_train)
+      r2_test = r2_score(y_test, modelo_tt.predict(X_test))
+
+      # ---- Paso 4 (resuelto) ----
+      from sklearn.preprocessing import StandardScaler
+
+      escalador = StandardScaler().fit(X_train)
+      X_train_std = escalador.transform(X_train)
+      X_test_std = escalador.transform(X_test)
+
+      # ---- Paso 6 ----
+      from sklearn.datasets import load_iris
+      from sklearn.linear_model import LogisticRegression
+      from sklearn.metrics import accuracy_score
+
+      Xi, yi = ..., ...
+      Xi_train, Xi_test, yi_train, yi_test = ..., ..., ..., ...
+      logistica = ...
+      acc_train = ...
+      acc_test = ...
+    solucion: |
+      import numpy as np
+      import pandas as pd
+      from sklearn.datasets import load_diabetes
+      from sklearn.linear_model import LinearRegression
+
+      # 442 pacientes con diabetes. 10 medidas tomadas al empezar el estudio (edad, sexo, índice de masa
+      # corporal, tensión y seis análisis de sangre) y la progresión de la enfermedad un año después (target).
+      datos = load_diabetes(scaled=False, as_frame=True)
+      X = datos.data
+      y = datos.target
+
+      # ---- Paso 1 (resuelto) ----
+      modelo = LinearRegression().fit(X, y)
+
+      # ---- Paso 2 (resuelto) ----
+      coefs = pd.Series(modelo.coef_, index=X.columns)
+
+      # ---- Paso 3 (resuelto) ----
+      from sklearn.model_selection import train_test_split
+      from sklearn.metrics import r2_score, mean_squared_error
+
+      X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, random_state=42)
+      modelo_tt = LinearRegression().fit(X_train, y_train)
+      r2_test = r2_score(y_test, modelo_tt.predict(X_test))
+
+      # ---- Paso 4 (resuelto) ----
+      from sklearn.preprocessing import StandardScaler
+
+      escalador = StandardScaler().fit(X_train)
+      X_train_std = escalador.transform(X_train)
+      X_test_std = escalador.transform(X_test)
+
+      # ---- Paso 6 ----
+      from sklearn.datasets import load_iris
+      from sklearn.linear_model import LogisticRegression
+      from sklearn.metrics import accuracy_score
+
+      iris = load_iris()
+      Xi, yi = iris.data, iris.target
+      Xi_train, Xi_test, yi_train, yi_test = train_test_split(Xi, yi, test_size=0.3, random_state=42)
+      logistica = LogisticRegression(max_iter=1000).fit(Xi_train, yi_train)
+      acc_train = accuracy_score(yi_train, logistica.predict(Xi_train))
+      acc_test = accuracy_score(yi_test, logistica.predict(Xi_test))
+      print("Exactitud entrenamiento:", round(acc_train, 3), " test:", round(acc_test, 3))
+      print("Probabilidades de la primera flor de test:", logistica.predict_proba(Xi_test[:1]).round(3))
+    comprobaciones: |
+      from sklearn.datasets import load_iris as _li
+      from sklearn.linear_model import LogisticRegression as _LgR
+      from sklearn.metrics import accuracy_score as _acc
+      _d = _li()
+      _a, _b, _c, _e = train_test_split(_d.data, _d.target, test_size=0.3, random_state=42)
+      assert Xi_test is not ... and len(Xi_test) == 45, "Separa con test_size=0.3: el test tiene que tener 45 flores"
+      _m = _LgR(max_iter=1000).fit(_a, _c)
+      assert acc_train is not ... and abs(acc_train - _acc(_c, _m.predict(_a))) < 1e-9, "acc_train: accuracy_score(yi_train, predicciones sobre Xi_train), con random_state=42"
+      assert acc_test is not ... and abs(acc_test - _acc(_e, _m.predict(_b))) < 1e-9, "acc_test: accuracy_score(yi_test, predicciones sobre Xi_test)"

@@ -566,6 +566,34 @@ En un mapa tan pequeño el efecto del peso es brusco: con $w = 1{,}1$ todavía e
 | Voraz | Prioridad $h$ | No en espacios infinitos | No | $O(b^m)$ peor caso | Igual |
 | A\* | Prioridad $g + h$ | Sí (costes $\ge \varepsilon > 0$) | Sí, con $h$ admisible (consistente, en grafo) | Exponencial en el peor caso | Igual |
 
+
+{/* práctica: inicio */}
+## Práctica: Buscar el tesoro, cruzar Rumanía y mover discos
+
+Los ejercicios de los cuadernos de la unidad (el mapa del tesoro con todos los algoritmos, el A\* ponderado del viaje
+por Rumanía, la escalera de palabras con letras de distinto valor y las torres de Hanói), adaptados a pasos que se
+corrigen solos. El laberinto con `mazelib`, el Sokoban completo y la carrera de la mina necesitan descargar código, así
+que se hacen en el cuaderno original:
+[ejercicios de búsqueda](https://colab.research.google.com/github/lawer/mia/blob/main/apunts/1.-primer_trimestre/3.-B%C3%BAsqueda%20en%20espai%20d'estats/1.-exercicis-es.ipynb),
+[Sokoban](https://colab.research.google.com/github/lawer/mia/blob/main/apunts/1.-primer_trimestre/3.-B%C3%BAsqueda%20en%20espai%20d'estats/2.-sokoban-es.ipynb)
+y [la carrera de la mina](https://colab.research.google.com/github/lawer/mia/blob/main/apunts/1.-primer_trimestre/3.-B%C3%BAsqueda%20en%20espai%20d'estats/mina-es.ipynb)
+(se abren en Colab).
+
+<ExerciseBlock tema="mia/03-busqueda-en-espacios-de-estados" id="p-bus-anchura" />
+
+<ExerciseBlock tema="mia/03-busqueda-en-espacios-de-estados" id="p-bus-coste-uniforme" />
+
+<ExerciseBlock tema="mia/03-busqueda-en-espacios-de-estados" id="p-bus-voraz-a" />
+
+<ExerciseBlock tema="mia/03-busqueda-en-espacios-de-estados" id="p-bus-admisible" />
+
+<ExerciseBlock tema="mia/03-busqueda-en-espacios-de-estados" id="p-bus-ponderado" />
+
+<ExerciseBlock tema="mia/03-busqueda-en-espacios-de-estados" id="p-bus-escalera" />
+
+<ExerciseBlock tema="mia/03-busqueda-en-espacios-de-estados" id="p-bus-hanoi" />
+{/* práctica: fin */}
+
 <QuizBlock tema="mia/03-busqueda-en-espacios-de-estados" />
 
 <Fuentes />

@@ -188,3 +188,540 @@ ejercicios:
       assert n_clusters == 2, f"DBSCAN ha encontrado {n_clusters} clusters y queremos 2. " + pista
       ari = adjusted_rand_score(y, etiquetas)
       assert ari > 0.95, f"Hay 2 clusters pero no coinciden bien con las lunas (ARI = {ari:.3f}). Prueba un `eps` algo distinto."
+  # ---- Práctica (pasos generados) ----
+  - id: p-clu-pca
+    concepto: qué-es-el-clustering
+    practica: "Cáncer de mama y vinos sin etiquetas"
+    titulo: "Estandariza y mira los datos en 2D con PCA"
+    enunciado: |
+      Es el ejercicio de clase del cáncer de mama, con el mismo dataset (Breast Cancer Wisconsin) cargado desde
+      scikit-learn en lugar de desde un CSV. `X` tiene 30 medidas por tumor e `y` el diagnóstico (1 = maligno).
+      El clustering **no usa `y`**: solo la guardamos para ver después si los grupos tienen sentido.
+
+      1. Estandariza `X` con `StandardScaler` y guárdalo en `X_std`.
+      2. Reduce `X_std` a 2 dimensiones con `PCA(n_components=2)` y guárdalo en `X_pca`.
+      3. Dibuja un diagrama de dispersión de las dos componentes, con el color según `y`.
+    inicial: |
+      import numpy as np
+      import matplotlib.pyplot as plt
+      from sklearn.datasets import load_breast_cancer
+      from sklearn.preprocessing import StandardScaler
+      from sklearn.cluster import KMeans
+      from sklearn.metrics import accuracy_score
+
+      # 569 tumores de mama, 30 medidas de cada uno y el diagnóstico.
+      cancer = load_breast_cancer()
+      X = cancer.data
+      y = (cancer.target == 0).astype(int)   # 1 = maligno, 0 = benigno (como la M/B del ejercicio de clase)
+
+      def exactitud_clusters(y_real, etiquetas):
+          """K-means numera los grupos como quiere (el 0 puede ser «maligno» o no). Esta función traduce cada
+          grupo a la clase real más frecuente dentro de él y después calcula la exactitud."""
+          traducidas = np.zeros_like(y_real)
+          for g in np.unique(etiquetas):
+              traducidas[etiquetas == g] = np.bincount(y_real[etiquetas == g]).argmax()
+          return accuracy_score(y_real, traducidas)
+
+      from sklearn.decomposition import PCA
+
+      X_std = ...
+      X_pca = ...
+      # plt.scatter(...)
+    solucion: |
+      import numpy as np
+      import matplotlib.pyplot as plt
+      from sklearn.datasets import load_breast_cancer
+      from sklearn.preprocessing import StandardScaler
+      from sklearn.cluster import KMeans
+      from sklearn.metrics import accuracy_score
+
+      # 569 tumores de mama, 30 medidas de cada uno y el diagnóstico.
+      cancer = load_breast_cancer()
+      X = cancer.data
+      y = (cancer.target == 0).astype(int)   # 1 = maligno, 0 = benigno (como la M/B del ejercicio de clase)
+
+      def exactitud_clusters(y_real, etiquetas):
+          """K-means numera los grupos como quiere (el 0 puede ser «maligno» o no). Esta función traduce cada
+          grupo a la clase real más frecuente dentro de él y después calcula la exactitud."""
+          traducidas = np.zeros_like(y_real)
+          for g in np.unique(etiquetas):
+              traducidas[etiquetas == g] = np.bincount(y_real[etiquetas == g]).argmax()
+          return accuracy_score(y_real, traducidas)
+
+      from sklearn.decomposition import PCA
+
+      X_std = StandardScaler().fit_transform(X)
+      X_pca = PCA(n_components=2).fit_transform(X_std)
+      plt.scatter(X_pca[:, 0], X_pca[:, 1], c=y, cmap="coolwarm", s=12)
+      plt.xlabel("PC1"); plt.ylabel("PC2"); plt.title("PCA (rojo = maligno)")
+      plt.show()
+    comprobaciones: |
+      assert isinstance(X_std, np.ndarray) and X_std.shape == (569, 30), "X_std: X estandarizado con StandardScaler().fit_transform(X)"
+      assert np.allclose(X_std.mean(axis=0), 0, atol=1e-8) and np.allclose(X_std.std(axis=0), 1), "Cada columna de X_std tiene que tener media 0 y desviación 1"
+      from sklearn.decomposition import PCA as _PCA
+      assert isinstance(X_pca, np.ndarray) and X_pca.shape == (569, 2), "X_pca: PCA(n_components=2) aplicado a X_std (569 filas y 2 columnas)"
+      assert np.allclose(np.abs(X_pca), np.abs(_PCA(2).fit_transform(X_std)), atol=1e-6), "X_pca tiene que salir de X_std, no de X"
+  - id: p-clu-tsne
+    concepto: qué-es-el-clustering
+    practica: "Cáncer de mama y vinos sin etiquetas"
+    titulo: "La misma vista con t-SNE"
+    enunciado: |
+      **t-SNE** es otra forma de llevar los datos a 2D. No busca las direcciones de más varianza como PCA: intenta que
+      los puntos que eran **vecinos** en las 30 dimensiones sigan cerca en el dibujo.
+
+      1. Calcula `X_tsne` con `TSNE(n_components=2, random_state=0).fit_transform(X_std)` (tarda unos segundos).
+      2. Dibújalo igual que antes, coloreado con `y`. ¿Se separan mejor o peor los dos diagnósticos que con PCA?
+
+      Ojo al interpretarlo: en un dibujo de t-SNE el tamaño de las nubes y la distancia entre ellas **no significan
+      nada fiable**; solo quién está cerca de quién.
+    inicial: |
+      import numpy as np
+      import matplotlib.pyplot as plt
+      from sklearn.datasets import load_breast_cancer
+      from sklearn.preprocessing import StandardScaler
+      from sklearn.cluster import KMeans
+      from sklearn.metrics import accuracy_score
+
+      # 569 tumores de mama, 30 medidas de cada uno y el diagnóstico.
+      cancer = load_breast_cancer()
+      X = cancer.data
+      y = (cancer.target == 0).astype(int)   # 1 = maligno, 0 = benigno (como la M/B del ejercicio de clase)
+
+      def exactitud_clusters(y_real, etiquetas):
+          """K-means numera los grupos como quiere (el 0 puede ser «maligno» o no). Esta función traduce cada
+          grupo a la clase real más frecuente dentro de él y después calcula la exactitud."""
+          traducidas = np.zeros_like(y_real)
+          for g in np.unique(etiquetas):
+              traducidas[etiquetas == g] = np.bincount(y_real[etiquetas == g]).argmax()
+          return accuracy_score(y_real, traducidas)
+
+      # ---- Paso 1 (resuelto) ----
+      from sklearn.decomposition import PCA
+
+      X_std = StandardScaler().fit_transform(X)
+      X_pca = PCA(n_components=2).fit_transform(X_std)
+
+      # ---- Paso 2 ----
+      from sklearn.manifold import TSNE
+
+      X_tsne = ...
+    solucion: |
+      import numpy as np
+      import matplotlib.pyplot as plt
+      from sklearn.datasets import load_breast_cancer
+      from sklearn.preprocessing import StandardScaler
+      from sklearn.cluster import KMeans
+      from sklearn.metrics import accuracy_score
+
+      # 569 tumores de mama, 30 medidas de cada uno y el diagnóstico.
+      cancer = load_breast_cancer()
+      X = cancer.data
+      y = (cancer.target == 0).astype(int)   # 1 = maligno, 0 = benigno (como la M/B del ejercicio de clase)
+
+      def exactitud_clusters(y_real, etiquetas):
+          """K-means numera los grupos como quiere (el 0 puede ser «maligno» o no). Esta función traduce cada
+          grupo a la clase real más frecuente dentro de él y después calcula la exactitud."""
+          traducidas = np.zeros_like(y_real)
+          for g in np.unique(etiquetas):
+              traducidas[etiquetas == g] = np.bincount(y_real[etiquetas == g]).argmax()
+          return accuracy_score(y_real, traducidas)
+
+      # ---- Paso 1 (resuelto) ----
+      from sklearn.decomposition import PCA
+
+      X_std = StandardScaler().fit_transform(X)
+      X_pca = PCA(n_components=2).fit_transform(X_std)
+
+      # ---- Paso 2 ----
+      from sklearn.manifold import TSNE
+
+      X_tsne = TSNE(n_components=2, random_state=0).fit_transform(X_std)
+      plt.scatter(X_tsne[:, 0], X_tsne[:, 1], c=y, cmap="coolwarm", s=12)
+      plt.title("t-SNE (rojo = maligno)")
+      plt.show()
+    comprobaciones: |
+      assert isinstance(X_tsne, np.ndarray) and X_tsne.shape == (569, 2), "X_tsne: TSNE(n_components=2, random_state=0).fit_transform(X_std)"
+  - id: p-clu-exactitud
+    concepto: comparar-con-las-etiquetas-reales
+    practica: "Cáncer de mama y vinos sin etiquetas"
+    titulo: "K-means con 2 grupos: ¿coinciden con el diagnóstico?"
+    enunciado: |
+      1. Agrupa `X_pca` en **2 clusters** con `KMeans(n_clusters=2, n_init=10, random_state=0)` y guarda las etiquetas
+         en `et_pca`.
+      2. Haz lo mismo con `X_tsne` (`et_tsne`).
+      3. Guarda en `acc_pca` y `acc_tsne` la exactitud de cada uno con `exactitud_clusters(y, etiquetas)`.
+
+      ¿Por qué no vale `accuracy_score(y, et_pca)` directamente? Porque K-means no sabe qué es «maligno»: puede llamar 0
+      al grupo de los malignos y saldría una exactitud bajísima aunque el agrupamiento fuera perfecto. Con estos datos coincide
+      por suerte (la solución lo imprime); con otra numeración saldría 1 − 0,907 = 0,093.
+    inicial: |
+      import numpy as np
+      import matplotlib.pyplot as plt
+      from sklearn.datasets import load_breast_cancer
+      from sklearn.preprocessing import StandardScaler
+      from sklearn.cluster import KMeans
+      from sklearn.metrics import accuracy_score
+
+      # 569 tumores de mama, 30 medidas de cada uno y el diagnóstico.
+      cancer = load_breast_cancer()
+      X = cancer.data
+      y = (cancer.target == 0).astype(int)   # 1 = maligno, 0 = benigno (como la M/B del ejercicio de clase)
+
+      def exactitud_clusters(y_real, etiquetas):
+          """K-means numera los grupos como quiere (el 0 puede ser «maligno» o no). Esta función traduce cada
+          grupo a la clase real más frecuente dentro de él y después calcula la exactitud."""
+          traducidas = np.zeros_like(y_real)
+          for g in np.unique(etiquetas):
+              traducidas[etiquetas == g] = np.bincount(y_real[etiquetas == g]).argmax()
+          return accuracy_score(y_real, traducidas)
+
+      # ---- Paso 1 (resuelto) ----
+      from sklearn.decomposition import PCA
+
+      X_std = StandardScaler().fit_transform(X)
+      X_pca = PCA(n_components=2).fit_transform(X_std)
+
+      # ---- Paso 2 (resuelto) ----
+      from sklearn.manifold import TSNE
+
+      X_tsne = TSNE(n_components=2, random_state=0).fit_transform(X_std)
+
+      # ---- Paso 3 ----
+      et_pca = ...
+      et_tsne = ...
+      acc_pca = ...
+      acc_tsne = ...
+    solucion: |
+      import numpy as np
+      import matplotlib.pyplot as plt
+      from sklearn.datasets import load_breast_cancer
+      from sklearn.preprocessing import StandardScaler
+      from sklearn.cluster import KMeans
+      from sklearn.metrics import accuracy_score
+
+      # 569 tumores de mama, 30 medidas de cada uno y el diagnóstico.
+      cancer = load_breast_cancer()
+      X = cancer.data
+      y = (cancer.target == 0).astype(int)   # 1 = maligno, 0 = benigno (como la M/B del ejercicio de clase)
+
+      def exactitud_clusters(y_real, etiquetas):
+          """K-means numera los grupos como quiere (el 0 puede ser «maligno» o no). Esta función traduce cada
+          grupo a la clase real más frecuente dentro de él y después calcula la exactitud."""
+          traducidas = np.zeros_like(y_real)
+          for g in np.unique(etiquetas):
+              traducidas[etiquetas == g] = np.bincount(y_real[etiquetas == g]).argmax()
+          return accuracy_score(y_real, traducidas)
+
+      # ---- Paso 1 (resuelto) ----
+      from sklearn.decomposition import PCA
+
+      X_std = StandardScaler().fit_transform(X)
+      X_pca = PCA(n_components=2).fit_transform(X_std)
+
+      # ---- Paso 2 (resuelto) ----
+      from sklearn.manifold import TSNE
+
+      X_tsne = TSNE(n_components=2, random_state=0).fit_transform(X_std)
+
+      # ---- Paso 3 ----
+      et_pca = KMeans(n_clusters=2, n_init=10, random_state=0).fit_predict(X_pca)
+      et_tsne = KMeans(n_clusters=2, n_init=10, random_state=0).fit_predict(X_tsne)
+      acc_pca = exactitud_clusters(y, et_pca)
+      acc_tsne = exactitud_clusters(y, et_tsne)
+      print("Exactitud con PCA: %.3f · con t-SNE: %.3f" % (acc_pca, acc_tsne))
+      print("Sin traducir los grupos:", round(accuracy_score(y, et_pca), 3))
+    comprobaciones: |
+      _e = KMeans(n_clusters=2, n_init=10, random_state=0).fit_predict(X_pca)
+      assert et_pca is not ... and len(np.unique(et_pca)) == 2 and len(et_pca) == 569, "et_pca: las etiquetas de KMeans(n_clusters=2, ...) sobre X_pca"
+      assert acc_pca is not ... and abs(acc_pca - exactitud_clusters(y, _e)) < 1e-9, "acc_pca: exactitud_clusters(y, et_pca), con n_init=10 y random_state=0"
+      _t = KMeans(n_clusters=2, n_init=10, random_state=0).fit_predict(X_tsne)
+      assert acc_tsne is not ... and abs(acc_tsne - exactitud_clusters(y, _t)) < 1e-9, "acc_tsne: lo mismo, agrupando X_tsne"
+  - id: p-clu-codo
+    concepto: elegir-k-el-método-del-codo
+    practica: "Cáncer de mama y vinos sin etiquetas"
+    titulo: "El codo sobre t-SNE"
+    enunciado: |
+      Ahora haz como si no supieras que hay dos diagnósticos. ¿Cuántos grupos sugieren los datos?
+
+      1. Para cada `k` de 1 a 10, entrena `KMeans(n_clusters=k, n_init=10, random_state=0)` sobre `X_tsne` y guarda su
+         `inertia_` en la lista `inercias` (en orden).
+      2. Dibuja `inercias` frente a `k`.
+      3. Guarda en `k_codo` el `k` donde ves el codo: el punto a partir del cual añadir grupos casi no reduce la inercia.
+    inicial: |
+      import numpy as np
+      import matplotlib.pyplot as plt
+      from sklearn.datasets import load_breast_cancer
+      from sklearn.preprocessing import StandardScaler
+      from sklearn.cluster import KMeans
+      from sklearn.metrics import accuracy_score
+
+      # 569 tumores de mama, 30 medidas de cada uno y el diagnóstico.
+      cancer = load_breast_cancer()
+      X = cancer.data
+      y = (cancer.target == 0).astype(int)   # 1 = maligno, 0 = benigno (como la M/B del ejercicio de clase)
+
+      def exactitud_clusters(y_real, etiquetas):
+          """K-means numera los grupos como quiere (el 0 puede ser «maligno» o no). Esta función traduce cada
+          grupo a la clase real más frecuente dentro de él y después calcula la exactitud."""
+          traducidas = np.zeros_like(y_real)
+          for g in np.unique(etiquetas):
+              traducidas[etiquetas == g] = np.bincount(y_real[etiquetas == g]).argmax()
+          return accuracy_score(y_real, traducidas)
+
+      # ---- Paso 1 (resuelto) ----
+      from sklearn.decomposition import PCA
+
+      X_std = StandardScaler().fit_transform(X)
+      X_pca = PCA(n_components=2).fit_transform(X_std)
+
+      # ---- Paso 2 (resuelto) ----
+      from sklearn.manifold import TSNE
+
+      X_tsne = TSNE(n_components=2, random_state=0).fit_transform(X_std)
+
+      # ---- Paso 4 ----
+      inercias = []
+      # for k in range(1, 11): ...
+
+      k_codo = ...
+    solucion: |
+      import numpy as np
+      import matplotlib.pyplot as plt
+      from sklearn.datasets import load_breast_cancer
+      from sklearn.preprocessing import StandardScaler
+      from sklearn.cluster import KMeans
+      from sklearn.metrics import accuracy_score
+
+      # 569 tumores de mama, 30 medidas de cada uno y el diagnóstico.
+      cancer = load_breast_cancer()
+      X = cancer.data
+      y = (cancer.target == 0).astype(int)   # 1 = maligno, 0 = benigno (como la M/B del ejercicio de clase)
+
+      def exactitud_clusters(y_real, etiquetas):
+          """K-means numera los grupos como quiere (el 0 puede ser «maligno» o no). Esta función traduce cada
+          grupo a la clase real más frecuente dentro de él y después calcula la exactitud."""
+          traducidas = np.zeros_like(y_real)
+          for g in np.unique(etiquetas):
+              traducidas[etiquetas == g] = np.bincount(y_real[etiquetas == g]).argmax()
+          return accuracy_score(y_real, traducidas)
+
+      # ---- Paso 1 (resuelto) ----
+      from sklearn.decomposition import PCA
+
+      X_std = StandardScaler().fit_transform(X)
+      X_pca = PCA(n_components=2).fit_transform(X_std)
+
+      # ---- Paso 2 (resuelto) ----
+      from sklearn.manifold import TSNE
+
+      X_tsne = TSNE(n_components=2, random_state=0).fit_transform(X_std)
+
+      # ---- Paso 4 ----
+      inercias = []
+      for k in range(1, 11):
+          inercias.append(KMeans(n_clusters=k, n_init=10, random_state=0).fit(X_tsne).inertia_)
+      plt.plot(range(1, 11), inercias, "o-")
+      plt.xlabel("k"); plt.ylabel("inercia"); plt.title("Método del codo (t-SNE)")
+      plt.show()
+      k_codo = 3   # la caída fuerte termina hacia k = 2 o 3; el codo rara vez es nítido
+    comprobaciones: |
+      assert isinstance(inercias, list) and len(inercias) == 10, "inercias tiene que tener 10 valores, uno por cada k de 1 a 10"
+      _ref = [KMeans(n_clusters=k, n_init=10, random_state=0).fit(X_tsne).inertia_ for k in (1, 2, 10)]
+      assert np.allclose([inercias[0], inercias[1], inercias[9]], _ref), "Las inercias no coinciden: KMeans(n_clusters=k, n_init=10, random_state=0).fit(X_tsne).inertia_ para k = 1…10"
+      assert k_codo in (2, 3), "Mira la gráfica: ¿dónde deja de bajar con fuerza la inercia? Busca el codo entre los primeros valores de k"
+  - id: p-clu-silueta
+    concepto: elegir-k-el-coeficiente-de-silueta
+    practica: "Cáncer de mama y vinos sin etiquetas"
+    titulo: "La silueta decide"
+    enunciado: |
+      El codo es a ojo. El **coeficiente de silueta** da un número: cuanto más cerca de 1, mejor separados los grupos.
+
+      1. Para cada `k` de 2 a 8 (con 1 grupo la silueta no existe), agrupa `X_tsne` con el mismo KMeans y guarda
+         `silhouette_score(X_tsne, etiquetas)` en el diccionario `siluetas` (`siluetas[k] = ...`).
+      2. Guarda en `k_optimo` el `k` con la silueta más alta.
+      3. Dibuja un gráfico de barras de la silueta para cada `k`.
+    inicial: |
+      import numpy as np
+      import matplotlib.pyplot as plt
+      from sklearn.datasets import load_breast_cancer
+      from sklearn.preprocessing import StandardScaler
+      from sklearn.cluster import KMeans
+      from sklearn.metrics import accuracy_score
+
+      # 569 tumores de mama, 30 medidas de cada uno y el diagnóstico.
+      cancer = load_breast_cancer()
+      X = cancer.data
+      y = (cancer.target == 0).astype(int)   # 1 = maligno, 0 = benigno (como la M/B del ejercicio de clase)
+
+      def exactitud_clusters(y_real, etiquetas):
+          """K-means numera los grupos como quiere (el 0 puede ser «maligno» o no). Esta función traduce cada
+          grupo a la clase real más frecuente dentro de él y después calcula la exactitud."""
+          traducidas = np.zeros_like(y_real)
+          for g in np.unique(etiquetas):
+              traducidas[etiquetas == g] = np.bincount(y_real[etiquetas == g]).argmax()
+          return accuracy_score(y_real, traducidas)
+
+      # ---- Paso 1 (resuelto) ----
+      from sklearn.decomposition import PCA
+
+      X_std = StandardScaler().fit_transform(X)
+      X_pca = PCA(n_components=2).fit_transform(X_std)
+
+      # ---- Paso 2 (resuelto) ----
+      from sklearn.manifold import TSNE
+
+      X_tsne = TSNE(n_components=2, random_state=0).fit_transform(X_std)
+
+      # ---- Paso 5 ----
+      from sklearn.metrics import silhouette_score
+
+      siluetas = {}
+      # for k in range(2, 9): ...
+
+      k_optimo = ...
+    solucion: |
+      import numpy as np
+      import matplotlib.pyplot as plt
+      from sklearn.datasets import load_breast_cancer
+      from sklearn.preprocessing import StandardScaler
+      from sklearn.cluster import KMeans
+      from sklearn.metrics import accuracy_score
+
+      # 569 tumores de mama, 30 medidas de cada uno y el diagnóstico.
+      cancer = load_breast_cancer()
+      X = cancer.data
+      y = (cancer.target == 0).astype(int)   # 1 = maligno, 0 = benigno (como la M/B del ejercicio de clase)
+
+      def exactitud_clusters(y_real, etiquetas):
+          """K-means numera los grupos como quiere (el 0 puede ser «maligno» o no). Esta función traduce cada
+          grupo a la clase real más frecuente dentro de él y después calcula la exactitud."""
+          traducidas = np.zeros_like(y_real)
+          for g in np.unique(etiquetas):
+              traducidas[etiquetas == g] = np.bincount(y_real[etiquetas == g]).argmax()
+          return accuracy_score(y_real, traducidas)
+
+      # ---- Paso 1 (resuelto) ----
+      from sklearn.decomposition import PCA
+
+      X_std = StandardScaler().fit_transform(X)
+      X_pca = PCA(n_components=2).fit_transform(X_std)
+
+      # ---- Paso 2 (resuelto) ----
+      from sklearn.manifold import TSNE
+
+      X_tsne = TSNE(n_components=2, random_state=0).fit_transform(X_std)
+
+      # ---- Paso 5 ----
+      from sklearn.metrics import silhouette_score
+
+      siluetas = {}
+      for k in range(2, 9):
+          etiquetas = KMeans(n_clusters=k, n_init=10, random_state=0).fit_predict(X_tsne)
+          siluetas[k] = silhouette_score(X_tsne, etiquetas)
+      k_optimo = max(siluetas, key=siluetas.get)
+      plt.bar(list(siluetas), list(siluetas.values()))
+      plt.xlabel("k"); plt.ylabel("silueta media"); plt.title("Mejor k = %d" % k_optimo)
+      plt.show()
+    comprobaciones: |
+      from sklearn.metrics import silhouette_score as _sil
+      assert isinstance(siluetas, dict) and sorted(siluetas) == list(range(2, 9)), "siluetas tiene que tener una entrada por cada k de 2 a 8"
+      _e = KMeans(n_clusters=2, n_init=10, random_state=0).fit_predict(X_tsne)
+      assert abs(siluetas[2] - _sil(X_tsne, _e)) < 1e-9, "siluetas[k]: silhouette_score(X_tsne, etiquetas de KMeans con ese k)"
+      assert k_optimo == max(siluetas, key=siluetas.get), "k_optimo: el k con la silueta más alta"
+  - id: p-clu-vinos
+    concepto: comparar-con-las-etiquetas-reales
+    practica: "Cáncer de mama y vinos sin etiquetas"
+    titulo: "Vinos: LDA antes de agrupar"
+    enunciado: |
+      La segunda parte del ejercicio de clase usa los **vinos** de scikit-learn: 178 vinos de 3 bodegas y 13 análisis
+      químicos de cada uno.
+
+      1. Carga `load_wine()`, estandariza los datos (`Xw_std`) y guarda las bodegas en `yw`.
+      2. Reduce a 2 dimensiones con **LDA** (`LinearDiscriminantAnalysis(n_components=2)`), que, a diferencia de PCA,
+         **sí usa las etiquetas** para buscar las direcciones que mejor separan las clases. Guárdalo en `Xw_lda`.
+      3. Sobre `Xw_lda`, guarda en `acc_logistica` la exactitud de una `LogisticRegression()` (entrenada y medida con
+         todos los datos) y en `acc_kmeans` la de un `KMeans` con 3 grupos (`n_init=10, random_state=0`), usando
+         `exactitud_clusters`.
+
+      ¿Te sorprende que K-means acierte tanto? Piensa en quién ha colocado los puntos así antes de agrupar.
+    inicial: |
+      import numpy as np
+      import matplotlib.pyplot as plt
+      from sklearn.datasets import load_breast_cancer
+      from sklearn.preprocessing import StandardScaler
+      from sklearn.cluster import KMeans
+      from sklearn.metrics import accuracy_score
+
+      # 569 tumores de mama, 30 medidas de cada uno y el diagnóstico.
+      cancer = load_breast_cancer()
+      X = cancer.data
+      y = (cancer.target == 0).astype(int)   # 1 = maligno, 0 = benigno (como la M/B del ejercicio de clase)
+
+      def exactitud_clusters(y_real, etiquetas):
+          """K-means numera los grupos como quiere (el 0 puede ser «maligno» o no). Esta función traduce cada
+          grupo a la clase real más frecuente dentro de él y después calcula la exactitud."""
+          traducidas = np.zeros_like(y_real)
+          for g in np.unique(etiquetas):
+              traducidas[etiquetas == g] = np.bincount(y_real[etiquetas == g]).argmax()
+          return accuracy_score(y_real, traducidas)
+
+      # ---- Paso 6 ----
+      from sklearn.datasets import load_wine
+      from sklearn.discriminant_analysis import LinearDiscriminantAnalysis
+      from sklearn.linear_model import LogisticRegression
+
+      Xw_std = ...
+      yw = ...
+      Xw_lda = ...
+      acc_logistica = ...
+      acc_kmeans = ...
+    solucion: |
+      import numpy as np
+      import matplotlib.pyplot as plt
+      from sklearn.datasets import load_breast_cancer
+      from sklearn.preprocessing import StandardScaler
+      from sklearn.cluster import KMeans
+      from sklearn.metrics import accuracy_score
+
+      # 569 tumores de mama, 30 medidas de cada uno y el diagnóstico.
+      cancer = load_breast_cancer()
+      X = cancer.data
+      y = (cancer.target == 0).astype(int)   # 1 = maligno, 0 = benigno (como la M/B del ejercicio de clase)
+
+      def exactitud_clusters(y_real, etiquetas):
+          """K-means numera los grupos como quiere (el 0 puede ser «maligno» o no). Esta función traduce cada
+          grupo a la clase real más frecuente dentro de él y después calcula la exactitud."""
+          traducidas = np.zeros_like(y_real)
+          for g in np.unique(etiquetas):
+              traducidas[etiquetas == g] = np.bincount(y_real[etiquetas == g]).argmax()
+          return accuracy_score(y_real, traducidas)
+
+      # ---- Paso 6 ----
+      from sklearn.datasets import load_wine
+      from sklearn.discriminant_analysis import LinearDiscriminantAnalysis
+      from sklearn.linear_model import LogisticRegression
+
+      vinos = load_wine()
+      Xw_std = StandardScaler().fit_transform(vinos.data)
+      yw = vinos.target
+      Xw_lda = LinearDiscriminantAnalysis(n_components=2).fit_transform(Xw_std, yw)
+      plt.scatter(Xw_lda[:, 0], Xw_lda[:, 1], c=yw, cmap="viridis", s=14)
+      plt.xlabel("LD1"); plt.ylabel("LD2"); plt.title("Vinos tras LDA")
+      plt.show()
+
+      acc_logistica = LogisticRegression().fit(Xw_lda, yw).score(Xw_lda, yw)
+      acc_kmeans = exactitud_clusters(yw, KMeans(n_clusters=3, n_init=10, random_state=0).fit_predict(Xw_lda))
+      print("Logística: %.3f · K-means: %.3f" % (acc_logistica, acc_kmeans))
+      # Las dos salen altísimas porque LDA ya ha usado las etiquetas para separar los vinos:
+      # no es un resultado honesto para el clustering, que en la vida real no tiene etiquetas.
+    comprobaciones: |
+      from sklearn.datasets import load_wine as _lw
+      from sklearn.discriminant_analysis import LinearDiscriminantAnalysis as _LDA
+      from sklearn.linear_model import LogisticRegression as _LR
+      _v = _lw()
+      _Xs = StandardScaler().fit_transform(_v.data)
+      assert isinstance(Xw_std, np.ndarray) and np.allclose(Xw_std, _Xs), "Xw_std: los datos de load_wine() estandarizados"
+      _L = _LDA(n_components=2).fit_transform(_Xs, _v.target)
+      assert isinstance(Xw_lda, np.ndarray) and Xw_lda.shape == (178, 2) and np.allclose(np.abs(Xw_lda), np.abs(_L), atol=1e-6), "Xw_lda: LinearDiscriminantAnalysis(n_components=2).fit_transform(Xw_std, yw)"
+      assert acc_logistica is not ... and abs(acc_logistica - _LR().fit(_L, _v.target).score(_L, _v.target)) < 1e-9, "acc_logistica: LogisticRegression() entrenada y medida sobre Xw_lda y yw"
+      assert acc_kmeans is not ... and abs(acc_kmeans - exactitud_clusters(_v.target, KMeans(n_clusters=3, n_init=10, random_state=0).fit_predict(_L))) < 1e-9, "acc_kmeans: exactitud_clusters(yw, etiquetas de KMeans con 3 grupos sobre Xw_lda)"

@@ -257,3 +257,377 @@ ejercicios:
       assert t_mitad is not None, "Falta calcular t_mitad."
       assert t_mitad == 368, f"El primer paso con menos de la mitad de la imagen es el 368, pero da {t_mitad}."
       assert np.sqrt(alfa_barra[t_mitad - 1]) >= 0.5, "En el paso anterior a t_mitad todavía debe quedar al menos la mitad."
+  # ---- Práctica (pasos generados) ----
+  - id: p-cv-imagen
+    concepto: la-imagen-como-datos-píxeles-y-color
+    practica: "Dígitos escritos a mano: de los píxeles a una red"
+    titulo: "Una imagen es una matriz de números"
+    enunciado: |
+      Los cuadernos de la unidad trabajan con fotos y vídeos y OpenCV; aquí usamos los **dígitos** de scikit-learn, que son
+      imágenes diminutas y vienen incluidas, para practicar las mismas ideas en el navegador.
+
+      1. Guarda en `img` la primera imagen (`imagenes[0]`) y en `forma` su `shape`.
+      2. Guarda en `rango` una tupla con el valor mínimo y el máximo de **todos** los píxeles del dataset.
+      3. Dibuja `img` con `plt.imshow(img, cmap="gray_r")` y pon de título su etiqueta `y[0]`.
+    inicial: |
+      import numpy as np
+      import matplotlib.pyplot as plt
+      from sklearn.datasets import load_digits
+
+      # 1797 dígitos escritos a mano, en imágenes de 8 × 8 píxeles en escala de grises (0 = blanco, 16 = negro)
+      digitos = load_digits()
+      imagenes, y = digitos.images, digitos.target
+
+      img = ...
+      forma = ...
+      rango = ...
+    solucion: |
+      import numpy as np
+      import matplotlib.pyplot as plt
+      from sklearn.datasets import load_digits
+
+      # 1797 dígitos escritos a mano, en imágenes de 8 × 8 píxeles en escala de grises (0 = blanco, 16 = negro)
+      digitos = load_digits()
+      imagenes, y = digitos.images, digitos.target
+
+      img = imagenes[0]
+      forma = img.shape
+      rango = (imagenes.min(), imagenes.max())
+      print(img.astype(int))
+      print("Forma:", forma, "· valores de", rango[0], "a", rango[1])
+      plt.imshow(img, cmap="gray_r")
+      plt.title(f"Etiqueta: {y[0]}")
+      plt.show()
+    comprobaciones: |
+      assert isinstance(img, np.ndarray) and np.array_equal(img, imagenes[0]), "img: la primera imagen, imagenes[0]"
+      assert tuple(forma) == (8, 8), "forma: img.shape"
+      assert rango is not ... and tuple(float(v) for v in rango) == (0.0, 16.0), "rango: (mínimo, máximo) de todos los píxeles: imagenes.min() e imagenes.max()"
+  - id: p-cv-umbral
+    concepto: procesamiento-de-imágenes
+    practica: "Dígitos escritos a mano: de los píxeles a una red"
+    titulo: "Umbralizar: blanco o negro"
+    enunciado: |
+      **Umbralizar** convierte cada píxel en 0 o 1 según pase o no de un valor. Es lo que hace `cv2.threshold`.
+
+      1. Guarda en `binaria` la imagen `img` umbralizada en 8: 1 donde el píxel es mayor que 8 y 0 donde no (como `int`).
+      2. Guarda en `tinta` qué **fracción** de los píxeles de `binaria` vale 1.
+      3. Dibuja `img` y `binaria` una al lado de la otra.
+    inicial: |
+      import numpy as np
+      import matplotlib.pyplot as plt
+      from sklearn.datasets import load_digits
+
+      # 1797 dígitos escritos a mano, en imágenes de 8 × 8 píxeles en escala de grises (0 = blanco, 16 = negro)
+      digitos = load_digits()
+      imagenes, y = digitos.images, digitos.target
+
+      # ---- Paso 1 (resuelto) ----
+      img = imagenes[0]
+
+      # ---- Paso 2 ----
+      binaria = ...
+      tinta = ...
+    solucion: |
+      import numpy as np
+      import matplotlib.pyplot as plt
+      from sklearn.datasets import load_digits
+
+      # 1797 dígitos escritos a mano, en imágenes de 8 × 8 píxeles en escala de grises (0 = blanco, 16 = negro)
+      digitos = load_digits()
+      imagenes, y = digitos.images, digitos.target
+
+      # ---- Paso 1 (resuelto) ----
+      img = imagenes[0]
+
+      # ---- Paso 2 ----
+      binaria = (img > 8).astype(int)
+      tinta = binaria.mean()
+      print(binaria)
+      print("Fracción de tinta: %.2f" % tinta)
+      fig, (a, b) = plt.subplots(1, 2, figsize=(6, 3))
+      a.imshow(img, cmap="gray_r"); a.set_title("original")
+      b.imshow(binaria, cmap="gray_r"); b.set_title("umbral 8")
+      plt.show()
+    comprobaciones: |
+      assert isinstance(binaria, np.ndarray) and np.array_equal(binaria, (img > 8).astype(int)), "binaria: 1 donde img > 8 y 0 donde no, por ejemplo (img > 8).astype(int)"
+      assert tinta is not ... and abs(tinta - (img > 8).mean()) < 1e-9, "tinta: la media de binaria (la fracción de unos)"
+  - id: p-cv-bordes
+    concepto: bordes-texturas-y-flujo-óptico
+    practica: "Dígitos escritos a mano: de los píxeles a una red"
+    titulo: "Detectar bordes con una convolución"
+    enunciado: |
+      Un filtro de bordes es una **convolución**: se pasa un núcleo pequeño por toda la imagen y en cada posición se
+      multiplica elemento a elemento y se suma. El núcleo `sobel_x` responde a los cambios de izquierda a derecha, es
+      decir, a los **bordes verticales**.
+
+      1. Completa `correlar(imagen, nucleo)` sin relleno (la salida de una imagen de 8 × 8 con un núcleo de 3 × 3 es de
+         6 × 6): `salida[i, j] = np.sum(imagen[i:i+3, j:j+3] * nucleo)`.
+      2. Guarda en `bordes` el resultado de aplicar `sobel_x` a `img` y dibújalo.
+
+      En redes convolucionales y en OpenCV se le llama convolución, aunque, en rigor, esto es una correlación: la
+      convolución matemática gira el núcleo antes.
+    inicial: |
+      import numpy as np
+      import matplotlib.pyplot as plt
+      from sklearn.datasets import load_digits
+
+      # 1797 dígitos escritos a mano, en imágenes de 8 × 8 píxeles en escala de grises (0 = blanco, 16 = negro)
+      digitos = load_digits()
+      imagenes, y = digitos.images, digitos.target
+
+      # ---- Paso 1 (resuelto) ----
+      img = imagenes[0]
+
+      # ---- Paso 3 ----
+      sobel_x = np.array([[-1, 0, 1],
+                          [-2, 0, 2],
+                          [-1, 0, 1]])
+
+      def correlar(imagen, nucleo):
+          alto = imagen.shape[0] - nucleo.shape[0] + 1
+          ancho = imagen.shape[1] - nucleo.shape[1] + 1
+          salida = np.zeros((alto, ancho))
+          ...
+          return salida
+
+      bordes = correlar(img, sobel_x)
+    solucion: |
+      import numpy as np
+      import matplotlib.pyplot as plt
+      from sklearn.datasets import load_digits
+
+      # 1797 dígitos escritos a mano, en imágenes de 8 × 8 píxeles en escala de grises (0 = blanco, 16 = negro)
+      digitos = load_digits()
+      imagenes, y = digitos.images, digitos.target
+
+      # ---- Paso 1 (resuelto) ----
+      img = imagenes[0]
+
+      # ---- Paso 3 ----
+      sobel_x = np.array([[-1, 0, 1],
+                          [-2, 0, 2],
+                          [-1, 0, 1]])
+
+      def correlar(imagen, nucleo):
+          alto = imagen.shape[0] - nucleo.shape[0] + 1
+          ancho = imagen.shape[1] - nucleo.shape[1] + 1
+          salida = np.zeros((alto, ancho))
+          for i in range(alto):
+              for j in range(ancho):
+                  salida[i, j] = np.sum(imagen[i:i + nucleo.shape[0], j:j + nucleo.shape[1]] * nucleo)
+          return salida
+
+      bordes = correlar(img, sobel_x)
+      print(bordes.astype(int))
+      plt.imshow(bordes, cmap="coolwarm")
+      plt.title("Bordes verticales (sobel x)")
+      plt.colorbar()
+      plt.show()
+    comprobaciones: |
+      from scipy.signal import correlate2d as _c
+      assert bordes.shape == (6, 6), "Sin relleno, la salida de 8 × 8 con un núcleo de 3 × 3 tiene que ser de 6 × 6"
+      assert np.allclose(bordes, _c(img, sobel_x, mode="valid")), "Cada salida[i, j] es la suma de imagen[i:i+3, j:j+3] * nucleo"
+  - id: p-cv-red
+    concepto: redes-neuronales-convolucionales
+    practica: "Dígitos escritos a mano: de los píxeles a una red"
+    titulo: "Una red neuronal que reconoce dígitos"
+    enunciado: |
+      El ejercicio de clasificación de imágenes de la unidad pide entrenar una red y superar el 80 % de exactitud en
+      validación. Aquí lo hacemos con una red *feed-forward* de scikit-learn (como en el cuaderno complementario de la
+      unidad; las convolucionales de PyTorch van en Colab).
+
+      1. Aplana cada imagen en un vector de 64 valores y divídelo entre 16 para que quede entre 0 y 1: `X`.
+      2. Separa entrenamiento y test (30 %, `random_state=0`, `stratify=y`).
+      3. Entrena `red = MLPClassifier(hidden_layer_sizes=(64,), max_iter=1000, random_state=0)` y guarda su exactitud en
+         test en `acc_red`.
+    inicial: |
+      import numpy as np
+      import matplotlib.pyplot as plt
+      from sklearn.datasets import load_digits
+
+      # 1797 dígitos escritos a mano, en imágenes de 8 × 8 píxeles en escala de grises (0 = blanco, 16 = negro)
+      digitos = load_digits()
+      imagenes, y = digitos.images, digitos.target
+
+      # ---- Paso 4 ----
+      from sklearn.model_selection import train_test_split
+      from sklearn.neural_network import MLPClassifier
+
+      X = ...
+      X_train, X_test, y_train, y_test = ..., ..., ..., ...
+      red = ...
+      acc_red = ...
+    solucion: |
+      import numpy as np
+      import matplotlib.pyplot as plt
+      from sklearn.datasets import load_digits
+
+      # 1797 dígitos escritos a mano, en imágenes de 8 × 8 píxeles en escala de grises (0 = blanco, 16 = negro)
+      digitos = load_digits()
+      imagenes, y = digitos.images, digitos.target
+
+      # ---- Paso 4 ----
+      from sklearn.model_selection import train_test_split
+      from sklearn.neural_network import MLPClassifier
+
+      X = imagenes.reshape(len(imagenes), -1) / 16
+      X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, random_state=0, stratify=y)
+      red = MLPClassifier(hidden_layer_sizes=(64,), max_iter=1000, random_state=0).fit(X_train, y_train)
+      acc_red = red.score(X_test, y_test)
+      print("Exactitud en test: %.3f" % acc_red)
+    comprobaciones: |
+      assert isinstance(X, np.ndarray) and X.shape == (1797, 64) and X.max() <= 1, "X: cada imagen aplanada en 64 valores y dividida entre 16 (imagenes.reshape(len(imagenes), -1) / 16)"
+      assert len(X_test) == 540, "Separa el 30 % para test"
+      assert hasattr(red, "coefs_"), "Entrena red con X_train e y_train"
+      assert acc_red is not ... and abs(acc_red - red.score(X_test, y_test)) < 1e-9 and acc_red > 0.9, "acc_red: red.score(X_test, y_test)"
+  - id: p-cv-confusion
+    concepto: redes-neuronales-convolucionales
+    practica: "Dígitos escritos a mano: de los píxeles a una red"
+    titulo: "¿Qué dígitos confunde?"
+    enunciado: |
+      1. Calcula la matriz de confusión de la red sobre el test (`confusion_matrix`) y guárdala en `matriz`.
+      2. Guarda en `confusion` la pareja `(real, predicho)` con **más errores** (fuera de la diagonal).
+      3. Dibuja las imágenes de test mal clasificadas de esa pareja: ¿te habrías equivocado tú también?
+    inicial: |
+      import numpy as np
+      import matplotlib.pyplot as plt
+      from sklearn.datasets import load_digits
+
+      # 1797 dígitos escritos a mano, en imágenes de 8 × 8 píxeles en escala de grises (0 = blanco, 16 = negro)
+      digitos = load_digits()
+      imagenes, y = digitos.images, digitos.target
+
+      # ---- Paso 4 (resuelto) ----
+      from sklearn.model_selection import train_test_split
+      from sklearn.neural_network import MLPClassifier
+
+      X = imagenes.reshape(len(imagenes), -1) / 16
+      X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, random_state=0, stratify=y)
+      red = MLPClassifier(hidden_layer_sizes=(64,), max_iter=1000, random_state=0).fit(X_train, y_train)
+
+      # ---- Paso 5 ----
+      from sklearn.metrics import confusion_matrix
+
+      matriz = ...
+      confusion = ...
+    solucion: |
+      import numpy as np
+      import matplotlib.pyplot as plt
+      from sklearn.datasets import load_digits
+
+      # 1797 dígitos escritos a mano, en imágenes de 8 × 8 píxeles en escala de grises (0 = blanco, 16 = negro)
+      digitos = load_digits()
+      imagenes, y = digitos.images, digitos.target
+
+      # ---- Paso 4 (resuelto) ----
+      from sklearn.model_selection import train_test_split
+      from sklearn.neural_network import MLPClassifier
+
+      X = imagenes.reshape(len(imagenes), -1) / 16
+      X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, random_state=0, stratify=y)
+      red = MLPClassifier(hidden_layer_sizes=(64,), max_iter=1000, random_state=0).fit(X_train, y_train)
+
+      # ---- Paso 5 ----
+      from sklearn.metrics import confusion_matrix
+
+      pred = red.predict(X_test)
+      matriz = confusion_matrix(y_test, pred)
+      fuera = matriz.copy()
+      np.fill_diagonal(fuera, 0)
+      real, predicho = np.unravel_index(fuera.argmax(), fuera.shape)
+      confusion = (int(real), int(predicho))
+      print(matriz)
+      print("Lo que más confunde: un", real, "que cree que es un", predicho, f"({fuera.max()} veces)")
+
+      malas = X_test[(y_test == real) & (pred == predicho)]
+      fig, ejes = plt.subplots(1, len(malas), figsize=(2 * len(malas), 2), squeeze=False)
+      for eje, m in zip(ejes[0], malas):
+          eje.imshow(m.reshape(8, 8), cmap="gray_r"); eje.axis("off")
+      plt.show()
+    comprobaciones: |
+      from sklearn.metrics import confusion_matrix as _cm
+      _m = _cm(y_test, red.predict(X_test))
+      assert matriz is not ... and np.array_equal(matriz, _m), "matriz: confusion_matrix(y_test, red.predict(X_test))"
+      _f = _m.copy(); np.fill_diagonal(_f, 0)
+      assert confusion is not ... and _f[tuple(confusion)] == _f.max() and confusion[0] != confusion[1], "confusion: la pareja (fila, columna) fuera de la diagonal con el número más alto"
+  - id: p-cv-aumento
+    concepto: redes-neuronales-convolucionales
+    practica: "Dígitos escritos a mano: de los píxeles a una red"
+    titulo: "Aumento de datos: imágenes desplazadas"
+    enunciado: |
+      El ejercicio del cuaderno sugiere el **aumento de datos** (*data augmentation*) si la red no llega. Para ver para qué
+      sirve, ponla a prueba con los dígitos del test **desplazados un píxel a la derecha**: es el mismo número, solo que
+      un poco movido.
+
+      1. Completa `desplazar(X, dx)`: mueve cada imagen `dx` columnas (con `np.roll(..., dx, axis=2)` sobre
+         `X.reshape(-1, 8, 8)`, donde el eje 2 son las columnas) y rellena con 0 la columna que entra por el borde.
+      2. Guarda en `acc_movidas` la exactitud de la red sobre `desplazar(X_test, 1)`.
+      3. Entrena `red_aum` con el entrenamiento **más** sus copias desplazadas −1 y +1 (para que no tarde, con
+         `max_iter=200` y `early_stopping=True`, que para en cuanto deja de mejorar) y guarda en `acc_aum` su exactitud
+         sobre el test desplazado.
+    inicial: |
+      import numpy as np
+      import matplotlib.pyplot as plt
+      from sklearn.datasets import load_digits
+
+      # 1797 dígitos escritos a mano, en imágenes de 8 × 8 píxeles en escala de grises (0 = blanco, 16 = negro)
+      digitos = load_digits()
+      imagenes, y = digitos.images, digitos.target
+
+      # ---- Paso 4 (resuelto) ----
+      from sklearn.model_selection import train_test_split
+      from sklearn.neural_network import MLPClassifier
+
+      X = imagenes.reshape(len(imagenes), -1) / 16
+      X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, random_state=0, stratify=y)
+      red = MLPClassifier(hidden_layer_sizes=(64,), max_iter=1000, random_state=0).fit(X_train, y_train)
+
+      # ---- Paso 6 ----
+      def desplazar(X, dx):
+          imgs = X.reshape(-1, 8, 8)
+          ...
+
+      acc_movidas = ...
+      red_aum = ...
+      acc_aum = ...
+    solucion: |
+      import numpy as np
+      import matplotlib.pyplot as plt
+      from sklearn.datasets import load_digits
+
+      # 1797 dígitos escritos a mano, en imágenes de 8 × 8 píxeles en escala de grises (0 = blanco, 16 = negro)
+      digitos = load_digits()
+      imagenes, y = digitos.images, digitos.target
+
+      # ---- Paso 4 (resuelto) ----
+      from sklearn.model_selection import train_test_split
+      from sklearn.neural_network import MLPClassifier
+
+      X = imagenes.reshape(len(imagenes), -1) / 16
+      X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, random_state=0, stratify=y)
+      red = MLPClassifier(hidden_layer_sizes=(64,), max_iter=1000, random_state=0).fit(X_train, y_train)
+
+      # ---- Paso 6 ----
+      def desplazar(X, dx):
+          imgs = np.roll(X.reshape(-1, 8, 8), dx, axis=2)
+          if dx > 0:
+              imgs[:, :, :dx] = 0
+          elif dx < 0:
+              imgs[:, :, dx:] = 0
+          return imgs.reshape(len(X), -1)
+
+      X_test_mov = desplazar(X_test, 1)
+      acc_movidas = red.score(X_test_mov, y_test)
+
+      X_aum = np.vstack([X_train, desplazar(X_train, -1), desplazar(X_train, 1)])
+      y_aum = np.concatenate([y_train, y_train, y_train])
+      red_aum = MLPClassifier(hidden_layer_sizes=(64,), max_iter=200, early_stopping=True, random_state=0).fit(X_aum, y_aum)
+      acc_aum = red_aum.score(X_test_mov, y_test)
+      print("Test normal: %.3f · test desplazado: %.3f · con aumento de datos: %.3f" % (red.score(X_test, y_test), acc_movidas, acc_aum))
+    comprobaciones: |
+      _d = desplazar(X_test[:3], 1)
+      assert _d is not None and _d.shape == (3, 64), "desplazar tiene que devolver un array con la misma forma que X (n × 64)"
+      _i = X_test[:3].reshape(-1, 8, 8)
+      assert np.allclose(_d.reshape(-1, 8, 8)[:, :, 1:], _i[:, :, :-1]) and np.allclose(_d.reshape(-1, 8, 8)[:, :, 0], 0), "Con dx = 1 cada columna pasa a la siguiente y la primera queda a 0. Ojo: en las imágenes 8 × 8 las columnas son el eje 2 de reshape(-1, 8, 8)"
+      assert acc_movidas is not ... and abs(acc_movidas - red.score(desplazar(X_test, 1), y_test)) < 1e-9, "acc_movidas: exactitud de red sobre desplazar(X_test, 1)"
+      assert acc_aum is not ... and acc_aum > acc_movidas, "Entrenada con las copias desplazadas, la red debería acertar más con el test desplazado"

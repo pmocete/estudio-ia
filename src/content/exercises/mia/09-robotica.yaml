@@ -251,3 +251,362 @@ ejercicios:
       assert abs(v - 6.0) < 1e-9, f"Si llega a la meta (fin), el objetivo es solo r = 10: 2 + 0,5 * 8 = 6; sale {v}."
       Q = {"A": [0.0, 2.0, 0.0, 0.0], "B": [1.0, 5.0, 3.0, 0.0]}
       assert abs(actualizar(Q, "A", 1, -1, "B", False, alfa=1.0) - 3.5) < 1e-9, "Con alfa = 1, Q pasa a valer directamente el objetivo."
+  # ---- Práctica (pasos generados) ----
+  - id: p-rob-braitenberg
+    concepto: comportamiento-reactivo-y-vehículos-de-braitenberg
+    practica: "Un robot que busca la luz"
+    titulo: "Miedo y agresión: dos cables cambian el comportamiento"
+    enunciado: |
+      Los cuadernos de la unidad programan **vehículos de Braitenberg** con la librería `aitk.robots`. Aquí tienes un
+      simulador mínimo: un robot con dos ruedas y dos sensores de luz delante. Cada vehículo es solo una función
+      `motores(s_izq, s_der)` que dice a qué velocidad va cada rueda.
+
+      - **Vehículo 2a («miedo»)**: cada sensor mueve la rueda **de su mismo lado**. El lado más iluminado acelera más y el
+        robot gira **alejándose** de la luz.
+      - **Vehículo 2b («agresión»)**: los cables están **cruzados**: el sensor izquierdo mueve la rueda derecha y al revés.
+        El robot gira **hacia** la luz y acelera al acercarse.
+
+      Escribe `miedo` y `agresion` (velocidad = luz del sensor, sin más), simula los dos y guarda en `d_miedo` y
+      `d_agresion` la distancia final a la luz. Dibuja las dos trayectorias.
+    inicial: |
+      import math
+      import random
+      import matplotlib.pyplot as plt
+
+      LUZ = (6.0, 4.0)       # una bombilla en el plano; el robot sale de (0, 0) mirando hacia la derecha
+
+      def sensor(x, y, th, lado):
+          """Luz que recibe el sensor izquierdo (lado=+1) o derecho (lado=-1), montados delante a ±0,8 rad."""
+          a = th + 0.8 * lado
+          sx, sy = x + 0.5 * math.cos(a), y + 0.5 * math.sin(a)
+          return 5 / (1 + math.hypot(LUZ[0] - sx, LUZ[1] - sy))   # más luz cuanto más cerca
+
+      def simular(motores, pasos=300, dt=0.1):
+          """Mueve un robot diferencial: motores(s_izq, s_der) devuelve la velocidad de las ruedas (izquierda, derecha).
+          Devuelve la trayectoria; se para si llega a menos de 0,3 de la luz."""
+          x, y, th = 0.0, 0.0, 0.0
+          tray = [(x, y)]
+          for _ in range(pasos):
+              mi, md = motores(sensor(x, y, th, +1), sensor(x, y, th, -1))
+              v, w = (mi + md) / 2, (md - mi) / 0.3          # avance y giro (0,3 = separación entre ruedas)
+              th += w * dt
+              x += v * math.cos(th) * dt
+              y += v * math.sin(th) * dt
+              tray.append((x, y))
+              if math.hypot(LUZ[0] - x, LUZ[1] - y) < 0.3:
+                  break
+          return tray
+
+      def distancia_final(tray):
+          return math.hypot(LUZ[0] - tray[-1][0], LUZ[1] - tray[-1][1])
+
+      def miedo(s_izq, s_der):
+          ...
+
+      def agresion(s_izq, s_der):
+          ...
+
+      d_miedo = ...
+      d_agresion = ...
+    solucion: |
+      import math
+      import random
+      import matplotlib.pyplot as plt
+
+      LUZ = (6.0, 4.0)       # una bombilla en el plano; el robot sale de (0, 0) mirando hacia la derecha
+
+      def sensor(x, y, th, lado):
+          """Luz que recibe el sensor izquierdo (lado=+1) o derecho (lado=-1), montados delante a ±0,8 rad."""
+          a = th + 0.8 * lado
+          sx, sy = x + 0.5 * math.cos(a), y + 0.5 * math.sin(a)
+          return 5 / (1 + math.hypot(LUZ[0] - sx, LUZ[1] - sy))   # más luz cuanto más cerca
+
+      def simular(motores, pasos=300, dt=0.1):
+          """Mueve un robot diferencial: motores(s_izq, s_der) devuelve la velocidad de las ruedas (izquierda, derecha).
+          Devuelve la trayectoria; se para si llega a menos de 0,3 de la luz."""
+          x, y, th = 0.0, 0.0, 0.0
+          tray = [(x, y)]
+          for _ in range(pasos):
+              mi, md = motores(sensor(x, y, th, +1), sensor(x, y, th, -1))
+              v, w = (mi + md) / 2, (md - mi) / 0.3          # avance y giro (0,3 = separación entre ruedas)
+              th += w * dt
+              x += v * math.cos(th) * dt
+              y += v * math.sin(th) * dt
+              tray.append((x, y))
+              if math.hypot(LUZ[0] - x, LUZ[1] - y) < 0.3:
+                  break
+          return tray
+
+      def distancia_final(tray):
+          return math.hypot(LUZ[0] - tray[-1][0], LUZ[1] - tray[-1][1])
+
+      def miedo(s_izq, s_der):
+          return s_izq, s_der          # cada sensor, su rueda
+
+      def agresion(s_izq, s_der):
+          return s_der, s_izq          # cables cruzados
+
+      t_miedo, t_agresion = simular(miedo), simular(agresion)
+      d_miedo, d_agresion = distancia_final(t_miedo), distancia_final(t_agresion)
+      print("Miedo: acaba a %.1f de la luz · agresión: a %.2f, en %d pasos" % (d_miedo, d_agresion, len(t_agresion) - 1))
+
+      for t, nombre in ((t_miedo, "2a miedo"), (t_agresion, "2b agresión")):
+          plt.plot(*zip(*t), label=nombre)
+      plt.scatter(*LUZ, s=200, c="gold", edgecolors="k", label="luz")
+      plt.axis("equal"); plt.legend(); plt.show()
+    comprobaciones: |
+      assert miedo(1, 2) == (1, 2), "miedo: cada sensor mueve la rueda de su lado: (s_izq, s_der)"
+      assert agresion(1, 2) == (2, 1), "agresion: cables cruzados, la rueda izquierda la mueve el sensor derecho"
+      assert d_miedo is not ... and d_agresion is not ..., "Simula los dos vehículos y guarda sus distancias finales"
+      assert d_agresion < 0.3 < 7 < d_miedo, "El de agresión tiene que llegar a la luz y el de miedo, alejarse"
+  - id: p-rob-proporcional
+    concepto: control-en-lazo-cerrado
+    practica: "Un robot que busca la luz"
+    titulo: "Un controlador proporcional para seguir una línea"
+    enunciado: |
+      Un robot que sigue una línea mide su **error** `e` (lo lejos que está del centro de la línea) y corrige en
+      proporción: en cada paso, `e = e - kp * e`. Es un **control proporcional en lazo cerrado**: mide, corrige y vuelve a medir.
+
+      1. Escribe `simular_p(kp, e0=1.0, pasos=30)`, que devuelve la lista de errores (empezando por `e0`).
+      2. Para cada `kp` de `[0.2, 0.5, 1.0, 1.5, 2.2]`, guarda en `pasos_hasta` el primer paso en que `|e| < 0.05`
+         (o `None` si no llega nunca).
+      3. Guarda en `oscilan` los `kp` con los que el error **cambia de signo** (el robot se pasa de lado) y en
+         `diverge` los que hacen que el error **crezca**.
+
+      Dibuja los errores de cada `kp`: en un robot de verdad no hay `kp = 1` perfecto, porque el robot no frena en seco.
+    inicial: |
+      import math
+      import random
+      import matplotlib.pyplot as plt
+
+      LUZ = (6.0, 4.0)       # una bombilla en el plano; el robot sale de (0, 0) mirando hacia la derecha
+
+      def sensor(x, y, th, lado):
+          """Luz que recibe el sensor izquierdo (lado=+1) o derecho (lado=-1), montados delante a ±0,8 rad."""
+          a = th + 0.8 * lado
+          sx, sy = x + 0.5 * math.cos(a), y + 0.5 * math.sin(a)
+          return 5 / (1 + math.hypot(LUZ[0] - sx, LUZ[1] - sy))   # más luz cuanto más cerca
+
+      def simular(motores, pasos=300, dt=0.1):
+          """Mueve un robot diferencial: motores(s_izq, s_der) devuelve la velocidad de las ruedas (izquierda, derecha).
+          Devuelve la trayectoria; se para si llega a menos de 0,3 de la luz."""
+          x, y, th = 0.0, 0.0, 0.0
+          tray = [(x, y)]
+          for _ in range(pasos):
+              mi, md = motores(sensor(x, y, th, +1), sensor(x, y, th, -1))
+              v, w = (mi + md) / 2, (md - mi) / 0.3          # avance y giro (0,3 = separación entre ruedas)
+              th += w * dt
+              x += v * math.cos(th) * dt
+              y += v * math.sin(th) * dt
+              tray.append((x, y))
+              if math.hypot(LUZ[0] - x, LUZ[1] - y) < 0.3:
+                  break
+          return tray
+
+      def distancia_final(tray):
+          return math.hypot(LUZ[0] - tray[-1][0], LUZ[1] - tray[-1][1])
+
+      # ---- Paso 2 ----
+      def simular_p(kp, e0=1.0, pasos=30):
+          ...
+
+      ganancias = [0.2, 0.5, 1.0, 1.5, 2.2]
+      pasos_hasta = {}
+      oscilan = ...
+      diverge = ...
+    solucion: |
+      import math
+      import random
+      import matplotlib.pyplot as plt
+
+      LUZ = (6.0, 4.0)       # una bombilla en el plano; el robot sale de (0, 0) mirando hacia la derecha
+
+      def sensor(x, y, th, lado):
+          """Luz que recibe el sensor izquierdo (lado=+1) o derecho (lado=-1), montados delante a ±0,8 rad."""
+          a = th + 0.8 * lado
+          sx, sy = x + 0.5 * math.cos(a), y + 0.5 * math.sin(a)
+          return 5 / (1 + math.hypot(LUZ[0] - sx, LUZ[1] - sy))   # más luz cuanto más cerca
+
+      def simular(motores, pasos=300, dt=0.1):
+          """Mueve un robot diferencial: motores(s_izq, s_der) devuelve la velocidad de las ruedas (izquierda, derecha).
+          Devuelve la trayectoria; se para si llega a menos de 0,3 de la luz."""
+          x, y, th = 0.0, 0.0, 0.0
+          tray = [(x, y)]
+          for _ in range(pasos):
+              mi, md = motores(sensor(x, y, th, +1), sensor(x, y, th, -1))
+              v, w = (mi + md) / 2, (md - mi) / 0.3          # avance y giro (0,3 = separación entre ruedas)
+              th += w * dt
+              x += v * math.cos(th) * dt
+              y += v * math.sin(th) * dt
+              tray.append((x, y))
+              if math.hypot(LUZ[0] - x, LUZ[1] - y) < 0.3:
+                  break
+          return tray
+
+      def distancia_final(tray):
+          return math.hypot(LUZ[0] - tray[-1][0], LUZ[1] - tray[-1][1])
+
+      # ---- Paso 2 ----
+      def simular_p(kp, e0=1.0, pasos=30):
+          errores = [e0]
+          for _ in range(pasos):
+              errores.append(errores[-1] - kp * errores[-1])
+          return errores
+
+      ganancias = [0.2, 0.5, 1.0, 1.5, 2.2]
+      pasos_hasta = {}
+      for kp in ganancias:
+          errores = simular_p(kp)
+          pasos_hasta[kp] = next((i for i, e in enumerate(errores) if abs(e) < 0.05), None)
+          plt.plot(errores, label=f"kp = {kp}")
+      plt.ylim(-3, 3); plt.axhline(0, color="k", lw=0.5); plt.legend(); plt.show()
+
+      oscilan = [kp for kp in ganancias if any(a * b < 0 for a, b in zip(simular_p(kp), simular_p(kp)[1:]))]
+      diverge = [kp for kp in ganancias if abs(simular_p(kp)[-1]) > abs(simular_p(kp)[0])]
+      print(pasos_hasta, "| oscilan:", oscilan, "| diverge:", diverge)
+    comprobaciones: |
+      _e = simular_p(0.5, pasos=3)
+      assert _e is not None and [round(v, 6) for v in _e] == [1.0, 0.5, 0.25, 0.125], "simular_p(0.5): 1, 0.5, 0.25, 0.125… (cada error es el anterior menos kp por el anterior)"
+      assert pasos_hasta == {0.2: 14, 0.5: 5, 1.0: 1, 1.5: 5, 2.2: None}, "pasos_hasta: el primer índice de la lista de errores con |e| < 0.05, o None"
+      assert sorted(oscilan) == [1.5, 2.2], "oscilan: con kp > 1 cada corrección se pasa y el error cambia de signo"
+      assert sorted(diverge) == [2.2], "diverge: con kp > 2 cada corrección se pasa más que la anterior"
+  - id: p-rob-genetico
+    concepto: aprender-a-controlar-un-robot
+    practica: "Un robot que busca la luz"
+    titulo: "Que un algoritmo genético cablee el robot"
+    enunciado: |
+      En el cuaderno «Entrenar la red con un algoritmo genético» no se programa el robot: se **evoluciona**. Aquí, en
+      pequeño: el controlador tiene dos pesos, `a` (cuánto mueve cada sensor la rueda de **su** lado) y `b` (cuánto mueve
+      la del lado **contrario**):
+
+      rueda izquierda = a · s_izq + b · s_der,  rueda derecha = a · s_der + b · s_izq.
+
+      El miedo es `(1, 0)` y la agresión `(0, 1)`. Ya tienes el bucle del genético; completa `aptitud(pesos)`: tiene que
+      ser **mayor cuanto mejor**, premiando llegar a la luz y llegar pronto. Por ejemplo:
+      `-(pasos usados + 10 × distancia final)`. Guarda en `mejores` los pesos del mejor individuo.
+
+      ¿Se parece la solución que encuentra a alguno de los vehículos de Braitenberg?
+    inicial: |
+      import math
+      import random
+      import matplotlib.pyplot as plt
+
+      LUZ = (6.0, 4.0)       # una bombilla en el plano; el robot sale de (0, 0) mirando hacia la derecha
+
+      def sensor(x, y, th, lado):
+          """Luz que recibe el sensor izquierdo (lado=+1) o derecho (lado=-1), montados delante a ±0,8 rad."""
+          a = th + 0.8 * lado
+          sx, sy = x + 0.5 * math.cos(a), y + 0.5 * math.sin(a)
+          return 5 / (1 + math.hypot(LUZ[0] - sx, LUZ[1] - sy))   # más luz cuanto más cerca
+
+      def simular(motores, pasos=300, dt=0.1):
+          """Mueve un robot diferencial: motores(s_izq, s_der) devuelve la velocidad de las ruedas (izquierda, derecha).
+          Devuelve la trayectoria; se para si llega a menos de 0,3 de la luz."""
+          x, y, th = 0.0, 0.0, 0.0
+          tray = [(x, y)]
+          for _ in range(pasos):
+              mi, md = motores(sensor(x, y, th, +1), sensor(x, y, th, -1))
+              v, w = (mi + md) / 2, (md - mi) / 0.3          # avance y giro (0,3 = separación entre ruedas)
+              th += w * dt
+              x += v * math.cos(th) * dt
+              y += v * math.sin(th) * dt
+              tray.append((x, y))
+              if math.hypot(LUZ[0] - x, LUZ[1] - y) < 0.3:
+                  break
+          return tray
+
+      def distancia_final(tray):
+          return math.hypot(LUZ[0] - tray[-1][0], LUZ[1] - tray[-1][1])
+
+      # ---- Paso 3 ----
+      random.seed(1)
+
+      def controlador(pesos):
+          a, b = pesos
+          return lambda si, sd: (a * si + b * sd, a * sd + b * si)
+
+      def aptitud(pesos):
+          tray = simular(controlador(pesos))
+          return 0   # cámbialo
+
+      poblacion = [(random.uniform(-3, 3), random.uniform(-3, 3)) for _ in range(20)]
+      for generacion in range(15):
+          poblacion.sort(key=aptitud, reverse=True)
+          elite = poblacion[:5]
+          hijos = []
+          while len(hijos) < 15:
+              p1, p2 = random.sample(elite, 2)
+              hijo = tuple((x + y) / 2 + random.gauss(0, 0.3) for x, y in zip(p1, p2))   # cruce y mutación
+              hijos.append(hijo)
+          poblacion = elite + hijos
+
+      mejores = max(poblacion, key=aptitud)
+      print("Pesos: a = %.2f, b = %.2f" % mejores)
+    solucion: |
+      import math
+      import random
+      import matplotlib.pyplot as plt
+
+      LUZ = (6.0, 4.0)       # una bombilla en el plano; el robot sale de (0, 0) mirando hacia la derecha
+
+      def sensor(x, y, th, lado):
+          """Luz que recibe el sensor izquierdo (lado=+1) o derecho (lado=-1), montados delante a ±0,8 rad."""
+          a = th + 0.8 * lado
+          sx, sy = x + 0.5 * math.cos(a), y + 0.5 * math.sin(a)
+          return 5 / (1 + math.hypot(LUZ[0] - sx, LUZ[1] - sy))   # más luz cuanto más cerca
+
+      def simular(motores, pasos=300, dt=0.1):
+          """Mueve un robot diferencial: motores(s_izq, s_der) devuelve la velocidad de las ruedas (izquierda, derecha).
+          Devuelve la trayectoria; se para si llega a menos de 0,3 de la luz."""
+          x, y, th = 0.0, 0.0, 0.0
+          tray = [(x, y)]
+          for _ in range(pasos):
+              mi, md = motores(sensor(x, y, th, +1), sensor(x, y, th, -1))
+              v, w = (mi + md) / 2, (md - mi) / 0.3          # avance y giro (0,3 = separación entre ruedas)
+              th += w * dt
+              x += v * math.cos(th) * dt
+              y += v * math.sin(th) * dt
+              tray.append((x, y))
+              if math.hypot(LUZ[0] - x, LUZ[1] - y) < 0.3:
+                  break
+          return tray
+
+      def distancia_final(tray):
+          return math.hypot(LUZ[0] - tray[-1][0], LUZ[1] - tray[-1][1])
+
+      # ---- Paso 3 ----
+      random.seed(1)
+
+      def controlador(pesos):
+          a, b = pesos
+          return lambda si, sd: (a * si + b * sd, a * sd + b * si)
+
+      def aptitud(pesos):
+          tray = simular(controlador(pesos))
+          return -((len(tray) - 1) + 10 * distancia_final(tray))
+
+      poblacion = [(random.uniform(-3, 3), random.uniform(-3, 3)) for _ in range(20)]
+      for generacion in range(15):
+          poblacion.sort(key=aptitud, reverse=True)
+          elite = poblacion[:5]
+          hijos = []
+          while len(hijos) < 15:
+              p1, p2 = random.sample(elite, 2)
+              hijo = tuple((x + y) / 2 + random.gauss(0, 0.3) for x, y in zip(p1, p2))   # cruce y mutación
+              hijos.append(hijo)
+          poblacion = elite + hijos
+
+      mejores = max(poblacion, key=aptitud)
+      print("Pesos: a = %.2f, b = %.2f" % mejores)
+      tray = simular(controlador(mejores))
+      print("Llega a %.2f de la luz en %d pasos (la agresión (0, 1) tarda %d)" % (distancia_final(tray), len(tray) - 1, len(simular(controlador((0, 1)))) - 1))
+      plt.plot(*zip(*tray), label="evolucionado")
+      plt.plot(*zip(*simular(controlador((0, 1)))), "--", label="agresión")
+      plt.scatter(*LUZ, s=200, c="gold", edgecolors="k")
+      plt.axis("equal"); plt.legend(); plt.show()
+    comprobaciones: |
+      _t = simular(controlador(mejores))
+      assert distancia_final(_t) < 0.3, "El mejor individuo tiene que llegar a la luz. ¿Premia tu aptitud acercarse (penaliza la distancia final)?"
+      _ag = len(simular(controlador((0, 1))))
+      assert len(_t) <= _ag, "El mejor individuo debería llegar al menos tan rápido como la agresión (0, 1): premia también llegar pronto"
+      assert mejores[1] > mejores[0], "Para ir hacia la luz el peso cruzado b tiene que pesar más que a"

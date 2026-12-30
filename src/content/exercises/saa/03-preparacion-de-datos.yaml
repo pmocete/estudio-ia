@@ -282,3 +282,715 @@ ejercicios:
       assert not _cerca(_b, (_Xte.to_numpy() - _mu_tr) / _Xtr.std(ddof=1).to_numpy()), "Casi: has dividido por la desviación típica de Pandas (`.std()`, que divide entre n − 1). `StandardScaler` divide entre n. Usa `scaler.transform(X_test)`."
       assert not _cerca(_b, _Xte.to_numpy() - _mu_tr), "`X_test_esc` solo tiene restada la media del entrenamiento: falta **dividir por la desviación típica** (también la del entrenamiento). `scaler.transform(X_test)` hace las dos cosas."
       assert _cerca(_b, _ok_te), "`X_test_esc` no es el test transformado con el escalador del entrenamiento. Usa `scaler.transform(X_test)`."
+  # ---- Práctica (pasos generados) ----
+  - id: p-prep-inspeccionar
+    concepto: inspeccionar-un-dataset
+    practica: "Pasajeros de un barco: de datos sucios a datos listos"
+    titulo: "Antes de tocar nada, mira los datos"
+    enunciado: |
+      `df` es una lista de 300 pasajeros **inventados** (el código de arriba la genera) con los mismos problemas que el
+      dataset del Titanic que se usa en clase: huecos, texto y columnas que no le sirven a un modelo tal cual.
+
+      1. Mira `df.head()` y `df.info()`. ¿Qué columnas son texto? ¿Cuáles tienen huecos?
+      2. Guarda en `n_filas` el número de pasajeros.
+      3. Guarda en `nulos` una Series con el número de valores ausentes de cada columna (`df.isna().sum()`).
+      4. Guarda en `peor` el **nombre** de la columna con más huecos (pista: `.idxmax()`).
+    inicial: |
+      import numpy as np
+      import pandas as pd
+
+      # 300 pasajeros INVENTADOS de un barco, con los mismos problemas que el Titanic de clase:
+      # huecos, columnas de texto y datos que hay que transformar antes de poder entrenar nada.
+      rng = np.random.default_rng(1912)
+      n = 300
+      titulo = rng.choice(["Sr.", "Sra.", "Srta.", "Joven", "Dr.", "Rev."], size=n, p=[0.45, 0.2, 0.17, 0.1, 0.05, 0.03])
+      apellidos = rng.choice(["García", "López", "Martí", "Pérez", "Soler", "Vidal", "Ruiz", "Ferrer"], size=n)
+      es_mujer = np.isin(titulo, ["Sra.", "Srta."])
+      nombres = np.where(es_mujer, rng.choice(["Ana", "Marta", "Rosa", "Elena"], size=n), rng.choice(["Luis", "Pau", "Joan", "Jordi"], size=n))
+      edad_media = pd.Series(titulo).map({"Sr.": 35, "Sra.": 38, "Srta.": 22, "Joven": 7, "Dr.": 52, "Rev.": 64}).to_numpy()
+      clase = rng.choice([1, 2, 3], size=n, p=[0.25, 0.25, 0.5])
+      df = pd.DataFrame({
+          "Nombre": [f"{a}, {t} {b}" for a, t, b in zip(apellidos, titulo, nombres)],
+          "Sexo": np.where(es_mujer, "mujer", "hombre"),
+          "Edad": np.clip(rng.normal(edad_media, 6), 1, 80).round(),
+          "Clase": clase,
+          "Tarifa": (rng.gamma(2, 1, size=n) * np.array([0, 40, 15, 7])[clase]).round(2),
+          "Camarote": np.where(rng.random(n) < 0.23, [f"C{k}" for k in rng.integers(1, 120, size=n)], None),
+          "Puerto": rng.choice(["S", "C", "Q"], size=n, p=[0.7, 0.2, 0.1]),
+      })
+      df["Sobrevive"] = (rng.random(n) < np.where(df["Sexo"] == "mujer", 0.7, 0.2) + 0.1 * (df["Clase"] == 1)).astype(int)
+      df.loc[rng.choice(n, size=60, replace=False), "Edad"] = np.nan
+      df.loc[[17], "Tarifa"] = np.nan
+      df.loc[[40, 211], "Puerto"] = np.nan
+
+      n_filas = ...
+      nulos = ...
+      peor = ...
+    solucion: |
+      import numpy as np
+      import pandas as pd
+
+      # 300 pasajeros INVENTADOS de un barco, con los mismos problemas que el Titanic de clase:
+      # huecos, columnas de texto y datos que hay que transformar antes de poder entrenar nada.
+      rng = np.random.default_rng(1912)
+      n = 300
+      titulo = rng.choice(["Sr.", "Sra.", "Srta.", "Joven", "Dr.", "Rev."], size=n, p=[0.45, 0.2, 0.17, 0.1, 0.05, 0.03])
+      apellidos = rng.choice(["García", "López", "Martí", "Pérez", "Soler", "Vidal", "Ruiz", "Ferrer"], size=n)
+      es_mujer = np.isin(titulo, ["Sra.", "Srta."])
+      nombres = np.where(es_mujer, rng.choice(["Ana", "Marta", "Rosa", "Elena"], size=n), rng.choice(["Luis", "Pau", "Joan", "Jordi"], size=n))
+      edad_media = pd.Series(titulo).map({"Sr.": 35, "Sra.": 38, "Srta.": 22, "Joven": 7, "Dr.": 52, "Rev.": 64}).to_numpy()
+      clase = rng.choice([1, 2, 3], size=n, p=[0.25, 0.25, 0.5])
+      df = pd.DataFrame({
+          "Nombre": [f"{a}, {t} {b}" for a, t, b in zip(apellidos, titulo, nombres)],
+          "Sexo": np.where(es_mujer, "mujer", "hombre"),
+          "Edad": np.clip(rng.normal(edad_media, 6), 1, 80).round(),
+          "Clase": clase,
+          "Tarifa": (rng.gamma(2, 1, size=n) * np.array([0, 40, 15, 7])[clase]).round(2),
+          "Camarote": np.where(rng.random(n) < 0.23, [f"C{k}" for k in rng.integers(1, 120, size=n)], None),
+          "Puerto": rng.choice(["S", "C", "Q"], size=n, p=[0.7, 0.2, 0.1]),
+      })
+      df["Sobrevive"] = (rng.random(n) < np.where(df["Sexo"] == "mujer", 0.7, 0.2) + 0.1 * (df["Clase"] == 1)).astype(int)
+      df.loc[rng.choice(n, size=60, replace=False), "Edad"] = np.nan
+      df.loc[[17], "Tarifa"] = np.nan
+      df.loc[[40, 211], "Puerto"] = np.nan
+
+      print(df.head())
+      df.info()
+      n_filas = len(df)
+      nulos = df.isna().sum()
+      peor = nulos.idxmax()
+      print(nulos)
+      print("Columna con más huecos:", peor, f"({nulos[peor] / n_filas:.0%})")
+    comprobaciones: |
+      assert n_filas == 300, "n_filas: el número de filas de df (len(df) o df.shape[0])"
+      assert isinstance(nulos, pd.Series), "nulos tiene que ser una Series: df.isna().sum()"
+      assert nulos.equals(df.isna().sum()), "nulos tiene que contar los huecos de cada columna: df.isna().sum()"
+      assert peor == "Camarote", "peor tiene que ser el nombre (texto) de la columna con más valores ausentes"
+  - id: p-prep-sexo-camarote
+    concepto: variables-categóricas
+    practica: "Pasajeros de un barco: de datos sucios a datos listos"
+    titulo: "Una columna binaria y otra que no tiene arreglo"
+    enunciado: |
+      1. `Sexo` solo tiene dos valores. Sustitúyelos por números: `"hombre"` → 0 y `"mujer"` → 1 (con `.map`).
+      2. A `Camarote` le falta más del 75 % de los valores: inventar tantos huecos sería inventar los datos.
+         Elimina la columna de `df`.
+    inicial: |
+      import numpy as np
+      import pandas as pd
+
+      # 300 pasajeros INVENTADOS de un barco, con los mismos problemas que el Titanic de clase:
+      # huecos, columnas de texto y datos que hay que transformar antes de poder entrenar nada.
+      rng = np.random.default_rng(1912)
+      n = 300
+      titulo = rng.choice(["Sr.", "Sra.", "Srta.", "Joven", "Dr.", "Rev."], size=n, p=[0.45, 0.2, 0.17, 0.1, 0.05, 0.03])
+      apellidos = rng.choice(["García", "López", "Martí", "Pérez", "Soler", "Vidal", "Ruiz", "Ferrer"], size=n)
+      es_mujer = np.isin(titulo, ["Sra.", "Srta."])
+      nombres = np.where(es_mujer, rng.choice(["Ana", "Marta", "Rosa", "Elena"], size=n), rng.choice(["Luis", "Pau", "Joan", "Jordi"], size=n))
+      edad_media = pd.Series(titulo).map({"Sr.": 35, "Sra.": 38, "Srta.": 22, "Joven": 7, "Dr.": 52, "Rev.": 64}).to_numpy()
+      clase = rng.choice([1, 2, 3], size=n, p=[0.25, 0.25, 0.5])
+      df = pd.DataFrame({
+          "Nombre": [f"{a}, {t} {b}" for a, t, b in zip(apellidos, titulo, nombres)],
+          "Sexo": np.where(es_mujer, "mujer", "hombre"),
+          "Edad": np.clip(rng.normal(edad_media, 6), 1, 80).round(),
+          "Clase": clase,
+          "Tarifa": (rng.gamma(2, 1, size=n) * np.array([0, 40, 15, 7])[clase]).round(2),
+          "Camarote": np.where(rng.random(n) < 0.23, [f"C{k}" for k in rng.integers(1, 120, size=n)], None),
+          "Puerto": rng.choice(["S", "C", "Q"], size=n, p=[0.7, 0.2, 0.1]),
+      })
+      df["Sobrevive"] = (rng.random(n) < np.where(df["Sexo"] == "mujer", 0.7, 0.2) + 0.1 * (df["Clase"] == 1)).astype(int)
+      df.loc[rng.choice(n, size=60, replace=False), "Edad"] = np.nan
+      df.loc[[17], "Tarifa"] = np.nan
+      df.loc[[40, 211], "Puerto"] = np.nan
+
+      # ---- Paso 2 ----
+      df["Sexo"] = ...
+      # elimina la columna Camarote
+    solucion: |
+      import numpy as np
+      import pandas as pd
+
+      # 300 pasajeros INVENTADOS de un barco, con los mismos problemas que el Titanic de clase:
+      # huecos, columnas de texto y datos que hay que transformar antes de poder entrenar nada.
+      rng = np.random.default_rng(1912)
+      n = 300
+      titulo = rng.choice(["Sr.", "Sra.", "Srta.", "Joven", "Dr.", "Rev."], size=n, p=[0.45, 0.2, 0.17, 0.1, 0.05, 0.03])
+      apellidos = rng.choice(["García", "López", "Martí", "Pérez", "Soler", "Vidal", "Ruiz", "Ferrer"], size=n)
+      es_mujer = np.isin(titulo, ["Sra.", "Srta."])
+      nombres = np.where(es_mujer, rng.choice(["Ana", "Marta", "Rosa", "Elena"], size=n), rng.choice(["Luis", "Pau", "Joan", "Jordi"], size=n))
+      edad_media = pd.Series(titulo).map({"Sr.": 35, "Sra.": 38, "Srta.": 22, "Joven": 7, "Dr.": 52, "Rev.": 64}).to_numpy()
+      clase = rng.choice([1, 2, 3], size=n, p=[0.25, 0.25, 0.5])
+      df = pd.DataFrame({
+          "Nombre": [f"{a}, {t} {b}" for a, t, b in zip(apellidos, titulo, nombres)],
+          "Sexo": np.where(es_mujer, "mujer", "hombre"),
+          "Edad": np.clip(rng.normal(edad_media, 6), 1, 80).round(),
+          "Clase": clase,
+          "Tarifa": (rng.gamma(2, 1, size=n) * np.array([0, 40, 15, 7])[clase]).round(2),
+          "Camarote": np.where(rng.random(n) < 0.23, [f"C{k}" for k in rng.integers(1, 120, size=n)], None),
+          "Puerto": rng.choice(["S", "C", "Q"], size=n, p=[0.7, 0.2, 0.1]),
+      })
+      df["Sobrevive"] = (rng.random(n) < np.where(df["Sexo"] == "mujer", 0.7, 0.2) + 0.1 * (df["Clase"] == 1)).astype(int)
+      df.loc[rng.choice(n, size=60, replace=False), "Edad"] = np.nan
+      df.loc[[17], "Tarifa"] = np.nan
+      df.loc[[40, 211], "Puerto"] = np.nan
+
+      # ---- Paso 2 ----
+      df["Sexo"] = df["Sexo"].map({"hombre": 0, "mujer": 1})
+      df = df.drop(columns=["Camarote"])
+      print(df.head())
+    comprobaciones: |
+      assert df["Sexo"].isin([0, 1]).all() and df["Sexo"].sum() > 0, "Sexo: cambia 'hombre' por 0 y 'mujer' por 1 con df['Sexo'].map({...})"
+      assert "Camarote" not in df.columns, "Elimina la columna Camarote: df = df.drop(columns=['Camarote'])"
+      assert len(df) == 300, "No borres filas: solo la columna Camarote"
+  - id: p-prep-puerto
+    concepto: variables-categóricas
+    practica: "Pasajeros de un barco: de datos sucios a datos listos"
+    titulo: "El puerto: rellenar dos huecos y pasarlo a columnas"
+    enunciado: |
+      `Puerto` dice dónde embarcó cada pasajero (S, C o Q) y le faltan 2 valores.
+
+      1. Rellena los huecos con el **valor más frecuente** (`df["Puerto"].mode()[0]`). Con solo 2 huecos de 300,
+         cambia muy poco.
+      2. Convierte `Puerto` en columnas 0/1 con `pd.get_dummies(df, columns=["Puerto"], dtype=int)`.
+
+      En el ejercicio de clase se pasa a 0, 1, 2 con `cat.codes`. Funciona, pero numera los puertos por orden alfabético
+      (C = 0, Q = 1, S = 2) y le dice al modelo que Q está «entre» C y S, cuando entre puertos no hay ningún orden. Con columnas 0/1 (*one-hot*) ese problema desaparece.
+    inicial: |
+      import numpy as np
+      import pandas as pd
+
+      # 300 pasajeros INVENTADOS de un barco, con los mismos problemas que el Titanic de clase:
+      # huecos, columnas de texto y datos que hay que transformar antes de poder entrenar nada.
+      rng = np.random.default_rng(1912)
+      n = 300
+      titulo = rng.choice(["Sr.", "Sra.", "Srta.", "Joven", "Dr.", "Rev."], size=n, p=[0.45, 0.2, 0.17, 0.1, 0.05, 0.03])
+      apellidos = rng.choice(["García", "López", "Martí", "Pérez", "Soler", "Vidal", "Ruiz", "Ferrer"], size=n)
+      es_mujer = np.isin(titulo, ["Sra.", "Srta."])
+      nombres = np.where(es_mujer, rng.choice(["Ana", "Marta", "Rosa", "Elena"], size=n), rng.choice(["Luis", "Pau", "Joan", "Jordi"], size=n))
+      edad_media = pd.Series(titulo).map({"Sr.": 35, "Sra.": 38, "Srta.": 22, "Joven": 7, "Dr.": 52, "Rev.": 64}).to_numpy()
+      clase = rng.choice([1, 2, 3], size=n, p=[0.25, 0.25, 0.5])
+      df = pd.DataFrame({
+          "Nombre": [f"{a}, {t} {b}" for a, t, b in zip(apellidos, titulo, nombres)],
+          "Sexo": np.where(es_mujer, "mujer", "hombre"),
+          "Edad": np.clip(rng.normal(edad_media, 6), 1, 80).round(),
+          "Clase": clase,
+          "Tarifa": (rng.gamma(2, 1, size=n) * np.array([0, 40, 15, 7])[clase]).round(2),
+          "Camarote": np.where(rng.random(n) < 0.23, [f"C{k}" for k in rng.integers(1, 120, size=n)], None),
+          "Puerto": rng.choice(["S", "C", "Q"], size=n, p=[0.7, 0.2, 0.1]),
+      })
+      df["Sobrevive"] = (rng.random(n) < np.where(df["Sexo"] == "mujer", 0.7, 0.2) + 0.1 * (df["Clase"] == 1)).astype(int)
+      df.loc[rng.choice(n, size=60, replace=False), "Edad"] = np.nan
+      df.loc[[17], "Tarifa"] = np.nan
+      df.loc[[40, 211], "Puerto"] = np.nan
+
+      # ---- Paso 2 (resuelto) ----
+      df["Sexo"] = df["Sexo"].map({"hombre": 0, "mujer": 1})
+      df = df.drop(columns=["Camarote"])
+
+      # ---- Paso 3 ----
+      df["Puerto"] = ...
+      df = ...
+    solucion: |
+      import numpy as np
+      import pandas as pd
+
+      # 300 pasajeros INVENTADOS de un barco, con los mismos problemas que el Titanic de clase:
+      # huecos, columnas de texto y datos que hay que transformar antes de poder entrenar nada.
+      rng = np.random.default_rng(1912)
+      n = 300
+      titulo = rng.choice(["Sr.", "Sra.", "Srta.", "Joven", "Dr.", "Rev."], size=n, p=[0.45, 0.2, 0.17, 0.1, 0.05, 0.03])
+      apellidos = rng.choice(["García", "López", "Martí", "Pérez", "Soler", "Vidal", "Ruiz", "Ferrer"], size=n)
+      es_mujer = np.isin(titulo, ["Sra.", "Srta."])
+      nombres = np.where(es_mujer, rng.choice(["Ana", "Marta", "Rosa", "Elena"], size=n), rng.choice(["Luis", "Pau", "Joan", "Jordi"], size=n))
+      edad_media = pd.Series(titulo).map({"Sr.": 35, "Sra.": 38, "Srta.": 22, "Joven": 7, "Dr.": 52, "Rev.": 64}).to_numpy()
+      clase = rng.choice([1, 2, 3], size=n, p=[0.25, 0.25, 0.5])
+      df = pd.DataFrame({
+          "Nombre": [f"{a}, {t} {b}" for a, t, b in zip(apellidos, titulo, nombres)],
+          "Sexo": np.where(es_mujer, "mujer", "hombre"),
+          "Edad": np.clip(rng.normal(edad_media, 6), 1, 80).round(),
+          "Clase": clase,
+          "Tarifa": (rng.gamma(2, 1, size=n) * np.array([0, 40, 15, 7])[clase]).round(2),
+          "Camarote": np.where(rng.random(n) < 0.23, [f"C{k}" for k in rng.integers(1, 120, size=n)], None),
+          "Puerto": rng.choice(["S", "C", "Q"], size=n, p=[0.7, 0.2, 0.1]),
+      })
+      df["Sobrevive"] = (rng.random(n) < np.where(df["Sexo"] == "mujer", 0.7, 0.2) + 0.1 * (df["Clase"] == 1)).astype(int)
+      df.loc[rng.choice(n, size=60, replace=False), "Edad"] = np.nan
+      df.loc[[17], "Tarifa"] = np.nan
+      df.loc[[40, 211], "Puerto"] = np.nan
+
+      # ---- Paso 2 (resuelto) ----
+      df["Sexo"] = df["Sexo"].map({"hombre": 0, "mujer": 1})
+      df = df.drop(columns=["Camarote"])
+
+      # ---- Paso 3 ----
+      df["Puerto"] = df["Puerto"].fillna(df["Puerto"].mode()[0])
+      df = pd.get_dummies(df, columns=["Puerto"], dtype=int)
+      print(df.head())
+    comprobaciones: |
+      assert isinstance(df, pd.DataFrame), "df tiene que seguir siendo un DataFrame: df = pd.get_dummies(df, ...)"
+      assert "Puerto" not in df.columns, "Pasa Puerto a columnas 0/1 con pd.get_dummies(df, columns=['Puerto'], dtype=int)"
+      assert {"Puerto_S", "Puerto_C", "Puerto_Q"} <= set(df.columns), "Tienen que salir las columnas Puerto_S, Puerto_C y Puerto_Q"
+      _cols = df[["Puerto_S", "Puerto_C", "Puerto_Q"]]
+      assert (_cols.sum(axis=1) == 1).all(), "Cada pasajero tiene que tener un 1 en exactamente un puerto: ¿rellenaste antes los 2 huecos con la moda?"
+  - id: p-prep-titulo
+    concepto: variables-categóricas
+    practica: "Pasajeros de un barco: de datos sucios a datos listos"
+    titulo: "Sacar información del nombre"
+    enunciado: |
+      El nombre de cada pasajero es único y no le sirve a un modelo, pero lleva dentro un dato útil: el **título**
+      (Sr., Sra., Srta., Joven, Dr., Rev.), que dice mucho de la edad y del sexo.
+
+      1. Crea la columna `Titulo` con la palabra que va justo después de la coma: en `"Soler, Srta. Rosa"` es `"Srta."`.
+         Pista: `df["Nombre"].str.split(", ").str[1].str.split().str[0]`.
+      2. Dr. y Rev. tienen muy pocos pasajeros. Junta los dos en un único título `"Otro"` (con `.replace`).
+      3. Elimina la columna `Nombre`.
+    inicial: |
+      import numpy as np
+      import pandas as pd
+
+      # 300 pasajeros INVENTADOS de un barco, con los mismos problemas que el Titanic de clase:
+      # huecos, columnas de texto y datos que hay que transformar antes de poder entrenar nada.
+      rng = np.random.default_rng(1912)
+      n = 300
+      titulo = rng.choice(["Sr.", "Sra.", "Srta.", "Joven", "Dr.", "Rev."], size=n, p=[0.45, 0.2, 0.17, 0.1, 0.05, 0.03])
+      apellidos = rng.choice(["García", "López", "Martí", "Pérez", "Soler", "Vidal", "Ruiz", "Ferrer"], size=n)
+      es_mujer = np.isin(titulo, ["Sra.", "Srta."])
+      nombres = np.where(es_mujer, rng.choice(["Ana", "Marta", "Rosa", "Elena"], size=n), rng.choice(["Luis", "Pau", "Joan", "Jordi"], size=n))
+      edad_media = pd.Series(titulo).map({"Sr.": 35, "Sra.": 38, "Srta.": 22, "Joven": 7, "Dr.": 52, "Rev.": 64}).to_numpy()
+      clase = rng.choice([1, 2, 3], size=n, p=[0.25, 0.25, 0.5])
+      df = pd.DataFrame({
+          "Nombre": [f"{a}, {t} {b}" for a, t, b in zip(apellidos, titulo, nombres)],
+          "Sexo": np.where(es_mujer, "mujer", "hombre"),
+          "Edad": np.clip(rng.normal(edad_media, 6), 1, 80).round(),
+          "Clase": clase,
+          "Tarifa": (rng.gamma(2, 1, size=n) * np.array([0, 40, 15, 7])[clase]).round(2),
+          "Camarote": np.where(rng.random(n) < 0.23, [f"C{k}" for k in rng.integers(1, 120, size=n)], None),
+          "Puerto": rng.choice(["S", "C", "Q"], size=n, p=[0.7, 0.2, 0.1]),
+      })
+      df["Sobrevive"] = (rng.random(n) < np.where(df["Sexo"] == "mujer", 0.7, 0.2) + 0.1 * (df["Clase"] == 1)).astype(int)
+      df.loc[rng.choice(n, size=60, replace=False), "Edad"] = np.nan
+      df.loc[[17], "Tarifa"] = np.nan
+      df.loc[[40, 211], "Puerto"] = np.nan
+
+      # ---- Paso 2 (resuelto) ----
+      df["Sexo"] = df["Sexo"].map({"hombre": 0, "mujer": 1})
+      df = df.drop(columns=["Camarote"])
+
+      # ---- Paso 3 (resuelto) ----
+      df["Puerto"] = df["Puerto"].fillna(df["Puerto"].mode()[0])
+      df = pd.get_dummies(df, columns=["Puerto"], dtype=int)
+
+      # ---- Paso 4 ----
+      df["Titulo"] = ...
+      # junta Dr. y Rev. en "Otro"
+      # elimina Nombre
+    solucion: |
+      import numpy as np
+      import pandas as pd
+
+      # 300 pasajeros INVENTADOS de un barco, con los mismos problemas que el Titanic de clase:
+      # huecos, columnas de texto y datos que hay que transformar antes de poder entrenar nada.
+      rng = np.random.default_rng(1912)
+      n = 300
+      titulo = rng.choice(["Sr.", "Sra.", "Srta.", "Joven", "Dr.", "Rev."], size=n, p=[0.45, 0.2, 0.17, 0.1, 0.05, 0.03])
+      apellidos = rng.choice(["García", "López", "Martí", "Pérez", "Soler", "Vidal", "Ruiz", "Ferrer"], size=n)
+      es_mujer = np.isin(titulo, ["Sra.", "Srta."])
+      nombres = np.where(es_mujer, rng.choice(["Ana", "Marta", "Rosa", "Elena"], size=n), rng.choice(["Luis", "Pau", "Joan", "Jordi"], size=n))
+      edad_media = pd.Series(titulo).map({"Sr.": 35, "Sra.": 38, "Srta.": 22, "Joven": 7, "Dr.": 52, "Rev.": 64}).to_numpy()
+      clase = rng.choice([1, 2, 3], size=n, p=[0.25, 0.25, 0.5])
+      df = pd.DataFrame({
+          "Nombre": [f"{a}, {t} {b}" for a, t, b in zip(apellidos, titulo, nombres)],
+          "Sexo": np.where(es_mujer, "mujer", "hombre"),
+          "Edad": np.clip(rng.normal(edad_media, 6), 1, 80).round(),
+          "Clase": clase,
+          "Tarifa": (rng.gamma(2, 1, size=n) * np.array([0, 40, 15, 7])[clase]).round(2),
+          "Camarote": np.where(rng.random(n) < 0.23, [f"C{k}" for k in rng.integers(1, 120, size=n)], None),
+          "Puerto": rng.choice(["S", "C", "Q"], size=n, p=[0.7, 0.2, 0.1]),
+      })
+      df["Sobrevive"] = (rng.random(n) < np.where(df["Sexo"] == "mujer", 0.7, 0.2) + 0.1 * (df["Clase"] == 1)).astype(int)
+      df.loc[rng.choice(n, size=60, replace=False), "Edad"] = np.nan
+      df.loc[[17], "Tarifa"] = np.nan
+      df.loc[[40, 211], "Puerto"] = np.nan
+
+      # ---- Paso 2 (resuelto) ----
+      df["Sexo"] = df["Sexo"].map({"hombre": 0, "mujer": 1})
+      df = df.drop(columns=["Camarote"])
+
+      # ---- Paso 3 (resuelto) ----
+      df["Puerto"] = df["Puerto"].fillna(df["Puerto"].mode()[0])
+      df = pd.get_dummies(df, columns=["Puerto"], dtype=int)
+
+      # ---- Paso 4 ----
+      df["Titulo"] = df["Nombre"].str.split(", ").str[1].str.split().str[0]
+      df["Titulo"] = df["Titulo"].replace({"Dr.": "Otro", "Rev.": "Otro"})
+      df = df.drop(columns=["Nombre"])
+      print(df["Titulo"].value_counts())
+    comprobaciones: |
+      assert "Titulo" in df.columns, "Crea la columna Titulo a partir de Nombre"
+      assert set(df["Titulo"].dropna().unique()) == {"Sr.", "Sra.", "Srta.", "Joven", "Otro"}, "Titulo tiene que quedarse con Sr., Sra., Srta., Joven y Otro (Dr. y Rev. juntos en 'Otro')"
+      assert "Nombre" not in df.columns, "Elimina la columna Nombre cuando ya tengas el título"
+  - id: p-prep-edad
+    concepto: valores-ausentes
+    practica: "Pasajeros de un barco: de datos sucios a datos listos"
+    titulo: "Rellenar la edad con cabeza"
+    enunciado: |
+      A `Edad` le faltan 60 valores (el 20 %). Rellenarlos todos con la mediana global pondría la misma edad a un
+      «Joven» de 7 años que a un «Sr.» de 35. Mejor usar **la mediana de los pasajeros con su mismo título**.
+
+      1. Rellena los huecos de `Edad` con la mediana de su título:
+         `df["Edad"].fillna(df.groupby("Titulo")["Edad"].transform("median"))`.
+         `transform` devuelve, para cada fila, la mediana de su grupo.
+      2. A `Tarifa` le falta un valor. Rellénalo con la mediana de las tarifas de **su clase** (misma idea).
+
+      Compara `df.groupby("Titulo")["Edad"].median()` con `df["Edad"].median()`: ¿cuánto se habría equivocado la mediana global con los «Joven»?
+    inicial: |
+      import numpy as np
+      import pandas as pd
+
+      # 300 pasajeros INVENTADOS de un barco, con los mismos problemas que el Titanic de clase:
+      # huecos, columnas de texto y datos que hay que transformar antes de poder entrenar nada.
+      rng = np.random.default_rng(1912)
+      n = 300
+      titulo = rng.choice(["Sr.", "Sra.", "Srta.", "Joven", "Dr.", "Rev."], size=n, p=[0.45, 0.2, 0.17, 0.1, 0.05, 0.03])
+      apellidos = rng.choice(["García", "López", "Martí", "Pérez", "Soler", "Vidal", "Ruiz", "Ferrer"], size=n)
+      es_mujer = np.isin(titulo, ["Sra.", "Srta."])
+      nombres = np.where(es_mujer, rng.choice(["Ana", "Marta", "Rosa", "Elena"], size=n), rng.choice(["Luis", "Pau", "Joan", "Jordi"], size=n))
+      edad_media = pd.Series(titulo).map({"Sr.": 35, "Sra.": 38, "Srta.": 22, "Joven": 7, "Dr.": 52, "Rev.": 64}).to_numpy()
+      clase = rng.choice([1, 2, 3], size=n, p=[0.25, 0.25, 0.5])
+      df = pd.DataFrame({
+          "Nombre": [f"{a}, {t} {b}" for a, t, b in zip(apellidos, titulo, nombres)],
+          "Sexo": np.where(es_mujer, "mujer", "hombre"),
+          "Edad": np.clip(rng.normal(edad_media, 6), 1, 80).round(),
+          "Clase": clase,
+          "Tarifa": (rng.gamma(2, 1, size=n) * np.array([0, 40, 15, 7])[clase]).round(2),
+          "Camarote": np.where(rng.random(n) < 0.23, [f"C{k}" for k in rng.integers(1, 120, size=n)], None),
+          "Puerto": rng.choice(["S", "C", "Q"], size=n, p=[0.7, 0.2, 0.1]),
+      })
+      df["Sobrevive"] = (rng.random(n) < np.where(df["Sexo"] == "mujer", 0.7, 0.2) + 0.1 * (df["Clase"] == 1)).astype(int)
+      df.loc[rng.choice(n, size=60, replace=False), "Edad"] = np.nan
+      df.loc[[17], "Tarifa"] = np.nan
+      df.loc[[40, 211], "Puerto"] = np.nan
+
+      # ---- Paso 2 (resuelto) ----
+      df["Sexo"] = df["Sexo"].map({"hombre": 0, "mujer": 1})
+      df = df.drop(columns=["Camarote"])
+
+      # ---- Paso 3 (resuelto) ----
+      df["Puerto"] = df["Puerto"].fillna(df["Puerto"].mode()[0])
+      df = pd.get_dummies(df, columns=["Puerto"], dtype=int)
+
+      # ---- Paso 4 (resuelto) ----
+      df["Titulo"] = df["Nombre"].str.split(", ").str[1].str.split().str[0]
+      df["Titulo"] = df["Titulo"].replace({"Dr.": "Otro", "Rev.": "Otro"})
+      df = df.drop(columns=["Nombre"])
+
+      # ---- Paso 5 ----
+      df["Edad"] = ...
+      df["Tarifa"] = ...
+    solucion: |
+      import numpy as np
+      import pandas as pd
+
+      # 300 pasajeros INVENTADOS de un barco, con los mismos problemas que el Titanic de clase:
+      # huecos, columnas de texto y datos que hay que transformar antes de poder entrenar nada.
+      rng = np.random.default_rng(1912)
+      n = 300
+      titulo = rng.choice(["Sr.", "Sra.", "Srta.", "Joven", "Dr.", "Rev."], size=n, p=[0.45, 0.2, 0.17, 0.1, 0.05, 0.03])
+      apellidos = rng.choice(["García", "López", "Martí", "Pérez", "Soler", "Vidal", "Ruiz", "Ferrer"], size=n)
+      es_mujer = np.isin(titulo, ["Sra.", "Srta."])
+      nombres = np.where(es_mujer, rng.choice(["Ana", "Marta", "Rosa", "Elena"], size=n), rng.choice(["Luis", "Pau", "Joan", "Jordi"], size=n))
+      edad_media = pd.Series(titulo).map({"Sr.": 35, "Sra.": 38, "Srta.": 22, "Joven": 7, "Dr.": 52, "Rev.": 64}).to_numpy()
+      clase = rng.choice([1, 2, 3], size=n, p=[0.25, 0.25, 0.5])
+      df = pd.DataFrame({
+          "Nombre": [f"{a}, {t} {b}" for a, t, b in zip(apellidos, titulo, nombres)],
+          "Sexo": np.where(es_mujer, "mujer", "hombre"),
+          "Edad": np.clip(rng.normal(edad_media, 6), 1, 80).round(),
+          "Clase": clase,
+          "Tarifa": (rng.gamma(2, 1, size=n) * np.array([0, 40, 15, 7])[clase]).round(2),
+          "Camarote": np.where(rng.random(n) < 0.23, [f"C{k}" for k in rng.integers(1, 120, size=n)], None),
+          "Puerto": rng.choice(["S", "C", "Q"], size=n, p=[0.7, 0.2, 0.1]),
+      })
+      df["Sobrevive"] = (rng.random(n) < np.where(df["Sexo"] == "mujer", 0.7, 0.2) + 0.1 * (df["Clase"] == 1)).astype(int)
+      df.loc[rng.choice(n, size=60, replace=False), "Edad"] = np.nan
+      df.loc[[17], "Tarifa"] = np.nan
+      df.loc[[40, 211], "Puerto"] = np.nan
+
+      # ---- Paso 2 (resuelto) ----
+      df["Sexo"] = df["Sexo"].map({"hombre": 0, "mujer": 1})
+      df = df.drop(columns=["Camarote"])
+
+      # ---- Paso 3 (resuelto) ----
+      df["Puerto"] = df["Puerto"].fillna(df["Puerto"].mode()[0])
+      df = pd.get_dummies(df, columns=["Puerto"], dtype=int)
+
+      # ---- Paso 4 (resuelto) ----
+      df["Titulo"] = df["Nombre"].str.split(", ").str[1].str.split().str[0]
+      df["Titulo"] = df["Titulo"].replace({"Dr.": "Otro", "Rev.": "Otro"})
+      df = df.drop(columns=["Nombre"])
+
+      # ---- Paso 5 ----
+      print(df.groupby("Titulo")["Edad"].median(), "\nMediana global:", df["Edad"].median())
+      df["Edad"] = df["Edad"].fillna(df.groupby("Titulo")["Edad"].transform("median"))
+      df["Tarifa"] = df["Tarifa"].fillna(df.groupby("Clase")["Tarifa"].transform("median"))
+      print(df.isna().sum())
+    comprobaciones: |
+      assert pd.api.types.is_numeric_dtype(df["Edad"]) and pd.api.types.is_numeric_dtype(df["Tarifa"]), "Edad y Tarifa tienen que seguir siendo números: df['Edad'].fillna(...)"
+      assert df["Edad"].notna().all(), "Edad no puede tener huecos: usa fillna con la mediana de cada título"
+      assert df["Tarifa"].notna().all(), "Tarifa no puede tener huecos: rellénala con la mediana de su clase"
+      _jov = df.loc[df["Titulo"] == "Joven", "Edad"]
+      assert _jov.max() < 25, "Hay algún 'Joven' con edad de adulto: rellena con la mediana de SU título (groupby('Titulo')... transform('median')), no con la global"
+  - id: p-prep-grupos-edad
+    concepto: discretizar-en-intervalos
+    practica: "Pasajeros de un barco: de datos sucios a datos listos"
+    titulo: "Agrupar las edades en tramos"
+    enunciado: |
+      A veces interesa más el **tramo** de edad que la edad exacta. Crea la columna `Tramo` con `pd.cut` y estos
+      cortes: de 0 a 12 años `"niño"`, de 12 a 18 `"adolescente"`, de 18 a 60 `"adulto"` y de 60 a 100 `"mayor"`.
+
+      Con `pd.cut(df["Edad"], bins=[0, 12, 18, 60, 100], labels=[...])` cada intervalo incluye su límite derecho
+      (12 años cae en «niño»). Mira cuántos pasajeros hay en cada tramo con `value_counts()`.
+    inicial: |
+      import numpy as np
+      import pandas as pd
+
+      # 300 pasajeros INVENTADOS de un barco, con los mismos problemas que el Titanic de clase:
+      # huecos, columnas de texto y datos que hay que transformar antes de poder entrenar nada.
+      rng = np.random.default_rng(1912)
+      n = 300
+      titulo = rng.choice(["Sr.", "Sra.", "Srta.", "Joven", "Dr.", "Rev."], size=n, p=[0.45, 0.2, 0.17, 0.1, 0.05, 0.03])
+      apellidos = rng.choice(["García", "López", "Martí", "Pérez", "Soler", "Vidal", "Ruiz", "Ferrer"], size=n)
+      es_mujer = np.isin(titulo, ["Sra.", "Srta."])
+      nombres = np.where(es_mujer, rng.choice(["Ana", "Marta", "Rosa", "Elena"], size=n), rng.choice(["Luis", "Pau", "Joan", "Jordi"], size=n))
+      edad_media = pd.Series(titulo).map({"Sr.": 35, "Sra.": 38, "Srta.": 22, "Joven": 7, "Dr.": 52, "Rev.": 64}).to_numpy()
+      clase = rng.choice([1, 2, 3], size=n, p=[0.25, 0.25, 0.5])
+      df = pd.DataFrame({
+          "Nombre": [f"{a}, {t} {b}" for a, t, b in zip(apellidos, titulo, nombres)],
+          "Sexo": np.where(es_mujer, "mujer", "hombre"),
+          "Edad": np.clip(rng.normal(edad_media, 6), 1, 80).round(),
+          "Clase": clase,
+          "Tarifa": (rng.gamma(2, 1, size=n) * np.array([0, 40, 15, 7])[clase]).round(2),
+          "Camarote": np.where(rng.random(n) < 0.23, [f"C{k}" for k in rng.integers(1, 120, size=n)], None),
+          "Puerto": rng.choice(["S", "C", "Q"], size=n, p=[0.7, 0.2, 0.1]),
+      })
+      df["Sobrevive"] = (rng.random(n) < np.where(df["Sexo"] == "mujer", 0.7, 0.2) + 0.1 * (df["Clase"] == 1)).astype(int)
+      df.loc[rng.choice(n, size=60, replace=False), "Edad"] = np.nan
+      df.loc[[17], "Tarifa"] = np.nan
+      df.loc[[40, 211], "Puerto"] = np.nan
+
+      # ---- Paso 2 (resuelto) ----
+      df["Sexo"] = df["Sexo"].map({"hombre": 0, "mujer": 1})
+      df = df.drop(columns=["Camarote"])
+
+      # ---- Paso 3 (resuelto) ----
+      df["Puerto"] = df["Puerto"].fillna(df["Puerto"].mode()[0])
+      df = pd.get_dummies(df, columns=["Puerto"], dtype=int)
+
+      # ---- Paso 4 (resuelto) ----
+      df["Titulo"] = df["Nombre"].str.split(", ").str[1].str.split().str[0]
+      df["Titulo"] = df["Titulo"].replace({"Dr.": "Otro", "Rev.": "Otro"})
+      df = df.drop(columns=["Nombre"])
+
+      # ---- Paso 5 (resuelto) ----
+      df["Edad"] = df["Edad"].fillna(df.groupby("Titulo")["Edad"].transform("median"))
+      df["Tarifa"] = df["Tarifa"].fillna(df.groupby("Clase")["Tarifa"].transform("median"))
+
+      # ---- Paso 6 ----
+      df["Tramo"] = ...
+    solucion: |
+      import numpy as np
+      import pandas as pd
+
+      # 300 pasajeros INVENTADOS de un barco, con los mismos problemas que el Titanic de clase:
+      # huecos, columnas de texto y datos que hay que transformar antes de poder entrenar nada.
+      rng = np.random.default_rng(1912)
+      n = 300
+      titulo = rng.choice(["Sr.", "Sra.", "Srta.", "Joven", "Dr.", "Rev."], size=n, p=[0.45, 0.2, 0.17, 0.1, 0.05, 0.03])
+      apellidos = rng.choice(["García", "López", "Martí", "Pérez", "Soler", "Vidal", "Ruiz", "Ferrer"], size=n)
+      es_mujer = np.isin(titulo, ["Sra.", "Srta."])
+      nombres = np.where(es_mujer, rng.choice(["Ana", "Marta", "Rosa", "Elena"], size=n), rng.choice(["Luis", "Pau", "Joan", "Jordi"], size=n))
+      edad_media = pd.Series(titulo).map({"Sr.": 35, "Sra.": 38, "Srta.": 22, "Joven": 7, "Dr.": 52, "Rev.": 64}).to_numpy()
+      clase = rng.choice([1, 2, 3], size=n, p=[0.25, 0.25, 0.5])
+      df = pd.DataFrame({
+          "Nombre": [f"{a}, {t} {b}" for a, t, b in zip(apellidos, titulo, nombres)],
+          "Sexo": np.where(es_mujer, "mujer", "hombre"),
+          "Edad": np.clip(rng.normal(edad_media, 6), 1, 80).round(),
+          "Clase": clase,
+          "Tarifa": (rng.gamma(2, 1, size=n) * np.array([0, 40, 15, 7])[clase]).round(2),
+          "Camarote": np.where(rng.random(n) < 0.23, [f"C{k}" for k in rng.integers(1, 120, size=n)], None),
+          "Puerto": rng.choice(["S", "C", "Q"], size=n, p=[0.7, 0.2, 0.1]),
+      })
+      df["Sobrevive"] = (rng.random(n) < np.where(df["Sexo"] == "mujer", 0.7, 0.2) + 0.1 * (df["Clase"] == 1)).astype(int)
+      df.loc[rng.choice(n, size=60, replace=False), "Edad"] = np.nan
+      df.loc[[17], "Tarifa"] = np.nan
+      df.loc[[40, 211], "Puerto"] = np.nan
+
+      # ---- Paso 2 (resuelto) ----
+      df["Sexo"] = df["Sexo"].map({"hombre": 0, "mujer": 1})
+      df = df.drop(columns=["Camarote"])
+
+      # ---- Paso 3 (resuelto) ----
+      df["Puerto"] = df["Puerto"].fillna(df["Puerto"].mode()[0])
+      df = pd.get_dummies(df, columns=["Puerto"], dtype=int)
+
+      # ---- Paso 4 (resuelto) ----
+      df["Titulo"] = df["Nombre"].str.split(", ").str[1].str.split().str[0]
+      df["Titulo"] = df["Titulo"].replace({"Dr.": "Otro", "Rev.": "Otro"})
+      df = df.drop(columns=["Nombre"])
+
+      # ---- Paso 5 (resuelto) ----
+      df["Edad"] = df["Edad"].fillna(df.groupby("Titulo")["Edad"].transform("median"))
+      df["Tarifa"] = df["Tarifa"].fillna(df.groupby("Clase")["Tarifa"].transform("median"))
+
+      # ---- Paso 6 ----
+      df["Tramo"] = pd.cut(df["Edad"], bins=[0, 12, 18, 60, 100], labels=["niño", "adolescente", "adulto", "mayor"])
+      print(df["Tramo"].value_counts())
+    comprobaciones: |
+      assert "Tramo" in df.columns and df["Tramo"] is not ..., "Crea la columna Tramo con pd.cut"
+      _ref = pd.cut(df["Edad"], bins=[0, 12, 18, 60, 100], labels=["niño", "adolescente", "adulto", "mayor"])
+      assert df["Tramo"].astype(str).equals(_ref.astype(str)), "Usa bins=[0, 12, 18, 60, 100] y las etiquetas niño, adolescente, adulto, mayor, en ese orden"
+  - id: p-prep-final
+    concepto: separar-entrenamiento-y-test
+    practica: "Pasajeros de un barco: de datos sucios a datos listos"
+    titulo: "Dejarlo listo para un modelo"
+    enunciado: |
+      Último paso: que todo sea numérico y separar sin fugas de información.
+
+      1. Pasa `Titulo` y `Tramo` a columnas 0/1 con `pd.get_dummies(..., dtype=int)`.
+      2. Separa `X` (todo menos `Sobrevive`) e `y` (`Sobrevive`).
+      3. Divide en entrenamiento y test con el 30 % para test, `stratify=y` y `random_state=0`.
+      4. Estandariza `Edad` y `Tarifa` con un `StandardScaler` **ajustado solo con el entrenamiento** y aplícalo a los dos
+         conjuntos. Guarda el escalador en `escalador`.
+
+      Si ajustas el escalador con todos los datos, la media y la desviación ya «han visto» el test: es una fuga pequeña, pero fuga.
+    inicial: |
+      import numpy as np
+      import pandas as pd
+
+      # 300 pasajeros INVENTADOS de un barco, con los mismos problemas que el Titanic de clase:
+      # huecos, columnas de texto y datos que hay que transformar antes de poder entrenar nada.
+      rng = np.random.default_rng(1912)
+      n = 300
+      titulo = rng.choice(["Sr.", "Sra.", "Srta.", "Joven", "Dr.", "Rev."], size=n, p=[0.45, 0.2, 0.17, 0.1, 0.05, 0.03])
+      apellidos = rng.choice(["García", "López", "Martí", "Pérez", "Soler", "Vidal", "Ruiz", "Ferrer"], size=n)
+      es_mujer = np.isin(titulo, ["Sra.", "Srta."])
+      nombres = np.where(es_mujer, rng.choice(["Ana", "Marta", "Rosa", "Elena"], size=n), rng.choice(["Luis", "Pau", "Joan", "Jordi"], size=n))
+      edad_media = pd.Series(titulo).map({"Sr.": 35, "Sra.": 38, "Srta.": 22, "Joven": 7, "Dr.": 52, "Rev.": 64}).to_numpy()
+      clase = rng.choice([1, 2, 3], size=n, p=[0.25, 0.25, 0.5])
+      df = pd.DataFrame({
+          "Nombre": [f"{a}, {t} {b}" for a, t, b in zip(apellidos, titulo, nombres)],
+          "Sexo": np.where(es_mujer, "mujer", "hombre"),
+          "Edad": np.clip(rng.normal(edad_media, 6), 1, 80).round(),
+          "Clase": clase,
+          "Tarifa": (rng.gamma(2, 1, size=n) * np.array([0, 40, 15, 7])[clase]).round(2),
+          "Camarote": np.where(rng.random(n) < 0.23, [f"C{k}" for k in rng.integers(1, 120, size=n)], None),
+          "Puerto": rng.choice(["S", "C", "Q"], size=n, p=[0.7, 0.2, 0.1]),
+      })
+      df["Sobrevive"] = (rng.random(n) < np.where(df["Sexo"] == "mujer", 0.7, 0.2) + 0.1 * (df["Clase"] == 1)).astype(int)
+      df.loc[rng.choice(n, size=60, replace=False), "Edad"] = np.nan
+      df.loc[[17], "Tarifa"] = np.nan
+      df.loc[[40, 211], "Puerto"] = np.nan
+
+      # ---- Paso 2 (resuelto) ----
+      df["Sexo"] = df["Sexo"].map({"hombre": 0, "mujer": 1})
+      df = df.drop(columns=["Camarote"])
+
+      # ---- Paso 3 (resuelto) ----
+      df["Puerto"] = df["Puerto"].fillna(df["Puerto"].mode()[0])
+      df = pd.get_dummies(df, columns=["Puerto"], dtype=int)
+
+      # ---- Paso 4 (resuelto) ----
+      df["Titulo"] = df["Nombre"].str.split(", ").str[1].str.split().str[0]
+      df["Titulo"] = df["Titulo"].replace({"Dr.": "Otro", "Rev.": "Otro"})
+      df = df.drop(columns=["Nombre"])
+
+      # ---- Paso 5 (resuelto) ----
+      df["Edad"] = df["Edad"].fillna(df.groupby("Titulo")["Edad"].transform("median"))
+      df["Tarifa"] = df["Tarifa"].fillna(df.groupby("Clase")["Tarifa"].transform("median"))
+
+      # ---- Paso 6 (resuelto) ----
+      df["Tramo"] = pd.cut(df["Edad"], bins=[0, 12, 18, 60, 100], labels=["niño", "adolescente", "adulto", "mayor"])
+
+      # ---- Paso 7 ----
+      from sklearn.model_selection import train_test_split
+      from sklearn.preprocessing import StandardScaler
+
+      df = ...
+      X = ...
+      y = ...
+      X_train, X_test, y_train, y_test = ..., ..., ..., ...
+      escalador = ...
+      # escala Edad y Tarifa en X_train y X_test
+    solucion: |
+      import numpy as np
+      import pandas as pd
+
+      # 300 pasajeros INVENTADOS de un barco, con los mismos problemas que el Titanic de clase:
+      # huecos, columnas de texto y datos que hay que transformar antes de poder entrenar nada.
+      rng = np.random.default_rng(1912)
+      n = 300
+      titulo = rng.choice(["Sr.", "Sra.", "Srta.", "Joven", "Dr.", "Rev."], size=n, p=[0.45, 0.2, 0.17, 0.1, 0.05, 0.03])
+      apellidos = rng.choice(["García", "López", "Martí", "Pérez", "Soler", "Vidal", "Ruiz", "Ferrer"], size=n)
+      es_mujer = np.isin(titulo, ["Sra.", "Srta."])
+      nombres = np.where(es_mujer, rng.choice(["Ana", "Marta", "Rosa", "Elena"], size=n), rng.choice(["Luis", "Pau", "Joan", "Jordi"], size=n))
+      edad_media = pd.Series(titulo).map({"Sr.": 35, "Sra.": 38, "Srta.": 22, "Joven": 7, "Dr.": 52, "Rev.": 64}).to_numpy()
+      clase = rng.choice([1, 2, 3], size=n, p=[0.25, 0.25, 0.5])
+      df = pd.DataFrame({
+          "Nombre": [f"{a}, {t} {b}" for a, t, b in zip(apellidos, titulo, nombres)],
+          "Sexo": np.where(es_mujer, "mujer", "hombre"),
+          "Edad": np.clip(rng.normal(edad_media, 6), 1, 80).round(),
+          "Clase": clase,
+          "Tarifa": (rng.gamma(2, 1, size=n) * np.array([0, 40, 15, 7])[clase]).round(2),
+          "Camarote": np.where(rng.random(n) < 0.23, [f"C{k}" for k in rng.integers(1, 120, size=n)], None),
+          "Puerto": rng.choice(["S", "C", "Q"], size=n, p=[0.7, 0.2, 0.1]),
+      })
+      df["Sobrevive"] = (rng.random(n) < np.where(df["Sexo"] == "mujer", 0.7, 0.2) + 0.1 * (df["Clase"] == 1)).astype(int)
+      df.loc[rng.choice(n, size=60, replace=False), "Edad"] = np.nan
+      df.loc[[17], "Tarifa"] = np.nan
+      df.loc[[40, 211], "Puerto"] = np.nan
+
+      # ---- Paso 2 (resuelto) ----
+      df["Sexo"] = df["Sexo"].map({"hombre": 0, "mujer": 1})
+      df = df.drop(columns=["Camarote"])
+
+      # ---- Paso 3 (resuelto) ----
+      df["Puerto"] = df["Puerto"].fillna(df["Puerto"].mode()[0])
+      df = pd.get_dummies(df, columns=["Puerto"], dtype=int)
+
+      # ---- Paso 4 (resuelto) ----
+      df["Titulo"] = df["Nombre"].str.split(", ").str[1].str.split().str[0]
+      df["Titulo"] = df["Titulo"].replace({"Dr.": "Otro", "Rev.": "Otro"})
+      df = df.drop(columns=["Nombre"])
+
+      # ---- Paso 5 (resuelto) ----
+      df["Edad"] = df["Edad"].fillna(df.groupby("Titulo")["Edad"].transform("median"))
+      df["Tarifa"] = df["Tarifa"].fillna(df.groupby("Clase")["Tarifa"].transform("median"))
+
+      # ---- Paso 6 (resuelto) ----
+      df["Tramo"] = pd.cut(df["Edad"], bins=[0, 12, 18, 60, 100], labels=["niño", "adolescente", "adulto", "mayor"])
+
+      # ---- Paso 7 ----
+      from sklearn.model_selection import train_test_split
+      from sklearn.preprocessing import StandardScaler
+
+      df = pd.get_dummies(df, columns=["Titulo", "Tramo"], dtype=int)
+      X = df.drop(columns=["Sobrevive"])
+      y = df["Sobrevive"]
+      X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, stratify=y, random_state=0)
+
+      X_train, X_test = X_train.copy(), X_test.copy()
+      num = ["Edad", "Tarifa"]
+      escalador = StandardScaler().fit(X_train[num])
+      X_train[num] = escalador.transform(X_train[num])
+      X_test[num] = escalador.transform(X_test[num])
+      print(X_train.head())
+      print(X_train.dtypes.value_counts())
+    comprobaciones: |
+      assert isinstance(df, pd.DataFrame), "df tiene que seguir siendo un DataFrame: df = pd.get_dummies(df, columns=[...], dtype=int)"
+      assert isinstance(X, pd.DataFrame) and "Sobrevive" not in X.columns, "X tiene que ser df sin la columna Sobrevive"
+      assert all(pd.api.types.is_numeric_dtype(t) for t in X.dtypes), "Todas las columnas de X tienen que ser numéricas: pasa Titulo y Tramo con get_dummies"
+      assert len(X_test) == 90, "El test tiene que tener el 30 % de los 300 pasajeros (test_size=0.3)"
+      from sklearn.preprocessing import StandardScaler as _SS
+      assert isinstance(escalador, _SS), "escalador tiene que ser un StandardScaler ajustado"
+      _orig = X.loc[X_train.index, ["Edad", "Tarifa"]]
+      assert np.allclose(sorted(escalador.mean_), sorted(_orig.mean().to_numpy())), "Ajusta el escalador SOLO con X_train (con Edad y Tarifa del entrenamiento)"
+      assert abs(X_train["Edad"].mean()) < 1e-6 and abs(X_train["Tarifa"].std(ddof=0) - 1) < 1e-6, "Edad y Tarifa de X_train tienen que quedar estandarizadas (media 0, desviación 1)"
+      assert abs(X_test["Edad"].mean()) > 1e-6, "X_test se transforma con el escalador del entrenamiento: su media no tiene por qué salir 0 exacta"

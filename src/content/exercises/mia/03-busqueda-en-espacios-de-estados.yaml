@@ -353,3 +353,788 @@ ejercicios:
       assert _exp <= 7, f"A* debería expandir unas 6 ciudades; la tuya expande {_exp}. ¿Usas h en la prioridad?"
       _r2 = a_estrella("Timisoara", "Bucarest")
       assert _r2[1] == 536, f"De Timisoara a Bucarest el óptimo es 536 km y sale {_r2[1]}."
+  # ---- Práctica (pasos generados) ----
+  - id: p-bus-anchura
+    concepto: búsqueda-en-anchura
+    practica: "Buscar el tesoro, cruzar Rumanía y mover discos"
+    titulo: "Anchura: la ruta con menos túneles"
+    enunciado: |
+      El cuaderno de ejercicios de la unidad resuelve un mapa del tesoro con todos los algoritmos y compara lo que
+      encuentra cada uno. Este mapa es otro, con la misma idea: ir de `S` al tesoro `T`.
+
+      Completa `anchura(inicio, meta)`: una búsqueda en anchura con una `deque` como frontera, que guarde en `padre` de
+      dónde se llega a cada nodo y devuelva la ruta como lista (de `inicio` a `meta`). Un nodo se marca como visto al
+      **meterlo** en la frontera, para no meterlo dos veces.
+
+      Guarda en `ruta_bfs` la ruta de `S` a `T` y en `coste_bfs` su coste (usa `coste(ruta)`).
+    inicial: |
+      import heapq
+      from collections import deque
+
+      # Un mapa del tesoro: cuevas unidas por túneles con su coste (minutos) y una estimación h de lo que falta hasta el tesoro (T)
+      tuneles = [("S", "A", 2), ("S", "B", 1), ("A", "C", 2), ("A", "T", 9), ("B", "C", 4),
+                 ("B", "D", 2), ("C", "T", 3), ("D", "E", 3), ("E", "T", 3)]
+      grafo = {}
+      for a, b, c in tuneles:
+          grafo.setdefault(a, []).append((b, c))
+          grafo.setdefault(b, []).append((a, c))
+      for n in grafo:
+          grafo[n].sort()          # vecinos en orden alfabético, para que todos expandamos igual
+      h = {"S": 5, "A": 4, "B": 5, "C": 3, "D": 5, "E": 3, "T": 0}
+
+      def coste(ruta):
+          return sum(dict(grafo[a])[b] for a, b in zip(ruta, ruta[1:]))
+
+      def anchura(inicio, meta):
+          frontera = deque([inicio])
+          padre = {inicio: None}
+          while frontera:
+              n = frontera.popleft()
+              if n == meta:
+                  ...   # reconstruye la ruta con padre y devuélvela
+              for v, _ in grafo[n]:
+                  ...   # si v no está en padre, apúntalo y mételo en la frontera
+          return None
+
+      ruta_bfs = anchura("S", "T")
+      coste_bfs = ...
+    solucion: |
+      import heapq
+      from collections import deque
+
+      # Un mapa del tesoro: cuevas unidas por túneles con su coste (minutos) y una estimación h de lo que falta hasta el tesoro (T)
+      tuneles = [("S", "A", 2), ("S", "B", 1), ("A", "C", 2), ("A", "T", 9), ("B", "C", 4),
+                 ("B", "D", 2), ("C", "T", 3), ("D", "E", 3), ("E", "T", 3)]
+      grafo = {}
+      for a, b, c in tuneles:
+          grafo.setdefault(a, []).append((b, c))
+          grafo.setdefault(b, []).append((a, c))
+      for n in grafo:
+          grafo[n].sort()          # vecinos en orden alfabético, para que todos expandamos igual
+      h = {"S": 5, "A": 4, "B": 5, "C": 3, "D": 5, "E": 3, "T": 0}
+
+      def coste(ruta):
+          return sum(dict(grafo[a])[b] for a, b in zip(ruta, ruta[1:]))
+
+      def anchura(inicio, meta):
+          frontera = deque([inicio])
+          padre = {inicio: None}
+          while frontera:
+              n = frontera.popleft()
+              if n == meta:
+                  ruta = [n]
+                  while padre[ruta[-1]] is not None:
+                      ruta.append(padre[ruta[-1]])
+                  return ruta[::-1]
+              for v, _ in grafo[n]:
+                  if v not in padre:
+                      padre[v] = n
+                      frontera.append(v)
+          return None
+
+      ruta_bfs = anchura("S", "T")
+      coste_bfs = coste(ruta_bfs)
+      print(ruta_bfs, coste_bfs, "minutos")
+    comprobaciones: |
+      assert ruta_bfs == ["S", "A", "T"], "La anchura encuentra la ruta con MENOS túneles. Reconstruye la ruta desde meta siguiendo padre y dale la vuelta"
+      assert coste_bfs == 11, "coste_bfs: coste(ruta_bfs)"
+  - id: p-bus-coste-uniforme
+    concepto: búsqueda-de-coste-uniforme
+    practica: "Buscar el tesoro, cruzar Rumanía y mover discos"
+    titulo: "Coste uniforme: la ruta más barata"
+    enunciado: |
+      La ruta de la anchura tiene pocos túneles, pero uno de ellos es larguísimo. La **búsqueda de coste uniforme**
+      expande siempre el nodo con menor coste acumulado `g`, con un montículo (`heapq`) como frontera.
+
+      Completa `coste_uniforme(inicio, meta)` para que devuelva `(ruta, coste, expandidos)`, donde `expandidos` es la
+      **lista** de nodos en el orden en que se sacan de la frontera (sin repetir: si un nodo ya se expandió, se salta).
+      Guarda el resultado de ir de `S` a `T` en `ruta_ucs`, `coste_ucs` y `exp_ucs`.
+    inicial: |
+      import heapq
+      from collections import deque
+
+      # Un mapa del tesoro: cuevas unidas por túneles con su coste (minutos) y una estimación h de lo que falta hasta el tesoro (T)
+      tuneles = [("S", "A", 2), ("S", "B", 1), ("A", "C", 2), ("A", "T", 9), ("B", "C", 4),
+                 ("B", "D", 2), ("C", "T", 3), ("D", "E", 3), ("E", "T", 3)]
+      grafo = {}
+      for a, b, c in tuneles:
+          grafo.setdefault(a, []).append((b, c))
+          grafo.setdefault(b, []).append((a, c))
+      for n in grafo:
+          grafo[n].sort()          # vecinos en orden alfabético, para que todos expandamos igual
+      h = {"S": 5, "A": 4, "B": 5, "C": 3, "D": 5, "E": 3, "T": 0}
+
+      def coste(ruta):
+          return sum(dict(grafo[a])[b] for a, b in zip(ruta, ruta[1:]))
+
+      # ---- Paso 1 (resuelto) ----
+      def anchura(inicio, meta):
+          frontera = deque([inicio])
+          padre = {inicio: None}
+          while frontera:
+              n = frontera.popleft()
+              if n == meta:
+                  ruta = [n]
+                  while padre[ruta[-1]] is not None:
+                      ruta.append(padre[ruta[-1]])
+                  return ruta[::-1]
+              for v, _ in grafo[n]:
+                  if v not in padre:
+                      padre[v] = n
+                      frontera.append(v)
+          return None
+
+      # ---- Paso 2 ----
+      def coste_uniforme(inicio, meta):
+          frontera = [(0, inicio, [inicio])]      # (g, nodo, ruta hasta él)
+          expandidos = []
+          while frontera:
+              g, n, ruta = heapq.heappop(frontera)
+              ...
+          return None, None, expandidos
+
+      ruta_ucs, coste_ucs, exp_ucs = coste_uniforme("S", "T")
+    solucion: |
+      import heapq
+      from collections import deque
+
+      # Un mapa del tesoro: cuevas unidas por túneles con su coste (minutos) y una estimación h de lo que falta hasta el tesoro (T)
+      tuneles = [("S", "A", 2), ("S", "B", 1), ("A", "C", 2), ("A", "T", 9), ("B", "C", 4),
+                 ("B", "D", 2), ("C", "T", 3), ("D", "E", 3), ("E", "T", 3)]
+      grafo = {}
+      for a, b, c in tuneles:
+          grafo.setdefault(a, []).append((b, c))
+          grafo.setdefault(b, []).append((a, c))
+      for n in grafo:
+          grafo[n].sort()          # vecinos en orden alfabético, para que todos expandamos igual
+      h = {"S": 5, "A": 4, "B": 5, "C": 3, "D": 5, "E": 3, "T": 0}
+
+      def coste(ruta):
+          return sum(dict(grafo[a])[b] for a, b in zip(ruta, ruta[1:]))
+
+      # ---- Paso 1 (resuelto) ----
+      def anchura(inicio, meta):
+          frontera = deque([inicio])
+          padre = {inicio: None}
+          while frontera:
+              n = frontera.popleft()
+              if n == meta:
+                  ruta = [n]
+                  while padre[ruta[-1]] is not None:
+                      ruta.append(padre[ruta[-1]])
+                  return ruta[::-1]
+              for v, _ in grafo[n]:
+                  if v not in padre:
+                      padre[v] = n
+                      frontera.append(v)
+          return None
+
+      # ---- Paso 2 ----
+      def coste_uniforme(inicio, meta):
+          frontera = [(0, inicio, [inicio])]      # (g, nodo, ruta hasta él)
+          expandidos = []
+          while frontera:
+              g, n, ruta = heapq.heappop(frontera)
+              if n in expandidos:
+                  continue
+              expandidos.append(n)
+              if n == meta:
+                  return ruta, g, expandidos
+              for v, c in grafo[n]:
+                  if v not in expandidos:
+                      heapq.heappush(frontera, (g + c, v, ruta + [v]))
+          return None, None, expandidos
+
+      ruta_ucs, coste_ucs, exp_ucs = coste_uniforme("S", "T")
+      print(ruta_ucs, coste_ucs, "minutos · expandidos:", exp_ucs)
+    comprobaciones: |
+      assert coste_ucs == 7, "El coste uniforme tiene que encontrar la ruta más barata (7 minutos). ¿Sacas de la frontera el de menor g?"
+      assert ruta_ucs == ["S", "A", "C", "T"], "ruta_ucs: la ruta de 7 minutos"
+      assert exp_ucs == ["S", "B", "A", "D", "C", "E", "T"], "exp_ucs: los nodos en el orden en que salen del montículo, sin repetir los ya expandidos"
+  - id: p-bus-voraz-a
+    concepto: búsqueda-a
+    practica: "Buscar el tesoro, cruzar Rumanía y mover discos"
+    titulo: "Voraz y A*: usar la estimación"
+    enunciado: |
+      Ahora con la heurística `h`. Las dos búsquedas son el coste uniforme cambiando **por qué se ordena** la frontera:
+
+      - **voraz**: por `h(n)` solamente (lo que creo que falta);
+      - **A\***: por `f(n) = g(n) + h(n)` (lo que llevo más lo que creo que falta).
+
+      Escribe `informada(inicio, meta, prioridad)`, donde `prioridad(g, n)` devuelve el número por el que se ordena, y
+      guarda en `voraz` y `a_estrella` el resultado `(ruta, coste, expandidos)` de cada una.
+
+      ¿Cuál expande menos nodos? ¿Encuentran las dos la ruta de 7 minutos?
+    inicial: |
+      import heapq
+      from collections import deque
+
+      # Un mapa del tesoro: cuevas unidas por túneles con su coste (minutos) y una estimación h de lo que falta hasta el tesoro (T)
+      tuneles = [("S", "A", 2), ("S", "B", 1), ("A", "C", 2), ("A", "T", 9), ("B", "C", 4),
+                 ("B", "D", 2), ("C", "T", 3), ("D", "E", 3), ("E", "T", 3)]
+      grafo = {}
+      for a, b, c in tuneles:
+          grafo.setdefault(a, []).append((b, c))
+          grafo.setdefault(b, []).append((a, c))
+      for n in grafo:
+          grafo[n].sort()          # vecinos en orden alfabético, para que todos expandamos igual
+      h = {"S": 5, "A": 4, "B": 5, "C": 3, "D": 5, "E": 3, "T": 0}
+
+      def coste(ruta):
+          return sum(dict(grafo[a])[b] for a, b in zip(ruta, ruta[1:]))
+
+      # ---- Paso 1 (resuelto) ----
+      def anchura(inicio, meta):
+          frontera = deque([inicio])
+          padre = {inicio: None}
+          while frontera:
+              n = frontera.popleft()
+              if n == meta:
+                  ruta = [n]
+                  while padre[ruta[-1]] is not None:
+                      ruta.append(padre[ruta[-1]])
+                  return ruta[::-1]
+              for v, _ in grafo[n]:
+                  if v not in padre:
+                      padre[v] = n
+                      frontera.append(v)
+          return None
+
+      # ---- Paso 2 (resuelto) ----
+      def coste_uniforme(inicio, meta):
+          frontera = [(0, inicio, [inicio])]
+          expandidos = []
+          while frontera:
+              g, n, ruta = heapq.heappop(frontera)
+              if n in expandidos:
+                  continue
+              expandidos.append(n)
+              if n == meta:
+                  return ruta, g, expandidos
+              for v, c in grafo[n]:
+                  if v not in expandidos:
+                      heapq.heappush(frontera, (g + c, v, ruta + [v]))
+          return None, None, expandidos
+
+      ruta_ucs, coste_ucs, exp_ucs = coste_uniforme("S", "T")
+
+      # ---- Paso 3 ----
+      def informada(inicio, meta, prioridad):
+          ...
+
+      voraz = informada("S", "T", lambda g, n: h[n])
+      a_estrella = informada("S", "T", lambda g, n: g + h[n])
+    solucion: |
+      import heapq
+      from collections import deque
+
+      # Un mapa del tesoro: cuevas unidas por túneles con su coste (minutos) y una estimación h de lo que falta hasta el tesoro (T)
+      tuneles = [("S", "A", 2), ("S", "B", 1), ("A", "C", 2), ("A", "T", 9), ("B", "C", 4),
+                 ("B", "D", 2), ("C", "T", 3), ("D", "E", 3), ("E", "T", 3)]
+      grafo = {}
+      for a, b, c in tuneles:
+          grafo.setdefault(a, []).append((b, c))
+          grafo.setdefault(b, []).append((a, c))
+      for n in grafo:
+          grafo[n].sort()          # vecinos en orden alfabético, para que todos expandamos igual
+      h = {"S": 5, "A": 4, "B": 5, "C": 3, "D": 5, "E": 3, "T": 0}
+
+      def coste(ruta):
+          return sum(dict(grafo[a])[b] for a, b in zip(ruta, ruta[1:]))
+
+      # ---- Paso 1 (resuelto) ----
+      def anchura(inicio, meta):
+          frontera = deque([inicio])
+          padre = {inicio: None}
+          while frontera:
+              n = frontera.popleft()
+              if n == meta:
+                  ruta = [n]
+                  while padre[ruta[-1]] is not None:
+                      ruta.append(padre[ruta[-1]])
+                  return ruta[::-1]
+              for v, _ in grafo[n]:
+                  if v not in padre:
+                      padre[v] = n
+                      frontera.append(v)
+          return None
+
+      # ---- Paso 2 (resuelto) ----
+      def coste_uniforme(inicio, meta):
+          frontera = [(0, inicio, [inicio])]
+          expandidos = []
+          while frontera:
+              g, n, ruta = heapq.heappop(frontera)
+              if n in expandidos:
+                  continue
+              expandidos.append(n)
+              if n == meta:
+                  return ruta, g, expandidos
+              for v, c in grafo[n]:
+                  if v not in expandidos:
+                      heapq.heappush(frontera, (g + c, v, ruta + [v]))
+          return None, None, expandidos
+
+      ruta_ucs, coste_ucs, exp_ucs = coste_uniforme("S", "T")
+
+      # ---- Paso 3 ----
+      def informada(inicio, meta, prioridad):
+          frontera = [(prioridad(0, inicio), 0, inicio, [inicio])]
+          expandidos = []
+          while frontera:
+              _, g, n, ruta = heapq.heappop(frontera)
+              if n in expandidos:
+                  continue
+              expandidos.append(n)
+              if n == meta:
+                  return ruta, g, expandidos
+              for v, c in grafo[n]:
+                  if v not in expandidos:
+                      heapq.heappush(frontera, (prioridad(g + c, v), g + c, v, ruta + [v]))
+          return None, None, expandidos
+
+      voraz = informada("S", "T", lambda g, n: h[n])
+      a_estrella = informada("S", "T", lambda g, n: g + h[n])
+      print("Voraz:", voraz)
+      print("A*:   ", a_estrella)
+    comprobaciones: |
+      assert isinstance(voraz, tuple) and len(voraz) == 3, "informada tiene que devolver (ruta, coste, expandidos)"
+      assert voraz[0] == ["S", "A", "T"] and voraz[1] == 11, "La voraz solo mira h: desde S va a A (h=4) y desde A, al tesoro directo. ¿Ordenas la frontera por prioridad(g, n)?"
+      assert a_estrella[0] == ["S", "A", "C", "T"] and a_estrella[1] == 7, "A* tiene que encontrar la ruta óptima de 7 minutos"
+      assert len(a_estrella[2]) < len(exp_ucs), "A* debería expandir menos nodos que el coste uniforme"
+  - id: p-bus-admisible
+    concepto: heurísticas
+    practica: "Buscar el tesoro, cruzar Rumanía y mover discos"
+    titulo: "¿Es admisible la heurística?"
+    enunciado: |
+      A\* garantiza la ruta óptima si la heurística es **admisible**: nunca sobreestima lo que falta de verdad.
+
+      1. Calcula `real`, un diccionario con el coste **real** mínimo de cada cueva al tesoro (usa `coste_uniforme(n, "T")`).
+      2. Guarda en `sobreestima` la lista (ordenada) de las cuevas donde `h[n] > real[n]`.
+      3. Guarda en `admisible` `True` o `False`.
+    inicial: |
+      import heapq
+      from collections import deque
+
+      # Un mapa del tesoro: cuevas unidas por túneles con su coste (minutos) y una estimación h de lo que falta hasta el tesoro (T)
+      tuneles = [("S", "A", 2), ("S", "B", 1), ("A", "C", 2), ("A", "T", 9), ("B", "C", 4),
+                 ("B", "D", 2), ("C", "T", 3), ("D", "E", 3), ("E", "T", 3)]
+      grafo = {}
+      for a, b, c in tuneles:
+          grafo.setdefault(a, []).append((b, c))
+          grafo.setdefault(b, []).append((a, c))
+      for n in grafo:
+          grafo[n].sort()          # vecinos en orden alfabético, para que todos expandamos igual
+      h = {"S": 5, "A": 4, "B": 5, "C": 3, "D": 5, "E": 3, "T": 0}
+
+      def coste(ruta):
+          return sum(dict(grafo[a])[b] for a, b in zip(ruta, ruta[1:]))
+
+      # ---- Paso 1 (resuelto) ----
+      def anchura(inicio, meta):
+          frontera = deque([inicio])
+          padre = {inicio: None}
+          while frontera:
+              n = frontera.popleft()
+              if n == meta:
+                  ruta = [n]
+                  while padre[ruta[-1]] is not None:
+                      ruta.append(padre[ruta[-1]])
+                  return ruta[::-1]
+              for v, _ in grafo[n]:
+                  if v not in padre:
+                      padre[v] = n
+                      frontera.append(v)
+          return None
+
+      # ---- Paso 2 (resuelto) ----
+      def coste_uniforme(inicio, meta):
+          frontera = [(0, inicio, [inicio])]
+          expandidos = []
+          while frontera:
+              g, n, ruta = heapq.heappop(frontera)
+              if n in expandidos:
+                  continue
+              expandidos.append(n)
+              if n == meta:
+                  return ruta, g, expandidos
+              for v, c in grafo[n]:
+                  if v not in expandidos:
+                      heapq.heappush(frontera, (g + c, v, ruta + [v]))
+          return None, None, expandidos
+
+      ruta_ucs, coste_ucs, exp_ucs = coste_uniforme("S", "T")
+
+      # ---- Paso 4 ----
+      real = {}
+      sobreestima = ...
+      admisible = ...
+    solucion: |
+      import heapq
+      from collections import deque
+
+      # Un mapa del tesoro: cuevas unidas por túneles con su coste (minutos) y una estimación h de lo que falta hasta el tesoro (T)
+      tuneles = [("S", "A", 2), ("S", "B", 1), ("A", "C", 2), ("A", "T", 9), ("B", "C", 4),
+                 ("B", "D", 2), ("C", "T", 3), ("D", "E", 3), ("E", "T", 3)]
+      grafo = {}
+      for a, b, c in tuneles:
+          grafo.setdefault(a, []).append((b, c))
+          grafo.setdefault(b, []).append((a, c))
+      for n in grafo:
+          grafo[n].sort()          # vecinos en orden alfabético, para que todos expandamos igual
+      h = {"S": 5, "A": 4, "B": 5, "C": 3, "D": 5, "E": 3, "T": 0}
+
+      def coste(ruta):
+          return sum(dict(grafo[a])[b] for a, b in zip(ruta, ruta[1:]))
+
+      # ---- Paso 1 (resuelto) ----
+      def anchura(inicio, meta):
+          frontera = deque([inicio])
+          padre = {inicio: None}
+          while frontera:
+              n = frontera.popleft()
+              if n == meta:
+                  ruta = [n]
+                  while padre[ruta[-1]] is not None:
+                      ruta.append(padre[ruta[-1]])
+                  return ruta[::-1]
+              for v, _ in grafo[n]:
+                  if v not in padre:
+                      padre[v] = n
+                      frontera.append(v)
+          return None
+
+      # ---- Paso 2 (resuelto) ----
+      def coste_uniforme(inicio, meta):
+          frontera = [(0, inicio, [inicio])]
+          expandidos = []
+          while frontera:
+              g, n, ruta = heapq.heappop(frontera)
+              if n in expandidos:
+                  continue
+              expandidos.append(n)
+              if n == meta:
+                  return ruta, g, expandidos
+              for v, c in grafo[n]:
+                  if v not in expandidos:
+                      heapq.heappush(frontera, (g + c, v, ruta + [v]))
+          return None, None, expandidos
+
+      ruta_ucs, coste_ucs, exp_ucs = coste_uniforme("S", "T")
+
+      # ---- Paso 4 ----
+      real = {n: coste_uniforme(n, "T")[1] for n in grafo}
+      print(real)
+      sobreestima = sorted(n for n in grafo if h[n] > real[n])
+      admisible = not sobreestima
+      print("Sobreestima en:", sobreestima, "→ admisible:", admisible)
+    comprobaciones: |
+      assert real == {"S": 7, "A": 5, "B": 7, "C": 3, "D": 6, "E": 3, "T": 0}, "real: el coste de coste_uniforme(n, 'T') para cada cueva n"
+      assert sobreestima == [], "sobreestima: las cuevas con h[n] > real[n] (ninguna lo hace)"
+      assert admisible is True, "Si ninguna h sobreestima, la heurística es admisible"
+  - id: p-bus-ponderado
+    concepto: búsqueda-a
+    practica: "Buscar el tesoro, cruzar Rumanía y mover discos"
+    titulo: "A* ponderado por Rumanía"
+    enunciado: |
+      El cuaderno de Rumanía termina con el **A\* ponderado**: ordenar por `f = g + w·h`. Con `w = 0` es coste uniforme;
+      con `w = 1`, A\*; con `w > 1` se fía más de la heurística: suele expandir menos, pero puede perder la ruta óptima.
+
+      Completa `ponderado(inicio, meta, w)` (devuelve `(km, expandidos)`) y guarda en `resultados` un diccionario
+      `{w: (km, expandidos)}` para `w` en `[0, 1, 2, 5]`, de Arad a Bucarest. Guarda en `pierden` la lista de pesos
+      cuya ruta es más larga que la óptima (418 km).
+    inicial: |
+      import heapq
+      from collections import deque
+
+      # Un mapa del tesoro: cuevas unidas por túneles con su coste (minutos) y una estimación h de lo que falta hasta el tesoro (T)
+      tuneles = [("S", "A", 2), ("S", "B", 1), ("A", "C", 2), ("A", "T", 9), ("B", "C", 4),
+                 ("B", "D", 2), ("C", "T", 3), ("D", "E", 3), ("E", "T", 3)]
+      grafo = {}
+      for a, b, c in tuneles:
+          grafo.setdefault(a, []).append((b, c))
+          grafo.setdefault(b, []).append((a, c))
+      for n in grafo:
+          grafo[n].sort()          # vecinos en orden alfabético, para que todos expandamos igual
+      h = {"S": 5, "A": 4, "B": 5, "C": 3, "D": 5, "E": 3, "T": 0}
+
+      def coste(ruta):
+          return sum(dict(grafo[a])[b] for a, b in zip(ruta, ruta[1:]))
+
+      # ---- Paso 5 ----
+      carreteras = [
+          ("Arad", "Zerind", 75), ("Arad", "Sibiu", 140), ("Arad", "Timisoara", 118),
+          ("Zerind", "Oradea", 71), ("Oradea", "Sibiu", 151), ("Timisoara", "Lugoj", 111),
+          ("Lugoj", "Mehadia", 70), ("Mehadia", "Drobeta", 75), ("Drobeta", "Craiova", 120),
+          ("Craiova", "Rimnicu Vilcea", 146), ("Craiova", "Pitesti", 138), ("Rimnicu Vilcea", "Sibiu", 80),
+          ("Rimnicu Vilcea", "Pitesti", 97), ("Sibiu", "Fagaras", 99), ("Fagaras", "Bucarest", 211),
+          ("Pitesti", "Bucarest", 101), ("Bucarest", "Giurgiu", 90),
+      ]
+      mapa = {}
+      for a, b, km in carreteras:
+          mapa.setdefault(a, []).append((b, km))
+          mapa.setdefault(b, []).append((a, km))
+      hr = {"Arad": 366, "Zerind": 374, "Oradea": 380, "Sibiu": 253, "Timisoara": 329, "Lugoj": 244,
+            "Mehadia": 241, "Drobeta": 242, "Craiova": 160, "Rimnicu Vilcea": 193, "Fagaras": 176,
+            "Pitesti": 100, "Bucarest": 0, "Giurgiu": 77}   # línea recta hasta Bucarest
+
+      def ponderado(inicio, meta, w):
+          ...
+
+      resultados = {}
+      pierden = ...
+    solucion: |
+      import heapq
+      from collections import deque
+
+      # Un mapa del tesoro: cuevas unidas por túneles con su coste (minutos) y una estimación h de lo que falta hasta el tesoro (T)
+      tuneles = [("S", "A", 2), ("S", "B", 1), ("A", "C", 2), ("A", "T", 9), ("B", "C", 4),
+                 ("B", "D", 2), ("C", "T", 3), ("D", "E", 3), ("E", "T", 3)]
+      grafo = {}
+      for a, b, c in tuneles:
+          grafo.setdefault(a, []).append((b, c))
+          grafo.setdefault(b, []).append((a, c))
+      for n in grafo:
+          grafo[n].sort()          # vecinos en orden alfabético, para que todos expandamos igual
+      h = {"S": 5, "A": 4, "B": 5, "C": 3, "D": 5, "E": 3, "T": 0}
+
+      def coste(ruta):
+          return sum(dict(grafo[a])[b] for a, b in zip(ruta, ruta[1:]))
+
+      # ---- Paso 5 ----
+      carreteras = [
+          ("Arad", "Zerind", 75), ("Arad", "Sibiu", 140), ("Arad", "Timisoara", 118),
+          ("Zerind", "Oradea", 71), ("Oradea", "Sibiu", 151), ("Timisoara", "Lugoj", 111),
+          ("Lugoj", "Mehadia", 70), ("Mehadia", "Drobeta", 75), ("Drobeta", "Craiova", 120),
+          ("Craiova", "Rimnicu Vilcea", 146), ("Craiova", "Pitesti", 138), ("Rimnicu Vilcea", "Sibiu", 80),
+          ("Rimnicu Vilcea", "Pitesti", 97), ("Sibiu", "Fagaras", 99), ("Fagaras", "Bucarest", 211),
+          ("Pitesti", "Bucarest", 101), ("Bucarest", "Giurgiu", 90),
+      ]
+      mapa = {}
+      for a, b, km in carreteras:
+          mapa.setdefault(a, []).append((b, km))
+          mapa.setdefault(b, []).append((a, km))
+      hr = {"Arad": 366, "Zerind": 374, "Oradea": 380, "Sibiu": 253, "Timisoara": 329, "Lugoj": 244,
+            "Mehadia": 241, "Drobeta": 242, "Craiova": 160, "Rimnicu Vilcea": 193, "Fagaras": 176,
+            "Pitesti": 100, "Bucarest": 0, "Giurgiu": 77}   # línea recta hasta Bucarest
+
+      def ponderado(inicio, meta, w):
+          frontera = [(w * hr[inicio], 0, inicio)]
+          cerrados = set()
+          while frontera:
+              f, g, n = heapq.heappop(frontera)
+              if n in cerrados:
+                  continue
+              cerrados.add(n)
+              if n == meta:
+                  return g, len(cerrados)
+              for v, km in mapa[n]:
+                  if v not in cerrados:
+                      heapq.heappush(frontera, (g + km + w * hr[v], g + km, v))
+          return None, len(cerrados)
+
+      resultados = {w: ponderado("Arad", "Bucarest", w) for w in [0, 1, 2, 5]}
+      for w, (km, exp) in resultados.items():
+          print(f"w = {w}: {km} km, {exp} ciudades expandidas")
+      pierden = [w for w, (km, _) in resultados.items() if km > 418]
+      print("Pierden la ruta óptima:", pierden)
+    comprobaciones: |
+      assert sorted(resultados) == [0, 1, 2, 5], "resultados necesita una entrada para cada w de [0, 1, 2, 5]"
+      assert resultados[0][0] == 418 and resultados[1][0] == 418, "Con w = 0 (coste uniforme) y w = 1 (A*) la ruta tiene que ser la óptima, 418 km"
+      assert resultados[0][1] > resultados[1][1], "El coste uniforme (w = 0) debería expandir más ciudades que A* (w = 1)"
+      assert resultados[2][0] == 450 and resultados[5][0] == 450, "Con w = 2 y w = 5 la ruta sale por Fagaras (450 km). ¿Ordenas por g + w·h?"
+      assert sorted(pierden) == [2, 5], "pierden: los w cuya distancia es mayor que 418"
+  - id: p-bus-escalera
+    concepto: problemas-de-búsqueda
+    practica: "Buscar el tesoro, cruzar Rumanía y mover discos"
+    titulo: "Escalera de palabras con letras que cuestan"
+    enunciado: |
+      En la escalera de palabras se cambia **una letra cada vez** y cada paso tiene que ser una palabra del diccionario.
+      La ampliación del cuaderno da a cada letra un coste, como en el Scrabble: poner una letra rara sale caro.
+
+      1. Escribe `vecinos(palabra)`: las palabras de `diccionario` que se diferencian en exactamente una letra (misma posición).
+      2. Con coste uniforme, usando como coste de cada paso el **valor de la letra nueva** (`valor[letra]`), busca la
+         escalera más barata de `"dog"` a `"cat"`. Guarda la ruta en `escalera` y el coste en `coste_esc`.
+
+      Hay varias escaleras con el mismo coste mínimo: cualquiera de ellas vale. ¿Cuál ha encontrado la tuya?
+    inicial: |
+      import heapq
+      from collections import deque
+
+      # Un mapa del tesoro: cuevas unidas por túneles con su coste (minutos) y una estimación h de lo que falta hasta el tesoro (T)
+      tuneles = [("S", "A", 2), ("S", "B", 1), ("A", "C", 2), ("A", "T", 9), ("B", "C", 4),
+                 ("B", "D", 2), ("C", "T", 3), ("D", "E", 3), ("E", "T", 3)]
+      grafo = {}
+      for a, b, c in tuneles:
+          grafo.setdefault(a, []).append((b, c))
+          grafo.setdefault(b, []).append((a, c))
+      for n in grafo:
+          grafo[n].sort()          # vecinos en orden alfabético, para que todos expandamos igual
+      h = {"S": 5, "A": 4, "B": 5, "C": 3, "D": 5, "E": 3, "T": 0}
+
+      def coste(ruta):
+          return sum(dict(grafo[a])[b] for a, b in zip(ruta, ruta[1:]))
+
+      # ---- Paso 6 ----
+      valor = {**dict.fromkeys("aeioulnstr", 1), **dict.fromkeys("dg", 2), **dict.fromkeys("bcmp", 3),
+               **dict.fromkeys("fhvwy", 4), "k": 5, "j": 8, "x": 8, "q": 10, "z": 10}
+      diccionario = {"dog", "cog", "cot", "cat", "dot", "hot", "hat", "hog", "dat", "dag", "cag"}
+
+      def vecinos(palabra):
+          ...
+
+      escalera = ...
+      coste_esc = ...
+    solucion: |
+      import heapq
+      from collections import deque
+
+      # Un mapa del tesoro: cuevas unidas por túneles con su coste (minutos) y una estimación h de lo que falta hasta el tesoro (T)
+      tuneles = [("S", "A", 2), ("S", "B", 1), ("A", "C", 2), ("A", "T", 9), ("B", "C", 4),
+                 ("B", "D", 2), ("C", "T", 3), ("D", "E", 3), ("E", "T", 3)]
+      grafo = {}
+      for a, b, c in tuneles:
+          grafo.setdefault(a, []).append((b, c))
+          grafo.setdefault(b, []).append((a, c))
+      for n in grafo:
+          grafo[n].sort()          # vecinos en orden alfabético, para que todos expandamos igual
+      h = {"S": 5, "A": 4, "B": 5, "C": 3, "D": 5, "E": 3, "T": 0}
+
+      def coste(ruta):
+          return sum(dict(grafo[a])[b] for a, b in zip(ruta, ruta[1:]))
+
+      # ---- Paso 6 ----
+      valor = {**dict.fromkeys("aeioulnstr", 1), **dict.fromkeys("dg", 2), **dict.fromkeys("bcmp", 3),
+               **dict.fromkeys("fhvwy", 4), "k": 5, "j": 8, "x": 8, "q": 10, "z": 10}
+      diccionario = {"dog", "cog", "cot", "cat", "dot", "hot", "hat", "hog", "dat", "dag", "cag"}
+
+      def vecinos(palabra):
+          return sorted(p for p in diccionario
+                        if len(p) == len(palabra) and sum(a != b for a, b in zip(p, palabra)) == 1)
+
+      def nueva_letra(a, b):
+          return next(y for x, y in zip(a, b) if x != y)
+
+      def escalera_barata(inicio, meta):
+          frontera = [(0, [inicio])]
+          vistos = set()
+          while frontera:
+              g, ruta = heapq.heappop(frontera)
+              p = ruta[-1]
+              if p in vistos:
+                  continue
+              vistos.add(p)
+              if p == meta:
+                  return ruta, g
+              for v in vecinos(p):
+                  heapq.heappush(frontera, (g + valor[nueva_letra(p, v)], ruta + [v]))
+          return None, None
+
+      escalera, coste_esc = escalera_barata("dog", "cat")
+      print(vecinos("dog"))
+      print(" → ".join(escalera), "cuesta", coste_esc)
+    comprobaciones: |
+      assert vecinos("dog") is not None and sorted(vecinos("dog")) == ["cog", "dag", "dot", "hog"], "vecinos('dog'): las palabras del diccionario con exactamente una letra distinta en la misma posición"
+      assert coste_esc == 5, "La escalera más barata cuesta 5. ¿Usas como coste el valor de la letra NUEVA de cada paso?"
+      assert escalera[0] == "dog" and escalera[-1] == "cat", "escalera: la lista de palabras de dog a cat"
+      for _a, _b in zip(escalera, escalera[1:]):
+          assert _b in diccionario and sum(x != y for x, y in zip(_a, _b)) == 1, f"{_a} → {_b} no es un paso válido"
+      assert sum(valor[next(y for x, y in zip(_a, _b) if x != y)] for _a, _b in zip(escalera, escalera[1:])) == coste_esc, "coste_esc tiene que ser la suma del valor de la letra nueva en cada paso de tu escalera"
+  - id: p-bus-hanoi
+    concepto: el-algoritmo-general
+    practica: "Buscar el tesoro, cruzar Rumanía y mover discos"
+    titulo: "Las torres de Hanói como búsqueda"
+    enunciado: |
+      Las torres de Hanói con **4 discos** también son un problema de búsqueda. Un estado es una tupla de 4 números: la
+      varilla (0, 1 o 2) en la que está cada disco, del más pequeño al más grande. Se empieza con todos en la 0 y la meta
+      es tenerlos todos en la 2. Solo se mueve el disco de arriba de una varilla, y nunca encima de uno más pequeño.
+
+      1. Escribe `sucesores(estado)`: la lista de estados a los que se llega con un movimiento legal.
+      2. Con búsqueda en anchura, guarda en `movimientos` el número mínimo de movimientos y en `estados_vistos` cuántos
+         estados distintos ha llegado a ver la búsqueda.
+
+      ¿Coincide `movimientos` con la fórmula 2ⁿ − 1?
+    inicial: |
+      import heapq
+      from collections import deque
+
+      # Un mapa del tesoro: cuevas unidas por túneles con su coste (minutos) y una estimación h de lo que falta hasta el tesoro (T)
+      tuneles = [("S", "A", 2), ("S", "B", 1), ("A", "C", 2), ("A", "T", 9), ("B", "C", 4),
+                 ("B", "D", 2), ("C", "T", 3), ("D", "E", 3), ("E", "T", 3)]
+      grafo = {}
+      for a, b, c in tuneles:
+          grafo.setdefault(a, []).append((b, c))
+          grafo.setdefault(b, []).append((a, c))
+      for n in grafo:
+          grafo[n].sort()          # vecinos en orden alfabético, para que todos expandamos igual
+      h = {"S": 5, "A": 4, "B": 5, "C": 3, "D": 5, "E": 3, "T": 0}
+
+      def coste(ruta):
+          return sum(dict(grafo[a])[b] for a, b in zip(ruta, ruta[1:]))
+
+      # ---- Paso 7 ----
+      inicio = (0, 0, 0, 0)
+      meta = (2, 2, 2, 2)
+
+      def sucesores(estado):
+          ...
+
+      movimientos = ...
+      estados_vistos = ...
+    solucion: |
+      import heapq
+      from collections import deque
+
+      # Un mapa del tesoro: cuevas unidas por túneles con su coste (minutos) y una estimación h de lo que falta hasta el tesoro (T)
+      tuneles = [("S", "A", 2), ("S", "B", 1), ("A", "C", 2), ("A", "T", 9), ("B", "C", 4),
+                 ("B", "D", 2), ("C", "T", 3), ("D", "E", 3), ("E", "T", 3)]
+      grafo = {}
+      for a, b, c in tuneles:
+          grafo.setdefault(a, []).append((b, c))
+          grafo.setdefault(b, []).append((a, c))
+      for n in grafo:
+          grafo[n].sort()          # vecinos en orden alfabético, para que todos expandamos igual
+      h = {"S": 5, "A": 4, "B": 5, "C": 3, "D": 5, "E": 3, "T": 0}
+
+      def coste(ruta):
+          return sum(dict(grafo[a])[b] for a, b in zip(ruta, ruta[1:]))
+
+      # ---- Paso 7 ----
+      inicio = (0, 0, 0, 0)
+      meta = (2, 2, 2, 2)
+
+      def sucesores(estado):
+          res = []
+          for origen in range(3):
+              discos = [d for d in range(len(estado)) if estado[d] == origen]
+              if not discos:
+                  continue
+              arriba = min(discos)                  # el más pequeño de la varilla es el de arriba
+              for destino in range(3):
+                  if destino == origen:
+                      continue
+                  if all(d > arriba for d in range(len(estado)) if estado[d] == destino):
+                      nuevo = list(estado)
+                      nuevo[arriba] = destino
+                      res.append(tuple(nuevo))
+          return res
+
+      distancia = {inicio: 0}
+      frontera = deque([inicio])
+      while frontera:
+          e = frontera.popleft()
+          if e == meta:
+              break
+          for s in sucesores(e):
+              if s not in distancia:
+                  distancia[s] = distancia[e] + 1
+                  frontera.append(s)
+
+      movimientos = distancia[meta]
+      estados_vistos = len(distancia)
+      print(movimientos, "movimientos; la búsqueda ha visto", estados_vistos, "de los 3⁴ = 81 estados")
+    comprobaciones: |
+      assert sucesores((0, 0, 0, 0)) is not None and sorted(sucesores((0, 0, 0, 0))) == [(1, 0, 0, 0), (2, 0, 0, 0)], "Desde el inicio solo se puede mover el disco pequeño, a la varilla 1 o a la 2"
+      assert sorted(sucesores((1, 0, 0, 0))) == [(0, 0, 0, 0), (1, 2, 0, 0), (2, 0, 0, 0)], "Revisa sucesores: con el pequeño en la 1, se puede mover el pequeño o el segundo (a la 2)"
+      assert movimientos == 15, "Con 4 discos el mínimo es 2⁴ − 1 = 15 movimientos"
+      assert estados_vistos is not ... and 15 < estados_vistos <= 81, "estados_vistos: cuántos estados distintos ha descubierto la anchura (como mucho 3⁴ = 81)"

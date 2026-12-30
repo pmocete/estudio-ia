@@ -515,3 +515,542 @@ ejercicios:
           assert not _igual(_v, _REFrmse), "`mae_referencia` es el **RMSE** de la referencia. Se pide su MAE: `mean_absolute_error(y_test, referencia.predict(X_test))`."
           assert not _igual(_v, _MAE), "`mae_referencia` es el MAE de la regresión lineal. Se pide el de un `DummyRegressor()` entrenado con `X_train, y_train`."
           assert False, f"`mae_referencia` vale {_v:.4f} y el MAE en test de predecir siempre la media de `y_train` es {_REF:.4f}."
+  # ---- Práctica (pasos generados) ----
+  - id: p-met-exactitud
+    concepto: exactitud-y-sus-trampas
+    practica: "Que no se escape ningún tumor maligno"
+    titulo: "La exactitud de los tres modelos"
+    enunciado: |
+      El ejercicio de clase usa el dataset de enfermedades del corazón; aquí el de **cáncer de mama**, que plantea el
+      mismo dilema: un enfermo al que se le dice que está sano es mucho peor que una falsa alarma.
+
+      Ya tienes entrenados un árbol de decisión, una SVM y una regresión logística en el diccionario `modelos`, y sus
+      predicciones sobre el test en `y_pred` (por ejemplo, `y_pred["svm"]`).
+
+      Guarda en el diccionario `exactitud` la exactitud de cada modelo, con las mismas claves (`"árbol"`, `"svm"`,
+      `"logística"`). Pista: `{n: accuracy_score(y_test, p) for n, p in y_pred.items()}`.
+    inicial: |
+      import numpy as np
+      import matplotlib.pyplot as plt
+      from sklearn.datasets import load_breast_cancer
+      from sklearn.model_selection import train_test_split
+      from sklearn.preprocessing import StandardScaler
+      from sklearn.tree import DecisionTreeClassifier
+      from sklearn.svm import SVC
+      from sklearn.linear_model import LogisticRegression
+
+      # Diagnóstico de tumores: 1 = maligno (la clase POSITIVA, la que no queremos que se escape), 0 = benigno
+      cancer = load_breast_cancer()
+      X = cancer.data
+      y = (cancer.target == 0).astype(int)
+      X_train, X_test, y_train, y_test = train_test_split(X, y, train_size=0.7, random_state=42)
+      escalador = StandardScaler().fit(X_train)
+      X_train_std, X_test_std = escalador.transform(X_train), escalador.transform(X_test)
+
+      # Los tres modelos del ejercicio, ya entrenados. probability=True deja a la SVM dar probabilidades.
+      modelos = {
+          "árbol": DecisionTreeClassifier(random_state=42).fit(X_train_std, y_train),
+          "svm": SVC(probability=True, random_state=42).fit(X_train_std, y_train),
+          "logística": LogisticRegression().fit(X_train_std, y_train),
+      }
+      y_pred = {nombre: m.predict(X_test_std) for nombre, m in modelos.items()}
+
+      from sklearn.metrics import accuracy_score
+
+      exactitud = {}
+    solucion: |
+      import numpy as np
+      import matplotlib.pyplot as plt
+      from sklearn.datasets import load_breast_cancer
+      from sklearn.model_selection import train_test_split
+      from sklearn.preprocessing import StandardScaler
+      from sklearn.tree import DecisionTreeClassifier
+      from sklearn.svm import SVC
+      from sklearn.linear_model import LogisticRegression
+
+      # Diagnóstico de tumores: 1 = maligno (la clase POSITIVA, la que no queremos que se escape), 0 = benigno
+      cancer = load_breast_cancer()
+      X = cancer.data
+      y = (cancer.target == 0).astype(int)
+      X_train, X_test, y_train, y_test = train_test_split(X, y, train_size=0.7, random_state=42)
+      escalador = StandardScaler().fit(X_train)
+      X_train_std, X_test_std = escalador.transform(X_train), escalador.transform(X_test)
+
+      # Los tres modelos del ejercicio, ya entrenados. probability=True deja a la SVM dar probabilidades.
+      modelos = {
+          "árbol": DecisionTreeClassifier(random_state=42).fit(X_train_std, y_train),
+          "svm": SVC(probability=True, random_state=42).fit(X_train_std, y_train),
+          "logística": LogisticRegression().fit(X_train_std, y_train),
+      }
+      y_pred = {nombre: m.predict(X_test_std) for nombre, m in modelos.items()}
+
+      from sklearn.metrics import accuracy_score
+
+      exactitud = {n: accuracy_score(y_test, p) for n, p in y_pred.items()}
+      print({n: round(v, 3) for n, v in exactitud.items()})
+    comprobaciones: |
+      from sklearn.metrics import accuracy_score as _acc
+      assert isinstance(exactitud, dict) and set(exactitud) == {"árbol", "svm", "logística"}, "exactitud tiene que ser un diccionario con las claves 'árbol', 'svm' y 'logística'"
+      for _n in exactitud:
+          assert abs(exactitud[_n] - _acc(y_test, y_pred[_n])) < 1e-9, f"La exactitud de {_n} no coincide con accuracy_score(y_test, y_pred['{_n}'])"
+  - id: p-met-precision
+    concepto: precisión-sensibilidad-y-especificidad
+    practica: "Que no se escape ningún tumor maligno"
+    titulo: "¿Cuánto me puedo fiar de un «es maligno»?"
+    enunciado: |
+      De todos los tumores que el modelo dice que son **malignos** (VP + FP), ¿qué parte lo son de verdad (VP)?
+
+      1. Guarda en el diccionario `precision` esa métrica para cada modelo (`precision_score(y_test, ...)`).
+      2. Guarda en `nombre_1` cómo se llama esta métrica, en castellano o en inglés.
+    inicial: |
+      import numpy as np
+      import matplotlib.pyplot as plt
+      from sklearn.datasets import load_breast_cancer
+      from sklearn.model_selection import train_test_split
+      from sklearn.preprocessing import StandardScaler
+      from sklearn.tree import DecisionTreeClassifier
+      from sklearn.svm import SVC
+      from sklearn.linear_model import LogisticRegression
+
+      # Diagnóstico de tumores: 1 = maligno (la clase POSITIVA, la que no queremos que se escape), 0 = benigno
+      cancer = load_breast_cancer()
+      X = cancer.data
+      y = (cancer.target == 0).astype(int)
+      X_train, X_test, y_train, y_test = train_test_split(X, y, train_size=0.7, random_state=42)
+      escalador = StandardScaler().fit(X_train)
+      X_train_std, X_test_std = escalador.transform(X_train), escalador.transform(X_test)
+
+      # Los tres modelos del ejercicio, ya entrenados. probability=True deja a la SVM dar probabilidades.
+      modelos = {
+          "árbol": DecisionTreeClassifier(random_state=42).fit(X_train_std, y_train),
+          "svm": SVC(probability=True, random_state=42).fit(X_train_std, y_train),
+          "logística": LogisticRegression().fit(X_train_std, y_train),
+      }
+      y_pred = {nombre: m.predict(X_test_std) for nombre, m in modelos.items()}
+
+      # ---- Paso 2 ----
+      from sklearn.metrics import precision_score
+
+      precision = {}
+      nombre_1 = ...
+    solucion: |
+      import numpy as np
+      import matplotlib.pyplot as plt
+      from sklearn.datasets import load_breast_cancer
+      from sklearn.model_selection import train_test_split
+      from sklearn.preprocessing import StandardScaler
+      from sklearn.tree import DecisionTreeClassifier
+      from sklearn.svm import SVC
+      from sklearn.linear_model import LogisticRegression
+
+      # Diagnóstico de tumores: 1 = maligno (la clase POSITIVA, la que no queremos que se escape), 0 = benigno
+      cancer = load_breast_cancer()
+      X = cancer.data
+      y = (cancer.target == 0).astype(int)
+      X_train, X_test, y_train, y_test = train_test_split(X, y, train_size=0.7, random_state=42)
+      escalador = StandardScaler().fit(X_train)
+      X_train_std, X_test_std = escalador.transform(X_train), escalador.transform(X_test)
+
+      # Los tres modelos del ejercicio, ya entrenados. probability=True deja a la SVM dar probabilidades.
+      modelos = {
+          "árbol": DecisionTreeClassifier(random_state=42).fit(X_train_std, y_train),
+          "svm": SVC(probability=True, random_state=42).fit(X_train_std, y_train),
+          "logística": LogisticRegression().fit(X_train_std, y_train),
+      }
+      y_pred = {nombre: m.predict(X_test_std) for nombre, m in modelos.items()}
+
+      # ---- Paso 2 ----
+      from sklearn.metrics import precision_score
+
+      precision = {n: precision_score(y_test, p) for n, p in y_pred.items()}
+      nombre_1 = "precisión"
+      print({n: round(v, 3) for n, v in precision.items()})
+    comprobaciones: |
+      from sklearn.metrics import precision_score as _ps
+      assert isinstance(precision, dict) and set(precision) == set(y_pred), "precision: un diccionario con una entrada por modelo"
+      for _n in precision:
+          assert abs(precision[_n] - _ps(y_test, y_pred[_n])) < 1e-9, f"precision['{_n}'] no coincide: VP / (VP + FP), o precision_score(y_test, y_pred['{_n}'])"
+      assert isinstance(nombre_1, str), "nombre_1 tiene que ser un texto con el nombre de la métrica"
+      assert nombre_1.strip().lower() in ['precisión', 'precision', 'valor predictivo positivo'], "Es la métrica que mide VP / (VP + FP). Mira la tabla del tema"
+  - id: p-met-recall
+    concepto: precisión-sensibilidad-y-especificidad
+    practica: "Que no se escape ningún tumor maligno"
+    titulo: "¿Cuántos malignos encuentro?"
+    enunciado: |
+      De todos los tumores **malignos de verdad** (VP + FN), ¿cuántos detecta el modelo (VP)? En un diagnóstico es lo
+      que **más nos interesa**: cada FN es un enfermo que se va a casa pensando que está sano.
+
+      1. Guarda en el diccionario `recall` esa métrica para cada modelo (`recall_score`).
+      2. Guarda en `nombre_2` su nombre (vale el castellano o el inglés).
+    inicial: |
+      import numpy as np
+      import matplotlib.pyplot as plt
+      from sklearn.datasets import load_breast_cancer
+      from sklearn.model_selection import train_test_split
+      from sklearn.preprocessing import StandardScaler
+      from sklearn.tree import DecisionTreeClassifier
+      from sklearn.svm import SVC
+      from sklearn.linear_model import LogisticRegression
+
+      # Diagnóstico de tumores: 1 = maligno (la clase POSITIVA, la que no queremos que se escape), 0 = benigno
+      cancer = load_breast_cancer()
+      X = cancer.data
+      y = (cancer.target == 0).astype(int)
+      X_train, X_test, y_train, y_test = train_test_split(X, y, train_size=0.7, random_state=42)
+      escalador = StandardScaler().fit(X_train)
+      X_train_std, X_test_std = escalador.transform(X_train), escalador.transform(X_test)
+
+      # Los tres modelos del ejercicio, ya entrenados. probability=True deja a la SVM dar probabilidades.
+      modelos = {
+          "árbol": DecisionTreeClassifier(random_state=42).fit(X_train_std, y_train),
+          "svm": SVC(probability=True, random_state=42).fit(X_train_std, y_train),
+          "logística": LogisticRegression().fit(X_train_std, y_train),
+      }
+      y_pred = {nombre: m.predict(X_test_std) for nombre, m in modelos.items()}
+
+      # ---- Paso 3 ----
+      from sklearn.metrics import recall_score
+
+      recall = {}
+      nombre_2 = ...
+    solucion: |
+      import numpy as np
+      import matplotlib.pyplot as plt
+      from sklearn.datasets import load_breast_cancer
+      from sklearn.model_selection import train_test_split
+      from sklearn.preprocessing import StandardScaler
+      from sklearn.tree import DecisionTreeClassifier
+      from sklearn.svm import SVC
+      from sklearn.linear_model import LogisticRegression
+
+      # Diagnóstico de tumores: 1 = maligno (la clase POSITIVA, la que no queremos que se escape), 0 = benigno
+      cancer = load_breast_cancer()
+      X = cancer.data
+      y = (cancer.target == 0).astype(int)
+      X_train, X_test, y_train, y_test = train_test_split(X, y, train_size=0.7, random_state=42)
+      escalador = StandardScaler().fit(X_train)
+      X_train_std, X_test_std = escalador.transform(X_train), escalador.transform(X_test)
+
+      # Los tres modelos del ejercicio, ya entrenados. probability=True deja a la SVM dar probabilidades.
+      modelos = {
+          "árbol": DecisionTreeClassifier(random_state=42).fit(X_train_std, y_train),
+          "svm": SVC(probability=True, random_state=42).fit(X_train_std, y_train),
+          "logística": LogisticRegression().fit(X_train_std, y_train),
+      }
+      y_pred = {nombre: m.predict(X_test_std) for nombre, m in modelos.items()}
+
+      # ---- Paso 3 ----
+      from sklearn.metrics import recall_score
+
+      recall = {n: recall_score(y_test, p) for n, p in y_pred.items()}
+      nombre_2 = "sensibilidad"   # en inglés, recall
+      print({n: round(v, 3) for n, v in recall.items()})
+    comprobaciones: |
+      from sklearn.metrics import recall_score as _rs
+      assert isinstance(recall, dict) and set(recall) == set(y_pred), "recall: un diccionario con una entrada por modelo"
+      for _n in recall:
+          assert abs(recall[_n] - _rs(y_test, y_pred[_n])) < 1e-9, f"recall['{_n}'] no coincide: VP / (VP + FN), o recall_score(y_test, y_pred['{_n}'])"
+      assert isinstance(nombre_2, str), "nombre_2 tiene que ser un texto con el nombre de la métrica"
+      assert nombre_2.strip().lower() in ['sensibilidad', 'recall', 'exhaustividad', 'tasa de verdaderos positivos', 'tpr', 'exhaustividad (recall)'], "Es la métrica que mide VP / (VP + FN). Mira la tabla del tema"
+  - id: p-met-f1
+    concepto: f1-y-promedios-micro-y-macro
+    practica: "Que no se escape ningún tumor maligno"
+    titulo: "F1 y qué métrica mirar"
+    enunciado: |
+      1. Guarda en el diccionario `f1` el F1-score de cada modelo.
+      2. Si lo que importa es **no dejar escapar ningún maligno**, aunque eso suponga algunas falsas alarmas, ¿qué
+         métrica hay que mirar? Guarda su nombre en `metrica_clave`.
+      3. Guarda en `elegido` el nombre del modelo (`"árbol"`, `"svm"` o `"logística"`) que mejor lo hace en esa métrica.
+    inicial: |
+      import numpy as np
+      import matplotlib.pyplot as plt
+      from sklearn.datasets import load_breast_cancer
+      from sklearn.model_selection import train_test_split
+      from sklearn.preprocessing import StandardScaler
+      from sklearn.tree import DecisionTreeClassifier
+      from sklearn.svm import SVC
+      from sklearn.linear_model import LogisticRegression
+
+      # Diagnóstico de tumores: 1 = maligno (la clase POSITIVA, la que no queremos que se escape), 0 = benigno
+      cancer = load_breast_cancer()
+      X = cancer.data
+      y = (cancer.target == 0).astype(int)
+      X_train, X_test, y_train, y_test = train_test_split(X, y, train_size=0.7, random_state=42)
+      escalador = StandardScaler().fit(X_train)
+      X_train_std, X_test_std = escalador.transform(X_train), escalador.transform(X_test)
+
+      # Los tres modelos del ejercicio, ya entrenados. probability=True deja a la SVM dar probabilidades.
+      modelos = {
+          "árbol": DecisionTreeClassifier(random_state=42).fit(X_train_std, y_train),
+          "svm": SVC(probability=True, random_state=42).fit(X_train_std, y_train),
+          "logística": LogisticRegression().fit(X_train_std, y_train),
+      }
+      y_pred = {nombre: m.predict(X_test_std) for nombre, m in modelos.items()}
+
+      # ---- Paso 3 (resuelto) ----
+      from sklearn.metrics import recall_score
+
+      recall = {n: recall_score(y_test, p) for n, p in y_pred.items()}
+
+      # ---- Paso 4 ----
+      from sklearn.metrics import f1_score
+
+      f1 = {}
+      metrica_clave = ...
+      elegido = ...
+    solucion: |
+      import numpy as np
+      import matplotlib.pyplot as plt
+      from sklearn.datasets import load_breast_cancer
+      from sklearn.model_selection import train_test_split
+      from sklearn.preprocessing import StandardScaler
+      from sklearn.tree import DecisionTreeClassifier
+      from sklearn.svm import SVC
+      from sklearn.linear_model import LogisticRegression
+
+      # Diagnóstico de tumores: 1 = maligno (la clase POSITIVA, la que no queremos que se escape), 0 = benigno
+      cancer = load_breast_cancer()
+      X = cancer.data
+      y = (cancer.target == 0).astype(int)
+      X_train, X_test, y_train, y_test = train_test_split(X, y, train_size=0.7, random_state=42)
+      escalador = StandardScaler().fit(X_train)
+      X_train_std, X_test_std = escalador.transform(X_train), escalador.transform(X_test)
+
+      # Los tres modelos del ejercicio, ya entrenados. probability=True deja a la SVM dar probabilidades.
+      modelos = {
+          "árbol": DecisionTreeClassifier(random_state=42).fit(X_train_std, y_train),
+          "svm": SVC(probability=True, random_state=42).fit(X_train_std, y_train),
+          "logística": LogisticRegression().fit(X_train_std, y_train),
+      }
+      y_pred = {nombre: m.predict(X_test_std) for nombre, m in modelos.items()}
+
+      # ---- Paso 3 (resuelto) ----
+      from sklearn.metrics import recall_score
+
+      recall = {n: recall_score(y_test, p) for n, p in y_pred.items()}
+
+      # ---- Paso 4 ----
+      from sklearn.metrics import f1_score
+
+      f1 = {n: f1_score(y_test, p) for n, p in y_pred.items()}
+      print({n: round(v, 3) for n, v in f1.items()})
+      metrica_clave = "sensibilidad"
+      elegido = max(recall, key=recall.get)
+      print("Mejor sensibilidad:", elegido)
+    comprobaciones: |
+      from sklearn.metrics import f1_score as _f1
+      assert isinstance(f1, dict) and set(f1) == set(y_pred), "f1: un diccionario con una entrada por modelo"
+      for _n in f1:
+          assert abs(f1[_n] - _f1(y_test, y_pred[_n])) < 1e-9, f"f1['{_n}'] no coincide con f1_score(y_test, y_pred['{_n}'])"
+      assert isinstance(metrica_clave, str), "metrica_clave tiene que ser un texto con el nombre de la métrica"
+      assert metrica_clave.strip().lower() in ['sensibilidad', 'recall', 'exhaustividad', 'tasa de verdaderos positivos', 'tpr'], "Que no se escape ningún maligno = que haya pocos FN. ¿Qué métrica lleva FN en el denominador?"
+
+      assert elegido == max(recall, key=recall.get), "elegido: el modelo con el valor más alto en esa métrica"
+  - id: p-met-auc
+    concepto: curva-roc-y-auc
+    practica: "Que no se escape ningún tumor maligno"
+    titulo: "AUC: comparar sin elegir umbral"
+    enunciado: |
+      Precisión y sensibilidad dependen del **umbral** (por defecto, 0.5 de probabilidad). El **AUC** mide el modelo para
+      todos los umbrales a la vez: es la probabilidad de que un maligno al azar reciba más puntuación que un benigno al azar.
+
+      1. Guarda en el diccionario `auc` el `roc_auc_score` de cada modelo. Ojo: necesita **probabilidades** de la clase
+         positiva, no predicciones 0/1: `modelos[n].predict_proba(X_test_std)[:, 1]`.
+      2. Guarda en `mejor_auc` el nombre del modelo con más AUC.
+      3. Dibuja las tres curvas ROC en el mismo gráfico (`roc_curve` devuelve `fpr`, `tpr` y los umbrales).
+
+      ¿Por qué el árbol tiene una «curva» con solo un par de esquinas?
+    inicial: |
+      import numpy as np
+      import matplotlib.pyplot as plt
+      from sklearn.datasets import load_breast_cancer
+      from sklearn.model_selection import train_test_split
+      from sklearn.preprocessing import StandardScaler
+      from sklearn.tree import DecisionTreeClassifier
+      from sklearn.svm import SVC
+      from sklearn.linear_model import LogisticRegression
+
+      # Diagnóstico de tumores: 1 = maligno (la clase POSITIVA, la que no queremos que se escape), 0 = benigno
+      cancer = load_breast_cancer()
+      X = cancer.data
+      y = (cancer.target == 0).astype(int)
+      X_train, X_test, y_train, y_test = train_test_split(X, y, train_size=0.7, random_state=42)
+      escalador = StandardScaler().fit(X_train)
+      X_train_std, X_test_std = escalador.transform(X_train), escalador.transform(X_test)
+
+      # Los tres modelos del ejercicio, ya entrenados. probability=True deja a la SVM dar probabilidades.
+      modelos = {
+          "árbol": DecisionTreeClassifier(random_state=42).fit(X_train_std, y_train),
+          "svm": SVC(probability=True, random_state=42).fit(X_train_std, y_train),
+          "logística": LogisticRegression().fit(X_train_std, y_train),
+      }
+      y_pred = {nombre: m.predict(X_test_std) for nombre, m in modelos.items()}
+
+      # ---- Paso 3 (resuelto) ----
+      from sklearn.metrics import recall_score
+
+      recall = {n: recall_score(y_test, p) for n, p in y_pred.items()}
+
+      # ---- Paso 5 ----
+      from sklearn.metrics import roc_auc_score, roc_curve
+
+      auc = {}
+      mejor_auc = ...
+    solucion: |
+      import numpy as np
+      import matplotlib.pyplot as plt
+      from sklearn.datasets import load_breast_cancer
+      from sklearn.model_selection import train_test_split
+      from sklearn.preprocessing import StandardScaler
+      from sklearn.tree import DecisionTreeClassifier
+      from sklearn.svm import SVC
+      from sklearn.linear_model import LogisticRegression
+
+      # Diagnóstico de tumores: 1 = maligno (la clase POSITIVA, la que no queremos que se escape), 0 = benigno
+      cancer = load_breast_cancer()
+      X = cancer.data
+      y = (cancer.target == 0).astype(int)
+      X_train, X_test, y_train, y_test = train_test_split(X, y, train_size=0.7, random_state=42)
+      escalador = StandardScaler().fit(X_train)
+      X_train_std, X_test_std = escalador.transform(X_train), escalador.transform(X_test)
+
+      # Los tres modelos del ejercicio, ya entrenados. probability=True deja a la SVM dar probabilidades.
+      modelos = {
+          "árbol": DecisionTreeClassifier(random_state=42).fit(X_train_std, y_train),
+          "svm": SVC(probability=True, random_state=42).fit(X_train_std, y_train),
+          "logística": LogisticRegression().fit(X_train_std, y_train),
+      }
+      y_pred = {nombre: m.predict(X_test_std) for nombre, m in modelos.items()}
+
+      # ---- Paso 3 (resuelto) ----
+      from sklearn.metrics import recall_score
+
+      recall = {n: recall_score(y_test, p) for n, p in y_pred.items()}
+
+      # ---- Paso 5 ----
+      from sklearn.metrics import roc_auc_score, roc_curve
+
+      auc = {}
+      for n, m in modelos.items():
+          prob = m.predict_proba(X_test_std)[:, 1]
+          auc[n] = roc_auc_score(y_test, prob)
+          fpr, tpr, _ = roc_curve(y_test, prob)
+          plt.plot(fpr, tpr, label="%s (AUC = %.3f)" % (n, auc[n]))
+      plt.plot([0, 1], [0, 1], "k--", label="al azar")
+      plt.xlabel("Tasa de falsos positivos"); plt.ylabel("Sensibilidad (tasa de verdaderos positivos)")
+      plt.legend(); plt.show()
+      mejor_auc = max(auc, key=auc.get)
+      print("Mejor AUC:", mejor_auc)
+      # El árbol sin podar crece hasta que cada hoja es pura: da probabilidad 0 o 1, así que solo hay un umbral útil.
+    comprobaciones: |
+      from sklearn.metrics import roc_auc_score as _auc
+      assert isinstance(auc, dict) and set(auc) == set(modelos), "auc: un diccionario con una entrada por modelo"
+      for _n, _m in modelos.items():
+          _r = _auc(y_test, _m.predict_proba(X_test_std)[:, 1])
+          if abs(auc[_n] - _auc(y_test, y_pred[_n])) < 1e-9 and abs(auc[_n] - _r) > 1e-9:
+              assert False, f"Para {_n} has usado las predicciones 0/1: el AUC necesita las probabilidades (predict_proba(...)[:, 1])"
+          assert abs(auc[_n] - _r) < 1e-9, f"auc['{_n}'] no coincide con roc_auc_score(y_test, probabilidades de la clase 1)"
+      assert mejor_auc == max(auc, key=auc.get), "mejor_auc: el nombre del modelo con el AUC más alto"
+  - id: p-met-umbral
+    concepto: curva-roc-y-auc
+    practica: "Que no se escape ningún tumor maligno"
+    titulo: "Elegir el umbral de la regresión logística"
+    enunciado: |
+      Con la regresión logística, calcula `fpr, tpr, umbrales = roc_curve(y_test, prob)` (con `prob` las probabilidades
+      de maligno sobre el test). Cada posición `i` dice: «si declaro maligno todo lo que pase de `umbrales[i]`, obtengo
+      esta sensibilidad `tpr[i]` y esta tasa de falsas alarmas `fpr[i]`».
+
+      1. Guarda en `umbral_sin_escapes` el umbral **más alto** con el que la sensibilidad es 1 (no se escapa ningún maligno
+         del test). Pista: `umbrales[np.argmax(tpr >= 1)]`, porque los umbrales vienen ordenados de mayor a menor.
+      2. Guarda en `umbral_equilibrio` el umbral que maximiza `tpr - fpr` (sensibilidad alta y pocas falsas alarmas a la vez).
+
+      ¿Cuántas falsas alarmas cuesta no dejar escapar ninguno? Ojo: es un umbral elegido sobre **este** test; con
+      pacientes nuevos, nadie garantiza que no se escape ninguno.
+    inicial: |
+      import numpy as np
+      import matplotlib.pyplot as plt
+      from sklearn.datasets import load_breast_cancer
+      from sklearn.model_selection import train_test_split
+      from sklearn.preprocessing import StandardScaler
+      from sklearn.tree import DecisionTreeClassifier
+      from sklearn.svm import SVC
+      from sklearn.linear_model import LogisticRegression
+
+      # Diagnóstico de tumores: 1 = maligno (la clase POSITIVA, la que no queremos que se escape), 0 = benigno
+      cancer = load_breast_cancer()
+      X = cancer.data
+      y = (cancer.target == 0).astype(int)
+      X_train, X_test, y_train, y_test = train_test_split(X, y, train_size=0.7, random_state=42)
+      escalador = StandardScaler().fit(X_train)
+      X_train_std, X_test_std = escalador.transform(X_train), escalador.transform(X_test)
+
+      # Los tres modelos del ejercicio, ya entrenados. probability=True deja a la SVM dar probabilidades.
+      modelos = {
+          "árbol": DecisionTreeClassifier(random_state=42).fit(X_train_std, y_train),
+          "svm": SVC(probability=True, random_state=42).fit(X_train_std, y_train),
+          "logística": LogisticRegression().fit(X_train_std, y_train),
+      }
+      y_pred = {nombre: m.predict(X_test_std) for nombre, m in modelos.items()}
+
+      # ---- Paso 3 (resuelto) ----
+      from sklearn.metrics import recall_score
+
+      recall = {n: recall_score(y_test, p) for n, p in y_pred.items()}
+
+      # ---- Paso 5 (resuelto) ----
+      from sklearn.metrics import roc_auc_score, roc_curve
+
+      # ---- Paso 6 ----
+      prob = modelos["logística"].predict_proba(X_test_std)[:, 1]
+
+      umbral_sin_escapes = ...
+      umbral_equilibrio = ...
+    solucion: |
+      import numpy as np
+      import matplotlib.pyplot as plt
+      from sklearn.datasets import load_breast_cancer
+      from sklearn.model_selection import train_test_split
+      from sklearn.preprocessing import StandardScaler
+      from sklearn.tree import DecisionTreeClassifier
+      from sklearn.svm import SVC
+      from sklearn.linear_model import LogisticRegression
+
+      # Diagnóstico de tumores: 1 = maligno (la clase POSITIVA, la que no queremos que se escape), 0 = benigno
+      cancer = load_breast_cancer()
+      X = cancer.data
+      y = (cancer.target == 0).astype(int)
+      X_train, X_test, y_train, y_test = train_test_split(X, y, train_size=0.7, random_state=42)
+      escalador = StandardScaler().fit(X_train)
+      X_train_std, X_test_std = escalador.transform(X_train), escalador.transform(X_test)
+
+      # Los tres modelos del ejercicio, ya entrenados. probability=True deja a la SVM dar probabilidades.
+      modelos = {
+          "árbol": DecisionTreeClassifier(random_state=42).fit(X_train_std, y_train),
+          "svm": SVC(probability=True, random_state=42).fit(X_train_std, y_train),
+          "logística": LogisticRegression().fit(X_train_std, y_train),
+      }
+      y_pred = {nombre: m.predict(X_test_std) for nombre, m in modelos.items()}
+
+      # ---- Paso 3 (resuelto) ----
+      from sklearn.metrics import recall_score
+
+      recall = {n: recall_score(y_test, p) for n, p in y_pred.items()}
+
+      # ---- Paso 5 (resuelto) ----
+      from sklearn.metrics import roc_auc_score, roc_curve
+
+      # ---- Paso 6 ----
+      prob = modelos["logística"].predict_proba(X_test_std)[:, 1]
+      fpr, tpr, umbrales = roc_curve(y_test, prob)
+
+      i = np.argmax(tpr >= 1)
+      umbral_sin_escapes = umbrales[i]
+      j = np.argmax(tpr - fpr)
+      umbral_equilibrio = umbrales[j]
+      print("Sin escapes: umbral %.3f → sensibilidad %.2f, falsas alarmas %.1f %%" % (umbral_sin_escapes, tpr[i], 100 * fpr[i]))
+      print("Equilibrio: umbral %.3f → sensibilidad %.3f, falsas alarmas %.1f %%" % (umbral_equilibrio, tpr[j], 100 * fpr[j]))
+    comprobaciones: |
+      from sklearn.metrics import roc_curve as _rc
+      _f, _t, _u = _rc(y_test, modelos["logística"].predict_proba(X_test_std)[:, 1])
+      assert umbral_sin_escapes is not ... and abs(float(umbral_sin_escapes) - _u[np.argmax(_t >= 1)]) < 1e-9, "umbral_sin_escapes: el primer umbral (el más alto) con tpr = 1"
+      assert umbral_equilibrio is not ... and abs(float(umbral_equilibrio) - _u[np.argmax(_t - _f)]) < 1e-9, "umbral_equilibrio: el umbral en la posición donde tpr - fpr es máximo (np.argmax)"

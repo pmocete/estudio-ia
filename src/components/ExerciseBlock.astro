@@ -10,6 +10,9 @@ const lista = entrada?.data.ejercicios ?? [];
 const indice = lista.findIndex((e) => e.id === id);
 if (indice < 0) throw new Error(`No existe el ejercicio "${id}" en src/content/exercises/${tema}.yaml`);
 const e = lista[indice];
+// Los ejercicios sueltos se numeran entre sí; los pasos de una práctica, dentro de su práctica.
+const hermanos = lista.slice(0, indice + 1).filter((x) => x.practica === e.practica);
+const etiqueta = e.practica ? `Práctica · Paso ${hermanos.length}` : `Ejercicio ${hermanos.length}`;
 const [doc] = await getCollection('docs', (d) => d.data.tema === tema);
 const conceptoNombre = doc?.data.conceptos?.find((c) => c.id === e.concepto)?.nombre ?? e.concepto;
 const enunciadoHtml = await marked.parse(e.enunciado);
@@ -19,7 +22,7 @@ const enunciadoHtml = await marked.parse(e.enunciado);
   tema={tema}
   id={e.id}
   idsTema={lista.map((x) => x.id)}
-  numero={indice + 1}
+  etiqueta={etiqueta}
   concepto={e.concepto}
   conceptoNombre={conceptoNombre}
   titulo={e.titulo}

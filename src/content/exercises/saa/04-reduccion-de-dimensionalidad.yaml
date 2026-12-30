@@ -410,3 +410,469 @@ ejercicios:
           assert not (abs(_e - _ok_train) < 5e-3), f"`exactitud` vale {_e:.3f}: esa es la exactitud con el **entrenamiento**. Se mide con el test: `lr.score(X_test_lda, y_test)`."
           assert not any(abs(_e - v) < 5e-3 for v in (_directo, _todas, _con_pca)), f"`exactitud` vale {_e:.3f}. Es lo que sale usando LDA directamente como clasificador (`lda.score(...)`), o la regresión logística con las 13 columnas, o con 2 componentes de PCA (o cambiando las opciones de la regresión logística, como `C`). Se pide la regresión logística entrenada con las 2 componentes de LDA: `LogisticRegression().fit(X_train_lda, y_train).score(X_test_lda, y_test)`."
           assert False, f"`exactitud` vale {_e:.3f}, y la de una `LogisticRegression()` entrenada con `X_train_lda` y evaluada con `X_test_lda` es otra. ¿Has cambiado las opciones de la regresión logística o la has entrenado con otros datos?"
+  # ---- Práctica (pasos generados) ----
+  - id: p-red-correlacion
+    concepto: filtrado-por-correlación
+    practica: "Diabetes: ¿con qué variables me quedo?"
+    titulo: "¿Qué variables van más de la mano con el target?"
+    enunciado: |
+      El ejercicio de clase usa barcos de crucero; aquí hacemos lo mismo con el dataset de **diabetes** de scikit-learn.
+      Ya tienes la división en entrenamiento y test, una versión estandarizada y una función `evaluar(columnas)` que
+      devuelve el R² y el MSE de test de una regresión lineal con esas columnas.
+
+      1. Guarda en `corr` la correlación de cada variable con `y`, **ordenada de mayor a menor** (pista:
+         `X.corrwith(y).sort_values(ascending=False)`).
+      2. Guarda en `mas_corr` el nombre de la variable con la correlación más alta y en `valor_max` su valor.
+      3. Guarda en `elegidas` la **lista** de variables con correlación mayor que 0.5 y en `r2_elegidas` el R² de test
+         que da `evaluar(elegidas)`.
+
+      Compara con el R² de las 10 variables (sale arriba). ¿Se pierde mucho por quedarse con tan pocas?
+
+      Ojo: una correlación **negativa** fuerte informa igual que una positiva (`s3` está en −0,40, tan lejos de 0 como `bp`).
+      Lo que cuenta es el valor absoluto; aquí, con el umbral 0,5, salen las mismas dos variables de una forma o de otra.
+    inicial: |
+      import numpy as np
+      import pandas as pd
+      from sklearn.datasets import load_diabetes
+      from sklearn.model_selection import train_test_split
+      from sklearn.linear_model import LinearRegression
+      from sklearn.preprocessing import StandardScaler
+      from sklearn.metrics import r2_score, mean_squared_error
+
+      # 442 pacientes, 10 variables y la progresión de la diabetes un año después (target)
+      datos = load_diabetes(scaled=False, as_frame=True)
+      X, y = datos.data, datos.target
+      X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, random_state=42)
+
+      # Versión estandarizada (el escalador se ajusta solo con el entrenamiento)
+      escalador = StandardScaler().fit(X_train)
+      X_train_std = pd.DataFrame(escalador.transform(X_train), columns=X.columns, index=X_train.index)
+      X_test_std = pd.DataFrame(escalador.transform(X_test), columns=X.columns, index=X_test.index)
+
+      def evaluar(columnas):
+          """Entrena una regresión lineal con esas columnas y devuelve (R², MSE) en test."""
+          m = LinearRegression().fit(X_train[columnas], y_train)
+          p = m.predict(X_test[columnas])
+          return r2_score(y_test, p), mean_squared_error(y_test, p)
+
+      print("Con las 10 variables: R² = %.3f, MSE = %.0f" % evaluar(list(X.columns)))
+
+      corr = ...
+      mas_corr = ...
+      valor_max = ...
+      elegidas = ...
+      r2_elegidas = ...
+    solucion: |
+      import numpy as np
+      import pandas as pd
+      from sklearn.datasets import load_diabetes
+      from sklearn.model_selection import train_test_split
+      from sklearn.linear_model import LinearRegression
+      from sklearn.preprocessing import StandardScaler
+      from sklearn.metrics import r2_score, mean_squared_error
+
+      # 442 pacientes, 10 variables y la progresión de la diabetes un año después (target)
+      datos = load_diabetes(scaled=False, as_frame=True)
+      X, y = datos.data, datos.target
+      X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, random_state=42)
+
+      # Versión estandarizada (el escalador se ajusta solo con el entrenamiento)
+      escalador = StandardScaler().fit(X_train)
+      X_train_std = pd.DataFrame(escalador.transform(X_train), columns=X.columns, index=X_train.index)
+      X_test_std = pd.DataFrame(escalador.transform(X_test), columns=X.columns, index=X_test.index)
+
+      def evaluar(columnas):
+          """Entrena una regresión lineal con esas columnas y devuelve (R², MSE) en test."""
+          m = LinearRegression().fit(X_train[columnas], y_train)
+          p = m.predict(X_test[columnas])
+          return r2_score(y_test, p), mean_squared_error(y_test, p)
+
+      print("Con las 10 variables: R² = %.3f, MSE = %.0f" % evaluar(list(X.columns)))
+
+      corr = X.corrwith(y).sort_values(ascending=False)
+      print(corr.round(3))
+      mas_corr = corr.index[0]
+      valor_max = corr.iloc[0]
+      elegidas = list(corr[corr > 0.5].index)
+      r2_elegidas, mse_elegidas = evaluar(elegidas)
+      print(mas_corr, round(valor_max, 3), "| elegidas:", elegidas, "→ R² = %.3f, MSE = %.0f" % (r2_elegidas, mse_elegidas))
+    comprobaciones: |
+      _c = X.corrwith(y)
+      assert isinstance(corr, pd.Series) and np.allclose(corr.sort_index(), _c.sort_index()), "corr: la correlación de cada columna de X con y (X.corrwith(y))"
+      assert list(corr.values) == sorted(corr.values, reverse=True), "Ordena corr de mayor a menor: .sort_values(ascending=False)"
+      assert mas_corr == "bmi", "mas_corr tiene que ser el NOMBRE de la variable con mayor correlación (el primer índice de corr)"
+      assert valor_max is not ... and abs(valor_max - _c["bmi"]) < 1e-9, "valor_max: la correlación de esa variable"
+      assert isinstance(elegidas, list) and sorted(elegidas) == ["bmi", "s5"], "elegidas: lista con las variables cuya correlación es mayor que 0.5"
+      assert r2_elegidas is not ... and abs(float(r2_elegidas) - evaluar(["bmi", "s5"])[0]) < 1e-9, "r2_elegidas: el primer valor que devuelve evaluar(elegidas)"
+  - id: p-red-backward
+    concepto: métodos-wrapper
+    practica: "Diabetes: ¿con qué variables me quedo?"
+    titulo: "Eliminación hacia atrás"
+    enunciado: |
+      La **eliminación hacia atrás** (*backward elimination*) empieza con todas las variables y va quitando, una a una,
+      la que menos se echa de menos, hasta quedarse con las que le pidas. En scikit-learn lo hace
+      `SequentialFeatureSelector` con `direction="backward"`, que mide cada opción con validación cruzada.
+
+      1. Crea `sfs = SequentialFeatureSelector(LinearRegression(), n_features_to_select=5, direction="backward", cv=5)`
+         y ajústalo con `X_train` e `y_train`.
+      2. Guarda en `back` la lista de las 5 variables que conserva (`X.columns[sfs.get_support()]`).
+      3. Guarda en `r2_back` el R² de test con esas variables (usa `evaluar`).
+
+      En clase se hace a mano con los p-valores de `statsmodels`; la idea es la misma: quitar lo que no aporta.
+    inicial: |
+      import numpy as np
+      import pandas as pd
+      from sklearn.datasets import load_diabetes
+      from sklearn.model_selection import train_test_split
+      from sklearn.linear_model import LinearRegression
+      from sklearn.preprocessing import StandardScaler
+      from sklearn.metrics import r2_score, mean_squared_error
+
+      # 442 pacientes, 10 variables y la progresión de la diabetes un año después (target)
+      datos = load_diabetes(scaled=False, as_frame=True)
+      X, y = datos.data, datos.target
+      X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, random_state=42)
+
+      # Versión estandarizada (el escalador se ajusta solo con el entrenamiento)
+      escalador = StandardScaler().fit(X_train)
+      X_train_std = pd.DataFrame(escalador.transform(X_train), columns=X.columns, index=X_train.index)
+      X_test_std = pd.DataFrame(escalador.transform(X_test), columns=X.columns, index=X_test.index)
+
+      def evaluar(columnas):
+          """Entrena una regresión lineal con esas columnas y devuelve (R², MSE) en test."""
+          m = LinearRegression().fit(X_train[columnas], y_train)
+          p = m.predict(X_test[columnas])
+          return r2_score(y_test, p), mean_squared_error(y_test, p)
+
+      print("Con las 10 variables: R² = %.3f, MSE = %.0f" % evaluar(list(X.columns)))
+
+      # ---- Paso 2 ----
+      from sklearn.feature_selection import SequentialFeatureSelector
+
+      sfs = ...
+      back = ...
+      r2_back = ...
+    solucion: |
+      import numpy as np
+      import pandas as pd
+      from sklearn.datasets import load_diabetes
+      from sklearn.model_selection import train_test_split
+      from sklearn.linear_model import LinearRegression
+      from sklearn.preprocessing import StandardScaler
+      from sklearn.metrics import r2_score, mean_squared_error
+
+      # 442 pacientes, 10 variables y la progresión de la diabetes un año después (target)
+      datos = load_diabetes(scaled=False, as_frame=True)
+      X, y = datos.data, datos.target
+      X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, random_state=42)
+
+      # Versión estandarizada (el escalador se ajusta solo con el entrenamiento)
+      escalador = StandardScaler().fit(X_train)
+      X_train_std = pd.DataFrame(escalador.transform(X_train), columns=X.columns, index=X_train.index)
+      X_test_std = pd.DataFrame(escalador.transform(X_test), columns=X.columns, index=X_test.index)
+
+      def evaluar(columnas):
+          """Entrena una regresión lineal con esas columnas y devuelve (R², MSE) en test."""
+          m = LinearRegression().fit(X_train[columnas], y_train)
+          p = m.predict(X_test[columnas])
+          return r2_score(y_test, p), mean_squared_error(y_test, p)
+
+      print("Con las 10 variables: R² = %.3f, MSE = %.0f" % evaluar(list(X.columns)))
+
+      # ---- Paso 2 ----
+      from sklearn.feature_selection import SequentialFeatureSelector
+
+      sfs = SequentialFeatureSelector(LinearRegression(), n_features_to_select=5, direction="backward", cv=5)
+      sfs.fit(X_train, y_train)
+      back = list(X.columns[sfs.get_support()])
+      r2_back, mse_back = evaluar(back)
+      print("Se queda con:", back, "→ R² = %.3f, MSE = %.0f" % (r2_back, mse_back))
+    comprobaciones: |
+      from sklearn.feature_selection import SequentialFeatureSelector as _SFS
+      _s = _SFS(LinearRegression(), n_features_to_select=5, direction="backward", cv=5).fit(X_train, y_train)
+      _v = list(X.columns[_s.get_support()])
+      assert back is not ... and len(list(back)) == 5, "back tiene que tener las 5 variables que conserva el selector"
+      assert sorted(list(back)) == sorted(_v), "back no coincide: ajusta el selector con X_train, y_train y usa direction='backward', cv=5"
+      assert r2_back is not ... and abs(float(r2_back) - evaluar(_v)[0]) < 1e-9, "r2_back: el R² de test de evaluar(back)"
+  - id: p-red-rfecv
+    concepto: métodos-wrapper
+    practica: "Diabetes: ¿con qué variables me quedo?"
+    titulo: "RFE: cuántas variables y cuáles"
+    enunciado: |
+      **RFE** (*recursive feature elimination*) también va quitando variables, pero decide cuál quitar mirando el
+      **tamaño de los coeficientes** del modelo. `RFECV` además prueba todos los tamaños con validación cruzada y se
+      queda con el mejor.
+
+      1. Ajusta `rfe = RFECV(LinearRegression(), cv=5)` con **`X_train_std`** (enseguida verás por qué estandarizado).
+      2. Guarda en `n_optimo` el número óptimo de variables (`rfe.n_features_`) y en `vars_rfe` la lista de cuáles son
+         (`X.columns[rfe.support_]`).
+      3. Guarda en `r2_rfe` el R² de test con esas variables.
+
+      Prueba después a ajustarlo con `X_train` sin estandarizar: ¿salen las mismas? Comparar coeficientes solo tiene
+      sentido si las variables están en la misma escala.
+    inicial: |
+      import numpy as np
+      import pandas as pd
+      from sklearn.datasets import load_diabetes
+      from sklearn.model_selection import train_test_split
+      from sklearn.linear_model import LinearRegression
+      from sklearn.preprocessing import StandardScaler
+      from sklearn.metrics import r2_score, mean_squared_error
+
+      # 442 pacientes, 10 variables y la progresión de la diabetes un año después (target)
+      datos = load_diabetes(scaled=False, as_frame=True)
+      X, y = datos.data, datos.target
+      X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, random_state=42)
+
+      # Versión estandarizada (el escalador se ajusta solo con el entrenamiento)
+      escalador = StandardScaler().fit(X_train)
+      X_train_std = pd.DataFrame(escalador.transform(X_train), columns=X.columns, index=X_train.index)
+      X_test_std = pd.DataFrame(escalador.transform(X_test), columns=X.columns, index=X_test.index)
+
+      def evaluar(columnas):
+          """Entrena una regresión lineal con esas columnas y devuelve (R², MSE) en test."""
+          m = LinearRegression().fit(X_train[columnas], y_train)
+          p = m.predict(X_test[columnas])
+          return r2_score(y_test, p), mean_squared_error(y_test, p)
+
+      print("Con las 10 variables: R² = %.3f, MSE = %.0f" % evaluar(list(X.columns)))
+
+      # ---- Paso 3 ----
+      from sklearn.feature_selection import RFECV
+
+      rfe = ...
+      n_optimo = ...
+      vars_rfe = ...
+      r2_rfe = ...
+    solucion: |
+      import numpy as np
+      import pandas as pd
+      from sklearn.datasets import load_diabetes
+      from sklearn.model_selection import train_test_split
+      from sklearn.linear_model import LinearRegression
+      from sklearn.preprocessing import StandardScaler
+      from sklearn.metrics import r2_score, mean_squared_error
+
+      # 442 pacientes, 10 variables y la progresión de la diabetes un año después (target)
+      datos = load_diabetes(scaled=False, as_frame=True)
+      X, y = datos.data, datos.target
+      X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, random_state=42)
+
+      # Versión estandarizada (el escalador se ajusta solo con el entrenamiento)
+      escalador = StandardScaler().fit(X_train)
+      X_train_std = pd.DataFrame(escalador.transform(X_train), columns=X.columns, index=X_train.index)
+      X_test_std = pd.DataFrame(escalador.transform(X_test), columns=X.columns, index=X_test.index)
+
+      def evaluar(columnas):
+          """Entrena una regresión lineal con esas columnas y devuelve (R², MSE) en test."""
+          m = LinearRegression().fit(X_train[columnas], y_train)
+          p = m.predict(X_test[columnas])
+          return r2_score(y_test, p), mean_squared_error(y_test, p)
+
+      print("Con las 10 variables: R² = %.3f, MSE = %.0f" % evaluar(list(X.columns)))
+
+      # ---- Paso 3 ----
+      from sklearn.feature_selection import RFECV
+
+      rfe = RFECV(LinearRegression(), cv=5).fit(X_train_std, y_train)
+      n_optimo = rfe.n_features_
+      vars_rfe = list(X.columns[rfe.support_])
+      r2_rfe, mse_rfe = evaluar(vars_rfe)
+      print(n_optimo, "variables:", vars_rfe, "→ R² = %.3f, MSE = %.0f" % (r2_rfe, mse_rfe))
+
+      sin = RFECV(LinearRegression(), cv=5).fit(X_train, y_train)
+      print("Sin estandarizar elige", sin.n_features_, ":", list(X.columns[sin.support_]))
+    comprobaciones: |
+      from sklearn.feature_selection import RFECV as _RFECV
+      _r = _RFECV(LinearRegression(), cv=5).fit(X_train_std, y_train)
+      _v = list(X.columns[_r.support_])
+      assert n_optimo is not ... and int(n_optimo) == _r.n_features_, "n_optimo: rfe.n_features_, con el RFECV ajustado sobre X_train_std"
+      assert vars_rfe is not ... and sorted(list(vars_rfe)) == sorted(_v), "vars_rfe: las columnas con rfe.support_ a True"
+      assert r2_rfe is not ... and abs(float(r2_rfe) - evaluar(_v)[0]) < 1e-9, "r2_rfe: el R² de test de evaluar(vars_rfe)"
+  - id: p-red-lasso-ridge
+    concepto: métodos-embebidos
+    practica: "Diabetes: ¿con qué variables me quedo?"
+    titulo: "Lasso elimina variables; Ridge, no"
+    enunciado: |
+      Los métodos **embebidos** eligen variables mientras entrenan. Lasso puede dejar coeficientes **exactamente a 0**
+      (esas variables quedan fuera); Ridge los encoge, pero nunca a cero.
+
+      1. Ajusta `lasso = LassoCV(cv=5, random_state=0)` con `X_train_std`. Guarda en `fuera_lasso` la lista de variables
+         con coeficiente 0.
+      2. Ajusta `ridge = RidgeCV(alphas=(0.1, 0.3, 0.5, 1.0, 10.0))` con `X_train_std`. Guarda en `fuera_ridge` la
+         lista de variables con coeficiente 0.
+      3. Guarda en `r2_ridge` el R² de test de Ridge (`ridge.score(X_test_std, y_test)`).
+
+      Mira también `lasso.alpha_` y `ridge.alpha_`: es la fuerza de castigo que ha elegido la validación cruzada.
+    inicial: |
+      import numpy as np
+      import pandas as pd
+      from sklearn.datasets import load_diabetes
+      from sklearn.model_selection import train_test_split
+      from sklearn.linear_model import LinearRegression
+      from sklearn.preprocessing import StandardScaler
+      from sklearn.metrics import r2_score, mean_squared_error
+
+      # 442 pacientes, 10 variables y la progresión de la diabetes un año después (target)
+      datos = load_diabetes(scaled=False, as_frame=True)
+      X, y = datos.data, datos.target
+      X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, random_state=42)
+
+      # Versión estandarizada (el escalador se ajusta solo con el entrenamiento)
+      escalador = StandardScaler().fit(X_train)
+      X_train_std = pd.DataFrame(escalador.transform(X_train), columns=X.columns, index=X_train.index)
+      X_test_std = pd.DataFrame(escalador.transform(X_test), columns=X.columns, index=X_test.index)
+
+      def evaluar(columnas):
+          """Entrena una regresión lineal con esas columnas y devuelve (R², MSE) en test."""
+          m = LinearRegression().fit(X_train[columnas], y_train)
+          p = m.predict(X_test[columnas])
+          return r2_score(y_test, p), mean_squared_error(y_test, p)
+
+      print("Con las 10 variables: R² = %.3f, MSE = %.0f" % evaluar(list(X.columns)))
+
+      # ---- Paso 4 ----
+      from sklearn.linear_model import LassoCV, RidgeCV
+
+      lasso = ...
+      fuera_lasso = ...
+      ridge = ...
+      fuera_ridge = ...
+      r2_ridge = ...
+    solucion: |
+      import numpy as np
+      import pandas as pd
+      from sklearn.datasets import load_diabetes
+      from sklearn.model_selection import train_test_split
+      from sklearn.linear_model import LinearRegression
+      from sklearn.preprocessing import StandardScaler
+      from sklearn.metrics import r2_score, mean_squared_error
+
+      # 442 pacientes, 10 variables y la progresión de la diabetes un año después (target)
+      datos = load_diabetes(scaled=False, as_frame=True)
+      X, y = datos.data, datos.target
+      X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, random_state=42)
+
+      # Versión estandarizada (el escalador se ajusta solo con el entrenamiento)
+      escalador = StandardScaler().fit(X_train)
+      X_train_std = pd.DataFrame(escalador.transform(X_train), columns=X.columns, index=X_train.index)
+      X_test_std = pd.DataFrame(escalador.transform(X_test), columns=X.columns, index=X_test.index)
+
+      def evaluar(columnas):
+          """Entrena una regresión lineal con esas columnas y devuelve (R², MSE) en test."""
+          m = LinearRegression().fit(X_train[columnas], y_train)
+          p = m.predict(X_test[columnas])
+          return r2_score(y_test, p), mean_squared_error(y_test, p)
+
+      print("Con las 10 variables: R² = %.3f, MSE = %.0f" % evaluar(list(X.columns)))
+
+      # ---- Paso 4 ----
+      from sklearn.linear_model import LassoCV, RidgeCV
+
+      lasso = LassoCV(cv=5, random_state=0).fit(X_train_std, y_train)
+      fuera_lasso = list(X.columns[lasso.coef_ == 0])
+      ridge = RidgeCV(alphas=(0.1, 0.3, 0.5, 1.0, 10.0)).fit(X_train_std, y_train)
+      fuera_ridge = list(X.columns[ridge.coef_ == 0])
+      r2_ridge = ridge.score(X_test_std, y_test)
+      print("Lasso (alpha = %.3f) quita:" % lasso.alpha_, fuera_lasso)
+      print("Ridge (alpha = %.1f) quita:" % ridge.alpha_, fuera_ridge, " R² test = %.3f" % r2_ridge)
+      print(pd.DataFrame({"lasso": lasso.coef_, "ridge": ridge.coef_}, index=X.columns).round(2))
+    comprobaciones: |
+      from sklearn.linear_model import LassoCV as _L, RidgeCV as _R
+      _l = _L(cv=5, random_state=0).fit(X_train_std, y_train)
+      assert fuera_lasso is not ... and sorted(list(fuera_lasso)) == sorted(X.columns[_l.coef_ == 0]), "fuera_lasso: las columnas cuyo coeficiente de LassoCV (ajustado con X_train_std) es 0"
+      assert fuera_ridge is not ... and list(fuera_ridge) == [], "fuera_ridge: mira ridge.coef_ == 0. ¿Puede Ridge dejar un coeficiente exactamente a 0?"
+      _r = _R(alphas=(0.1, 0.3, 0.5, 1.0, 10.0)).fit(X_train_std, y_train)
+      assert r2_ridge is not ... and abs(r2_ridge - _r.score(X_test_std, y_test)) < 1e-9, "r2_ridge: ridge.score(X_test_std, y_test) con las alphas del enunciado"
+  - id: p-red-pca
+    concepto: pca
+    practica: "Diabetes: ¿con qué variables me quedo?"
+    titulo: "PCA: cuánto pesa cada variable en una componente"
+    enunciado: |
+      PCA no elige variables: las **combina**. Cada componente principal es una suma ponderada de todas, y
+      `pca.components_` guarda esos pesos (una fila por componente, una columna por variable).
+
+      1. Estandariza **todo** `X` (aquí no vamos a entrenar ningún modelo, solo a describir los datos) y ajusta
+         `pca = PCA(n_components=2)`.
+      2. Guarda en `pesos` un DataFrame con `pca.components_`, el nombre de las variables como columnas y
+         `["PC1", "PC2"]` como índice.
+      3. Guarda en `peso_age` el peso de `age` en la **primera** componente y en `varianza` la proporción de varianza
+         que explican las dos componentes juntas.
+    inicial: |
+      import numpy as np
+      import pandas as pd
+      from sklearn.datasets import load_diabetes
+      from sklearn.model_selection import train_test_split
+      from sklearn.linear_model import LinearRegression
+      from sklearn.preprocessing import StandardScaler
+      from sklearn.metrics import r2_score, mean_squared_error
+
+      # 442 pacientes, 10 variables y la progresión de la diabetes un año después (target)
+      datos = load_diabetes(scaled=False, as_frame=True)
+      X, y = datos.data, datos.target
+      X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, random_state=42)
+
+      # Versión estandarizada (el escalador se ajusta solo con el entrenamiento)
+      escalador = StandardScaler().fit(X_train)
+      X_train_std = pd.DataFrame(escalador.transform(X_train), columns=X.columns, index=X_train.index)
+      X_test_std = pd.DataFrame(escalador.transform(X_test), columns=X.columns, index=X_test.index)
+
+      def evaluar(columnas):
+          """Entrena una regresión lineal con esas columnas y devuelve (R², MSE) en test."""
+          m = LinearRegression().fit(X_train[columnas], y_train)
+          p = m.predict(X_test[columnas])
+          return r2_score(y_test, p), mean_squared_error(y_test, p)
+
+      print("Con las 10 variables: R² = %.3f, MSE = %.0f" % evaluar(list(X.columns)))
+
+      # ---- Paso 5 ----
+      from sklearn.decomposition import PCA
+
+      pca = ...
+      pesos = ...
+      peso_age = ...
+      varianza = ...
+    solucion: |
+      import numpy as np
+      import pandas as pd
+      from sklearn.datasets import load_diabetes
+      from sklearn.model_selection import train_test_split
+      from sklearn.linear_model import LinearRegression
+      from sklearn.preprocessing import StandardScaler
+      from sklearn.metrics import r2_score, mean_squared_error
+
+      # 442 pacientes, 10 variables y la progresión de la diabetes un año después (target)
+      datos = load_diabetes(scaled=False, as_frame=True)
+      X, y = datos.data, datos.target
+      X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, random_state=42)
+
+      # Versión estandarizada (el escalador se ajusta solo con el entrenamiento)
+      escalador = StandardScaler().fit(X_train)
+      X_train_std = pd.DataFrame(escalador.transform(X_train), columns=X.columns, index=X_train.index)
+      X_test_std = pd.DataFrame(escalador.transform(X_test), columns=X.columns, index=X_test.index)
+
+      def evaluar(columnas):
+          """Entrena una regresión lineal con esas columnas y devuelve (R², MSE) en test."""
+          m = LinearRegression().fit(X_train[columnas], y_train)
+          p = m.predict(X_test[columnas])
+          return r2_score(y_test, p), mean_squared_error(y_test, p)
+
+      print("Con las 10 variables: R² = %.3f, MSE = %.0f" % evaluar(list(X.columns)))
+
+      # ---- Paso 5 ----
+      from sklearn.decomposition import PCA
+
+      X_std = StandardScaler().fit_transform(X)
+      pca = PCA(n_components=2).fit(X_std)
+      pesos = pd.DataFrame(pca.components_, columns=X.columns, index=["PC1", "PC2"])
+      print(pesos.round(3))
+      peso_age = pesos.loc["PC1", "age"]
+      varianza = pca.explained_variance_ratio_.sum()
+      print("Peso de age en PC1: %.3f · varianza explicada por las dos: %.1f %%" % (peso_age, 100 * varianza))
+    comprobaciones: |
+      from sklearn.decomposition import PCA as _PCA
+      _p = _PCA(n_components=2).fit(StandardScaler().fit_transform(X))
+      assert isinstance(pesos, pd.DataFrame) and pesos.shape == (2, 10), "pesos: DataFrame de 2 filas (componentes) y 10 columnas (variables)"
+      assert np.allclose(np.abs(pesos.to_numpy()), np.abs(_p.components_), atol=1e-6), "pesos no coincide con PCA(2) sobre X estandarizado entero: ¿estandarizaste antes?"
+      assert peso_age is not ... and abs(abs(float(peso_age)) - abs(_p.components_[0][0])) < 1e-6, "peso_age: la fila PC1, columna age, de pesos"
+      assert varianza is not ... and abs(float(varianza) - _p.explained_variance_ratio_.sum()) < 1e-9, "varianza: la suma de pca.explained_variance_ratio_"

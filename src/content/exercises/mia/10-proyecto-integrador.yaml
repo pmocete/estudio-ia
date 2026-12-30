@@ -181,3 +181,278 @@ ejercicios:
       esperado = (1 + 0.5 + 0 + 1 / 3 + 1 + 1 + 0.2 + 1 + 0.5) / 9
       assert abs(m - esperado) < 1e-9, f"MRR = (1 + 1/2 + 0 + 1/3 + 1 + 1 + 1/5 + 1 + 1/2) / 9 = {esperado:.3f}; sale {m}."
       assert mrr([1, 1, 1]) == 1, "Si siempre sale primero, el MRR es 1."
+  # ---- Práctica (pasos generados) ----
+  - id: p-pro-matriz
+    concepto: evaluar-el-sistema
+    practica: "Evaluar por idioma antes de desplegar"
+    titulo: "La matriz de confusión de cada idioma"
+    enunciado: |
+      Es el ejercicio 2 de la ficha de la unidad «IA responsable»: un modelo marca qué incidencias de soporte son
+      urgentes, y hay que comprobar si funciona **igual de bien en los dos idiomas** antes de usarlo en el proyecto.
+      Positivo = urgente.
+
+      Completa `contar(idioma)`, que devuelve un diccionario `{"VP": …, "FN": …, "FP": …, "VN": …}` con las incidencias de
+      ese idioma (`"va"`, `"es"`, o `None` para todas). Guarda los tres resultados en `por_idioma`, con las claves
+      `"va"`, `"es"` y `"total"`.
+    inicial: |
+      # 20 incidencias inventadas: 10 escritas en valenciano (V) y 10 en castellano (E).
+      # real = la revisión humana dice que es urgente · modelo = el modelo la marca como urgente
+      incidencias = [
+          ("V01", "va", True, True), ("V02", "va", True, False), ("V03", "va", True, True), ("V04", "va", True, False),
+          ("V05", "va", True, True), ("V06", "va", False, True), ("V07", "va", False, False), ("V08", "va", False, False),
+          ("V09", "va", False, False), ("V10", "va", False, False),
+          ("E01", "es", True, True), ("E02", "es", True, True), ("E03", "es", True, True), ("E04", "es", True, True),
+          ("E05", "es", True, True), ("E06", "es", False, True), ("E07", "es", False, False), ("E08", "es", False, False),
+          ("E09", "es", False, False), ("E10", "es", False, False),
+      ]
+
+      def contar(idioma):
+          c = {"VP": 0, "FN": 0, "FP": 0, "VN": 0}
+          for codigo, lengua, real, modelo in incidencias:
+              ...
+          return c
+
+      por_idioma = {"va": contar("va"), "es": contar("es"), "total": contar(None)}
+      print(por_idioma)
+    solucion: |
+      # 20 incidencias inventadas: 10 escritas en valenciano (V) y 10 en castellano (E).
+      # real = la revisión humana dice que es urgente · modelo = el modelo la marca como urgente
+      incidencias = [
+          ("V01", "va", True, True), ("V02", "va", True, False), ("V03", "va", True, True), ("V04", "va", True, False),
+          ("V05", "va", True, True), ("V06", "va", False, True), ("V07", "va", False, False), ("V08", "va", False, False),
+          ("V09", "va", False, False), ("V10", "va", False, False),
+          ("E01", "es", True, True), ("E02", "es", True, True), ("E03", "es", True, True), ("E04", "es", True, True),
+          ("E05", "es", True, True), ("E06", "es", False, True), ("E07", "es", False, False), ("E08", "es", False, False),
+          ("E09", "es", False, False), ("E10", "es", False, False),
+      ]
+
+      def contar(idioma):
+          c = {"VP": 0, "FN": 0, "FP": 0, "VN": 0}
+          for codigo, lengua, real, modelo in incidencias:
+              if idioma is not None and lengua != idioma:
+                  continue
+              if real and modelo:
+                  c["VP"] += 1
+              elif real:
+                  c["FN"] += 1          # urgente que se escapa
+              elif modelo:
+                  c["FP"] += 1          # falsa alarma
+              else:
+                  c["VN"] += 1
+          return c
+
+      por_idioma = {"va": contar("va"), "es": contar("es"), "total": contar(None)}
+      print(por_idioma)
+    comprobaciones: |
+      assert por_idioma["va"] == {"VP": 3, "FN": 2, "FP": 1, "VN": 4}, f"En valenciano tiene que salir VP 3, FN 2, FP 1, VN 4 y sale {por_idioma['va']}. Un FN es urgente de verdad y el modelo no lo marca"
+      assert por_idioma["es"] == {"VP": 5, "FN": 0, "FP": 1, "VN": 4}, f"En castellano tiene que salir VP 5, FN 0, FP 1, VN 4 y sale {por_idioma['es']}"
+      assert por_idioma["total"] == {"VP": 8, "FN": 2, "FP": 2, "VN": 8}, "total: contar(None) cuenta las 20 incidencias"
+  - id: p-pro-metricas
+    concepto: evaluar-el-sistema
+    practica: "Evaluar por idioma antes de desplegar"
+    titulo: "Exactitud, detección y urgencias que se escapan"
+    enunciado: |
+      Para cada grupo de `por_idioma` calcula y guarda en el diccionario `metricas[grupo]`:
+
+      - `"exactitud"` = (VP + VN) / total
+      - `"deteccion"` = VP / (VP + FN): qué parte de las urgentes marca el modelo
+      - `"escapes"` = FN / (VP + FN): qué parte de las urgentes se le escapan
+
+      Mira la exactitud total y luego la detección en valenciano: ¿qué esconde la media?
+    inicial: |
+      # 20 incidencias inventadas: 10 escritas en valenciano (V) y 10 en castellano (E).
+      # real = la revisión humana dice que es urgente · modelo = el modelo la marca como urgente
+      incidencias = [
+          ("V01", "va", True, True), ("V02", "va", True, False), ("V03", "va", True, True), ("V04", "va", True, False),
+          ("V05", "va", True, True), ("V06", "va", False, True), ("V07", "va", False, False), ("V08", "va", False, False),
+          ("V09", "va", False, False), ("V10", "va", False, False),
+          ("E01", "es", True, True), ("E02", "es", True, True), ("E03", "es", True, True), ("E04", "es", True, True),
+          ("E05", "es", True, True), ("E06", "es", False, True), ("E07", "es", False, False), ("E08", "es", False, False),
+          ("E09", "es", False, False), ("E10", "es", False, False),
+      ]
+
+      # ---- Paso 1 (resuelto) ----
+      def contar(idioma):
+          c = {"VP": 0, "FN": 0, "FP": 0, "VN": 0}
+          for codigo, lengua, real, modelo in incidencias:
+              if idioma is not None and lengua != idioma:
+                  continue
+              if real and modelo:
+                  c["VP"] += 1
+              elif real:
+                  c["FN"] += 1
+              elif modelo:
+                  c["FP"] += 1
+              else:
+                  c["VN"] += 1
+          return c
+
+      por_idioma = {"va": contar("va"), "es": contar("es"), "total": contar(None)}
+
+      # ---- Paso 2 ----
+      metricas = {}
+      for grupo, c in por_idioma.items():
+          metricas[grupo] = {"exactitud": ..., "deteccion": ..., "escapes": ...}
+    solucion: |
+      # 20 incidencias inventadas: 10 escritas en valenciano (V) y 10 en castellano (E).
+      # real = la revisión humana dice que es urgente · modelo = el modelo la marca como urgente
+      incidencias = [
+          ("V01", "va", True, True), ("V02", "va", True, False), ("V03", "va", True, True), ("V04", "va", True, False),
+          ("V05", "va", True, True), ("V06", "va", False, True), ("V07", "va", False, False), ("V08", "va", False, False),
+          ("V09", "va", False, False), ("V10", "va", False, False),
+          ("E01", "es", True, True), ("E02", "es", True, True), ("E03", "es", True, True), ("E04", "es", True, True),
+          ("E05", "es", True, True), ("E06", "es", False, True), ("E07", "es", False, False), ("E08", "es", False, False),
+          ("E09", "es", False, False), ("E10", "es", False, False),
+      ]
+
+      # ---- Paso 1 (resuelto) ----
+      def contar(idioma):
+          c = {"VP": 0, "FN": 0, "FP": 0, "VN": 0}
+          for codigo, lengua, real, modelo in incidencias:
+              if idioma is not None and lengua != idioma:
+                  continue
+              if real and modelo:
+                  c["VP"] += 1
+              elif real:
+                  c["FN"] += 1
+              elif modelo:
+                  c["FP"] += 1
+              else:
+                  c["VN"] += 1
+          return c
+
+      por_idioma = {"va": contar("va"), "es": contar("es"), "total": contar(None)}
+
+      # ---- Paso 2 ----
+      metricas = {}
+      for grupo, c in por_idioma.items():
+          total = sum(c.values())
+          urgentes = c["VP"] + c["FN"]
+          metricas[grupo] = {"exactitud": (c["VP"] + c["VN"]) / total,
+                             "deteccion": c["VP"] / urgentes,
+                             "escapes": c["FN"] / urgentes}
+      for grupo, m in metricas.items():
+          print(f"{grupo:6}", {k: f"{v:.0%}" for k, v in m.items()})
+    comprobaciones: |
+      _esp = {"va": (0.7, 0.6, 0.4), "es": (0.9, 1.0, 0.0), "total": (0.8, 0.8, 0.2)}
+      for _g, (_a, _d, _e) in _esp.items():
+          _m = metricas[_g]
+          assert all(isinstance(_m[k], float) for k in ("exactitud", "deteccion", "escapes")), f"Calcula las tres métricas de {_g}"
+          assert abs(_m["exactitud"] - _a) < 1e-9, f"exactitud de {_g}: (VP + VN) / total"
+          assert abs(_m["deteccion"] - _d) < 1e-9, f"deteccion de {_g}: VP / (VP + FN)"
+          assert abs(_m["escapes"] - _e) < 1e-9, f"escapes de {_g}: FN / (VP + FN)"
+  - id: p-pro-decidir
+    concepto: riesgos-memoria-y-defensa
+    practica: "Evaluar por idioma antes de desplegar"
+    titulo: "¿Se puede desplegar así?"
+    enunciado: |
+      La ficha pide comparar los idiomas, explicar por qué la media global esconde diferencias y decidir qué hacer.
+
+      1. Guarda en `peor_idioma` el idioma (`"va"` o `"es"`) con más urgencias que se escapan.
+      2. Guarda en `brecha` la detección en castellano **menos** la detección en valenciano, como proporción
+         (0,4 serían 40 puntos).
+      3. Escribe `revisar(lengua, marca_urgente)`: devuelve `True` si una incidencia tiene que pasar **siempre** por una
+         persona. Una regla prudente mientras no se corrija el modelo: toda incidencia en valenciano que el modelo
+         **no** marque como urgente la revisa alguien (así no se escapa ninguna urgente en valenciano).
+      4. Guarda en `escapan_con_regla` cuántas urgentes se escaparían con esa regla (urgentes no marcadas y no revisadas).
+
+      Con 10 incidencias por idioma, la diferencia puede ser ruido: es una señal para revisar con más casos, no una prueba.
+    inicial: |
+      # 20 incidencias inventadas: 10 escritas en valenciano (V) y 10 en castellano (E).
+      # real = la revisión humana dice que es urgente · modelo = el modelo la marca como urgente
+      incidencias = [
+          ("V01", "va", True, True), ("V02", "va", True, False), ("V03", "va", True, True), ("V04", "va", True, False),
+          ("V05", "va", True, True), ("V06", "va", False, True), ("V07", "va", False, False), ("V08", "va", False, False),
+          ("V09", "va", False, False), ("V10", "va", False, False),
+          ("E01", "es", True, True), ("E02", "es", True, True), ("E03", "es", True, True), ("E04", "es", True, True),
+          ("E05", "es", True, True), ("E06", "es", False, True), ("E07", "es", False, False), ("E08", "es", False, False),
+          ("E09", "es", False, False), ("E10", "es", False, False),
+      ]
+
+      # ---- Paso 1 (resuelto) ----
+      def contar(idioma):
+          c = {"VP": 0, "FN": 0, "FP": 0, "VN": 0}
+          for codigo, lengua, real, modelo in incidencias:
+              if idioma is not None and lengua != idioma:
+                  continue
+              if real and modelo:
+                  c["VP"] += 1
+              elif real:
+                  c["FN"] += 1
+              elif modelo:
+                  c["FP"] += 1
+              else:
+                  c["VN"] += 1
+          return c
+
+      por_idioma = {"va": contar("va"), "es": contar("es"), "total": contar(None)}
+
+      # ---- Paso 2 (resuelto) ----
+      metricas = {}
+      for grupo, c in por_idioma.items():
+          total = sum(c.values())
+          urgentes = c["VP"] + c["FN"]
+          metricas[grupo] = {"exactitud": (c["VP"] + c["VN"]) / total, "deteccion": c["VP"] / urgentes, "escapes": c["FN"] / urgentes}
+
+      # ---- Paso 3 ----
+      peor_idioma = ...
+      brecha = ...
+
+      def revisar(lengua, marca_urgente):
+          ...
+
+      escapan_con_regla = ...
+    solucion: |
+      # 20 incidencias inventadas: 10 escritas en valenciano (V) y 10 en castellano (E).
+      # real = la revisión humana dice que es urgente · modelo = el modelo la marca como urgente
+      incidencias = [
+          ("V01", "va", True, True), ("V02", "va", True, False), ("V03", "va", True, True), ("V04", "va", True, False),
+          ("V05", "va", True, True), ("V06", "va", False, True), ("V07", "va", False, False), ("V08", "va", False, False),
+          ("V09", "va", False, False), ("V10", "va", False, False),
+          ("E01", "es", True, True), ("E02", "es", True, True), ("E03", "es", True, True), ("E04", "es", True, True),
+          ("E05", "es", True, True), ("E06", "es", False, True), ("E07", "es", False, False), ("E08", "es", False, False),
+          ("E09", "es", False, False), ("E10", "es", False, False),
+      ]
+
+      # ---- Paso 1 (resuelto) ----
+      def contar(idioma):
+          c = {"VP": 0, "FN": 0, "FP": 0, "VN": 0}
+          for codigo, lengua, real, modelo in incidencias:
+              if idioma is not None and lengua != idioma:
+                  continue
+              if real and modelo:
+                  c["VP"] += 1
+              elif real:
+                  c["FN"] += 1
+              elif modelo:
+                  c["FP"] += 1
+              else:
+                  c["VN"] += 1
+          return c
+
+      por_idioma = {"va": contar("va"), "es": contar("es"), "total": contar(None)}
+
+      # ---- Paso 2 (resuelto) ----
+      metricas = {}
+      for grupo, c in por_idioma.items():
+          total = sum(c.values())
+          urgentes = c["VP"] + c["FN"]
+          metricas[grupo] = {"exactitud": (c["VP"] + c["VN"]) / total, "deteccion": c["VP"] / urgentes, "escapes": c["FN"] / urgentes}
+
+      # ---- Paso 3 ----
+      peor_idioma = max(["va", "es"], key=lambda g: metricas[g]["escapes"])
+      brecha = metricas["es"]["deteccion"] - metricas["va"]["deteccion"]
+
+      def revisar(lengua, marca_urgente):
+          return lengua == "va" and not marca_urgente
+
+      escapan_con_regla = sum(1 for _, lengua, real, modelo in incidencias
+                              if real and not modelo and not revisar(lengua, modelo))
+      revisadas = sum(revisar(l, m) for _, l, _, m in incidencias)
+      print("Peor idioma:", peor_idioma, "· brecha de detección: %.0f puntos" % (100 * brecha))
+      print("Con la regla se escapan", escapan_con_regla, "urgentes, a cambio de revisar", revisadas, "incidencias más")
+    comprobaciones: |
+      assert peor_idioma == "va", "peor_idioma: el idioma con más escapes (mira metricas[...]['escapes'])"
+      assert brecha is not ... and abs(abs(brecha) - 0.4) < 1e-9, "brecha: detección en castellano menos detección en valenciano"
+      assert revisar("va", False) is True and revisar("va", True) is False and revisar("es", False) is False, "revisar: True solo para las de valenciano que el modelo NO marca como urgentes"
+      assert escapan_con_regla == 0, "escapan_con_regla: urgentes (real) que el modelo no marca y que tampoco se revisan"

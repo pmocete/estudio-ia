@@ -835,6 +835,29 @@ La **transcripción automática** (*speech-to-text*) hace el camino inverso. Hay
 | Atención | $\text{softmax}(QK^\top/\sqrt{d_k})\,V$: cada palabra mezcla la información de las que le importan |
 | Transformer | Atención multicabeza + feed-forward + residuales, en paralelo; base de los LLM |
 
+
+
+{/* práctica: inicio */}
+## Práctica: De una frase a vectores, y de vectores a una clase
+
+El cuaderno «Ejercicios de representación de texto» de la unidad, en el navegador: tokenizar, quitar palabras vacías,
+bolsa de palabras, TF-IDF, un clasificador Naive Bayes y la similitud del coseno. Lo que necesita modelos descargados
+se hace en Colab: el ejercicio de Word2Vec del mismo
+[cuaderno](https://colab.research.google.com/github/lawer/mia/blob/main/apunts/2.-segon_trimestre/7.-NLP/E1.-exercicis_representacio_text-es.ipynb)
+y la práctica del [asistente virtual](https://colab.research.google.com/github/lawer/mia/blob/main/apunts/2.-segon_trimestre/7.-NLP/E2.-Assistent_virtual-es.ipynb),
+que encadena reconocimiento de voz, traducción y síntesis con modelos de Hugging Face.
+
+<ExerciseBlock tema="mia/07-procesamiento-del-lenguaje-natural" id="p-pln-tokenizar" />
+
+<ExerciseBlock tema="mia/07-procesamiento-del-lenguaje-natural" id="p-pln-stopwords" />
+
+<ExerciseBlock tema="mia/07-procesamiento-del-lenguaje-natural" id="p-pln-bow" />
+
+<ExerciseBlock tema="mia/07-procesamiento-del-lenguaje-natural" id="p-pln-bayes" />
+
+<ExerciseBlock tema="mia/07-procesamiento-del-lenguaje-natural" id="p-pln-coseno" />
+{/* práctica: fin */}
+
 <QuizBlock tema="mia/07-procesamiento-del-lenguaje-natural" />
 
 <Fuentes />

@@ -444,3 +444,532 @@ ejercicios:
           assert False, f"`exactitud` vale {_e:.3f}, pero `arbol` acierta {_acc:.3f} en test. Calcúlala con `arbol.score(X_test, y_test)`."
       _rs = "" if _t.random_state == 0 else f" Además, tu árbol usa `random_state={_t.random_state}`, y el enunciado pide `random_state=0` (con él, tus resultados coinciden con los de tus compañeros)."
       assert _acc >= _al - 1e-12, f"Con `max_depth={_t.max_depth}`, tu árbol acierta {_acc:.3f} en test, menos que el árbol libre ({_al:.3f}). Prueba las profundidades de 1 a 5 en un bucle, imprimiendo la exactitud en test de cada una, y quédate con una que iguale o supere al árbol libre.{_rs}"
+  # ---- Práctica (pasos generados) ----
+  - id: p-sup-preparar
+    concepto: sobreajuste-y-subajuste
+    practica: "Diagnóstico de tumores con cinco modelos"
+    titulo: "¿Regresión lineal o logística? Divide y estandariza"
+    enunciado: |
+      El ejercicio de clase usa un dataset de enfermedades del corazón de Kaggle; aquí hacemos las mismas preguntas
+      con el de **cáncer de mama** de scikit-learn, que también es un diagnóstico médico con respuesta sí/no.
+
+      1. Mira cuántos valores distintos tiene el target (`y.value_counts()`). Según eso, ¿qué modelo lineal toca?
+         Guarda en `tipo` el texto `"lineal"` o `"logística"`.
+      2. Divide en entrenamiento y test con el **30 % para test** y `random_state=42`.
+      3. Estandariza con un `StandardScaler` ajustado solo con el entrenamiento: `X_train_std` y `X_test_std`.
+    inicial: |
+      import numpy as np
+      import pandas as pd
+      from sklearn.datasets import load_breast_cancer
+      from sklearn.model_selection import train_test_split
+      from sklearn.preprocessing import StandardScaler
+      from sklearn.metrics import accuracy_score
+
+      # 569 tumores, 30 medidas de cada uno. Queremos predecir el diagnóstico.
+      cancer = load_breast_cancer(as_frame=True)
+      X = cancer.data
+      y = (cancer.target == 0).astype(int)   # 1 = maligno, 0 = benigno
+
+      tipo = ...
+      X_train, X_test, y_train, y_test = ..., ..., ..., ...
+      X_train_std = ...
+      X_test_std = ...
+    solucion: |
+      import numpy as np
+      import pandas as pd
+      from sklearn.datasets import load_breast_cancer
+      from sklearn.model_selection import train_test_split
+      from sklearn.preprocessing import StandardScaler
+      from sklearn.metrics import accuracy_score
+
+      # 569 tumores, 30 medidas de cada uno. Queremos predecir el diagnóstico.
+      cancer = load_breast_cancer(as_frame=True)
+      X = cancer.data
+      y = (cancer.target == 0).astype(int)   # 1 = maligno, 0 = benigno
+
+      print(y.value_counts())
+      tipo = "logística"   # el target es una clase (0/1), no un número que medir
+
+      X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, random_state=42)
+      escalador = StandardScaler().fit(X_train)
+      X_train_std = escalador.transform(X_train)
+      X_test_std = escalador.transform(X_test)
+    comprobaciones: |
+      assert tipo == "logística", "El target solo toma dos valores (0 y 1): es un problema de clasificación. ¿Qué modelo lineal clasifica?"
+      assert len(X_test) == 171, "Usa test_size=0.3 (171 tumores de test)"
+      _a, _b, _c, _d = train_test_split(X, y, test_size=0.3, random_state=42)
+      assert list(X_test.index) == list(_b.index), "Usa random_state=42 para que salgan las mismas filas"
+      _s = StandardScaler().fit(_a)
+      assert X_train_std is not ... and np.allclose(X_train_std, _s.transform(_a)), "X_train_std: el escalador se ajusta SOLO con X_train"
+      assert X_test_std is not ... and np.allclose(X_test_std, _s.transform(_b)), "X_test_std: transforma X_test con el mismo escalador, sin volver a ajustarlo"
+  - id: p-sup-logistica
+    concepto: regularización-ridge-y-lasso
+    practica: "Diagnóstico de tumores con cinco modelos"
+    titulo: "Regresión logística: coeficientes, exactitud y probabilidades"
+    enunciado: |
+      1. Entrena `modelo = LogisticRegression()` con los datos estandarizados.
+      2. Mira `modelo.intercept_` y `modelo.coef_`, y guarda la exactitud en test en `acc_log`.
+      3. ¿Con qué probabilidad asigna el modelo la clase **0 (benigno)** al **primer tumor de test**? Guárdala en `p_benigno`.
+         Pista: `predict_proba` devuelve una fila por muestra y una columna por clase, en el orden de `modelo.classes_`.
+    inicial: |
+      import numpy as np
+      import pandas as pd
+      from sklearn.datasets import load_breast_cancer
+      from sklearn.model_selection import train_test_split
+      from sklearn.preprocessing import StandardScaler
+      from sklearn.metrics import accuracy_score
+
+      # 569 tumores, 30 medidas de cada uno. Queremos predecir el diagnóstico.
+      cancer = load_breast_cancer(as_frame=True)
+      X = cancer.data
+      y = (cancer.target == 0).astype(int)   # 1 = maligno, 0 = benigno
+
+      # ---- Paso 1 (resuelto) ----
+      X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, random_state=42)
+      escalador = StandardScaler().fit(X_train)
+      X_train_std = escalador.transform(X_train)
+      X_test_std = escalador.transform(X_test)
+
+      # ---- Paso 2 ----
+      from sklearn.linear_model import LogisticRegression
+
+      modelo = ...
+      acc_log = ...
+      p_benigno = ...
+    solucion: |
+      import numpy as np
+      import pandas as pd
+      from sklearn.datasets import load_breast_cancer
+      from sklearn.model_selection import train_test_split
+      from sklearn.preprocessing import StandardScaler
+      from sklearn.metrics import accuracy_score
+
+      # 569 tumores, 30 medidas de cada uno. Queremos predecir el diagnóstico.
+      cancer = load_breast_cancer(as_frame=True)
+      X = cancer.data
+      y = (cancer.target == 0).astype(int)   # 1 = maligno, 0 = benigno
+
+      # ---- Paso 1 (resuelto) ----
+      X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, random_state=42)
+      escalador = StandardScaler().fit(X_train)
+      X_train_std = escalador.transform(X_train)
+      X_test_std = escalador.transform(X_test)
+
+      # ---- Paso 2 ----
+      from sklearn.linear_model import LogisticRegression
+
+      modelo = LogisticRegression().fit(X_train_std, y_train)
+      print("Término independiente:", modelo.intercept_)
+      print(pd.Series(modelo.coef_[0], index=X.columns).round(2).sort_values())
+      acc_log = accuracy_score(y_test, modelo.predict(X_test_std))
+      p_benigno = modelo.predict_proba(X_test_std[:1])[0, 0]
+      print("Exactitud: %.3f · P(benigno) del primer tumor de test: %.1f %%" % (acc_log, 100 * p_benigno))
+    comprobaciones: |
+      from sklearn.linear_model import LogisticRegression as _LR
+      _m = _LR().fit(X_train_std, y_train)
+      assert hasattr(modelo, "coef_"), "Entrena modelo con X_train_std e y_train"
+      assert acc_log is not ... and abs(acc_log - _m.score(X_test_std, y_test)) < 1e-9, "acc_log: la exactitud sobre X_test_std (accuracy_score(y_test, modelo.predict(X_test_std)))"
+      assert p_benigno is not ..., "Falta p_benigno"
+      _p = _m.predict_proba(X_test_std[:1])[0]
+      assert abs(float(p_benigno) - _p[0]) < 1e-9, ("Has cogido la probabilidad de la clase 1 (maligno): la columna 0 es la de la clase 0" if abs(float(p_benigno) - _p[1]) < 1e-9 else "p_benigno: predict_proba del PRIMER tumor de X_test_std, columna de la clase 0")
+  - id: p-sup-ridge-lasso
+    concepto: regularización-ridge-y-lasso
+    practica: "Diagnóstico de tumores con cinco modelos"
+    titulo: "Regularizar: Ridge (L2) y la logística con Lasso (L1)"
+    enunciado: |
+      1. Entrena un `RidgeClassifierCV()` y guarda su exactitud en test en `acc_ridge`. Ojo: no es una logística, sino
+         una regresión Ridge (L2) sobre las clases puestas como −1 y +1, que elige la fuerza del castigo con validación
+         cruzada. La `LogisticRegression()` del paso anterior ya llevaba regularización L2 por defecto.
+      2. Entrena una logística con regularización **L1** (Lasso) y guarda su exactitud en `acc_lasso`:
+         `LogisticRegression(l1_ratio=1, solver="liblinear", random_state=0)`
+         (`liblinear` baraja los datos al entrenar con L1, así que sin semilla cada ejecución sale un poco distinta).
+      3. Guarda en `n_ceros` cuántos coeficientes ha dejado **exactamente a 0** el modelo L1.
+
+      En los apuntes aparece `penalty="l1"`. Desde scikit-learn 1.8 esa forma está obsoleta y avisa: ahora se escribe
+      `l1_ratio=1` (todo L1) o `l1_ratio=0` (todo L2, la de siempre).
+    inicial: |
+      import numpy as np
+      import pandas as pd
+      from sklearn.datasets import load_breast_cancer
+      from sklearn.model_selection import train_test_split
+      from sklearn.preprocessing import StandardScaler
+      from sklearn.metrics import accuracy_score
+
+      # 569 tumores, 30 medidas de cada uno. Queremos predecir el diagnóstico.
+      cancer = load_breast_cancer(as_frame=True)
+      X = cancer.data
+      y = (cancer.target == 0).astype(int)   # 1 = maligno, 0 = benigno
+
+      # ---- Paso 1 (resuelto) ----
+      X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, random_state=42)
+      escalador = StandardScaler().fit(X_train)
+      X_train_std = escalador.transform(X_train)
+      X_test_std = escalador.transform(X_test)
+
+      # ---- Paso 2 (resuelto) ----
+      from sklearn.linear_model import LogisticRegression
+
+      # ---- Paso 3 ----
+      from sklearn.linear_model import RidgeClassifierCV
+
+      acc_ridge = ...
+      lasso = ...
+      acc_lasso = ...
+      n_ceros = ...
+    solucion: |
+      import numpy as np
+      import pandas as pd
+      from sklearn.datasets import load_breast_cancer
+      from sklearn.model_selection import train_test_split
+      from sklearn.preprocessing import StandardScaler
+      from sklearn.metrics import accuracy_score
+
+      # 569 tumores, 30 medidas de cada uno. Queremos predecir el diagnóstico.
+      cancer = load_breast_cancer(as_frame=True)
+      X = cancer.data
+      y = (cancer.target == 0).astype(int)   # 1 = maligno, 0 = benigno
+
+      # ---- Paso 1 (resuelto) ----
+      X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, random_state=42)
+      escalador = StandardScaler().fit(X_train)
+      X_train_std = escalador.transform(X_train)
+      X_test_std = escalador.transform(X_test)
+
+      # ---- Paso 2 (resuelto) ----
+      from sklearn.linear_model import LogisticRegression
+
+      # ---- Paso 3 ----
+      from sklearn.linear_model import RidgeClassifierCV
+
+      ridge = RidgeClassifierCV().fit(X_train_std, y_train)
+      acc_ridge = ridge.score(X_test_std, y_test)
+      lasso = LogisticRegression(l1_ratio=1, solver="liblinear", random_state=0).fit(X_train_std, y_train)
+      acc_lasso = lasso.score(X_test_std, y_test)
+      n_ceros = int(np.sum(lasso.coef_ == 0))
+      print("Ridge: %.3f · Lasso: %.3f · Lasso deja a cero %d de 30 coeficientes" % (acc_ridge, acc_lasso, n_ceros))
+    comprobaciones: |
+      from sklearn.linear_model import RidgeClassifierCV as _RC, LogisticRegression as _LR
+      assert acc_ridge is not ... and abs(acc_ridge - _RC().fit(X_train_std, y_train).score(X_test_std, y_test)) < 1e-9, "acc_ridge: RidgeClassifierCV() entrenado con X_train_std, exactitud sobre X_test_std"
+      _l = _LR(l1_ratio=1, solver="liblinear", random_state=0).fit(X_train_std, y_train)
+      assert acc_lasso is not ... and abs(acc_lasso - _l.score(X_test_std, y_test)) < 1e-9, "acc_lasso: LogisticRegression(l1_ratio=1, solver='liblinear', random_state=0), exactitud en test"
+      assert n_ceros is not ... and int(n_ceros) == int(np.sum(_l.coef_ == 0)), "n_ceros: np.sum(lasso.coef_ == 0)"
+  - id: p-sup-svm
+    concepto: máquinas-de-vectores-soporte
+    practica: "Diagnóstico de tumores con cinco modelos"
+    titulo: "Una SVM con los datos escalados"
+    enunciado: |
+      Entrena una `SVC()` (con sus valores por defecto: núcleo RBF) sobre los datos **estandarizados**, calcula
+      `y_pred_svm` sobre el test y guarda la exactitud en `acc_svm`.
+
+      Después prueba a entrenarla con `X_train` sin estandarizar: las SVM miden distancias, así que una variable con
+      valores en los miles (como `mean area`) se come a las demás.
+    inicial: |
+      import numpy as np
+      import pandas as pd
+      from sklearn.datasets import load_breast_cancer
+      from sklearn.model_selection import train_test_split
+      from sklearn.preprocessing import StandardScaler
+      from sklearn.metrics import accuracy_score
+
+      # 569 tumores, 30 medidas de cada uno. Queremos predecir el diagnóstico.
+      cancer = load_breast_cancer(as_frame=True)
+      X = cancer.data
+      y = (cancer.target == 0).astype(int)   # 1 = maligno, 0 = benigno
+
+      # ---- Paso 1 (resuelto) ----
+      X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, random_state=42)
+      escalador = StandardScaler().fit(X_train)
+      X_train_std = escalador.transform(X_train)
+      X_test_std = escalador.transform(X_test)
+
+      # ---- Paso 2 (resuelto) ----
+      from sklearn.linear_model import LogisticRegression
+
+      # ---- Paso 4 ----
+      from sklearn.svm import SVC
+
+      svm = ...
+      y_pred_svm = ...
+      acc_svm = ...
+    solucion: |
+      import numpy as np
+      import pandas as pd
+      from sklearn.datasets import load_breast_cancer
+      from sklearn.model_selection import train_test_split
+      from sklearn.preprocessing import StandardScaler
+      from sklearn.metrics import accuracy_score
+
+      # 569 tumores, 30 medidas de cada uno. Queremos predecir el diagnóstico.
+      cancer = load_breast_cancer(as_frame=True)
+      X = cancer.data
+      y = (cancer.target == 0).astype(int)   # 1 = maligno, 0 = benigno
+
+      # ---- Paso 1 (resuelto) ----
+      X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, random_state=42)
+      escalador = StandardScaler().fit(X_train)
+      X_train_std = escalador.transform(X_train)
+      X_test_std = escalador.transform(X_test)
+
+      # ---- Paso 2 (resuelto) ----
+      from sklearn.linear_model import LogisticRegression
+
+      # ---- Paso 4 ----
+      from sklearn.svm import SVC
+
+      svm = SVC().fit(X_train_std, y_train)
+      y_pred_svm = svm.predict(X_test_std)
+      acc_svm = accuracy_score(y_test, y_pred_svm)
+      print("SVM estandarizando: %.3f" % acc_svm)
+      print("SVM sin estandarizar: %.3f" % SVC().fit(X_train, y_train).score(X_test, y_test))
+    comprobaciones: |
+      from sklearn.svm import SVC as _SVC
+      _r = _SVC().fit(X_train_std, y_train).score(X_test_std, y_test)
+      assert acc_svm is not ..., "Falta acc_svm"
+      assert abs(acc_svm - _r) < 1e-9, "acc_svm: SVC() entrenada con X_train_std (estandarizados) y evaluada en X_test_std"
+  - id: p-sup-knn
+    concepto: k-vecinos-más-cercanos
+    practica: "Diagnóstico de tumores con cinco modelos"
+    titulo: "KNN: con 3 vecinos y con el mejor K"
+    enunciado: |
+      1. Guarda en `acc_knn3` la exactitud en test de `KNeighborsClassifier(n_neighbors=3)` con los datos estandarizados.
+      2. Repite para cada `k` de 1 a 20 y guarda las exactitudes en el diccionario `acc_por_k` (`acc_por_k[k] = ...`).
+      3. Guarda en `mejor_k` un `k` con la exactitud más alta.
+
+      Cuidado con lo que acabas de hacer: has elegido `k` **mirando el test**, así que esa exactitud ya es un poco
+      optimista. Lo limpio es elegirlo con validación cruzada sobre el entrenamiento (`GridSearchCV`).
+    inicial: |
+      import numpy as np
+      import pandas as pd
+      from sklearn.datasets import load_breast_cancer
+      from sklearn.model_selection import train_test_split
+      from sklearn.preprocessing import StandardScaler
+      from sklearn.metrics import accuracy_score
+
+      # 569 tumores, 30 medidas de cada uno. Queremos predecir el diagnóstico.
+      cancer = load_breast_cancer(as_frame=True)
+      X = cancer.data
+      y = (cancer.target == 0).astype(int)   # 1 = maligno, 0 = benigno
+
+      # ---- Paso 1 (resuelto) ----
+      X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, random_state=42)
+      escalador = StandardScaler().fit(X_train)
+      X_train_std = escalador.transform(X_train)
+      X_test_std = escalador.transform(X_test)
+
+      # ---- Paso 2 (resuelto) ----
+      from sklearn.linear_model import LogisticRegression
+
+      # ---- Paso 5 ----
+      from sklearn.neighbors import KNeighborsClassifier
+
+      acc_knn3 = ...
+      acc_por_k = {}
+      mejor_k = ...
+    solucion: |
+      import numpy as np
+      import pandas as pd
+      from sklearn.datasets import load_breast_cancer
+      from sklearn.model_selection import train_test_split
+      from sklearn.preprocessing import StandardScaler
+      from sklearn.metrics import accuracy_score
+
+      # 569 tumores, 30 medidas de cada uno. Queremos predecir el diagnóstico.
+      cancer = load_breast_cancer(as_frame=True)
+      X = cancer.data
+      y = (cancer.target == 0).astype(int)   # 1 = maligno, 0 = benigno
+
+      # ---- Paso 1 (resuelto) ----
+      X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, random_state=42)
+      escalador = StandardScaler().fit(X_train)
+      X_train_std = escalador.transform(X_train)
+      X_test_std = escalador.transform(X_test)
+
+      # ---- Paso 2 (resuelto) ----
+      from sklearn.linear_model import LogisticRegression
+
+      # ---- Paso 5 ----
+      from sklearn.neighbors import KNeighborsClassifier
+
+      acc_knn3 = KNeighborsClassifier(n_neighbors=3).fit(X_train_std, y_train).score(X_test_std, y_test)
+      acc_por_k = {}
+      for k in range(1, 21):
+          acc_por_k[k] = KNeighborsClassifier(n_neighbors=k).fit(X_train_std, y_train).score(X_test_std, y_test)
+      mejor_k = max(acc_por_k, key=acc_por_k.get)
+      print("k = 3: %.3f · mejor k = %d con %.3f" % (acc_knn3, mejor_k, acc_por_k[mejor_k]))
+    comprobaciones: |
+      from sklearn.neighbors import KNeighborsClassifier as _K
+      _ref = {k: _K(n_neighbors=k).fit(X_train_std, y_train).score(X_test_std, y_test) for k in range(1, 21)}
+      assert acc_knn3 is not ... and abs(acc_knn3 - _ref[3]) < 1e-9, "acc_knn3: KNeighborsClassifier(n_neighbors=3) con los datos estandarizados"
+      assert isinstance(acc_por_k, dict) and sorted(acc_por_k) == list(range(1, 21)), "acc_por_k necesita una entrada por cada k de 1 a 20"
+      assert all(abs(acc_por_k[k] - _ref[k]) < 1e-9 for k in _ref), "Alguna exactitud de acc_por_k no coincide: usa los datos estandarizados"
+      assert mejor_k in [k for k in _ref if _ref[k] == max(_ref.values())], "mejor_k tiene que ser un k con la exactitud máxima de acc_por_k"
+  - id: p-sup-arbol
+    concepto: árboles-de-decisión
+    practica: "Diagnóstico de tumores con cinco modelos"
+    titulo: "Un árbol de decisión, sin escalar"
+    enunciado: |
+      Los árboles hacen preguntas del tipo «¿esta variable pasa de este umbral?», así que **la escala les da igual**:
+      se entrenan con `X_train` tal cual.
+
+      1. Entrena `arbol = DecisionTreeClassifier(random_state=42)` con `X_train` e `y_train`.
+      2. Guarda en `acc_arbol` su exactitud en test y en `profundidad` cuántos niveles tiene (`arbol.get_depth()`).
+      3. Dibújalo con `plot_tree(arbol, max_depth=2, feature_names=X.columns, filled=True)` (los dos primeros niveles; entero no se lee).
+
+      En clase se instala `graphviz` para dibujarlo; `plot_tree` de scikit-learn lo hace sin instalar nada.
+    inicial: |
+      import numpy as np
+      import pandas as pd
+      from sklearn.datasets import load_breast_cancer
+      from sklearn.model_selection import train_test_split
+      from sklearn.preprocessing import StandardScaler
+      from sklearn.metrics import accuracy_score
+
+      # 569 tumores, 30 medidas de cada uno. Queremos predecir el diagnóstico.
+      cancer = load_breast_cancer(as_frame=True)
+      X = cancer.data
+      y = (cancer.target == 0).astype(int)   # 1 = maligno, 0 = benigno
+
+      # ---- Paso 1 (resuelto) ----
+      X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, random_state=42)
+      escalador = StandardScaler().fit(X_train)
+      X_train_std = escalador.transform(X_train)
+      X_test_std = escalador.transform(X_test)
+
+      # ---- Paso 2 (resuelto) ----
+      from sklearn.linear_model import LogisticRegression
+
+      # ---- Paso 6 ----
+      import matplotlib.pyplot as plt
+      from sklearn.tree import DecisionTreeClassifier, plot_tree
+
+      arbol = ...
+      acc_arbol = ...
+      profundidad = ...
+    solucion: |
+      import numpy as np
+      import pandas as pd
+      from sklearn.datasets import load_breast_cancer
+      from sklearn.model_selection import train_test_split
+      from sklearn.preprocessing import StandardScaler
+      from sklearn.metrics import accuracy_score
+
+      # 569 tumores, 30 medidas de cada uno. Queremos predecir el diagnóstico.
+      cancer = load_breast_cancer(as_frame=True)
+      X = cancer.data
+      y = (cancer.target == 0).astype(int)   # 1 = maligno, 0 = benigno
+
+      # ---- Paso 1 (resuelto) ----
+      X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, random_state=42)
+      escalador = StandardScaler().fit(X_train)
+      X_train_std = escalador.transform(X_train)
+      X_test_std = escalador.transform(X_test)
+
+      # ---- Paso 2 (resuelto) ----
+      from sklearn.linear_model import LogisticRegression
+
+      # ---- Paso 6 ----
+      import matplotlib.pyplot as plt
+      from sklearn.tree import DecisionTreeClassifier, plot_tree
+
+      arbol = DecisionTreeClassifier(random_state=42).fit(X_train, y_train)
+      acc_arbol = arbol.score(X_test, y_test)
+      profundidad = arbol.get_depth()
+      print("Exactitud en test: %.3f · en entrenamiento: %.3f · profundidad: %d" % (acc_arbol, arbol.score(X_train, y_train), profundidad))
+      plt.figure(figsize=(12, 6))
+      plot_tree(arbol, max_depth=2, feature_names=list(X.columns), class_names=["benigno", "maligno"], filled=True, fontsize=8)
+      plt.show()
+    comprobaciones: |
+      from sklearn.tree import DecisionTreeClassifier as _DT
+      _a = _DT(random_state=42).fit(X_train, y_train)
+      assert hasattr(arbol, "tree_"), "Entrena arbol con X_train e y_train"
+      assert acc_arbol is not ... and abs(acc_arbol - _a.score(X_test, y_test)) < 1e-9, "acc_arbol: exactitud en test del árbol con random_state=42, entrenado con X_train SIN estandarizar"
+      assert profundidad == _a.get_depth(), "profundidad: arbol.get_depth()"
+  - id: p-sup-profundidad
+    concepto: sobreajuste-y-subajuste
+    practica: "Diagnóstico de tumores con cinco modelos"
+    titulo: "Podar el árbol: max_depth=3"
+    enunciado: |
+      El árbol anterior acierta el **100 %** del entrenamiento: ha crecido hasta aprenderse cada tumor. Eso es sobreajuste.
+
+      1. Entrena `arbol3 = DecisionTreeClassifier(max_depth=3, random_state=42)` y guarda su exactitud en entrenamiento
+         y en test en `acc3_train` y `acc3_test`.
+      2. Guarda en `mejora` `True` si el árbol limitado acierta **más en test** que el árbol sin límite (`acc_arbol`).
+
+      Interpreta el resultado: ¿qué ha pasado con la diferencia entre entrenamiento y test?
+    inicial: |
+      import numpy as np
+      import pandas as pd
+      from sklearn.datasets import load_breast_cancer
+      from sklearn.model_selection import train_test_split
+      from sklearn.preprocessing import StandardScaler
+      from sklearn.metrics import accuracy_score
+
+      # 569 tumores, 30 medidas de cada uno. Queremos predecir el diagnóstico.
+      cancer = load_breast_cancer(as_frame=True)
+      X = cancer.data
+      y = (cancer.target == 0).astype(int)   # 1 = maligno, 0 = benigno
+
+      # ---- Paso 1 (resuelto) ----
+      X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, random_state=42)
+      escalador = StandardScaler().fit(X_train)
+      X_train_std = escalador.transform(X_train)
+      X_test_std = escalador.transform(X_test)
+
+      # ---- Paso 2 (resuelto) ----
+      from sklearn.linear_model import LogisticRegression
+
+      # ---- Paso 6 (resuelto) ----
+      import matplotlib.pyplot as plt
+      from sklearn.tree import DecisionTreeClassifier, plot_tree
+
+      arbol = DecisionTreeClassifier(random_state=42).fit(X_train, y_train)
+      acc_arbol = arbol.score(X_test, y_test)
+
+      # ---- Paso 7 ----
+      arbol3 = ...
+      acc3_train = ...
+      acc3_test = ...
+      mejora = ...
+    solucion: |
+      import numpy as np
+      import pandas as pd
+      from sklearn.datasets import load_breast_cancer
+      from sklearn.model_selection import train_test_split
+      from sklearn.preprocessing import StandardScaler
+      from sklearn.metrics import accuracy_score
+
+      # 569 tumores, 30 medidas de cada uno. Queremos predecir el diagnóstico.
+      cancer = load_breast_cancer(as_frame=True)
+      X = cancer.data
+      y = (cancer.target == 0).astype(int)   # 1 = maligno, 0 = benigno
+
+      # ---- Paso 1 (resuelto) ----
+      X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, random_state=42)
+      escalador = StandardScaler().fit(X_train)
+      X_train_std = escalador.transform(X_train)
+      X_test_std = escalador.transform(X_test)
+
+      # ---- Paso 2 (resuelto) ----
+      from sklearn.linear_model import LogisticRegression
+
+      # ---- Paso 6 (resuelto) ----
+      import matplotlib.pyplot as plt
+      from sklearn.tree import DecisionTreeClassifier, plot_tree
+
+      arbol = DecisionTreeClassifier(random_state=42).fit(X_train, y_train)
+      acc_arbol = arbol.score(X_test, y_test)
+
+      # ---- Paso 7 ----
+      arbol3 = DecisionTreeClassifier(max_depth=3, random_state=42).fit(X_train, y_train)
+      acc3_train = arbol3.score(X_train, y_train)
+      acc3_test = arbol3.score(X_test, y_test)
+      mejora = acc3_test > acc_arbol
+      print("Sin límite: train 1.000, test %.3f" % acc_arbol)
+      print("max_depth=3: train %.3f, test %.3f" % (acc3_train, acc3_test))
+      # Al limitarlo, el árbol ya no se aprende el ruido del entrenamiento y generaliza mejor.
+    comprobaciones: |
+      from sklearn.tree import DecisionTreeClassifier as _DT
+      _a = _DT(max_depth=3, random_state=42).fit(X_train, y_train)
+      assert acc3_train is not ... and abs(acc3_train - _a.score(X_train, y_train)) < 1e-9, "acc3_train: exactitud en ENTRENAMIENTO del árbol con max_depth=3 y random_state=42"
+      assert acc3_test is not ... and abs(acc3_test - _a.score(X_test, y_test)) < 1e-9, "acc3_test: exactitud en TEST del árbol con max_depth=3"
+      assert mejora is not ... and bool(mejora) == bool(acc3_test > acc_arbol), "mejora: compara acc3_test con acc_arbol"

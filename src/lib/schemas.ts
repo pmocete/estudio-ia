@@ -31,6 +31,8 @@ export const ejercicioSchema = z.object({
   comprobaciones: z.string().min(1),
   paquetes: z.array(z.string()).optional(),
   datasets: z.array(z.string()).optional(),
+  /** Si el ejercicio es un paso de una práctica larga, el título de esa práctica. */
+  practica: z.string().min(1).optional(),
 });
 export type Ejercicio = z.infer<typeof ejercicioSchema>;
 

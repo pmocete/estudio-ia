@@ -305,3 +305,381 @@ ejercicios:
       assert llamadas <= 2 * 25, f"Con memoria, `fib_memo(25, {{}})` debería hacer como mucho unas 50 llamadas, y hace {llamadas}. ¿Devuelves `memo[n]` cuando ya está calculado?"
       llamadas = 0
       assert fib_memo(90, {}) == 2880067194370816120, "`fib_memo(90, {})` debería valer 2880067194370816120: con memoria es instantáneo."
+  # ---- Práctica (pasos generados) ----
+  - id: p-pre-grafo
+    concepto: representar-un-grafo-matriz-y-lista-de-adyacencia
+    practica: "Grafos, árboles, pilas y colas"
+    titulo: "El mismo grafo, de dos maneras"
+    enunciado: |
+      Los primeros ejercicios del cuaderno de la unidad piden representar un grafo pequeño de las dos formas habituales.
+
+      1. Construye `matriz`, la **matriz de adyacencia**: una lista de 5 listas de 5 ceros, con un 1 en `matriz[a][b]`
+         **y** en `matriz[b][a]` por cada arista `(a, b)` (el grafo no es dirigido).
+      2. Construye `lista`, la **lista de adyacencia**: un diccionario que da, para cada vértice, la lista **ordenada**
+         de sus vecinos.
+    inicial: |
+      # Un grafo no dirigido de 5 vértices (0…4) y 5 aristas
+      aristas = [(0, 1), (0, 2), (1, 2), (1, 3), (3, 4)]
+      N = 5
+
+      matriz = [[0] * N for _ in range(N)]
+      # recorre aristas y marca los dos sentidos
+
+      lista = {v: [] for v in range(N)}
+      # rellena los vecinos de cada vértice
+    solucion: |
+      # Un grafo no dirigido de 5 vértices (0…4) y 5 aristas
+      aristas = [(0, 1), (0, 2), (1, 2), (1, 3), (3, 4)]
+      N = 5
+
+      matriz = [[0] * N for _ in range(N)]
+      for a, b in aristas:
+          matriz[a][b] = 1
+          matriz[b][a] = 1
+
+      lista = {v: [] for v in range(N)}
+      for a, b in aristas:
+          lista[a].append(b)
+          lista[b].append(a)
+      for v in lista:
+          lista[v].sort()
+
+      for fila in matriz:
+          print(fila)
+      print(lista)
+    comprobaciones: |
+      assert sum(map(sum, matriz)) == 10, "La matriz tiene que tener 10 unos: dos por cada una de las 5 aristas (a→b y b→a)"
+      assert all(matriz[a][b] == 1 == matriz[b][a] for a, b in aristas), "Marca matriz[a][b] y matriz[b][a] para cada arista"
+      assert lista == {0: [1, 2], 1: [0, 2, 3], 2: [0, 1], 3: [1, 4], 4: [3]}, "lista: cada vértice con la lista ORDENADA de sus vecinos"
+  - id: p-pre-grado-vecinos
+    concepto: grafos
+    practica: "Grafos, árboles, pilas y colas"
+    titulo: "Grado y vecinos desde la matriz"
+    enunciado: |
+      Escribe dos funciones que trabajen **con la matriz**:
+
+      - `grado(v)`: cuántas aristas tocan al vértice `v` (en un grafo no dirigido, la suma de su fila).
+      - `vecinos(v)`: la lista de los vértices conectados con `v`, en orden.
+
+      Comprueba que la suma de todos los grados es el doble del número de aristas. ¿Por qué tiene que ser así siempre?
+    inicial: |
+      # Un grafo no dirigido de 5 vértices (0…4) y 5 aristas
+      aristas = [(0, 1), (0, 2), (1, 2), (1, 3), (3, 4)]
+      N = 5
+
+      # ---- Paso 1 (resuelto) ----
+      matriz = [[0] * N for _ in range(N)]
+      lista = {v: [] for v in range(N)}
+      for a, b in aristas:
+          matriz[a][b] = matriz[b][a] = 1
+          lista[a].append(b)
+          lista[b].append(a)
+      for v in lista:
+          lista[v].sort()
+
+      # ---- Paso 2 ----
+      def grado(v):
+          ...
+
+      def vecinos(v):
+          ...
+    solucion: |
+      # Un grafo no dirigido de 5 vértices (0…4) y 5 aristas
+      aristas = [(0, 1), (0, 2), (1, 2), (1, 3), (3, 4)]
+      N = 5
+
+      # ---- Paso 1 (resuelto) ----
+      matriz = [[0] * N for _ in range(N)]
+      lista = {v: [] for v in range(N)}
+      for a, b in aristas:
+          matriz[a][b] = matriz[b][a] = 1
+          lista[a].append(b)
+          lista[b].append(a)
+      for v in lista:
+          lista[v].sort()
+
+      # ---- Paso 2 ----
+      def grado(v):
+          return sum(matriz[v])
+
+      def vecinos(v):
+          return [w for w in range(N) if matriz[v][w] == 1]
+
+      print([grado(v) for v in range(N)], "suma =", sum(grado(v) for v in range(N)), "= 2 ·", len(aristas))
+      print(vecinos(1))
+    comprobaciones: |
+      assert [grado(v) for v in range(N)] == [2, 3, 2, 2, 1], "grado(v): cuenta los unos de la fila v de la matriz"
+      assert [vecinos(v) for v in range(N)] == [lista[v] for v in range(N)], "vecinos(v): los índices w con matriz[v][w] == 1, en orden"
+  - id: p-pre-abb
+    concepto: árboles-binarios-de-búsqueda
+    practica: "Grafos, árboles, pilas y colas"
+    titulo: "Un árbol binario de búsqueda completo"
+    enunciado: |
+      El cuaderno pide construir un **árbol binario de búsqueda** (ABB) con los números del 1 al 10 y programar sus
+      operaciones. Aquí tienes la clase `Nodo`. Completa:
+
+      1. `insertar(raiz, valor)`: mete `valor` en su sitio (menores a la izquierda, mayores a la derecha) y devuelve la raíz.
+      2. `buscar(raiz, valor)` **sin recursión**, con un bucle `while`: devuelve el nodo o `None`.
+      3. `en_orden(raiz)`: la lista de valores recorriendo izquierda → nodo → derecha.
+
+      Inserta los valores en el orden de `valores` y comprueba que `en_orden` los devuelve ordenados.
+    inicial: |
+      # Un grafo no dirigido de 5 vértices (0…4) y 5 aristas
+      aristas = [(0, 1), (0, 2), (1, 2), (1, 3), (3, 4)]
+      N = 5
+
+      # ---- Paso 3 ----
+      class Nodo:
+          def __init__(self, valor):
+              self.valor = valor
+              self.izq = None
+              self.der = None
+
+      def insertar(raiz, valor):
+          ...
+
+      def buscar(raiz, valor):
+          ...
+
+      def en_orden(raiz):
+          ...
+
+      valores = [6, 3, 8, 1, 4, 7, 9, 2, 5, 10]
+      raiz = None
+      for v in valores:
+          raiz = insertar(raiz, v)
+    solucion: |
+      # Un grafo no dirigido de 5 vértices (0…4) y 5 aristas
+      aristas = [(0, 1), (0, 2), (1, 2), (1, 3), (3, 4)]
+      N = 5
+
+      # ---- Paso 3 ----
+      class Nodo:
+          def __init__(self, valor):
+              self.valor = valor
+              self.izq = None
+              self.der = None
+
+      def insertar(raiz, valor):
+          if raiz is None:
+              return Nodo(valor)
+          if valor < raiz.valor:
+              raiz.izq = insertar(raiz.izq, valor)
+          else:
+              raiz.der = insertar(raiz.der, valor)
+          return raiz
+
+      def buscar(raiz, valor):
+          nodo = raiz
+          while nodo is not None and nodo.valor != valor:
+              nodo = nodo.izq if valor < nodo.valor else nodo.der
+          return nodo
+
+      def en_orden(raiz):
+          if raiz is None:
+              return []
+          return en_orden(raiz.izq) + [raiz.valor] + en_orden(raiz.der)
+
+      valores = [6, 3, 8, 1, 4, 7, 9, 2, 5, 10]
+      raiz = None
+      for v in valores:
+          raiz = insertar(raiz, v)
+      print(en_orden(raiz), buscar(raiz, 7).valor, buscar(raiz, 11))
+    comprobaciones: |
+      assert isinstance(raiz, Nodo) and raiz.valor == 6, "insertar tiene que devolver la raíz (la primera vez, un Nodo nuevo)"
+      assert raiz.izq.valor == 3 and raiz.der.valor == 8 and raiz.izq.izq.izq is None and raiz.izq.izq.der.valor == 2, "Los menores van a la izquierda y los mayores a la derecha"
+      assert en_orden(raiz) == list(range(1, 11)), "en_orden: izquierda, luego el nodo, luego la derecha"
+      assert buscar(raiz, 7) is not None and buscar(raiz, 7).valor == 7, "buscar(raiz, 7) tiene que devolver el nodo con valor 7"
+      assert buscar(raiz, 11) is None, "buscar tiene que devolver None si el valor no está"
+      assert "buscar" not in buscar.__code__.co_names, "Escribe buscar con un bucle while, sin que se llame a sí misma"
+  - id: p-pre-platos
+    concepto: listas-colas-y-pilas
+    practica: "Grafos, árboles, pilas y colas"
+    titulo: "La pila de platos"
+    enunciado: |
+      Simula una **pila** de platos durante 30 acciones al azar. En cada acción, con la misma probabilidad:
+
+      - `"apilar"`: se pone un plato nuevo encima;
+      - `"desapilar"`: se quita el de arriba (si hay alguno);
+      - `"romper"`: se cae la mitad superior de la pila y se rompe (se quitan `len(pila) // 2` platos de arriba).
+
+      Las acciones ya vienen sorteadas en `acciones` (con semilla, para que siempre salgan las mismas). Usa una lista como
+      pila (`append` y `pop` trabajan por el final, que es «arriba») y guarda en `quedan` cuántos platos hay al final y en
+      `rotos` cuántos se han roto en total.
+    inicial: |
+      # Un grafo no dirigido de 5 vértices (0…4) y 5 aristas
+      aristas = [(0, 1), (0, 2), (1, 2), (1, 3), (3, 4)]
+      N = 5
+
+      # ---- Paso 4 ----
+      import random
+
+      random.seed(7)
+      acciones = [random.choice(["apilar", "desapilar", "romper"]) for _ in range(30)]
+
+      pila = []
+      rotos = 0
+      # recorre acciones
+
+      quedan = ...
+    solucion: |
+      # Un grafo no dirigido de 5 vértices (0…4) y 5 aristas
+      aristas = [(0, 1), (0, 2), (1, 2), (1, 3), (3, 4)]
+      N = 5
+
+      # ---- Paso 4 ----
+      import random
+
+      random.seed(7)
+      acciones = [random.choice(["apilar", "desapilar", "romper"]) for _ in range(30)]
+
+      pila = []
+      rotos = 0
+      for i, accion in enumerate(acciones):
+          if accion == "apilar":
+              pila.append(f"plato {i}")
+          elif accion == "desapilar" and pila:
+              pila.pop()
+          elif accion == "romper":
+              caen = len(pila) // 2
+              for _ in range(caen):
+                  pila.pop()
+              rotos += caen
+
+      quedan = len(pila)
+      print("Quedan", quedan, "platos; se han roto", rotos)
+    comprobaciones: |
+      _p, _r = 0, 0
+      for _a in acciones:
+          if _a == "apilar": _p += 1
+          elif _a == "desapilar" and _p: _p -= 1
+          elif _a == "romper": _r += _p // 2; _p -= _p // 2
+      assert quedan == _p, "quedan no coincide. Al desapilar, comprueba antes que la pila no esté vacía; al romper, quita len(pila) // 2"
+      assert rotos == _r, "rotos tiene que sumar los platos que caen en cada 'romper'"
+  - id: p-pre-planificador
+    concepto: colas-de-prioridad
+    practica: "Grafos, árboles, pilas y colas"
+    titulo: "El planificador del sistema operativo"
+    enunciado: |
+      Un sistema operativo tiene una **cola de prioridad** de tareas: siempre ejecuta primero la de prioridad **más alta**
+      (10 es la más urgente). `heapq` saca siempre el **mínimo**, así que se guarda `(-prioridad, orden, nombre)`: el
+      signo menos invierte el orden y `orden` desempata, de modo que entre dos iguales sale antes la que llegó antes.
+
+      Recorre `eventos`: `("nueva", nombre, prioridad)` añade una tarea y `("ejecutar",)` saca y ejecuta la más urgente
+      (si hay). Guarda en `ejecutadas` la lista de nombres en el orden en que se ejecutan y en `pendientes` cuántas quedan.
+    inicial: |
+      # Un grafo no dirigido de 5 vértices (0…4) y 5 aristas
+      aristas = [(0, 1), (0, 2), (1, 2), (1, 3), (3, 4)]
+      N = 5
+
+      # ---- Paso 5 ----
+      import heapq
+
+      eventos = [("nueva", "copia", 3), ("nueva", "audio", 9), ("ejecutar",), ("nueva", "red", 9),
+                 ("nueva", "índice", 1), ("nueva", "ratón", 10), ("ejecutar",), ("ejecutar",),
+                 ("nueva", "correo", 5), ("ejecutar",), ("ejecutar",)]
+
+      cola = []
+      ejecutadas = []
+      # recorre eventos
+
+      pendientes = ...
+    solucion: |
+      # Un grafo no dirigido de 5 vértices (0…4) y 5 aristas
+      aristas = [(0, 1), (0, 2), (1, 2), (1, 3), (3, 4)]
+      N = 5
+
+      # ---- Paso 5 ----
+      import heapq
+
+      eventos = [("nueva", "copia", 3), ("nueva", "audio", 9), ("ejecutar",), ("nueva", "red", 9),
+                 ("nueva", "índice", 1), ("nueva", "ratón", 10), ("ejecutar",), ("ejecutar",),
+                 ("nueva", "correo", 5), ("ejecutar",), ("ejecutar",)]
+
+      cola = []
+      ejecutadas = []
+      for orden, ev in enumerate(eventos):
+          if ev[0] == "nueva":
+              heapq.heappush(cola, (-ev[2], orden, ev[1]))
+          elif cola:
+              ejecutadas.append(heapq.heappop(cola)[2])
+
+      pendientes = len(cola)
+      print(ejecutadas, "| pendientes:", pendientes)
+    comprobaciones: |
+      assert ejecutadas == ["audio", "ratón", "red", "correo", "copia"], "El orden no es el esperado: guarda (-prioridad, orden, nombre) para que salga primero la MÁS alta y, a igualdad, la más antigua"
+      assert pendientes == 1, "pendientes: cuántas tareas quedan en la cola al final"
+  - id: p-pre-complejidad
+    concepto: complejidad-computacional
+    practica: "Grafos, árboles, pilas y colas"
+    titulo: "Contar pasos: buscar en lista o en árbol"
+    enunciado: |
+      El cuaderno pregunta por el **coste** de buscar. Mídelo contando comparaciones en vez de segundos.
+
+      Cuenta **una comparación por cada elemento que miras**.
+
+      1. `pasos_lista(datos, x)`: cuántas comparaciones hace una búsqueda lineal hasta encontrar `x` (o hasta el final).
+      2. `pasos_binaria(datos, x)`: cuántas hace una búsqueda binaria sobre la lista **ordenada** (es lo que hace un ABB
+         equilibrado: cada pregunta descarta la mitad).
+
+      Guarda en `peor_lista` y `peor_binaria` el número de comparaciones para buscar el **último** elemento de
+      `datos = list(range(1_000_000))`. ¿Cuántas veces más rápida es la binaria? Compáralo con n y con log₂ n.
+    inicial: |
+      # Un grafo no dirigido de 5 vértices (0…4) y 5 aristas
+      aristas = [(0, 1), (0, 2), (1, 2), (1, 3), (3, 4)]
+      N = 5
+
+      # ---- Paso 6 ----
+      def pasos_lista(datos, x):
+          pasos = 0
+          ...
+          return pasos
+
+      def pasos_binaria(datos, x):
+          pasos = 0
+          ini, fin = 0, len(datos) - 1
+          ...
+          return pasos
+
+      datos = list(range(1_000_000))
+      peor_lista = ...
+      peor_binaria = ...
+    solucion: |
+      # Un grafo no dirigido de 5 vértices (0…4) y 5 aristas
+      aristas = [(0, 1), (0, 2), (1, 2), (1, 3), (3, 4)]
+      N = 5
+
+      # ---- Paso 6 ----
+      import math
+
+      def pasos_lista(datos, x):
+          pasos = 0
+          for d in datos:
+              pasos += 1
+              if d == x:
+                  break
+          return pasos
+
+      def pasos_binaria(datos, x):
+          pasos = 0
+          ini, fin = 0, len(datos) - 1
+          while ini <= fin:
+              medio = (ini + fin) // 2
+              pasos += 1
+              if datos[medio] == x:
+                  break
+              if datos[medio] < x:
+                  ini = medio + 1
+              else:
+                  fin = medio - 1
+          return pasos
+
+      datos = list(range(1_000_000))
+      peor_lista = pasos_lista(datos, datos[-1])
+      peor_binaria = pasos_binaria(datos, datos[-1])
+      print(peor_lista, "frente a", peor_binaria, "| log2(n) ≈", round(math.log2(len(datos)), 1))
+    comprobaciones: |
+      assert peor_lista == 1_000_000, "Buscar el último elemento uno a uno cuesta tantas comparaciones como elementos hay"
+      assert pasos_lista([5, 1, 7], 1) == 2, "pasos_lista tiene que parar al encontrarlo"
+      assert peor_binaria is not ... and 15 <= peor_binaria <= 21, "La búsqueda binaria parte la lista por la mitad en cada paso: unas log2(n) ≈ 20 comparaciones"
+      assert pasos_binaria(list(range(15)), 7) == 1, "Con 15 elementos, el 7 está justo en el medio: 1 comparación"

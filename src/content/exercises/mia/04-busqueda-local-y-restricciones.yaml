@@ -234,3 +234,720 @@ ejercicios:
       assert colorear(_ciclo, [1, 2]) is None, "Un ciclo de 5 regiones no se puede colorear con 2 colores."
       _s3 = colorear(_ciclo, [1, 2, 3])
       assert _valida(_ciclo, _s3, [1, 2, 3]), "Un ciclo de 5 regiones sí se puede colorear con 3 colores. Si falla, ¿deshaces la asignación (`del`) antes de probar el siguiente color?"
+  # ---- Práctica (pasos generados) ----
+  - id: p-loc-haversine
+    concepto: problemas-de-optimización
+    practica: "Una Superliga en pequeño"
+    titulo: "La distancia entre dos ciudades"
+    enunciado: |
+      El cuaderno de la «Superliga europea» reparte clubes en grupos para que viajen lo menos posible. Aquí lo haremos
+      con 8 clubes. Lo primero es medir distancias sobre la Tierra con la **fórmula del haversine**
+      (R = 6371 km, ángulos en radianes):
+
+      a = sin²(Δφ/2) + cos φ₁ · cos φ₂ · sin²(Δλ/2)  y  d = 2R · asin(√a),
+
+      donde φ es la latitud y λ la longitud.
+
+      1. Escribe `haversine(p, q)`, que recibe dos tuplas `(lat, lon)` en grados y devuelve los km.
+      2. Construye `dist`, un diccionario con la distancia entre cada par de clubes distintos: `dist[(a, b)]` y
+         `dist[(b, a)]` (si incluyes también cada club consigo mismo, con distancia 0, no pasa nada).
+    inicial: |
+      import math
+      import random
+      from itertools import combinations
+
+      # 8 clubes con las coordenadas (latitud, longitud) de su ciudad
+      clubes = {
+          "Real Madrid": (40.42, -3.70), "Barcelona": (41.39, 2.17), "Bayern": (48.14, 11.58),
+          "Dortmund": (51.51, 7.47), "Manchester City": (53.48, -2.24), "Liverpool": (53.41, -2.98),
+          "Juventus": (45.07, 7.69), "Inter": (45.46, 9.19),
+      }
+      nombres = list(clubes)
+
+      def haversine(p, q):
+          ...
+
+      dist = {}
+    solucion: |
+      import math
+      import random
+      from itertools import combinations
+
+      # 8 clubes con las coordenadas (latitud, longitud) de su ciudad
+      clubes = {
+          "Real Madrid": (40.42, -3.70), "Barcelona": (41.39, 2.17), "Bayern": (48.14, 11.58),
+          "Dortmund": (51.51, 7.47), "Manchester City": (53.48, -2.24), "Liverpool": (53.41, -2.98),
+          "Juventus": (45.07, 7.69), "Inter": (45.46, 9.19),
+      }
+      nombres = list(clubes)
+
+      def haversine(p, q):
+          (la1, lo1), (la2, lo2) = [(math.radians(a), math.radians(b)) for a, b in (p, q)]
+          a = math.sin((la2 - la1) / 2) ** 2 + math.cos(la1) * math.cos(la2) * math.sin((lo2 - lo1) / 2) ** 2
+          return 2 * 6371 * math.asin(math.sqrt(a))
+
+      dist = {}
+      for a in nombres:
+          for b in nombres:
+              dist[(a, b)] = haversine(clubes[a], clubes[b])
+      print("Madrid–Barcelona: %.0f km" % dist[("Real Madrid", "Barcelona")])
+      print("Madrid–Liverpool: %.0f km" % dist[("Real Madrid", "Liverpool")])
+    comprobaciones: |
+      _d = haversine(clubes["Real Madrid"], clubes["Barcelona"])
+      assert _d is not None and 495 < _d < 515, "Madrid–Barcelona en línea recta son unos 505 km. ¿Pasas los grados a radianes?"
+      assert abs(haversine((0, 0), (0, 1)) - 111.19) < 0.1, "Un grado de longitud en el ecuador son 111,19 km"
+      assert all((a, b) in dist and abs(dist[(a, b)] - dist[(b, a)]) < 1e-9 for a in nombres for b in nombres if a != b), "dist necesita cada par de clubes distintos (a, b), en los dos sentidos"
+  - id: p-loc-coste
+    concepto: problemas-de-optimización
+    practica: "Una Superliga en pequeño"
+    titulo: "¿Cuánto cuesta un reparto?"
+    enunciado: |
+      Un **reparto** es una tupla de dos grupos de 4 clubes. Su **coste** es la suma de las distancias entre cada par de
+      clubes **del mismo grupo** (cada par una vez): es lo que viajarán, porque solo juegan dentro de su grupo.
+
+      Escribe `coste(reparto)` y guarda en `coste_alfabetico` el coste de repartirlos por orden alfabético: los 4 primeros
+      de `sorted(nombres)` en un grupo y los otros 4 en el otro.
+    inicial: |
+      import math
+      import random
+      from itertools import combinations
+
+      # 8 clubes con las coordenadas (latitud, longitud) de su ciudad
+      clubes = {
+          "Real Madrid": (40.42, -3.70), "Barcelona": (41.39, 2.17), "Bayern": (48.14, 11.58),
+          "Dortmund": (51.51, 7.47), "Manchester City": (53.48, -2.24), "Liverpool": (53.41, -2.98),
+          "Juventus": (45.07, 7.69), "Inter": (45.46, 9.19),
+      }
+      nombres = list(clubes)
+
+      # ---- Paso 1 (resuelto) ----
+      def haversine(p, q):
+          (la1, lo1), (la2, lo2) = [(math.radians(a), math.radians(b)) for a, b in (p, q)]
+          a = math.sin((la2 - la1) / 2) ** 2 + math.cos(la1) * math.cos(la2) * math.sin((lo2 - lo1) / 2) ** 2
+          return 2 * 6371 * math.asin(math.sqrt(a))
+
+      dist = {(a, b): haversine(clubes[a], clubes[b]) for a in nombres for b in nombres}
+
+      # ---- Paso 2 ----
+      def coste(reparto):
+          ...
+
+      alfabetico = (sorted(nombres)[:4], sorted(nombres)[4:])
+      coste_alfabetico = ...
+    solucion: |
+      import math
+      import random
+      from itertools import combinations
+
+      # 8 clubes con las coordenadas (latitud, longitud) de su ciudad
+      clubes = {
+          "Real Madrid": (40.42, -3.70), "Barcelona": (41.39, 2.17), "Bayern": (48.14, 11.58),
+          "Dortmund": (51.51, 7.47), "Manchester City": (53.48, -2.24), "Liverpool": (53.41, -2.98),
+          "Juventus": (45.07, 7.69), "Inter": (45.46, 9.19),
+      }
+      nombres = list(clubes)
+
+      # ---- Paso 1 (resuelto) ----
+      def haversine(p, q):
+          (la1, lo1), (la2, lo2) = [(math.radians(a), math.radians(b)) for a, b in (p, q)]
+          a = math.sin((la2 - la1) / 2) ** 2 + math.cos(la1) * math.cos(la2) * math.sin((lo2 - lo1) / 2) ** 2
+          return 2 * 6371 * math.asin(math.sqrt(a))
+
+      dist = {(a, b): haversine(clubes[a], clubes[b]) for a in nombres for b in nombres}
+
+      # ---- Paso 2 ----
+      def coste(reparto):
+          return sum(dist[(a, b)] for grupo in reparto for a, b in combinations(grupo, 2))
+
+      alfabetico = (sorted(nombres)[:4], sorted(nombres)[4:])
+      coste_alfabetico = coste(alfabetico)
+      print(alfabetico)
+      print("Coste: %.0f km" % coste_alfabetico)
+    comprobaciones: |
+      _ref = sum(dist[(a, b)] for g in (sorted(nombres)[:4], sorted(nombres)[4:]) for a, b in combinations(g, 2))
+      assert coste(alfabetico) is not None and abs(coste(alfabetico) - _ref) < 1e-6, "coste: suma dist[(a, b)] para cada par a, b DEL MISMO GRUPO, cada par una sola vez (combinations(grupo, 2))"
+      assert coste_alfabetico is not ... and abs(coste_alfabetico - _ref) < 1e-6, "coste_alfabetico: coste(alfabetico)"
+  - id: p-loc-escalada
+    concepto: escalada
+    practica: "Una Superliga en pequeño"
+    titulo: "Escalada: intercambiar clubes mientras mejore"
+    enunciado: |
+      Los **vecinos** de un reparto son los que salen de **intercambiar un club del grupo 1 con uno del grupo 2** (hay
+      4 × 4 = 16). La escalada mira todos los vecinos, se mueve al **mejor** si reduce el coste y para cuando ninguno lo
+      reduce: ha llegado a un **óptimo local**.
+
+      1. Escribe `vecinos(reparto)`.
+      2. Escribe `escalada(reparto)`, que devuelve el reparto final.
+      3. Guarda en `final` el resultado de escalar desde `alfabetico` y en `coste_final` su coste.
+    inicial: |
+      import math
+      import random
+      from itertools import combinations
+
+      # 8 clubes con las coordenadas (latitud, longitud) de su ciudad
+      clubes = {
+          "Real Madrid": (40.42, -3.70), "Barcelona": (41.39, 2.17), "Bayern": (48.14, 11.58),
+          "Dortmund": (51.51, 7.47), "Manchester City": (53.48, -2.24), "Liverpool": (53.41, -2.98),
+          "Juventus": (45.07, 7.69), "Inter": (45.46, 9.19),
+      }
+      nombres = list(clubes)
+
+      # ---- Paso 1 (resuelto) ----
+      def haversine(p, q):
+          (la1, lo1), (la2, lo2) = [(math.radians(a), math.radians(b)) for a, b in (p, q)]
+          a = math.sin((la2 - la1) / 2) ** 2 + math.cos(la1) * math.cos(la2) * math.sin((lo2 - lo1) / 2) ** 2
+          return 2 * 6371 * math.asin(math.sqrt(a))
+
+      dist = {(a, b): haversine(clubes[a], clubes[b]) for a in nombres for b in nombres}
+
+      # ---- Paso 2 (resuelto) ----
+      def coste(reparto):
+          return sum(dist[(a, b)] for grupo in reparto for a, b in combinations(grupo, 2))
+
+      alfabetico = (sorted(nombres)[:4], sorted(nombres)[4:])
+
+      # ---- Paso 3 ----
+      def vecinos(reparto):
+          ...
+
+      def escalada(reparto):
+          ...
+
+      final = escalada(alfabetico)
+      coste_final = ...
+    solucion: |
+      import math
+      import random
+      from itertools import combinations
+
+      # 8 clubes con las coordenadas (latitud, longitud) de su ciudad
+      clubes = {
+          "Real Madrid": (40.42, -3.70), "Barcelona": (41.39, 2.17), "Bayern": (48.14, 11.58),
+          "Dortmund": (51.51, 7.47), "Manchester City": (53.48, -2.24), "Liverpool": (53.41, -2.98),
+          "Juventus": (45.07, 7.69), "Inter": (45.46, 9.19),
+      }
+      nombres = list(clubes)
+
+      # ---- Paso 1 (resuelto) ----
+      def haversine(p, q):
+          (la1, lo1), (la2, lo2) = [(math.radians(a), math.radians(b)) for a, b in (p, q)]
+          a = math.sin((la2 - la1) / 2) ** 2 + math.cos(la1) * math.cos(la2) * math.sin((lo2 - lo1) / 2) ** 2
+          return 2 * 6371 * math.asin(math.sqrt(a))
+
+      dist = {(a, b): haversine(clubes[a], clubes[b]) for a in nombres for b in nombres}
+
+      # ---- Paso 2 (resuelto) ----
+      def coste(reparto):
+          return sum(dist[(a, b)] for grupo in reparto for a, b in combinations(grupo, 2))
+
+      alfabetico = (sorted(nombres)[:4], sorted(nombres)[4:])
+
+      # ---- Paso 3 ----
+      def vecinos(reparto):
+          g1, g2 = reparto
+          res = []
+          for a in g1:
+              for b in g2:
+                  res.append(([x if x != a else b for x in g1], [x if x != b else a for x in g2]))
+          return res
+
+      def escalada(reparto):
+          actual = reparto
+          while True:
+              mejor = min(vecinos(actual), key=coste)
+              if coste(mejor) >= coste(actual):
+                  return actual
+              actual = mejor
+
+      final = escalada(alfabetico)
+      coste_final = coste(final)
+      print(final)
+      print("De %.0f km a %.0f km" % (coste(alfabetico), coste_final))
+    comprobaciones: |
+      _v = vecinos(alfabetico)
+      assert _v is not None and len(_v) == 16, "vecinos: 16 repartos, uno por cada intercambio de un club del grupo 1 con uno del 2"
+      assert all(sorted(list(g1) + list(g2)) == sorted(nombres) and len(g1) == 4 for g1, g2 in _v), "Cada vecino tiene que seguir teniendo los 8 clubes, 4 en cada grupo"
+      assert final is not None and sorted(list(final[0]) + list(final[1])) == sorted(nombres), "final tiene que ser un reparto con los 8 clubes"
+      assert coste_final is not ... and abs(coste_final - coste(final)) < 1e-6, "coste_final: coste(final)"
+      assert all(coste(v) >= coste(final) - 1e-9 for v in vecinos(final)), "final no es un óptimo local: todavía hay algún intercambio que lo mejora"
+      assert coste_final < coste(alfabetico), "La escalada tiene que mejorar el reparto alfabético"
+  - id: p-loc-optimo
+    concepto: escalada
+    practica: "Una Superliga en pequeño"
+    titulo: "¿Llegó al óptimo? Compruébalo probando todo"
+    enunciado: |
+      Con 8 clubes se pueden probar **todos** los repartos: hay C(8, 4) / 2 = 35 distintos (el grupo 1 y el 2 se pueden
+      intercambiar sin que cambie nada).
+
+      1. Recorre `combinations(nombres, 4)` y guarda en `optimo` el coste mínimo de todos los repartos.
+      2. Guarda en `es_optimo` si la escalada desde el reparto alfabético ha llegado a él.
+      3. Repite la escalada desde **20 repartos al azar** (usa `random.seed(1)` y `random.sample(nombres, 8)`) y guarda
+         en `atascadas` cuántas se quedan en un óptimo local **peor** que `optimo`.
+
+      Con 8 clubes probarlo todo es instantáneo; con los 20 de la Superliga serían 92 378 repartos, y con 40, más de 68 000
+      millones. Por eso se usa búsqueda local.
+    inicial: |
+      import math
+      import random
+      from itertools import combinations
+
+      # 8 clubes con las coordenadas (latitud, longitud) de su ciudad
+      clubes = {
+          "Real Madrid": (40.42, -3.70), "Barcelona": (41.39, 2.17), "Bayern": (48.14, 11.58),
+          "Dortmund": (51.51, 7.47), "Manchester City": (53.48, -2.24), "Liverpool": (53.41, -2.98),
+          "Juventus": (45.07, 7.69), "Inter": (45.46, 9.19),
+      }
+      nombres = list(clubes)
+
+      # ---- Paso 1 (resuelto) ----
+      def haversine(p, q):
+          (la1, lo1), (la2, lo2) = [(math.radians(a), math.radians(b)) for a, b in (p, q)]
+          a = math.sin((la2 - la1) / 2) ** 2 + math.cos(la1) * math.cos(la2) * math.sin((lo2 - lo1) / 2) ** 2
+          return 2 * 6371 * math.asin(math.sqrt(a))
+
+      dist = {(a, b): haversine(clubes[a], clubes[b]) for a in nombres for b in nombres}
+
+      # ---- Paso 2 (resuelto) ----
+      def coste(reparto):
+          return sum(dist[(a, b)] for grupo in reparto for a, b in combinations(grupo, 2))
+
+      alfabetico = (sorted(nombres)[:4], sorted(nombres)[4:])
+
+      # ---- Paso 3 (resuelto) ----
+      def vecinos(reparto):
+          g1, g2 = reparto
+          return [([x if x != a else b for x in g1], [x if x != b else a for x in g2]) for a in g1 for b in g2]
+
+      def escalada(reparto):
+          actual = reparto
+          while True:
+              mejor = min(vecinos(actual), key=coste)
+              if coste(mejor) >= coste(actual):
+                  return actual
+              actual = mejor
+
+      final = escalada(alfabetico)
+      coste_final = coste(final)
+
+      # ---- Paso 4 ----
+      optimo = ...
+      es_optimo = ...
+
+      random.seed(1)
+      atascadas = 0
+      # 20 escaladas desde repartos al azar
+    solucion: |
+      import math
+      import random
+      from itertools import combinations
+
+      # 8 clubes con las coordenadas (latitud, longitud) de su ciudad
+      clubes = {
+          "Real Madrid": (40.42, -3.70), "Barcelona": (41.39, 2.17), "Bayern": (48.14, 11.58),
+          "Dortmund": (51.51, 7.47), "Manchester City": (53.48, -2.24), "Liverpool": (53.41, -2.98),
+          "Juventus": (45.07, 7.69), "Inter": (45.46, 9.19),
+      }
+      nombres = list(clubes)
+
+      # ---- Paso 1 (resuelto) ----
+      def haversine(p, q):
+          (la1, lo1), (la2, lo2) = [(math.radians(a), math.radians(b)) for a, b in (p, q)]
+          a = math.sin((la2 - la1) / 2) ** 2 + math.cos(la1) * math.cos(la2) * math.sin((lo2 - lo1) / 2) ** 2
+          return 2 * 6371 * math.asin(math.sqrt(a))
+
+      dist = {(a, b): haversine(clubes[a], clubes[b]) for a in nombres for b in nombres}
+
+      # ---- Paso 2 (resuelto) ----
+      def coste(reparto):
+          return sum(dist[(a, b)] for grupo in reparto for a, b in combinations(grupo, 2))
+
+      alfabetico = (sorted(nombres)[:4], sorted(nombres)[4:])
+
+      # ---- Paso 3 (resuelto) ----
+      def vecinos(reparto):
+          g1, g2 = reparto
+          return [([x if x != a else b for x in g1], [x if x != b else a for x in g2]) for a in g1 for b in g2]
+
+      def escalada(reparto):
+          actual = reparto
+          while True:
+              mejor = min(vecinos(actual), key=coste)
+              if coste(mejor) >= coste(actual):
+                  return actual
+              actual = mejor
+
+      final = escalada(alfabetico)
+      coste_final = coste(final)
+
+      # ---- Paso 4 ----
+      optimo = min(coste((list(g), [c for c in nombres if c not in g])) for g in combinations(nombres, 4))
+      es_optimo = abs(coste_final - optimo) < 1e-6
+      print("Óptimo: %.0f km · la escalada llegó a %.0f km → %s" % (optimo, coste_final, es_optimo))
+
+      random.seed(1)
+      atascadas = 0
+      for _ in range(20):
+          orden = random.sample(nombres, 8)
+          if coste(escalada((orden[:4], orden[4:]))) > optimo + 1e-6:
+              atascadas += 1
+      print("Escaladas que se quedan en un óptimo local peor:", atascadas, "de 20")
+    comprobaciones: |
+      _opt = min(coste((list(g), [c for c in nombres if c not in g])) for g in combinations(nombres, 4))
+      assert optimo is not ... and abs(optimo - _opt) < 1e-6, "optimo: el menor coste entre todos los repartos (combinations(nombres, 4) da el grupo 1; el resto es el grupo 2)"
+      assert es_optimo is (abs(coste_final - _opt) < 1e-6), "es_optimo: compara coste_final con optimo"
+      random.seed(1)
+      _at = sum(coste(escalada(((o := random.sample(nombres, 8))[:4], o[4:]))) > _opt + 1e-6 for _ in range(20))
+      assert atascadas == _at, "atascadas: de 20 escaladas desde random.sample(nombres, 8) (tras random.seed(1)), cuántas acaban con un coste mayor que optimo"
+  - id: p-loc-recocido
+    concepto: recocido-simulado
+    practica: "Una Superliga en pequeño"
+    titulo: "Recocido simulado"
+    enunciado: |
+      El **recocido simulado** elige un vecino **al azar** y, si es peor, a veces lo acepta igualmente, con probabilidad
+      e^(−Δ/T): así puede salir de un óptimo local. La temperatura `T` empieza alta y se va enfriando.
+
+      Completa `recocido(reparto)` con `T = 2000` al principio, `T *= 0.95` en cada paso y 500 pasos, y que devuelva el
+      **mejor** reparto que haya visto. Guarda en `coste_recocido` su coste (con `random.seed(3)` antes de llamarlo).
+    inicial: |
+      import math
+      import random
+      from itertools import combinations
+
+      # 8 clubes con las coordenadas (latitud, longitud) de su ciudad
+      clubes = {
+          "Real Madrid": (40.42, -3.70), "Barcelona": (41.39, 2.17), "Bayern": (48.14, 11.58),
+          "Dortmund": (51.51, 7.47), "Manchester City": (53.48, -2.24), "Liverpool": (53.41, -2.98),
+          "Juventus": (45.07, 7.69), "Inter": (45.46, 9.19),
+      }
+      nombres = list(clubes)
+
+      # ---- Paso 1 (resuelto) ----
+      def haversine(p, q):
+          (la1, lo1), (la2, lo2) = [(math.radians(a), math.radians(b)) for a, b in (p, q)]
+          a = math.sin((la2 - la1) / 2) ** 2 + math.cos(la1) * math.cos(la2) * math.sin((lo2 - lo1) / 2) ** 2
+          return 2 * 6371 * math.asin(math.sqrt(a))
+
+      dist = {(a, b): haversine(clubes[a], clubes[b]) for a in nombres for b in nombres}
+
+      # ---- Paso 2 (resuelto) ----
+      def coste(reparto):
+          return sum(dist[(a, b)] for grupo in reparto for a, b in combinations(grupo, 2))
+
+      alfabetico = (sorted(nombres)[:4], sorted(nombres)[4:])
+
+      # ---- Paso 3 (resuelto) ----
+      def vecinos(reparto):
+          g1, g2 = reparto
+          return [([x if x != a else b for x in g1], [x if x != b else a for x in g2]) for a in g1 for b in g2]
+
+      def escalada(reparto):
+          actual = reparto
+          while True:
+              mejor = min(vecinos(actual), key=coste)
+              if coste(mejor) >= coste(actual):
+                  return actual
+              actual = mejor
+
+      final = escalada(alfabetico)
+      coste_final = coste(final)
+
+      # ---- Paso 4 (resuelto) ----
+      optimo = min(coste((list(g), [c for c in nombres if c not in g])) for g in combinations(nombres, 4))
+
+      # ---- Paso 5 ----
+      def recocido(reparto, T=2000, enfriamiento=0.95, pasos=500):
+          actual = mejor = reparto
+          for _ in range(pasos):
+              candidato = random.choice(vecinos(actual))
+              delta = coste(candidato) - coste(actual)
+              ...   # acepta si mejora; si empeora, con probabilidad math.exp(-delta / T)
+                    # (calcula la exponencial solo cuando delta > 0); guarda el mejor; enfría
+          return mejor
+
+      random.seed(3)
+      coste_recocido = ...
+    solucion: |
+      import math
+      import random
+      from itertools import combinations
+
+      # 8 clubes con las coordenadas (latitud, longitud) de su ciudad
+      clubes = {
+          "Real Madrid": (40.42, -3.70), "Barcelona": (41.39, 2.17), "Bayern": (48.14, 11.58),
+          "Dortmund": (51.51, 7.47), "Manchester City": (53.48, -2.24), "Liverpool": (53.41, -2.98),
+          "Juventus": (45.07, 7.69), "Inter": (45.46, 9.19),
+      }
+      nombres = list(clubes)
+
+      # ---- Paso 1 (resuelto) ----
+      def haversine(p, q):
+          (la1, lo1), (la2, lo2) = [(math.radians(a), math.radians(b)) for a, b in (p, q)]
+          a = math.sin((la2 - la1) / 2) ** 2 + math.cos(la1) * math.cos(la2) * math.sin((lo2 - lo1) / 2) ** 2
+          return 2 * 6371 * math.asin(math.sqrt(a))
+
+      dist = {(a, b): haversine(clubes[a], clubes[b]) for a in nombres for b in nombres}
+
+      # ---- Paso 2 (resuelto) ----
+      def coste(reparto):
+          return sum(dist[(a, b)] for grupo in reparto for a, b in combinations(grupo, 2))
+
+      alfabetico = (sorted(nombres)[:4], sorted(nombres)[4:])
+
+      # ---- Paso 3 (resuelto) ----
+      def vecinos(reparto):
+          g1, g2 = reparto
+          return [([x if x != a else b for x in g1], [x if x != b else a for x in g2]) for a in g1 for b in g2]
+
+      def escalada(reparto):
+          actual = reparto
+          while True:
+              mejor = min(vecinos(actual), key=coste)
+              if coste(mejor) >= coste(actual):
+                  return actual
+              actual = mejor
+
+      final = escalada(alfabetico)
+      coste_final = coste(final)
+
+      # ---- Paso 4 (resuelto) ----
+      optimo = min(coste((list(g), [c for c in nombres if c not in g])) for g in combinations(nombres, 4))
+
+      # ---- Paso 5 ----
+      def recocido(reparto, T=2000, enfriamiento=0.95, pasos=500):
+          actual = mejor = reparto
+          for _ in range(pasos):
+              candidato = random.choice(vecinos(actual))
+              delta = coste(candidato) - coste(actual)
+              if delta < 0 or random.random() < math.exp(-delta / T):
+                  actual = candidato
+                  if coste(actual) < coste(mejor):
+                      mejor = actual
+              T *= enfriamiento
+          return mejor
+
+      random.seed(3)
+      resultado = recocido(alfabetico)
+      coste_recocido = coste(resultado)
+      print(resultado)
+      print("Recocido: %.0f km" % coste_recocido)
+    comprobaciones: |
+      assert coste_recocido is not ..., "Falta coste_recocido"
+      _opt = min(coste((list(g), [c for c in nombres if c not in g])) for g in combinations(nombres, 4))
+      assert coste_recocido <= coste(alfabetico), "El recocido tiene que devolver el MEJOR reparto que ha visto: nunca peor que el de partida"
+      assert coste_recocido <= _opt * 1.01 + 1e-6, "Con 500 pasos debería llegar al óptimo (o quedarse a menos de un 1 %). ¿Aceptas los peores con probabilidad exp(-delta/T) y enfrías T en cada paso?"
+  - id: p-loc-calendario
+    concepto: vuelta-atrás
+    practica: "Una Superliga en pequeño"
+    titulo: "El calendario como problema de restricciones"
+    enunciado: |
+      La última parte del cuaderno de la Superliga monta el **calendario** como un problema de satisfacción de
+      restricciones. En pequeño: un grupo de 4 equipos juega una liga a una vuelta (6 partidos) en **3 jornadas**, y
+      **cada equipo juega exactamente un partido por jornada**.
+
+      - Variables: los 6 partidos. Dominio: la jornada (0, 1 o 2).
+      - Restricción: dos partidos que comparten equipo no pueden ir en la misma jornada.
+
+      Completa `vuelta_atras(asignacion)` para que devuelva un diccionario `{partido: jornada}` completo y válido, y guárdalo
+      en `calendario`. Cuenta en `intentos` cuántas veces se prueba una jornada para un partido.
+    inicial: |
+      import math
+      import random
+      from itertools import combinations
+
+      # 8 clubes con las coordenadas (latitud, longitud) de su ciudad
+      clubes = {
+          "Real Madrid": (40.42, -3.70), "Barcelona": (41.39, 2.17), "Bayern": (48.14, 11.58),
+          "Dortmund": (51.51, 7.47), "Manchester City": (53.48, -2.24), "Liverpool": (53.41, -2.98),
+          "Juventus": (45.07, 7.69), "Inter": (45.46, 9.19),
+      }
+      nombres = list(clubes)
+
+      # ---- Paso 6 ----
+      equipos = ["A", "B", "C", "D"]
+      partidos = list(combinations(equipos, 2))
+      intentos = 0
+
+      def compatible(partido, jornada, asignacion):
+          return all(not (set(partido) & set(otro)) for otro, j in asignacion.items() if j == jornada)
+
+      def vuelta_atras(asignacion):
+          global intentos
+          ...
+
+      calendario = vuelta_atras({})
+    solucion: |
+      import math
+      import random
+      from itertools import combinations
+
+      # 8 clubes con las coordenadas (latitud, longitud) de su ciudad
+      clubes = {
+          "Real Madrid": (40.42, -3.70), "Barcelona": (41.39, 2.17), "Bayern": (48.14, 11.58),
+          "Dortmund": (51.51, 7.47), "Manchester City": (53.48, -2.24), "Liverpool": (53.41, -2.98),
+          "Juventus": (45.07, 7.69), "Inter": (45.46, 9.19),
+      }
+      nombres = list(clubes)
+
+      # ---- Paso 6 ----
+      equipos = ["A", "B", "C", "D"]
+      partidos = list(combinations(equipos, 2))
+      intentos = 0
+
+      def compatible(partido, jornada, asignacion):
+          return all(not (set(partido) & set(otro)) for otro, j in asignacion.items() if j == jornada)
+
+      def vuelta_atras(asignacion):
+          global intentos
+          if len(asignacion) == len(partidos):
+              return asignacion
+          partido = next(p for p in partidos if p not in asignacion)
+          for jornada in range(3):
+              intentos += 1
+              if compatible(partido, jornada, asignacion):
+                  resultado = vuelta_atras({**asignacion, partido: jornada})
+                  if resultado is not None:
+                      return resultado
+          return None
+
+      calendario = vuelta_atras({})
+      for j in range(3):
+          print("Jornada", j + 1, ":", [p for p, x in calendario.items() if x == j])
+      print("Intentos:", intentos)
+    comprobaciones: |
+      assert isinstance(calendario, dict) and len(calendario) == 6, "calendario: un diccionario con los 6 partidos"
+      for _j in range(3):
+          _ps = [p for p, x in calendario.items() if x == _j]
+          _eq = [e for p in _ps for e in p]
+          assert len(_eq) == len(set(_eq)), f"En la jornada {_j} hay un equipo que juega dos partidos"
+      assert intentos >= 6, "Cuenta en intentos cada vez que pruebas una jornada para un partido"
+  - id: p-loc-genetico
+    concepto: algoritmos-genéticos
+    practica: "Una Superliga en pequeño"
+    titulo: "Un genético para la sublista más corta"
+    enunciado: |
+      El cuaderno de ejercicios termina con un **algoritmo genético**: encontrar la sublista de elementos **consecutivos**
+      más corta que suma un valor dado. Por ejemplo, en `[4, 6, 3, 5, 2]` con objetivo 10, la respuesta es `[3, 5, 2]`... ¡o
+      `[4, 6]`, que es más corta!
+
+      Es un genético simplificado: selección de los mejores y mutación, sin cruce. Un individuo es `(inicio, longitud)`.
+      Ya tienes la población, la selección y el bucle. Completa:
+
+      1. `aptitud(ind)`: cuanto **más alta, mejor**. Una sublista que no suma el objetivo debe salir peor que cualquiera que
+         sí lo sume; entre las que lo suman, mejor cuanto más corta. Por ejemplo: `-abs(suma - objetivo) * 100 - longitud`.
+      2. `mutar(ind)`: suma o resta 1 al inicio o a la longitud, al azar, sin salirse de la lista.
+
+      Guarda en `mejor` la sublista (lista de números) del mejor individuo final.
+    inicial: |
+      import math
+      import random
+      from itertools import combinations
+
+      # 8 clubes con las coordenadas (latitud, longitud) de su ciudad
+      clubes = {
+          "Real Madrid": (40.42, -3.70), "Barcelona": (41.39, 2.17), "Bayern": (48.14, 11.58),
+          "Dortmund": (51.51, 7.47), "Manchester City": (53.48, -2.24), "Liverpool": (53.41, -2.98),
+          "Juventus": (45.07, 7.69), "Inter": (45.46, 9.19),
+      }
+      nombres = list(clubes)
+
+      # ---- Paso 7 ----
+      import random
+      random.seed(0)
+
+      datos = [7, 1, 9, 2, 8, 3, 3, 4, 12, 1, 6, 5, 2, 2, 9, 4, 1, 1, 8, 3]
+      objetivo = 15
+
+      def sublista(ind):
+          ini, lon = ind
+          return datos[ini:ini + lon]
+
+      def aptitud(ind):
+          return 0   # cámbialo: cuanto más alta, mejor
+
+      def mutar(ind):
+          ini, lon = ind
+          # cambia ini o lon en ±1, al azar
+          return ini, lon
+
+      def valido(ind):
+          ini, lon = ind
+          return 0 <= ini < len(datos) and 1 <= lon <= len(datos) - ini
+
+      poblacion = []
+      while len(poblacion) < 30:
+          ind = (random.randrange(len(datos)), random.randint(1, 6))
+          if valido(ind):
+              poblacion.append(ind)
+
+      for generacion in range(60):
+          poblacion.sort(key=aptitud, reverse=True)
+          padres = poblacion[:10]                       # selección: los 10 mejores
+          hijos = [mutar(random.choice(padres)) for _ in range(20)]
+          poblacion = padres + [h for h in hijos if valido(h)]
+
+      mejor = sublista(max(poblacion, key=aptitud))
+      print(mejor, sum(mejor))
+    solucion: |
+      import math
+      import random
+      from itertools import combinations
+
+      # 8 clubes con las coordenadas (latitud, longitud) de su ciudad
+      clubes = {
+          "Real Madrid": (40.42, -3.70), "Barcelona": (41.39, 2.17), "Bayern": (48.14, 11.58),
+          "Dortmund": (51.51, 7.47), "Manchester City": (53.48, -2.24), "Liverpool": (53.41, -2.98),
+          "Juventus": (45.07, 7.69), "Inter": (45.46, 9.19),
+      }
+      nombres = list(clubes)
+
+      # ---- Paso 7 ----
+      import random
+      random.seed(0)
+
+      datos = [7, 1, 9, 2, 8, 3, 3, 4, 12, 1, 6, 5, 2, 2, 9, 4, 1, 1, 8, 3]
+      objetivo = 15
+
+      def sublista(ind):
+          ini, lon = ind
+          return datos[ini:ini + lon]
+
+      def aptitud(ind):
+          return -abs(sum(sublista(ind)) - objetivo) * 100 - ind[1]
+
+      def mutar(ind):
+          ini, lon = ind
+          if random.random() < 0.5:
+              ini += random.choice([-1, 1])
+          else:
+              lon += random.choice([-1, 1])
+          return ini, lon
+
+      def valido(ind):
+          ini, lon = ind
+          return 0 <= ini < len(datos) and 1 <= lon <= len(datos) - ini
+
+      poblacion = []
+      while len(poblacion) < 30:
+          ind = (random.randrange(len(datos)), random.randint(1, 6))
+          if valido(ind):
+              poblacion.append(ind)
+
+      for generacion in range(60):
+          poblacion.sort(key=aptitud, reverse=True)
+          padres = poblacion[:10]                       # selección: los 10 mejores
+          hijos = [mutar(random.choice(padres)) for _ in range(20)]
+          poblacion = padres + [h for h in hijos if valido(h)]
+
+      mejor = sublista(max(poblacion, key=aptitud))
+      print(mejor, sum(mejor))
+
+      # Comprobación por fuerza bruta (aquí se puede porque la lista es corta)
+      todas = [datos[i:j] for i in range(len(datos)) for j in range(i + 1, len(datos) + 1) if sum(datos[i:j]) == objetivo]
+      print("La más corta posible tiene", min(map(len, todas)), "elementos")
+    comprobaciones: |
+      _ok = [(i, l) for i in range(len(datos)) for l in range(1, len(datos) - i + 1) if sum(datos[i:i + l]) == objetivo]
+      _corta = min(_ok, key=lambda t: t[1]); _larga = max(_ok, key=lambda t: t[1])
+      _mal = next((i, l) for i in range(len(datos)) for l in range(1, 3) if i + l <= len(datos) and sum(datos[i:i + l]) != objetivo)
+      assert aptitud(_corta) is not None and aptitud(_corta) > aptitud(_larga), "Entre dos sublistas que suman el objetivo, la más corta tiene que tener más aptitud"
+      assert aptitud(_larga) > aptitud(_mal), "Una sublista que NO suma el objetivo tiene que tener menos aptitud que cualquiera que sí lo sume, aunque sea más corta"
+      assert isinstance(mejor, list) and any(datos[i:i + len(mejor)] == mejor for i in range(len(datos))), "mejor tiene que ser una sublista de elementos consecutivos de datos"

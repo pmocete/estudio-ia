@@ -775,6 +775,29 @@ Los dos aciertan el 100 % del entrenamiento, pero en test el árbol se queda en 
 
 No hay un modelo ganador. Lo sensato es probar varios con validación cruzada, sobre los mismos datos y con la misma preparación, y quedarse con el mejor. Hasta ahora hemos comparado casi siempre con la exactitud, pero no siempre basta: si solo el 2 % de los casos son fraudes, un modelo que diga siempre «no es fraude» acierta el 98 %. Las métricas para esos casos las verás en el [tema 7, *Métricas*](/estudio-ia/saa/07-metricas/#exactitud-y-sus-trampas).
 
+
+{/* práctica: inicio */}
+## Práctica: Diagnóstico de tumores con cinco modelos
+
+La práctica del tema, con las preguntas del ejercicio de clase de aprendizaje supervisado: elegir el tipo de modelo,
+regresión logística con y sin regularización, SVM, KNN y árboles de decisión, todos sobre el mismo diagnóstico para
+poder compararlos. Cada paso empieza con los anteriores resueltos.
+
+<ExerciseBlock tema="saa/06-aprendizaje-supervisado" id="p-sup-preparar" />
+
+<ExerciseBlock tema="saa/06-aprendizaje-supervisado" id="p-sup-logistica" />
+
+<ExerciseBlock tema="saa/06-aprendizaje-supervisado" id="p-sup-ridge-lasso" />
+
+<ExerciseBlock tema="saa/06-aprendizaje-supervisado" id="p-sup-svm" />
+
+<ExerciseBlock tema="saa/06-aprendizaje-supervisado" id="p-sup-knn" />
+
+<ExerciseBlock tema="saa/06-aprendizaje-supervisado" id="p-sup-arbol" />
+
+<ExerciseBlock tema="saa/06-aprendizaje-supervisado" id="p-sup-profundidad" />
+{/* práctica: fin */}
+
 <QuizBlock tema="saa/06-aprendizaje-supervisado" />
 
 <Fuentes />

@@ -197,3 +197,187 @@ ejercicios:
       _casos = [(10, 0.0), (15, 0.0), (18.5, 0.5), (22, 1.0), (25.5, 0.5), (29, 0.0), (35, 0.0), (20, 5 / 7), (27, 2 / 7)]
       for _t, _esp in _casos:
           assert abs(templado(_t) - _esp) < 1e-9, f"`templado({_t})` debería valer {_esp:.3f} y vale {templado(_t):.3f}. La subida es (t − 15) / 7 y la bajada (29 − t) / 7."
+  # ---- Práctica (pasos generados) ----
+  - id: p-int-peas
+    concepto: agentes-inteligentes
+    practica: "La ficha 1.1, paso a paso"
+    titulo: "La aspiradora robot, en una tabla PEAS"
+    enunciado: |
+      El primer bloque de la ficha describe un robot aspirador con una tabla **PEAS**: medida de **rendimiento**
+      (*Performance*), **entorno** (*Environment*), **actuadores** y **sensores**.
+
+      Reparte los elementos de `elementos` en el diccionario `peas`, con las claves `"rendimiento"`, `"entorno"`,
+      `"actuadores"` y `"sensores"`. Cada elemento va en una sola. Después, mira las dos medidas de rendimiento: ¿por
+      qué pueden chocar entre sí?
+    inicial: |
+      # Ficha de ejercicios 1.1, en versión que se corrige sola
+
+      elementos = ["suelo limpio", "batería gastada", "habitaciones y muebles", "personas y mascotas",
+                   "ruedas", "cepillo y aspiración", "sensor de choque", "sensor de suciedad"]
+
+      peas = {"rendimiento": [], "entorno": [], "actuadores": [], "sensores": []}
+    solucion: |
+      # Ficha de ejercicios 1.1, en versión que se corrige sola
+
+      elementos = ["suelo limpio", "batería gastada", "habitaciones y muebles", "personas y mascotas",
+                   "ruedas", "cepillo y aspiración", "sensor de choque", "sensor de suciedad"]
+
+      peas = {
+          "rendimiento": ["suelo limpio", "batería gastada"],      # limpiar mucho gasta más batería: chocan
+          "entorno": ["habitaciones y muebles", "personas y mascotas"],
+          "actuadores": ["ruedas", "cepillo y aspiración"],
+          "sensores": ["sensor de choque", "sensor de suciedad"],
+      }
+      for k, v in peas.items():
+          print(f"{k:12} {v}")
+    comprobaciones: |
+      assert set(peas) == {"rendimiento", "entorno", "actuadores", "sensores"}, "peas necesita exactamente las claves rendimiento, entorno, actuadores y sensores"
+      _todos = [e for v in peas.values() for e in v]
+      assert sorted(_todos) == sorted(elementos), "Cada elemento tiene que aparecer exactamente una vez"
+      assert set(peas["sensores"]) == {"sensor de choque", "sensor de suciedad"}, "Sensores: lo que el robot usa para PERCIBIR"
+      assert set(peas["actuadores"]) == {"ruedas", "cepillo y aspiración"}, "Actuadores: lo que el robot usa para ACTUAR sobre el entorno"
+      assert set(peas["rendimiento"]) == {"suelo limpio", "batería gastada"}, "Rendimiento: lo que se MIDE para saber si lo hace bien (limpiar, gastando poca batería)"
+  - id: p-int-tecnicas
+    concepto: técnicas-de-ia
+    practica: "La ficha 1.1, paso a paso"
+    titulo: "Cada tarea con su técnica"
+    enunciado: |
+      El segundo bloque de la ficha empareja tareas con técnicas. Rellena `tecnica` con una de estas para cada tarea:
+      `"cálculo o reglas"`, `"búsqueda"`, `"supervisado"`, `"no supervisado"`, `"refuerzo"` o
+      `"generación de lenguaje"`.
+
+      Antes de elegir una técnica de aprendizaje, pregúntate si un cálculo o unas reglas sencillas lo resuelven: en
+      dos de las tareas, sí.
+    inicial: |
+      # Ficha de ejercicios 1.1, en versión que se corrige sola
+
+      # ---- Paso 2 ----
+      tareas = {
+          "A": "sumar el total de una compra con sus descuentos",
+          "B": "encontrar la ruta más barata por una ciudad con calles cortadas",
+          "C": "separar el correo basura a partir de miles de correos ya etiquetados",
+          "D": "agrupar peticiones de clientes que nadie ha etiquetado",
+          "E": "aprender a jugar a un videojuego a base de puntos y castigos",
+          "F": "redactar una respuesta a partir de un reglamento, citándolo",
+          "G": "encender una alarma cuando un sensor pasa de 80 °C",
+      }
+
+      tecnica = {"A": ..., "B": ..., "C": ..., "D": ..., "E": ..., "F": ..., "G": ...}
+    solucion: |
+      # Ficha de ejercicios 1.1, en versión que se corrige sola
+
+      # ---- Paso 2 ----
+      tareas = {
+          "A": "sumar el total de una compra con sus descuentos",
+          "B": "encontrar la ruta más barata por una ciudad con calles cortadas",
+          "C": "separar el correo basura a partir de miles de correos ya etiquetados",
+          "D": "agrupar peticiones de clientes que nadie ha etiquetado",
+          "E": "aprender a jugar a un videojuego a base de puntos y castigos",
+          "F": "redactar una respuesta a partir de un reglamento, citándolo",
+          "G": "encender una alarma cuando un sensor pasa de 80 °C",
+      }
+
+      tecnica = {"A": "cálculo o reglas", "B": "búsqueda", "C": "supervisado", "D": "no supervisado",
+                 "E": "refuerzo", "F": "generación de lenguaje", "G": "cálculo o reglas"}
+      for k in tareas:
+          print(k, tecnica[k], "←", tareas[k])
+    comprobaciones: |
+      _ok = {"A": "cálculo o reglas", "B": "búsqueda", "C": "supervisado", "D": "no supervisado",
+             "E": "refuerzo", "F": "generación de lenguaje", "G": "cálculo o reglas"}
+      _pistas = {
+          "A": "A: una suma con descuentos tiene una respuesta exacta: no hace falta aprender nada",
+          "B": "B: hay que explorar caminos posibles hasta dar con el más barato",
+          "C": "C: hay ejemplos con la respuesta correcta (etiquetados)",
+          "D": "D: nadie ha puesto etiquetas: se trata de encontrar grupos",
+          "E": "E: el agente aprende de recompensas y castigos",
+          "F": "F: produce texto nuevo a partir de una fuente",
+          "G": "G: un umbral fijo es una regla de una línea",
+      }
+      for _k, _v in _ok.items():
+          assert tecnica.get(_k) == _v, _pistas[_k]
+  - id: p-int-umbral
+    concepto: racionalidad
+    practica: "La ficha 1.1, paso a paso"
+    titulo: "¿A partir de qué probabilidad cambia la decisión?"
+    enunciado: |
+      El tercer bloque de la ficha compara dos rutas: la **A** tarda 8 minutos con un 20 % de probabilidad de atasco, y
+      la **B**, 11 minutos con un 2 %. Un atasco añade 20 minutos en las dos.
+
+      1. Guarda en `esperado_a` y `esperado_b` el tiempo esperado de cada una (`normal + p · extra`) y en `elegida` la
+         mejor (`"A"` o `"B"`).
+      2. Guarda en `p_limite` la probabilidad de atasco de la ruta A con la que **las dos empatan**: por encima de ella
+         conviene la B. Despeja de `8 + p · 20 = esperado_b`.
+
+      La decisión racional depende de los datos: si la probabilidad de atasco está mal estimada, la elección también.
+    inicial: |
+      # Ficha de ejercicios 1.1, en versión que se corrige sola
+
+      # ---- Paso 3 ----
+      esperado_a = ...
+      esperado_b = ...
+      elegida = ...
+      p_limite = ...
+    solucion: |
+      # Ficha de ejercicios 1.1, en versión que se corrige sola
+
+      # ---- Paso 3 ----
+      esperado_a = 8 + 0.20 * 20
+      esperado_b = 11 + 0.02 * 20
+      elegida = "A" if esperado_a < esperado_b else "B"
+      p_limite = (esperado_b - 8) / 20
+      print("A: %.1f min · B: %.1f min → %s. Empatan con p = %.2f" % (esperado_a, esperado_b, elegida, p_limite))
+    comprobaciones: |
+      assert esperado_a is not ... and abs(esperado_a - 12) < 1e-9, "esperado_a: 8 + 0.20 · 20"
+      assert esperado_b is not ... and abs(esperado_b - 11.4) < 1e-9, "esperado_b: 11 + 0.02 · 20"
+      assert elegida == "B", "elegida: la ruta con menor tiempo esperado"
+      assert p_limite is not ... and abs(p_limite - 0.17) < 1e-9, "p_limite: el p que hace 8 + p · 20 igual a esperado_b"
+  - id: p-int-hitos
+    concepto: ia-estrecha-general-y-fuerte
+    practica: "La ficha 1.1, paso a paso"
+    titulo: "Lo que demuestra (y lo que no) un hito de la IA"
+    enunciado: |
+      El cuarto bloque de la ficha pide separar lo que un hito **justifica** de lo que no. Para cada afirmación de
+      `afirmaciones`, pon `True` en `justificada` si el hito la respalda y `False` si va más allá de lo que demuestra.
+    inicial: |
+      # Ficha de ejercicios 1.1, en versión que se corrige sola
+
+      # ---- Paso 4 ----
+      afirmaciones = {
+          "ajedrez": "Ganar al campeón del mundo de ajedrez demuestra que el sistema juega al ajedrez mejor que él.",
+          "ajedrez_general": "Ganar al campeón del mundo de ajedrez demuestra que el sistema es inteligente en general.",
+          "conversacion": "Superar una prueba de conversación de cinco minutos demuestra que el sistema entiende lo que dice.",
+          "test": "Una exactitud del 99 % en un conjunto de test demuestra que acertará igual con datos de otro hospital.",
+          "test_mismo": "Una exactitud del 99 % en un conjunto de test bien separado es una buena estimación con datos parecidos a esos.",
+          "laboratorio": "Completar una tarea en un entorno controlado demuestra que funcionará igual en la calle.",
+      }
+
+      justificada = {clave: ... for clave in afirmaciones}
+    solucion: |
+      # Ficha de ejercicios 1.1, en versión que se corrige sola
+
+      # ---- Paso 4 ----
+      afirmaciones = {
+          "ajedrez": "Ganar al campeón del mundo de ajedrez demuestra que el sistema juega al ajedrez mejor que él.",
+          "ajedrez_general": "Ganar al campeón del mundo de ajedrez demuestra que el sistema es inteligente en general.",
+          "conversacion": "Superar una prueba de conversación de cinco minutos demuestra que el sistema entiende lo que dice.",
+          "test": "Una exactitud del 99 % en un conjunto de test demuestra que acertará igual con datos de otro hospital.",
+          "test_mismo": "Una exactitud del 99 % en un conjunto de test bien separado es una buena estimación con datos parecidos a esos.",
+          "laboratorio": "Completar una tarea en un entorno controlado demuestra que funcionará igual en la calle.",
+      }
+
+      justificada = {"ajedrez": True, "ajedrez_general": False, "conversacion": False,
+                     "test": False, "test_mismo": True, "laboratorio": False}
+      for k, v in justificada.items():
+          print("✓" if v else "✗", afirmaciones[k])
+    comprobaciones: |
+      _ok = {"ajedrez": True, "ajedrez_general": False, "conversacion": False, "test": False, "test_mismo": True, "laboratorio": False}
+      _p = {
+          "ajedrez": "ajedrez: es exactamente lo que se ha medido",
+          "ajedrez_general": "ajedrez_general: un sistema de IA estrecha puede ser sobrehumano en una tarea y no saber hacer ninguna otra",
+          "conversacion": "conversacion: imitar una conversación un rato no prueba comprensión",
+          "test": "test: otro hospital tiene otros pacientes y otras máquinas; el test solo estima con datos parecidos",
+          "test_mismo": "test_mismo: para eso sirve un test bien separado",
+          "laboratorio": "laboratorio: el mundo real tiene situaciones que el entorno controlado no incluía",
+      }
+      for _k, _v in _ok.items():
+          assert justificada.get(_k) is _v, _p[_k]
