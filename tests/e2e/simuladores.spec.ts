@@ -34,6 +34,7 @@ const PAGINAS: Record<string, number> = {
   '/estudio-ia/sbd/03-arquitectura-y-tipos-de-datos/': 2,
   '/estudio-ia/sbd/04-mapreduce-hadoop-y-spark/': 2,
   '/estudio-ia/sbd/05-del-dato-bruto-al-dato-util/': 3,
+  '/estudio-ia/sbd/06-calidad-del-dato-y-gobernanza/': 3,
 };
 
 for (const [url, n] of Object.entries(PAGINAS)) {

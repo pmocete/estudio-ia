@@ -1,0 +1,198 @@
+{
+  "tema": "sbd/06-calidad-del-dato-y-gobernanza",
+  "preguntas": [
+    {
+      "id": "media-imposible",
+      "concepto": "un-dato-imposible",
+      "tipo": "numerica",
+      "enunciado": "Cinco envíos tienen retrasos de 6, 8,5, −46, 4,5 y 11 horas. El de −46 es imposible (se entregó antes de salir). ¿Cuál es el retraso medio, en horas, **sin** él?",
+      "correcta": 7.5,
+      "tolerancia": 0.01,
+      "explicacion": "(6 + 8,5 + 4,5 + 11) / 4 = 30 / 4 = **7,5 h**. Con el imposible, la media sería −3,2 h: un solo dato malo de cinco cambia el signo de la conclusión."
+    },
+    {
+      "id": "donde-detectar",
+      "concepto": "un-dato-imposible",
+      "tipo": "unica",
+      "enunciado": "¿En qué fase de un ETL conviene detectar que una entrega es anterior a su salida?",
+      "opciones": [
+        "En la extracción",
+        "En la transformación, al validar",
+        "En la carga",
+        "En el informe final, a mano"
+      ],
+      "correcta": 1,
+      "explicacion": "La **transformación** es donde se limpia y se **valida**, antes de que el dato llegue al destino. Si se arregla a mano en el informe, el error sigue en los datos y vuelve a aparecer en el siguiente."
+    },
+    {
+      "id": "objetivos-gobernanza",
+      "concepto": "qué-es-la-gobernanza-de-datos",
+      "tipo": "multiple",
+      "enunciado": "¿Cuáles son objetivos de la gobernanza de datos?",
+      "opciones": [
+        "Disponibilidad",
+        "Integridad",
+        "Seguridad",
+        "Cumplimiento normativo",
+        "Que los datos ocupen poco"
+      ],
+      "correcta": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "explicacion": "La gobernanza busca que los datos estén **disponibles** para quien los necesita, sean **correctos** y coherentes, estén **protegidos** y cumplan la **ley** (como el RGPD). Que ocupen poco es una cuestión de almacenamiento, no un objetivo de la gobernanza."
+    },
+    {
+      "id": "swamp",
+      "concepto": "qué-es-la-gobernanza-de-datos",
+      "tipo": "vf",
+      "enunciado": "Un data lake sin gobernanza tiende a convertirse en un data swamp: muchos datos de los que nadie sabe qué son ni si se puede fiar.",
+      "correcta": true,
+      "explicacion": "Como un data lake admite cualquier dato sin esquema, sin metadatos, propietarios ni reglas acaba lleno de ficheros que nadie entiende: un **pantano de datos**. La gobernanza es lo que lo evita."
+    },
+    {
+      "id": "propietario-custodio",
+      "concepto": "roles-y-políticas",
+      "tipo": "unica",
+      "enunciado": "En FL Logistics, ¿quién decide que «una entrega anterior a la salida es inválida y hay que descartarla»?",
+      "opciones": [
+        "El propietario del dato (la dirección de logística)",
+        "El custodio (el equipo de datos)",
+        "El analista que hace el informe",
+        "Nadie: lo decide el programa"
+      ],
+      "correcta": 0,
+      "explicacion": "El **propietario** responde de que el dato sirva al negocio y decide qué es válido. El **custodio** convierte esa decisión en una regla automática y se ocupa del almacenamiento y los controles. El analista lo usa."
+    },
+    {
+      "id": "politica-retencion",
+      "concepto": "roles-y-políticas",
+      "tipo": "unica",
+      "enunciado": "«Los registros de GPS de los repartidores se borran a los 90 días.» ¿Qué tipo de política es?",
+      "opciones": [
+        "De acceso",
+        "De uso",
+        "De retención",
+        "De calidad"
+      ],
+      "correcta": 2,
+      "explicacion": "Las políticas de **retención** dicen cuánto tiempo se guarda un dato y cuándo se archiva o se borra. Las de acceso dicen **quién** lo puede ver; las de uso, **para qué** se puede usar."
+    },
+    {
+      "id": "dimension-duplicado",
+      "concepto": "las-dimensiones-de-la-calidad",
+      "tipo": "unica",
+      "enunciado": "El escáner mandó dos veces el mismo pedido. ¿Qué dimensión de la calidad falla?",
+      "opciones": [
+        "Completitud",
+        "Unicidad",
+        "Exactitud",
+        "Actualidad"
+      ],
+      "correcta": 1,
+      "explicacion": "La **unicidad** pide que cada hecho aparezca una sola vez. Un pedido duplicado se cuenta dos veces en cualquier suma o recuento."
+    },
+    {
+      "id": "dimension-mayusculas",
+      "concepto": "las-dimensiones-de-la-calidad",
+      "tipo": "unica",
+      "enunciado": "En la columna `estado` aparecen «Entregado», «entregado » y «ENTREGADO». ¿Qué dimensión falla?",
+      "opciones": [
+        "Consistencia",
+        "Unicidad",
+        "Completitud",
+        "Exactitud"
+      ],
+      "correcta": 0,
+      "explicacion": "Es el mismo valor escrito de tres formas: falla la **consistencia**. Y tiene un efecto escondido: un filtro por `estado == \"entregado\"` se deja fuera las otras dos formas."
+    },
+    {
+      "id": "rellenar-ceros",
+      "concepto": "las-dimensiones-de-la-calidad",
+      "tipo": "vf",
+      "enunciado": "Rellenar con 0 los retrasos que faltan mejora la calidad del dato, porque ya no hay nulos.",
+      "correcta": false,
+      "explicacion": "La completitud sube en apariencia, pero se inventa que esos envíos llegaron a su hora: falla la **exactitud** y la media baja sin motivo. Un valor desconocido se deja como nulo y se trata como tal."
+    },
+    {
+      "id": "nulo-correcto",
+      "concepto": "las-dimensiones-de-la-calidad",
+      "tipo": "unica",
+      "enunciado": "Un pedido **en ruta** no tiene retraso (es nulo). ¿Es un problema de calidad?",
+      "opciones": [
+        "Sí, de completitud: falta un valor",
+        "No: aún no se ha entregado, así que es correcto que no tenga retraso",
+        "Sí, de exactitud",
+        "Sí, de unicidad"
+      ],
+      "correcta": 1,
+      "explicacion": "Un nulo no siempre es un error. El retraso solo existe cuando hay entrega, así que en un pedido en ruta el nulo es **correcto**. La regla de completitud es «un **entregado** sin retraso», no «cualquier fila sin retraso»."
+    },
+    {
+      "id": "metadatos",
+      "concepto": "metadatos-linaje-y-controles",
+      "tipo": "unica",
+      "enunciado": "«La columna `retraso` está en horas, se calcula como entrega menos salida y la mantiene el equipo de datos.» ¿Qué es esa información?",
+      "opciones": [
+        "Un dato",
+        "Un metadato",
+        "Una política de retención",
+        "Un control"
+      ],
+      "correcta": 1,
+      "explicacion": "Es información **sobre** el dato: su significado, su unidad, cómo se calcula y quién lo mantiene. Eso son **metadatos**, y reunidos para todas las tablas forman el catálogo de datos."
+    },
+    {
+      "id": "linaje",
+      "concepto": "metadatos-linaje-y-controles",
+      "tipo": "unica",
+      "enunciado": "El informe mensual da un retraso medio rarísimo. ¿Qué herramienta ayuda a encontrar en qué paso se estropeó?",
+      "opciones": [
+        "El linaje del dato",
+        "Una política de acceso",
+        "Un SLA",
+        "Comprimir las tablas"
+      ],
+      "correcta": 0,
+      "explicacion": "El **linaje** registra de dónde viene cada dato y por qué transformaciones ha pasado. Recorriéndolo hacia atrás desde el informe se llega al paso (o a la fuente) que metió el error."
+    },
+    {
+      "id": "control-umbral",
+      "concepto": "metadatos-linaje-y-controles",
+      "tipo": "vf",
+      "enunciado": "Una columna tiene 15 nulos en 1000 filas, y el control salta si el porcentaje de nulos supera el 2 %. ¿Salta la alerta?",
+      "explicacion": "15 / 1000 × 100 = **1,5 %**, por debajo del umbral del 2 %: el control **no** salta. Un control es eso, una métrica con un umbral y una alerta cuando se cruza.",
+      "correcta": false
+    },
+    {
+      "id": "sla",
+      "concepto": "quién-garantiza-la-calidad",
+      "tipo": "unica",
+      "enunciado": "¿Cuál de estos es un SLA de calidad bien planteado?",
+      "opciones": [
+        "«Los datos de pedidos tienen que ser buenos»",
+        "«Al menos el 98 % de los pedidos entregados tienen el retraso informado; si no, se avisa a la dirección de logística»",
+        "«Se revisarán los datos cuando haya tiempo»",
+        "«Los datos no pueden tener errores»"
+      ],
+      "correcta": 1,
+      "explicacion": "Un SLA es un compromiso **medible**, con un umbral y una consecuencia (avisar al propietario). «Tienen que ser buenos» o «sin errores» no se pueden medir ni cumplir."
+    },
+    {
+      "id": "between-nulos",
+      "concepto": "quién-garantiza-la-calidad",
+      "tipo": "unica",
+      "enunciado": "Para quitar retrasos imposibles escribes `lote[lote.retraso_horas.between(0, 240)]`. Los pedidos en ruta tienen el retraso nulo. ¿Qué les pasa?",
+      "opciones": [
+        "Se quedan, porque un nulo no es imposible",
+        "Desaparecen todos: `between` es falso para los nulos",
+        "Da un error",
+        "Se les pone retraso 0"
+      ],
+      "correcta": 1,
+      "explicacion": "Una comparación con un nulo no es verdadera, así que `between` los descarta **todos**, sin aviso. La regla correcta es `lote.retraso_horas.isna() | lote.retraso_horas.between(0, 240)`. Igual en PySpark."
+    }
+  ]
+}

@@ -4,6 +4,7 @@ import { vDeFuente } from '../../src/sims/introbd.js';
 import { nMaximo, pasosDistribuido, ROADRUNNER } from '../../src/sims/escalabilidad.js';
 import { mapear, barajar, TEXTOS, tiempos, reductor } from '../../src/sims/mapreduce.js';
 import { cargas, simular, servido, HORAS } from '../../src/sims/procesamiento.js';
+import { medir, origenes, afectados, loteSucio, limpiar } from '../../src/sims/calidad.js';
 
 describe('simuladores de SBD', () => {
   it('filas o columnas: bloques leídos de cada consulta (6 bloques de 8 celdas)', () => {
@@ -91,5 +92,24 @@ describe('simuladores de SBD', () => {
     expect(fin(servido({ arquitectura: 'kappa', arreglo: 60, replay: true }))).toBe(0);
     expect(fin(servido({ arquitectura: 'kappa', arreglo: 60, replay: false }))).toBeGreaterThan(0);
     expect(fin(servido({ arquitectura: 'lambda', arreglo: 60 }))).toBeLessThan(fin(l));
+  });
+
+  it('calidad: un 9999 entre quinientos dispara la media; los negativos la bajan', () => {
+    const base = medir({});
+    expect(base.mediaMedida).toBeCloseTo(base.mediaReal, 9);
+    expect(medir({ centinela: 0.2 }).mediaMedida).toBeGreaterThan(base.mediaReal + 15);
+    expect(medir({ negativos: 1 }).mediaMedida).toBeLessThan(base.mediaReal);
+  });
+
+  it('linaje: orígenes del informe y afectados por el bruto', () => {
+    expect([...origenes('informe')].sort()).toEqual(['almacenes', 'bruto', 'escaneres', 'limpios', 'retrasos', 'web']);
+    expect([...afectados('bruto')].sort()).toEqual(['informe', 'limpios', 'modelo', 'panel', 'retrasos']);
+    expect(origenes('escaneres').size).toBe(0);
+  });
+
+  it('reglas de limpieza: 2040 → 1945 filas, y el between sin nulos se lleva los no entregados', () => {
+    const lote = loteSucio();
+    expect(limpiar(lote).map((p) => p.filas.length)).toEqual([2040, 2000, 2000, 1982, 1945]);
+    expect(limpiar(lote, { conservarNulos: false }).at(-1)!.filas.length).toBeLessThan(1700);
   });
 });

@@ -1,0 +1,624 @@
+tema: sbd/06-calidad-del-dato-y-gobernanza
+ejercicios:
+  - id: medir-dimensiones
+    concepto: las-dimensiones-de-la-calidad
+    titulo: "Las dimensiones de la calidad en una tabla de clientes"
+    enunciado: |
+      Mide la calidad de `clientes` en cuatro dimensiones. Guarda cada medida en su variable:
+
+      - `completitud_email`: el **porcentaje** de filas con email informado (un número entre 0 y 100).
+      - `repetidos`: cuántas filas son **duplicados exactos** de otra anterior (`duplicated()`).
+      - `provincias_distintas`: cuántas formas **distintas** hay de escribir la provincia tal como viene, y `provincias_reales`:
+        cuántas quedan tras quitar espacios y unificar mayúsculas (`.str.strip().str.title()`).
+      - `edades_imposibles`: cuántas edades están **fuera** del rango 0–120.
+    inicial: |
+      import pandas as pd
+
+      clientes = pd.DataFrame({
+          "dni":       ["11111111A", "22222222B", "33333333C", "22222222B", "44444444D", "55555555E", "66666666F", "77777777G"],
+          "provincia": ["Valencia", "valencia", "Alicante", "valencia", "VALENCIA ", "Castellón", "Alicante", "Valencia"],
+          "edad":      [34, 51, 230, 51, 28, -1, 45, 39],
+          "email":     ["a@x.es", None, "c@x.es", None, "d@x.es", None, "f@x.es", "g@x.es"],
+      })
+
+      completitud_email = ...
+      repetidos = ...
+      provincias_distintas = ...
+      provincias_reales = ...
+      edades_imposibles = ...
+    solucion: |
+      import pandas as pd
+
+      clientes = pd.DataFrame({
+          "dni":       ["11111111A", "22222222B", "33333333C", "22222222B", "44444444D", "55555555E", "66666666F", "77777777G"],
+          "provincia": ["Valencia", "valencia", "Alicante", "valencia", "VALENCIA ", "Castellón", "Alicante", "Valencia"],
+          "edad":      [34, 51, 230, 51, 28, -1, 45, 39],
+          "email":     ["a@x.es", None, "c@x.es", None, "d@x.es", None, "f@x.es", "g@x.es"],
+      })
+
+      completitud_email = clientes.email.notna().mean() * 100
+      repetidos = clientes.duplicated().sum()
+      provincias_distintas = clientes.provincia.nunique()
+      provincias_reales = clientes.provincia.str.strip().str.title().nunique()
+      edades_imposibles = (~clientes.edad.between(0, 120)).sum()
+      print(f"completitud del email: {completitud_email:.1f} %")
+      print("repetidos:", repetidos)
+      print("provincias:", provincias_distintas, "formas para", provincias_reales, "provincias")
+      print("edades imposibles:", edades_imposibles)
+    comprobaciones: |
+      assert completitud_email is not Ellipsis and abs(completitud_email - 62.5) < 1e-9, f"5 de 8 filas tienen email: un 62,5 %; te sale {completitud_email}. ¿Has multiplicado por 100?"
+      assert repetidos == 1, f"Solo la segunda fila de 22222222B es un duplicado exacto: repetidos tiene que ser 1, y es {repetidos}"
+      assert provincias_distintas == 5, f"Tal como viene, la provincia se escribe de 5 formas; te sale {provincias_distintas}"
+      assert provincias_reales == 3, f"Tras limpiar quedan 3 provincias (Valencia, Alicante, Castellón); te sale {provincias_reales}"
+      assert edades_imposibles == 2, f"Hay 2 edades fuera de 0–120 (230 y -1); te sale {edades_imposibles}"
+
+  - id: ficha-de-metadatos
+    concepto: metadatos-linaje-y-controles
+    titulo: "Una ficha de metadatos con su control"
+    enunciado: |
+      Escribe `ficha_de(df)`, que devuelva una tabla con **una fila por columna** de `df` (el nombre de la columna como
+      índice) y estas columnas:
+
+      - `tipo`: el tipo de la columna, como texto (`df.dtypes.astype(str)`).
+      - `pct_nulos`: el porcentaje de nulos, de 0 a 100.
+      - `distintos`: cuántos valores distintos tiene (`nunique()`).
+
+      Después escribe `alertas_de(ficha, umbral)`, que devuelva la **lista** de columnas con `pct_nulos` mayor que `umbral`.
+      Guarda en `ficha` la de `camiones` y en `alertas` las de esa ficha con un umbral del 2 %.
+    inicial: |
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(21)
+      n = 400
+      camiones = pd.DataFrame({
+          "matricula": [f"{rng.integers(1000, 9999)}-KLM" for _ in range(n)],
+          "km": rng.normal(180_000, 40_000, n).round(),
+          "ultima_itv": pd.Timestamp("2026-01-01") + pd.to_timedelta(rng.integers(0, 300, n), unit="D"),
+          "conductor": rng.choice(["Marta", "Iván", "Sofía", None], n, p=[0.32, 0.32, 0.32, 0.04]),
+      })
+      camiones.loc[rng.choice(n, 6, replace=False), "km"] = np.nan
+
+      def ficha_de(df):
+          ...
+
+      def alertas_de(ficha, umbral):
+          ...
+
+      ficha = ficha_de(camiones)
+      alertas = alertas_de(ficha, 2)
+    solucion: |
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(21)
+      n = 400
+      camiones = pd.DataFrame({
+          "matricula": [f"{rng.integers(1000, 9999)}-KLM" for _ in range(n)],
+          "km": rng.normal(180_000, 40_000, n).round(),
+          "ultima_itv": pd.Timestamp("2026-01-01") + pd.to_timedelta(rng.integers(0, 300, n), unit="D"),
+          "conductor": rng.choice(["Marta", "Iván", "Sofía", None], n, p=[0.32, 0.32, 0.32, 0.04]),
+      })
+      camiones.loc[rng.choice(n, 6, replace=False), "km"] = np.nan
+
+      def ficha_de(df):
+          return pd.DataFrame({
+              "tipo": df.dtypes.astype(str),
+              "pct_nulos": df.isna().mean() * 100,
+              "distintos": df.nunique(),
+          })
+
+      def alertas_de(ficha, umbral):
+          return ficha.index[ficha.pct_nulos > umbral].tolist()
+
+      ficha = ficha_de(camiones)
+      alertas = alertas_de(ficha, 2)
+      print(ficha)
+      print("alertas:", alertas)
+    comprobaciones: |
+      assert isinstance(ficha, pd.DataFrame), "ficha_de tiene que devolver un DataFrame"
+      assert list(ficha.index) == list(camiones.columns), f"La ficha tiene una fila por columna, con su nombre como índice; su índice es {list(ficha.index)}"
+      assert list(ficha.columns) == ["tipo", "pct_nulos", "distintos"], f"Las columnas de la ficha son tipo, pct_nulos y distintos; tienes {list(ficha.columns)}"
+      assert abs(ficha.loc["km", "pct_nulos"] - 1.5) < 1e-9, f"km tiene 6 nulos de 400: un 1,5 %; te sale {ficha.loc['km', 'pct_nulos']}"
+      assert ficha.loc["matricula", "pct_nulos"] == 0 and ficha.loc["conductor", "distintos"] == 3, "Revisa pct_nulos y distintos (nunique no cuenta los nulos)"
+      assert isinstance(alertas, list), f"alertas_de tiene que devolver una lista (usa .tolist()); devuelve {type(alertas).__name__}"
+      assert alertas == ["conductor"], f"Con un umbral del 2 %, solo conductor da alerta; te sale {alertas}"
+      assert alertas_de(ficha, 1) == ["km", "conductor"], "alertas_de tiene que usar el umbral que recibe: con 1 % saltan km y conductor"
+
+  - id: linaje-origenes
+    concepto: metadatos-linaje-y-controles
+    titulo: "Seguir el linaje hacia atrás y hacia delante"
+    enunciado: |
+      `entradas` describe el linaje de las tablas de FL Logistics: para cada una, de qué tablas sale directamente.
+
+      - `origenes(tabla)`: el **conjunto** de todas las tablas de las que depende, directa o indirectamente (las entradas,
+        las entradas de las entradas…). Sin incluir la propia tabla.
+      - `afectados(tabla)`: el **conjunto** de todas las tablas que dependen de ella, directa o indirectamente: lo que se
+        estropea si `tabla` trae datos malos.
+
+      Una pista: una lista de pendientes. Sacas una tabla, apuntas sus vecinas que no hayas visto y las añades a pendientes.
+    inicial: |
+      # Para cada tabla, de qué tablas se calcula (sus entradas directas)
+      entradas = {
+          "csv_escaneres": [],
+          "json_web": [],
+          "maestro_almacenes": [],
+          "pedidos_bruto": ["csv_escaneres", "json_web"],
+          "pedidos_limpios": ["pedidos_bruto"],
+          "retrasos_por_almacen": ["pedidos_limpios", "maestro_almacenes"],
+          "panel_diario": ["pedidos_limpios"],
+          "informe_mensual": ["retrasos_por_almacen"],
+      }
+
+      def origenes(tabla):
+          vistas = set()
+          pendientes = list(entradas[tabla])
+          while pendientes:
+              t = pendientes.pop()
+              ...
+          return vistas
+
+      def afectados(tabla):
+          ...
+    solucion: |
+      # Para cada tabla, de qué tablas se calcula (sus entradas directas)
+      entradas = {
+          "csv_escaneres": [],
+          "json_web": [],
+          "maestro_almacenes": [],
+          "pedidos_bruto": ["csv_escaneres", "json_web"],
+          "pedidos_limpios": ["pedidos_bruto"],
+          "retrasos_por_almacen": ["pedidos_limpios", "maestro_almacenes"],
+          "panel_diario": ["pedidos_limpios"],
+          "informe_mensual": ["retrasos_por_almacen"],
+      }
+
+      def origenes(tabla):
+          vistas = set()
+          pendientes = list(entradas[tabla])
+          while pendientes:
+              t = pendientes.pop()
+              if t not in vistas:
+                  vistas.add(t)
+                  pendientes.extend(entradas[t])
+          return vistas
+
+      def afectados(tabla):
+          vistas = set()
+          pendientes = [tabla]
+          while pendientes:
+              t = pendientes.pop()
+              for otra, ent in entradas.items():
+                  if t in ent and otra not in vistas:
+                      vistas.add(otra)
+                      pendientes.append(otra)
+          return vistas
+
+      print("el informe mensual viene de:", sorted(origenes("informe_mensual")))
+      print("si fallan los escáneres, afecta a:", sorted(afectados("csv_escaneres")))
+    comprobaciones: |
+      _o = origenes("informe_mensual")
+      assert isinstance(_o, set), "origenes tiene que devolver un conjunto (set)"
+      assert _o == {"retrasos_por_almacen", "pedidos_limpios", "maestro_almacenes", "pedidos_bruto", "csv_escaneres", "json_web"}, f"El informe mensual depende de 6 tablas; te salen {sorted(_o)}"
+      assert origenes("csv_escaneres") == set(), "Una fuente no depende de nada: su conjunto de orígenes está vacío"
+      _a = afectados("csv_escaneres")
+      assert isinstance(_a, set), "afectados tiene que devolver un conjunto (set)"
+      assert _a == {"pedidos_bruto", "pedidos_limpios", "retrasos_por_almacen", "panel_diario", "informe_mensual"}, f"Si fallan los escáneres se estropean 5 tablas; te salen {sorted(_a)}"
+      assert afectados("maestro_almacenes") == {"retrasos_por_almacen", "informe_mensual"}, f"El maestro de almacenes solo afecta a retrasos_por_almacen e informe_mensual; te sale {afectados('maestro_almacenes')}"
+      assert afectados("panel_diario") == set(), "Nada depende del panel diario"
+
+  - id: p-cal-detectar
+    concepto: las-dimensiones-de-la-calidad
+    practica: "El lote sin validar de los escáneres"
+    titulo: "Paso 1: detectar los problemas"
+    enunciado: |
+      Los escáneres acaban de mandar un lote de pedidos que nadie ha revisado. Antes de tocar nada, **mide** qué le pasa.
+      Guarda en cada variable:
+
+      - `n_duplicados`: filas que son duplicado exacto de otra (unicidad).
+      - `formas_estado`: cuántas formas distintas hay de escribir el estado, tal como viene (consistencia).
+      - `sin_retraso`: pedidos **entregados** (con el estado ya limpio, `.str.strip().str.lower()`) cuyo `retraso_horas` es
+        nulo (completitud).
+      - `imposibles`: retrasos **informados** que están fuera del rango 0–240 horas (exactitud). Un nulo no es imposible: es
+        que falta.
+
+      Antes de ejecutar, apunta qué esperas: ¿cuál de los cuatro problemas será el más frecuente?
+    inicial: |
+      import numpy as np
+      import pandas as pd
+      import pyarrow
+
+      # --- El lote nuevo de los escáneres, sin validar (datos sintéticos) ---
+      rng = np.random.default_rng(2611)
+      n = 15_000
+      estado = rng.choice(["entregado", "en ruta", "cancelado"], n, p=[0.85, 0.10, 0.05])
+      lote = pd.DataFrame({
+          "id_pedido": [f"P-{i:05d}" for i in range(1, n + 1)],
+          "almacen": rng.choice([f"ALM-{k:02d}" for k in range(1, 9)], n),
+          "estado": estado,
+          "retraso_horas": np.where(estado == "entregado", rng.exponential(6, n).round(1), np.nan),
+      })
+      ent = np.flatnonzero(estado == "entregado")
+      malos = rng.choice(ent, 330, replace=False)
+      lote.loc[malos[:180], "retraso_horas"] = np.nan                                   # entregados sin retraso
+      lote.loc[malos[180:280], "retraso_horas"] = -rng.integers(1, 48, 100).astype(float)  # entregas «antes de salir»
+      lote.loc[malos[280:], "retraso_horas"] = 9999.0                                    # «desconocido» mal guardado
+      variantes = {"entregado": ["Entregado", "entregado ", "ENTREGADO"], "en ruta": [" en ruta", "En ruta"], "cancelado": ["Cancelado"]}
+      sucias = rng.choice(n, 1500, replace=False)
+      lote.loc[sucias, "estado"] = [str(rng.choice(variantes[e])) for e in lote.estado.iloc[sucias]]
+      buenos = np.setdiff1d(np.arange(n), malos)
+      lote = pd.concat([lote, lote.iloc[rng.choice(buenos, 300, replace=False)]], ignore_index=True)  # reenvíos
+      lote = lote.sample(frac=1, random_state=1).reset_index(drop=True)
+
+      print(lote.shape)
+      print(lote.head())
+
+      n_duplicados = ...
+      formas_estado = ...
+      sin_retraso = ...
+      imposibles = ...
+    solucion: |
+      import numpy as np
+      import pandas as pd
+      import pyarrow
+
+      # --- El lote nuevo de los escáneres, sin validar (datos sintéticos) ---
+      rng = np.random.default_rng(2611)
+      n = 15_000
+      estado = rng.choice(["entregado", "en ruta", "cancelado"], n, p=[0.85, 0.10, 0.05])
+      lote = pd.DataFrame({
+          "id_pedido": [f"P-{i:05d}" for i in range(1, n + 1)],
+          "almacen": rng.choice([f"ALM-{k:02d}" for k in range(1, 9)], n),
+          "estado": estado,
+          "retraso_horas": np.where(estado == "entregado", rng.exponential(6, n).round(1), np.nan),
+      })
+      ent = np.flatnonzero(estado == "entregado")
+      malos = rng.choice(ent, 330, replace=False)
+      lote.loc[malos[:180], "retraso_horas"] = np.nan                                   # entregados sin retraso
+      lote.loc[malos[180:280], "retraso_horas"] = -rng.integers(1, 48, 100).astype(float)  # entregas «antes de salir»
+      lote.loc[malos[280:], "retraso_horas"] = 9999.0                                    # «desconocido» mal guardado
+      variantes = {"entregado": ["Entregado", "entregado ", "ENTREGADO"], "en ruta": [" en ruta", "En ruta"], "cancelado": ["Cancelado"]}
+      sucias = rng.choice(n, 1500, replace=False)
+      lote.loc[sucias, "estado"] = [str(rng.choice(variantes[e])) for e in lote.estado.iloc[sucias]]
+      buenos = np.setdiff1d(np.arange(n), malos)
+      lote = pd.concat([lote, lote.iloc[rng.choice(buenos, 300, replace=False)]], ignore_index=True)  # reenvíos
+      lote = lote.sample(frac=1, random_state=1).reset_index(drop=True)
+
+      n_duplicados = lote.duplicated().sum()
+      formas_estado = lote.estado.nunique()
+      es_entregado = lote.estado.str.strip().str.lower() == "entregado"
+      sin_retraso = (es_entregado & lote.retraso_horas.isna()).sum()
+      imposibles = (~lote.retraso_horas.between(0, 240) & lote.retraso_horas.notna()).sum()
+
+      print(lote.shape)
+      print("duplicados:", n_duplicados)
+      print("formas del estado:", formas_estado, sorted(lote.estado.unique()))
+      print("entregados sin retraso:", sin_retraso)
+      print("retrasos imposibles:", imposibles)
+    comprobaciones: |
+      assert n_duplicados == 300, f"Hay 300 filas reenviadas por el escáner; n_duplicados vale {n_duplicados}"
+      assert formas_estado == 9, f"El estado se escribe de 9 formas distintas; te sale {formas_estado}"
+      assert sin_retraso == 180, f"Hay 180 entregados sin retraso; te sale {sin_retraso}. ¿Has limpiado el estado antes de compararlo con «entregado»?"
+      assert imposibles == 150, f"Hay 150 retrasos fuera de 0–240 (100 negativos y 50 de 9999); te sale {imposibles}. Los nulos no cuentan aquí"
+
+  - id: p-cal-limpiar
+    concepto: las-dimensiones-de-la-calidad
+    practica: "El lote sin validar de los escáneres"
+    titulo: "Paso 2: limpiar con cuatro reglas, en orden"
+    enunciado: |
+      Deja el lote limpio en `limpio` aplicando estas reglas **en este orden**, cada una sobre el resultado de la anterior:
+
+      1. Quitar las filas duplicadas.
+      2. Normalizar el estado: sin espacios a los lados y en minúsculas.
+      3. Quitar los entregados sin retraso.
+      4. Quitar los retrasos imposibles (fuera de 0–240 horas), **pero conservando** los pedidos sin retraso que no se han
+         entregado aún (los en ruta y los cancelados tienen el retraso nulo, y no son un error).
+
+      Termina reiniciando el índice. Antes de ejecutar, predice cuántas filas quedarán.
+    inicial: |
+      import numpy as np
+      import pandas as pd
+      import pyarrow
+
+      # --- El lote nuevo de los escáneres, sin validar (datos sintéticos) ---
+      rng = np.random.default_rng(2611)
+      n = 15_000
+      estado = rng.choice(["entregado", "en ruta", "cancelado"], n, p=[0.85, 0.10, 0.05])
+      lote = pd.DataFrame({
+          "id_pedido": [f"P-{i:05d}" for i in range(1, n + 1)],
+          "almacen": rng.choice([f"ALM-{k:02d}" for k in range(1, 9)], n),
+          "estado": estado,
+          "retraso_horas": np.where(estado == "entregado", rng.exponential(6, n).round(1), np.nan),
+      })
+      ent = np.flatnonzero(estado == "entregado")
+      malos = rng.choice(ent, 330, replace=False)
+      lote.loc[malos[:180], "retraso_horas"] = np.nan                                   # entregados sin retraso
+      lote.loc[malos[180:280], "retraso_horas"] = -rng.integers(1, 48, 100).astype(float)  # entregas «antes de salir»
+      lote.loc[malos[280:], "retraso_horas"] = 9999.0                                    # «desconocido» mal guardado
+      variantes = {"entregado": ["Entregado", "entregado ", "ENTREGADO"], "en ruta": [" en ruta", "En ruta"], "cancelado": ["Cancelado"]}
+      sucias = rng.choice(n, 1500, replace=False)
+      lote.loc[sucias, "estado"] = [str(rng.choice(variantes[e])) for e in lote.estado.iloc[sucias]]
+      buenos = np.setdiff1d(np.arange(n), malos)
+      lote = pd.concat([lote, lote.iloc[rng.choice(buenos, 300, replace=False)]], ignore_index=True)  # reenvíos
+      lote = lote.sample(frac=1, random_state=1).reset_index(drop=True)
+
+      n_duplicados = lote.duplicated().sum()
+      formas_estado = lote.estado.nunique()
+      es_entregado = lote.estado.str.strip().str.lower() == "entregado"
+      sin_retraso = (es_entregado & lote.retraso_horas.isna()).sum()
+      imposibles = (~lote.retraso_horas.between(0, 240) & lote.retraso_horas.notna()).sum()
+
+      limpio = ...
+    solucion: |
+      import numpy as np
+      import pandas as pd
+      import pyarrow
+
+      # --- El lote nuevo de los escáneres, sin validar (datos sintéticos) ---
+      rng = np.random.default_rng(2611)
+      n = 15_000
+      estado = rng.choice(["entregado", "en ruta", "cancelado"], n, p=[0.85, 0.10, 0.05])
+      lote = pd.DataFrame({
+          "id_pedido": [f"P-{i:05d}" for i in range(1, n + 1)],
+          "almacen": rng.choice([f"ALM-{k:02d}" for k in range(1, 9)], n),
+          "estado": estado,
+          "retraso_horas": np.where(estado == "entregado", rng.exponential(6, n).round(1), np.nan),
+      })
+      ent = np.flatnonzero(estado == "entregado")
+      malos = rng.choice(ent, 330, replace=False)
+      lote.loc[malos[:180], "retraso_horas"] = np.nan                                   # entregados sin retraso
+      lote.loc[malos[180:280], "retraso_horas"] = -rng.integers(1, 48, 100).astype(float)  # entregas «antes de salir»
+      lote.loc[malos[280:], "retraso_horas"] = 9999.0                                    # «desconocido» mal guardado
+      variantes = {"entregado": ["Entregado", "entregado ", "ENTREGADO"], "en ruta": [" en ruta", "En ruta"], "cancelado": ["Cancelado"]}
+      sucias = rng.choice(n, 1500, replace=False)
+      lote.loc[sucias, "estado"] = [str(rng.choice(variantes[e])) for e in lote.estado.iloc[sucias]]
+      buenos = np.setdiff1d(np.arange(n), malos)
+      lote = pd.concat([lote, lote.iloc[rng.choice(buenos, 300, replace=False)]], ignore_index=True)  # reenvíos
+      lote = lote.sample(frac=1, random_state=1).reset_index(drop=True)
+
+      n_duplicados = lote.duplicated().sum()
+      formas_estado = lote.estado.nunique()
+      es_entregado = lote.estado.str.strip().str.lower() == "entregado"
+      sin_retraso = (es_entregado & lote.retraso_horas.isna()).sum()
+      imposibles = (~lote.retraso_horas.between(0, 240) & lote.retraso_horas.notna()).sum()
+
+      limpio = lote.drop_duplicates()                                                   # 1. duplicados
+      limpio = limpio.assign(estado=limpio.estado.str.strip().str.lower())              # 2. texto
+      limpio = limpio[~((limpio.estado == "entregado") & limpio.retraso_horas.isna())]  # 3. entregados sin retraso
+      limpio = limpio[limpio.retraso_horas.isna() | limpio.retraso_horas.between(0, 240)]  # 4. imposibles
+      limpio = limpio.reset_index(drop=True)
+
+      print(len(lote), "→", len(limpio), "filas")
+      print(limpio.estado.value_counts())
+      print(limpio.retraso_horas.describe().round(1))
+    comprobaciones: |
+      assert isinstance(limpio, pd.DataFrame), "limpio tiene que ser un DataFrame"
+      assert sorted(limpio.estado.unique()) == ["cancelado", "en ruta", "entregado"], f"Tras la regla 2 solo quedan 3 estados; tienes {sorted(limpio.estado.unique())}"
+      assert not limpio.duplicated().any(), "Quedan duplicados: aplica drop_duplicates() (regla 1)"
+      assert not ((limpio.estado == "entregado") & limpio.retraso_horas.isna()).any(), "Quedan entregados sin retraso (regla 3)"
+      assert limpio.retraso_horas.dropna().between(0, 240).all(), "Quedan retrasos fuera de 0–240 (regla 4)"
+      _u = lote.drop_duplicates()
+      assert (limpio.estado != "entregado").sum() == (_u.estado.str.strip().str.lower() != "entregado").sum(), "Has perdido pedidos en ruta o cancelados: en la regla 4, conserva los retrasos nulos (isna() | between(...))"
+      assert len(limpio) == 14_670, f"Tienen que quedar 14 670 filas (15 300 − 300 duplicados − 180 − 150); quedan {len(limpio)}"
+      assert list(limpio.index) == list(range(len(limpio))), "Reinicia el índice al final (reset_index(drop=True))"
+
+  - id: p-cal-guardar
+    concepto: metadatos-linaje-y-controles
+    practica: "El lote sin validar de los escáneres"
+    titulo: "Paso 3: guardar en Parquet y comprobar"
+    enunciado: |
+      Guarda `limpio` en `pedidos_limpios.parquet` (sin índice), vuelve a leerlo en `leidos` y guarda en `mismas_filas` si
+      es **exactamente igual** que `limpio` (`leidos.equals(limpio)`, que da `True` o `False`). Es el control más básico de una carga: lo que se lee es lo
+      que se escribió.
+    inicial: |
+      import numpy as np
+      import pandas as pd
+      import pyarrow
+
+      # --- El lote nuevo de los escáneres, sin validar (datos sintéticos) ---
+      rng = np.random.default_rng(2611)
+      n = 15_000
+      estado = rng.choice(["entregado", "en ruta", "cancelado"], n, p=[0.85, 0.10, 0.05])
+      lote = pd.DataFrame({
+          "id_pedido": [f"P-{i:05d}" for i in range(1, n + 1)],
+          "almacen": rng.choice([f"ALM-{k:02d}" for k in range(1, 9)], n),
+          "estado": estado,
+          "retraso_horas": np.where(estado == "entregado", rng.exponential(6, n).round(1), np.nan),
+      })
+      ent = np.flatnonzero(estado == "entregado")
+      malos = rng.choice(ent, 330, replace=False)
+      lote.loc[malos[:180], "retraso_horas"] = np.nan                                   # entregados sin retraso
+      lote.loc[malos[180:280], "retraso_horas"] = -rng.integers(1, 48, 100).astype(float)  # entregas «antes de salir»
+      lote.loc[malos[280:], "retraso_horas"] = 9999.0                                    # «desconocido» mal guardado
+      variantes = {"entregado": ["Entregado", "entregado ", "ENTREGADO"], "en ruta": [" en ruta", "En ruta"], "cancelado": ["Cancelado"]}
+      sucias = rng.choice(n, 1500, replace=False)
+      lote.loc[sucias, "estado"] = [str(rng.choice(variantes[e])) for e in lote.estado.iloc[sucias]]
+      buenos = np.setdiff1d(np.arange(n), malos)
+      lote = pd.concat([lote, lote.iloc[rng.choice(buenos, 300, replace=False)]], ignore_index=True)  # reenvíos
+      lote = lote.sample(frac=1, random_state=1).reset_index(drop=True)
+
+      n_duplicados = lote.duplicated().sum()
+      formas_estado = lote.estado.nunique()
+      es_entregado = lote.estado.str.strip().str.lower() == "entregado"
+      sin_retraso = (es_entregado & lote.retraso_horas.isna()).sum()
+      imposibles = (~lote.retraso_horas.between(0, 240) & lote.retraso_horas.notna()).sum()
+
+      limpio = lote.drop_duplicates()                                                   # 1. duplicados
+      limpio = limpio.assign(estado=limpio.estado.str.strip().str.lower())              # 2. texto
+      limpio = limpio[~((limpio.estado == "entregado") & limpio.retraso_horas.isna())]  # 3. entregados sin retraso
+      limpio = limpio[limpio.retraso_horas.isna() | limpio.retraso_horas.between(0, 240)]  # 4. imposibles
+      limpio = limpio.reset_index(drop=True)
+
+      ...
+      leidos = ...
+      mismas_filas = ...
+    solucion: |
+      import numpy as np
+      import pandas as pd
+      import pyarrow
+
+      # --- El lote nuevo de los escáneres, sin validar (datos sintéticos) ---
+      rng = np.random.default_rng(2611)
+      n = 15_000
+      estado = rng.choice(["entregado", "en ruta", "cancelado"], n, p=[0.85, 0.10, 0.05])
+      lote = pd.DataFrame({
+          "id_pedido": [f"P-{i:05d}" for i in range(1, n + 1)],
+          "almacen": rng.choice([f"ALM-{k:02d}" for k in range(1, 9)], n),
+          "estado": estado,
+          "retraso_horas": np.where(estado == "entregado", rng.exponential(6, n).round(1), np.nan),
+      })
+      ent = np.flatnonzero(estado == "entregado")
+      malos = rng.choice(ent, 330, replace=False)
+      lote.loc[malos[:180], "retraso_horas"] = np.nan                                   # entregados sin retraso
+      lote.loc[malos[180:280], "retraso_horas"] = -rng.integers(1, 48, 100).astype(float)  # entregas «antes de salir»
+      lote.loc[malos[280:], "retraso_horas"] = 9999.0                                    # «desconocido» mal guardado
+      variantes = {"entregado": ["Entregado", "entregado ", "ENTREGADO"], "en ruta": [" en ruta", "En ruta"], "cancelado": ["Cancelado"]}
+      sucias = rng.choice(n, 1500, replace=False)
+      lote.loc[sucias, "estado"] = [str(rng.choice(variantes[e])) for e in lote.estado.iloc[sucias]]
+      buenos = np.setdiff1d(np.arange(n), malos)
+      lote = pd.concat([lote, lote.iloc[rng.choice(buenos, 300, replace=False)]], ignore_index=True)  # reenvíos
+      lote = lote.sample(frac=1, random_state=1).reset_index(drop=True)
+
+      n_duplicados = lote.duplicated().sum()
+      formas_estado = lote.estado.nunique()
+      es_entregado = lote.estado.str.strip().str.lower() == "entregado"
+      sin_retraso = (es_entregado & lote.retraso_horas.isna()).sum()
+      imposibles = (~lote.retraso_horas.between(0, 240) & lote.retraso_horas.notna()).sum()
+
+      limpio = lote.drop_duplicates()                                                   # 1. duplicados
+      limpio = limpio.assign(estado=limpio.estado.str.strip().str.lower())              # 2. texto
+      limpio = limpio[~((limpio.estado == "entregado") & limpio.retraso_horas.isna())]  # 3. entregados sin retraso
+      limpio = limpio[limpio.retraso_horas.isna() | limpio.retraso_horas.between(0, 240)]  # 4. imposibles
+      limpio = limpio.reset_index(drop=True)
+
+      limpio.to_parquet("pedidos_limpios.parquet", index=False)
+      leidos = pd.read_parquet("pedidos_limpios.parquet")
+      mismas_filas = leidos.equals(limpio)
+
+      print("filas escritas:", len(limpio), "· leídas:", len(leidos), "· ¿iguales?", mismas_filas)
+      print(leidos.dtypes)
+    comprobaciones: |
+      import os
+      assert os.path.exists("pedidos_limpios.parquet"), "Guarda limpio en pedidos_limpios.parquet con to_parquet"
+      _l = pd.read_parquet("pedidos_limpios.parquet")
+      assert list(_l.columns) == list(limpio.columns), "Guarda sin el índice (index=False): el fichero tiene que tener las mismas columnas que limpio"
+      assert len(_l) == len(limpio), f"El fichero tiene {len(_l)} filas y limpio {len(limpio)}: vuelve a guardarlo"
+      assert isinstance(leidos, pd.DataFrame) and leidos.equals(_l), "leidos tiene que ser lo que lees del fichero con pd.read_parquet"
+      assert mismas_filas is True or mismas_filas == True, f"mismas_filas tiene que ser True (leidos.equals(limpio)); vale {mismas_filas}"
+
+  - id: p-cal-sla
+    concepto: quién-garantiza-la-calidad
+    practica: "El lote sin validar de los escáneres"
+    titulo: "Paso 4: el SLA y el aviso al propietario"
+    enunciado: |
+      El SLA de calidad de FL Logistics dice: **se descarta como máximo el 2 % de las filas**; si se supera, se avisa a la
+      dirección de logística, la propietaria del dato. Los duplicados **no cuentan** como descartados (al quitarlos no se
+      pierde información).
+
+      - `pct_descartadas`: el porcentaje de filas descartadas por las reglas 3 y 4 sobre las filas **sin duplicados**.
+      - `avisar`: `True` si se incumple el SLA.
+      - `retraso_sucio` y `retraso_limpio`: el retraso medio (en horas) del lote original y del limpio, para que el
+        propietario vea por qué importa.
+    inicial: |
+      import numpy as np
+      import pandas as pd
+      import pyarrow
+
+      # --- El lote nuevo de los escáneres, sin validar (datos sintéticos) ---
+      rng = np.random.default_rng(2611)
+      n = 15_000
+      estado = rng.choice(["entregado", "en ruta", "cancelado"], n, p=[0.85, 0.10, 0.05])
+      lote = pd.DataFrame({
+          "id_pedido": [f"P-{i:05d}" for i in range(1, n + 1)],
+          "almacen": rng.choice([f"ALM-{k:02d}" for k in range(1, 9)], n),
+          "estado": estado,
+          "retraso_horas": np.where(estado == "entregado", rng.exponential(6, n).round(1), np.nan),
+      })
+      ent = np.flatnonzero(estado == "entregado")
+      malos = rng.choice(ent, 330, replace=False)
+      lote.loc[malos[:180], "retraso_horas"] = np.nan                                   # entregados sin retraso
+      lote.loc[malos[180:280], "retraso_horas"] = -rng.integers(1, 48, 100).astype(float)  # entregas «antes de salir»
+      lote.loc[malos[280:], "retraso_horas"] = 9999.0                                    # «desconocido» mal guardado
+      variantes = {"entregado": ["Entregado", "entregado ", "ENTREGADO"], "en ruta": [" en ruta", "En ruta"], "cancelado": ["Cancelado"]}
+      sucias = rng.choice(n, 1500, replace=False)
+      lote.loc[sucias, "estado"] = [str(rng.choice(variantes[e])) for e in lote.estado.iloc[sucias]]
+      buenos = np.setdiff1d(np.arange(n), malos)
+      lote = pd.concat([lote, lote.iloc[rng.choice(buenos, 300, replace=False)]], ignore_index=True)  # reenvíos
+      lote = lote.sample(frac=1, random_state=1).reset_index(drop=True)
+
+      n_duplicados = lote.duplicated().sum()
+      formas_estado = lote.estado.nunique()
+      es_entregado = lote.estado.str.strip().str.lower() == "entregado"
+      sin_retraso = (es_entregado & lote.retraso_horas.isna()).sum()
+      imposibles = (~lote.retraso_horas.between(0, 240) & lote.retraso_horas.notna()).sum()
+
+      limpio = lote.drop_duplicates()                                                   # 1. duplicados
+      limpio = limpio.assign(estado=limpio.estado.str.strip().str.lower())              # 2. texto
+      limpio = limpio[~((limpio.estado == "entregado") & limpio.retraso_horas.isna())]  # 3. entregados sin retraso
+      limpio = limpio[limpio.retraso_horas.isna() | limpio.retraso_horas.between(0, 240)]  # 4. imposibles
+      limpio = limpio.reset_index(drop=True)
+
+      limpio.to_parquet("pedidos_limpios.parquet", index=False)
+      leidos = pd.read_parquet("pedidos_limpios.parquet")
+      mismas_filas = leidos.equals(limpio)
+
+      pct_descartadas = ...
+      avisar = ...
+      retraso_sucio = ...
+      retraso_limpio = ...
+    solucion: |
+      import numpy as np
+      import pandas as pd
+      import pyarrow
+
+      # --- El lote nuevo de los escáneres, sin validar (datos sintéticos) ---
+      rng = np.random.default_rng(2611)
+      n = 15_000
+      estado = rng.choice(["entregado", "en ruta", "cancelado"], n, p=[0.85, 0.10, 0.05])
+      lote = pd.DataFrame({
+          "id_pedido": [f"P-{i:05d}" for i in range(1, n + 1)],
+          "almacen": rng.choice([f"ALM-{k:02d}" for k in range(1, 9)], n),
+          "estado": estado,
+          "retraso_horas": np.where(estado == "entregado", rng.exponential(6, n).round(1), np.nan),
+      })
+      ent = np.flatnonzero(estado == "entregado")
+      malos = rng.choice(ent, 330, replace=False)
+      lote.loc[malos[:180], "retraso_horas"] = np.nan                                   # entregados sin retraso
+      lote.loc[malos[180:280], "retraso_horas"] = -rng.integers(1, 48, 100).astype(float)  # entregas «antes de salir»
+      lote.loc[malos[280:], "retraso_horas"] = 9999.0                                    # «desconocido» mal guardado
+      variantes = {"entregado": ["Entregado", "entregado ", "ENTREGADO"], "en ruta": [" en ruta", "En ruta"], "cancelado": ["Cancelado"]}
+      sucias = rng.choice(n, 1500, replace=False)
+      lote.loc[sucias, "estado"] = [str(rng.choice(variantes[e])) for e in lote.estado.iloc[sucias]]
+      buenos = np.setdiff1d(np.arange(n), malos)
+      lote = pd.concat([lote, lote.iloc[rng.choice(buenos, 300, replace=False)]], ignore_index=True)  # reenvíos
+      lote = lote.sample(frac=1, random_state=1).reset_index(drop=True)
+
+      n_duplicados = lote.duplicated().sum()
+      formas_estado = lote.estado.nunique()
+      es_entregado = lote.estado.str.strip().str.lower() == "entregado"
+      sin_retraso = (es_entregado & lote.retraso_horas.isna()).sum()
+      imposibles = (~lote.retraso_horas.between(0, 240) & lote.retraso_horas.notna()).sum()
+
+      limpio = lote.drop_duplicates()                                                   # 1. duplicados
+      limpio = limpio.assign(estado=limpio.estado.str.strip().str.lower())              # 2. texto
+      limpio = limpio[~((limpio.estado == "entregado") & limpio.retraso_horas.isna())]  # 3. entregados sin retraso
+      limpio = limpio[limpio.retraso_horas.isna() | limpio.retraso_horas.between(0, 240)]  # 4. imposibles
+      limpio = limpio.reset_index(drop=True)
+
+      limpio.to_parquet("pedidos_limpios.parquet", index=False)
+      leidos = pd.read_parquet("pedidos_limpios.parquet")
+      mismas_filas = leidos.equals(limpio)
+
+      sin_duplicados = len(lote.drop_duplicates())
+      pct_descartadas = (sin_duplicados - len(limpio)) / sin_duplicados * 100
+      avisar = pct_descartadas > 2
+      retraso_sucio = lote.retraso_horas.mean()
+      retraso_limpio = limpio.retraso_horas.mean()
+      print(f"descartadas: {pct_descartadas:.2f} % → avisar: {avisar}")
+      print(f"retraso medio: {retraso_sucio:.1f} h en el lote original, {retraso_limpio:.1f} h limpio")
+    comprobaciones: |
+      assert pct_descartadas is not Ellipsis and abs(pct_descartadas - 2.2) < 1e-9, f"Se descartan 330 filas de 15 000 sin duplicados: un 2,2 %; te sale {pct_descartadas}. ¿Has dividido entre las filas sin duplicados y multiplicado por 100?"
+      assert avisar is True or avisar == True, "2,2 % supera el 2 % del SLA: hay que avisar (avisar = True)"
+      _s = lote.retraso_horas.mean()
+      assert retraso_sucio is not Ellipsis and abs(retraso_sucio - _s) < 1e-9, f"retraso_sucio es la media de retraso_horas del lote original: {_s:.1f} h"
+      assert retraso_limpio is not Ellipsis and abs(retraso_limpio - limpio.retraso_horas.mean()) < 1e-9, "retraso_limpio es la media de retraso_horas de limpio"

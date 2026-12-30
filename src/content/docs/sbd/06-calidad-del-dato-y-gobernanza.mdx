@@ -1,0 +1,238 @@
+---
+title: '6. Calidad del dato y gobernanza'
+description: 'Cuándo un dato es fiable y quién responde de ello. Qué es la gobernanza de datos, los roles y las políticas, las dimensiones de la calidad, metadatos, linaje y controles, y cómo se garantiza la calidad con propietarios, SLA y validaciones automáticas.'
+tema: sbd/06-calidad-del-dato-y-gobernanza
+sidebar:
+  order: 6
+conceptos:
+  - { id: un-dato-imposible, nombre: Un dato imposible }
+  - { id: qué-es-la-gobernanza-de-datos, nombre: Qué es la gobernanza de datos }
+  - { id: roles-y-políticas, nombre: Roles y políticas }
+  - { id: las-dimensiones-de-la-calidad, nombre: Las dimensiones de la calidad }
+  - { id: metadatos-linaje-y-controles, nombre: 'Metadatos, linaje y controles' }
+  - { id: quién-garantiza-la-calidad, nombre: Quién garantiza la calidad }
+fuentes:
+  - 'UD1. Calidad del dato y gobernanza (sesión 5)'
+---
+
+import ConceptList from '../../../components/ConceptList.astro';
+import QuizBlock from '../../../components/QuizBlock.astro';
+import ExerciseBlock from '../../../components/ExerciseBlock.astro';
+import PythonCell from '../../../components/PythonCell';
+import Fuentes from '../../../components/Fuentes.astro';
+import Simuladores from '../../../components/Simuladores.astro';
+import { Aside } from '@astrojs/starlight/components';
+
+En el tema 5 los datos llegaban de varias fuentes, se transformaban y se cargaban. Pero un ETL puede funcionar perfectamente, sin un solo error, y dejar en el destino **datos malos**: duplicados, imposibles, incompletos. Ningún programa se queja; el problema aparece semanas después, cuando alguien toma una decisión con un número que estaba mal.
+
+Este tema va de cómo evitarlo. Primero, qué hace que un dato sea **de calidad** y cómo se mide. Después, la **gobernanza**: quién es responsable de cada dato, qué reglas hay para usarlo y qué herramientas (metadatos, linaje, controles) permiten fiarse de él.
+
+<ConceptList />
+
+## Un dato imposible
+
+Mira estos cinco envíos de FL Logistics. El retraso se calcula como la hora de entrega menos la de salida:
+
+<PythonCell client:visible codigo={`import pandas as pd
+
+envios = pd.DataFrame({
+    "id_envio": ["E-1", "E-2", "E-3", "E-4", "E-5"],
+    "salida":  pd.to_datetime(["2026-11-03 08:00", "2026-11-03 09:00", "2026-11-03 10:00", "2026-11-04 07:30", "2026-11-04 08:00"]),
+    "entrega": pd.to_datetime(["2026-11-03 14:00", "2026-11-03 17:30", "2026-11-01 12:00", "2026-11-04 12:00", "2026-11-04 19:00"]),
+})
+envios["retraso_h"] = (envios.entrega - envios.salida).dt.total_seconds() / 3600
+print(envios)
+print()
+print(f"retraso medio con todo:          {envios.retraso_h.mean():5.1f} h")
+print(f"retraso medio sin el imposible:  {envios[envios.retraso_h >= 0].retraso_h.mean():5.1f} h")`} />
+
+El envío E-3 **se entregó dos días antes de salir**. Es imposible: alguien tecleó mal la fecha, o un escáner tenía el reloj desajustado. Pero pandas no se queja, calcula un retraso de −46 horas, y con él el retraso medio de la flota sale **negativo**: −3,2 horas, como si los camiones llegaran antes de salir. Sin E-3, la media real es de 7,5 horas.
+
+Un solo dato malo de cinco ha cambiado por completo la conclusión. En una tabla de millones de filas nadie mira cada fila, así que estos errores hay que **buscarlos a propósito**. ¿Dónde? En la fase de **transformación** del ETL, que es donde se valida, antes de que el dato llegue a un informe. Prueba en el simulador cuánto mueven la media unos pocos datos malos:
+
+<Simuladores tema="calidad" solo={0} />
+
+### Errores típicos
+
+- **Fiarse de que «si el código no da error, los datos están bien».** Una media, una suma o un `groupBy` se calculan igual con datos imposibles: el resultado sale, solo que está mal.
+- **Arreglar el dato a mano en el informe.** Si E-3 se corrige solo en una hoja de cálculo, mañana vuelve a aparecer. El error se corrige en el proceso o, mejor, en la fuente.
+
+## Qué es la gobernanza de datos
+
+La **gobernanza de datos** es la manera en que una organización decide y vigila qué se hace con sus datos: qué **reglas** se aplican, qué **procesos** las cumplen y qué **personas** responden de cada conjunto de datos, para que cualquiera pueda fiarse de ellos y usarlos sin riesgo. No es una herramienta que se instala: es una forma de organizarse, con reglas escritas y personas que responden de ellas.
+
+Persigue cuatro objetivos:
+
+- **Disponibilidad**: quien necesita un dato puede acceder a él cuando lo necesita.
+- **Integridad**: los datos son correctos y no se contradicen entre sí.
+- **Seguridad**: nadie sin permiso puede leerlos ni cambiarlos (se ve en detalle en la unidad 2).
+- **Cumplimiento normativo**: se respetan las leyes y los estándares; en Europa, sobre todo el **RGPD**, el reglamento de protección de datos personales.
+
+¿Por qué importa en Big Data? Porque un data lake admite cualquier dato sin esquema (tema 3). Si nadie sabe qué hay, de dónde viene, quién lo cuida ni si se puede usar, el lago se convierte en un **pantano de datos** (*data swamp*): hay muchísimo, pero nadie se fía de nada.
+
+### Errores típicos
+
+- **Pensar que la gobernanza es cosa del departamento de informática.** Las decisiones sobre qué dato es válido o quién puede usarlo las toma el negocio. Informática las aplica.
+- **Confundir gobernanza con seguridad.** La seguridad es uno de sus objetivos, no todo. Un dato perfectamente protegido puede ser inútil si está mal.
+
+## Roles y políticas
+
+La primera pregunta de la gobernanza es **quién responde de cada dato**. Hay tres papeles:
+
+| Papel | De qué responde | En FL Logistics |
+|---|---|---|
+| **Propietario** (*data owner*) | De que el dato **sirva al negocio**: fija qué es válido, quién puede usarlo y responde de lo que se decida con él | La dirección de logística, para los pedidos |
+| **Custodio** (*data custodian*) | Del **día a día**: dónde se guarda, que pase los controles de calidad, que esté protegido | El equipo de datos, que mantiene el ETL |
+| **Usuario** o analista | De **usarlo bien** para sacar conclusiones | El analista que prepara el informe mensual |
+
+El propietario no tiene por qué saber programar: decide **qué** se considera válido («una entrega no puede ser anterior a la salida») y el custodio lo convierte en una regla automática.
+
+<Aside type="note" title="Y el data steward">
+Muchos marcos de gobernanza añaden un cuarto papel entre los dos, el **data steward** (a veces traducido como «administrador» del dato). Suele estar del lado del negocio: mantiene las definiciones de cada campo, vigila la calidad y hace de puente entre el propietario, que decide, y el custodio, que lo implanta técnicamente.
+</Aside>
+
+Las reglas se escriben como **políticas**:
+
+- **De acceso**: qué perfiles pueden ver qué datos. Un repartidor ve sus rutas; no ve los salarios.
+- **De uso**: para qué se pueden usar. Los teléfonos de los clientes, para avisar de una entrega; no para mandar publicidad sin su permiso.
+- **De retención**: cuánto tiempo se guardan y cuándo se archivan o se borran. Hay datos que la ley obliga a guardar años, y datos personales que no se pueden guardar más de lo necesario.
+
+### Errores típicos
+
+- **Dejar un dato sin propietario.** Si nadie es responsable, nadie decide qué hacer cuando sale mal, y el problema se queda ahí.
+- **Confundir propietario con custodio.** El custodio sabe **cómo** se guarda; el propietario decide **qué** significa y para qué sirve.
+
+## Las dimensiones de la calidad
+
+Un dato es **de calidad** cuando sirve para lo que se quiere hacer con él sin llevar a conclusiones falsas. Para poder medirla, se descompone en **dimensiones**:
+
+- **Completitud**: no faltan valores necesarios. Un pedido entregado sin fecha de entrega está incompleto.
+- **Unicidad**: nada está registrado **dos veces**. Un pedido que el escáner mandó dos veces se cuenta doble.
+- **Consistencia**: lo mismo se escribe siempre igual, y los datos no se contradicen. «Entregado», «entregado » y «ENTREGADO» son el mismo estado escrito de tres formas.
+- **Exactitud** (a veces llamada precisión): el dato coincide con la realidad. Los casos más fáciles de cazar son los **imposibles**: una entrega anterior a la salida, una edad de 230 años, un peso negativo (algunos marcos los llaman fallos de *validez*). Los difíciles son los valores posibles pero falsos, como una fecha de entrega creíble que no es la real: ninguna regla de rango los detecta, y solo se descubren comparando con otra fuente.
+- **Actualidad**: el dato está al día. La dirección de un cliente que se mudó hace un año ya no sirve.
+
+Cada dimensión se puede convertir en un número:
+
+<PythonCell client:visible codigo={`import numpy as np
+import pandas as pd
+
+pedidos = pd.DataFrame({
+    "id_pedido": ["P-1", "P-2", "P-2", "P-3", "P-4", "P-5", "P-6"],
+    "estado":    ["entregado", "Entregado", "Entregado", "entregado ", "en ruta", "entregado", "entregado"],
+    "salida":    pd.to_datetime(["2026-11-03", "2026-11-03", "2026-11-03", "2026-11-04", "2026-11-04", "2026-11-05", "2026-11-05"]),
+    "entrega":   pd.to_datetime(["2026-11-04", "2026-11-05", "2026-11-05", None, None, "2026-11-02", "2026-11-06"]),
+    "actualizado": pd.to_datetime(["2026-11-04"] * 6 + ["2026-08-01"]),   # P-6 no se ha vuelto a tocar desde agosto
+})
+
+entregados = pedidos[pedidos.estado.str.strip().str.lower() == "entregado"]
+print("Completitud: entregados con fecha de entrega →", f"{entregados.entrega.notna().mean():.0%}")
+print("Unicidad:    pedidos repetidos →", pedidos.duplicated().sum())
+print("Consistencia: formas de escribir el estado →", sorted(pedidos.estado.unique()))
+print("Exactitud:   entregas anteriores a la salida →", (pedidos.entrega < pedidos.salida).sum())
+print("Actualidad:  filas sin tocar desde hace más de 30 días →",
+      (pd.Timestamp("2026-11-06") - pedidos.actualizado > pd.Timedelta(days=30)).sum())`} />
+
+Siete filas y fallan las cinco dimensiones: solo el 83 % de los entregados tienen fecha de entrega, P-2 está repetido, el estado se escribe de tres formas (más «en ruta»), P-5 se entregó antes de salir y P-6 lleva meses sin actualizarse. Los problemas más frecuentes en la práctica son siempre los mismos: **valores nulos, duplicados y formatos inconsistentes**.
+
+Fíjate en un detalle: la completitud se ha medido **después** de limpiar el estado. Si se filtra por `estado == "entregado"` tal cual, «Entregado» y «entregado » se quedan fuera, y la medida sale mal. Los problemas de calidad se esconden unos detrás de otros.
+
+<ExerciseBlock tema="sbd/06-calidad-del-dato-y-gobernanza" id="medir-dimensiones" />
+
+### Errores típicos
+
+- **Rellenar los nulos con 0 para que «no falte nada».** La completitud sube, pero la exactitud se hunde: un retraso desconocido no es un retraso de cero horas. Prueba el control «Nulos rellenados con 0» del simulador de arriba.
+- **Tratar un nulo como un error.** Un pedido **en ruta** no tiene fecha de entrega porque aún no ha llegado: ese nulo es correcto. La regla es «un **entregado** sin fecha», no «cualquier fila sin fecha».
+- **Usar valores especiales como 9999 o −1 para «desconocido».** Para el programa son números normales, y una media los suma como si fueran reales. Lo desconocido se guarda como nulo.
+
+## Metadatos, linaje y controles
+
+¿Cómo se consigue, en la práctica, que los datos sean fiables? Con tres herramientas.
+
+Los **metadatos** son **datos que describen los datos**: qué columnas tiene una tabla y de qué tipo, qué significa cada una, de dónde sale, quién es su propietario, qué reglas debe cumplir. Reunidos para todas las tablas forman el **catálogo de datos**, el sitio donde cualquiera de la empresa busca qué datos hay antes de usarlos. Una parte se puede calcular sola, como esta ficha de un lote de pedidos:
+
+<PythonCell client:visible codigo={`import numpy as np
+import pandas as pd
+
+rng = np.random.default_rng(3)
+n = 1000
+lote = pd.DataFrame({
+    "id_pedido": [f"P-{i:04d}" for i in range(n)],
+    "almacen": rng.choice(["ALM-01", "ALM-02", "ALM-03"], n),
+    "peso_kg": rng.gamma(2, 4, n).round(2),
+    "email_cliente": rng.choice(["ana@ejemplo.es", "luis@ejemplo.es", None], n, p=[0.45, 0.45, 0.10]),
+})
+lote.loc[rng.choice(n, 15, replace=False), "peso_kg"] = np.nan     # 1,5 % de pesos sin informar
+
+# Metadatos: una ficha que describe cada columna
+ficha = pd.DataFrame({
+    "tipo": lote.dtypes.astype(str),
+    "pct_nulos": (lote.isna().mean() * 100).round(1),
+    "distintos": lote.nunique(),
+})
+print(ficha)
+
+# Control: alerta si alguna columna pasa del umbral de nulos acordado
+UMBRAL = 2.0
+alertas = ficha.index[ficha.pct_nulos > UMBRAL].tolist()
+print("\\nalertas:", alertas)`} />
+
+Esa última parte es un **control**: una **métrica de calidad** (aquí, el porcentaje de nulos de cada columna) con un **umbral** y una **alerta** cuando se cruza. El email falta en el 8,8 % de los pedidos y salta la alerta; el peso falta en el 1,5 % y no. Un control así se ejecuta solo con cada carga, y avisa antes de que el dato malo llegue a un informe.
+
+El **linaje** o **trazabilidad** (*data lineage*) es la historia de cada dato contada como un mapa: en qué sistema nació, qué pasos lo han ido cambiando y qué tablas, informes o modelos lo leen después. Sirve en las dos direcciones. Hacia atrás, para **auditar**: si un número del informe mensual parece raro, se sigue el linaje hasta encontrar el paso que lo estropeó. Hacia delante, para saber **a quién avisar**: si el CSV de los escáneres llega mal, hay que avisar a todos los que dependen de él.
+
+<Simuladores tema="calidad" solo={1} />
+
+<ExerciseBlock tema="sbd/06-calidad-del-dato-y-gobernanza" id="ficha-de-metadatos" />
+
+<ExerciseBlock tema="sbd/06-calidad-del-dato-y-gobernanza" id="linaje-origenes" />
+
+### Errores típicos
+
+- **Pensar que los metadatos son un lujo.** Sin ellos, dos analistas interpretan `retraso` de dos formas (¿en horas o en minutos?, ¿contando la espera en el almacén?) y sacan cifras distintas de la misma tabla.
+- **Un control sin umbral ni responsable.** Medir el porcentaje de nulos y no hacer nada con él no sirve. Cada métrica necesita un límite y alguien a quien avisar.
+- **Mirar solo hacia atrás en el linaje.** Saber de dónde viene un dato ayuda a encontrar el error; saber a quién afecta es lo que permite avisar antes de que se tome una decisión con él.
+
+## Quién garantiza la calidad
+
+Las herramientas no bastan si nadie se responsabiliza. Hay tres buenas prácticas que lo concretan:
+
+- **Un propietario para cada conjunto de datos.** Alguien con nombre y apellidos (o un departamento) que fija los criterios de validez y que se entera de todo lo que el proceso tira. Para los pedidos de FL Logistics, la dirección de logística.
+- **Un acuerdo de nivel de servicio (SLA, *service level agreement*) aplicado a la calidad**: un umbral con número que la carga tiene que respetar, y qué pasa si no lo hace. Por ejemplo: «como mínimo, 98 de cada 100 envíos entregados llevan su retraso» o «ninguna carga tira más del 2 % de lo que recibe»; si se rebasa, el propietario recibe un aviso con el detalle.
+- **Validaciones automáticas.** Las reglas se escriben en código (detectar duplicados, nulos, rangos imposibles) y se ejecutan solas en cada carga, en vez de revisarlas a mano de vez en cuando.
+
+El simulador aplica a un lote sucio las cuatro reglas de limpieza de la práctica, en orden. Desactiva alguna para ver qué dimensión falla, y prueba la regla 4 sin conservar los nulos:
+
+<Simuladores tema="calidad" solo={2} />
+
+Una regla del tipo «el retraso tiene que estar entre 0 y 240 horas» parece sencilla, pero esconde una trampa: un `between` es **falso para los nulos**, así que si se aplica tal cual se lleva por delante todos los pedidos en ruta y cancelados, que no tienen retraso porque aún no se han entregado. En pandas y en PySpark la regla correcta es «nulo **o** entre 0 y 240».
+
+<Aside type="tip" title="Las mismas reglas en PySpark">
+La práctica de clase se hace en Databricks. Las cuatro reglas se escriben con `df.dropDuplicates()`, `.withColumn("estado", F.lower(F.trim(F.col("estado"))))`, `.filter(~((F.col("estado") == "entregado") & F.col("retraso_horas").isNull()))` y `.filter(F.col("retraso_horas").isNull() | F.col("retraso_horas").between(0, 240))`. Son las mismas que aquí con pandas, con la traducción del tema 4. Para el estado también existe `F.initcap` (primera letra en mayúscula), y `.count()` cuenta las filas tras cada regla.
+</Aside>
+
+### Errores típicos
+
+- **Un SLA que no se puede medir.** «Los datos tienen que ser buenos» no es un SLA. «Como máximo el 2 % de filas descartadas por carga» sí: se calcula y se cumple o no.
+- **Descartar filas en silencio.** Quitar el 3 % de los pedidos sin decírselo a nadie cambia los resultados sin que el propietario lo sepa. Lo que se descarta se cuenta y se comunica.
+- **Contar los duplicados como pérdida.** Al quitar una fila repetida no se pierde información; por eso, en esta práctica, el porcentaje de descarte se calcula sobre las filas **sin duplicados**.
+- **Escribir `=` en vez de `==`, u olvidar los paréntesis con `&`.** Son los dos fallos más comunes al escribir las reglas, en pandas y en PySpark. `lote.estado == "entregado" & lote.retraso_horas.isna()` no hace lo que parece: `&` se evalúa antes que `==`. Cada condición, entre paréntesis.
+
+## Práctica: el lote sin validar de los escáneres
+
+Los escáneres de los almacenes acaban de mandar un lote de pedidos que nadie ha revisado. Tu trabajo: medir qué problemas trae, aplicarle las cuatro reglas, guardar el resultado en Parquet y, con el SLA en la mano, decidir si la dirección de logística tiene que enterarse. Es la práctica de clase con pandas en lugar de PySpark y con datos sintéticos (15 300 filas en vez de 153 000), generados al ejecutar. Cada paso empieza con el código de los anteriores ya resuelto. Antes de ejecutar cada uno, **apunta tu predicción**.
+
+<ExerciseBlock tema="sbd/06-calidad-del-dato-y-gobernanza" id="p-cal-detectar" />
+
+<ExerciseBlock tema="sbd/06-calidad-del-dato-y-gobernanza" id="p-cal-limpiar" />
+
+<ExerciseBlock tema="sbd/06-calidad-del-dato-y-gobernanza" id="p-cal-guardar" />
+
+<ExerciseBlock tema="sbd/06-calidad-del-dato-y-gobernanza" id="p-cal-sla" />
+{/* práctica: fin */}
+
+## Cuestionario
+
+<QuizBlock tema="sbd/06-calidad-del-dato-y-gobernanza" />
+
+<Fuentes />
