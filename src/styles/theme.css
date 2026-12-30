@@ -206,3 +206,6 @@ starlight-theme-select select { width: auto; field-sizing: content; }
   :root[data-ei-sin-izq] .sl-markdown-content p,
   :root[data-ei-sin-der] .sl-markdown-content p { max-width: 82ch; }
 }
+
+/* La columna del buscador también lleva «asignatura › tema» (starlight/Search.astro): que ocupe todo el hueco. */
+.header > div:nth-child(2) { min-width: 0; align-items: center; }

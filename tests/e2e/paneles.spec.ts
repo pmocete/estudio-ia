@@ -38,3 +38,15 @@ test('el selector de tema muestra «Automático» entero', async ({ page }) => {
   });
   expect(cabe).toBe(true);
 });
+
+test('la barra de arriba dice en qué asignatura y tema estás', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await page.goto('/estudio-ia/saa/05-clustering/');
+  const donde = page.getByRole('navigation', { name: 'Dónde estás' });
+  await expect(donde).toContainText('Sistemas de Aprendizaje Automático');
+  await expect(donde).toContainText('5. Clustering');
+  await donde.getByRole('link').click();
+  await expect(page).toHaveURL(/\/estudio-ia\/saa\/$/);
+  await page.goto('/estudio-ia/');
+  await expect(page.getByRole('navigation', { name: 'Dónde estás' })).toHaveCount(0);
+});

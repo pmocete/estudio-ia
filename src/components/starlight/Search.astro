@@ -1,0 +1,47 @@
+---
+// El buscador de Starlight y, a su derecha, dónde estás: asignatura › tema.
+import Default from '@astrojs/starlight/components/Search.astro';
+import { asignaturas } from '../../data/asignaturas';
+import { url } from '../../lib/url';
+
+const { id, entry } = Astro.locals.starlightRoute;
+const asignatura = asignaturas.find((a) => id === a.id || id.startsWith(`${a.id}/`));
+const esInicio = asignatura && id === asignatura.id;
+const pagina = entry.data.title;
+---
+<Default {...Astro.props} />
+{asignatura && (
+  <nav class="ei-donde" aria-label="Dónde estás">
+    <a class="ei-donde__asig" href={url(`${asignatura.id}/`)} title={asignatura.nombre} aria-current={esInicio ? 'page' : undefined}>
+      <span class="ei-donde__sigla">{asignatura.sigla}</span>
+      <span class="ei-donde__nombre">{asignatura.nombre}</span>
+    </a>
+    {!esInicio && (
+      <>
+        <span class="ei-donde__sep" aria-hidden="true">›</span>
+        <span class="ei-donde__pagina" aria-current="page" title={pagina}>{pagina}</span>
+      </>
+    )}
+  </nav>
+)}
+
+<style>
+  .ei-donde {
+    display: none; align-items: center; gap: 0.55rem; min-width: 0; flex: 1 1 auto;
+    margin-inline-start: 1.25rem; font-size: var(--sl-text-sm); white-space: nowrap;
+  }
+  /* Solo cuando hay sitio de sobra en la barra. */
+  @media (min-width: 72rem) { .ei-donde { display: flex; } }
+  .ei-donde__asig { display: flex; align-items: center; gap: 0.5rem; min-width: 0; flex: 0 1 auto; text-decoration: none; color: var(--sl-color-gray-3); }
+  .ei-donde__asig:hover { color: var(--sl-color-white); }
+  .ei-donde__asig:hover .ei-donde__nombre { text-decoration: underline; text-underline-offset: 3px; }
+  .ei-donde__sigla {
+    flex: none; font-family: var(--sl-font-mono); font-size: 0.7rem; font-weight: 700; letter-spacing: 0.06em;
+    padding: 0.15rem 0.45rem; border-radius: 6px; background: var(--sl-color-accent-low); color: var(--sl-color-accent-high);
+  }
+  .ei-donde__nombre { overflow: hidden; text-overflow: ellipsis; min-width: 3rem; }
+  /* En pantallas medianas, solo la sigla: el sitio es para el tema. */
+  @media (max-width: 90rem) { .ei-donde__nombre { display: none; } }
+  .ei-donde__sep { flex: none; color: var(--sl-color-gray-4); }
+  .ei-donde__pagina { overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; font-weight: 600; color: var(--sl-color-white); }
+</style>

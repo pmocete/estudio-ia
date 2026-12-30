@@ -51,6 +51,7 @@ export default defineConfig({
         SocialIcons: './src/components/starlight/SocialIcons.astro',
         SiteTitle: './src/components/starlight/SiteTitle.astro',
         ThemeSelect: './src/components/starlight/ThemeSelect.astro',
+        Search: './src/components/starlight/Search.astro',
       },
       head: [
         {
