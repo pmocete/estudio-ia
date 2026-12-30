@@ -1,0 +1,202 @@
+---
+title: '1. Introducción a Big Data'
+description: Qué hace que unos datos sean «Big Data», las cinco V (volumen, velocidad, variedad, veracidad y valor), de dónde salen tantos datos y cómo se organiza un sistema Big Data en capas, de la ingesta a la decisión.
+tema: sbd/01-introduccion
+sidebar:
+  order: 1
+conceptos:
+  - { id: el-dato-como-activo, nombre: El dato como activo }
+  - { id: qué-es-big-data, nombre: Qué es Big Data }
+  - { id: las-unidades-del-volumen, nombre: Las unidades del volumen }
+  - { id: las-cinco-v, nombre: Las cinco V }
+  - { id: de-dónde-salen-tantos-datos, nombre: De dónde salen tantos datos }
+  - { id: el-viaje-del-dato-por-capas, nombre: El viaje del dato por capas }
+fuentes:
+  - 'UD1. Introducción a Big Data (sesión 1)'
+---
+
+import ConceptList from '../../../components/ConceptList.astro';
+import QuizBlock from '../../../components/QuizBlock.astro';
+import ExerciseBlock from '../../../components/ExerciseBlock.astro';
+import PythonCell from '../../../components/PythonCell';
+import Fuentes from '../../../components/Fuentes.astro';
+import Simuladores from '../../../components/Simuladores.astro';
+import { Aside } from '@astrojs/starlight/components';
+
+Una hoja de cálculo con las notas de clase es un conjunto de datos. Las lecturas de temperatura de diez mil sensores, una cada segundo, durante un año, también. La diferencia no es solo de tamaño: la hoja se abre con doble clic, y los sensores generan **más de 30 terabytes al año** que ningún portátil puede ni guardar ni recorrer en un tiempo razonable. A partir de cierto punto, las herramientas de siempre dejan de servir, y hay que cambiar de forma de trabajar. De eso va esta asignatura.
+
+Este primer tema pone nombre al problema: qué se entiende por Big Data, con qué cinco «V» se describe, de dónde salen tantos datos y por qué etapas pasa un dato desde que nace hasta que alguien toma una decisión con él. El resto de la asignatura irá abriendo cada una de esas etapas.
+
+<ConceptList />
+
+## El dato como activo
+
+Una empresa que guarda lo que pasa (cada venta, cada clic, cada envío) y lo analiza puede **decidir con hechos en vez de con intuiciones**: qué producto reponer antes, qué ruta de reparto falla, qué cliente está a punto de irse. Por eso se dice que los datos son un **activo**: algo que tiene valor y que, bien explotado, da ventaja frente a la competencia. La frase de moda es «los datos son el nuevo petróleo», y como toda metáfora tiene su parte de verdad: el petróleo en bruto tampoco sirve de nada hasta que se refina.
+
+A esa forma de trabajar se le llama **cultura de datos** (*data-driven*): las preguntas se contestan mirando los datos, y los datos se recogen pensando en las preguntas. Los ejemplos de manual son las plataformas que recomiendan lo siguiente que vas a ver o escuchar, pero el mismo razonamiento vale para una cadena de tiendas, un hospital o una empresa de logística.
+
+No es solo cosa de marketing o de ventas. El propio departamento de informática se beneficia: los registros (*logs*) de los servidores dicen qué máquina se satura, a qué hora y por qué, y eso ayuda a decidir qué infraestructura hace falta.
+
+### Errores típicos
+
+- **Pensar que tener datos ya es tener valor.** Un almacén lleno de datos que nadie sabe consultar, o en los que nadie confía, no vale nada. El valor aparece al convertirlos en información útil para decidir.
+- **Pensar que Big Data es una moda.** Las herramientas cambian, pero la necesidad (más datos de los que cabe tratar a la manera clásica) no ha hecho más que crecer.
+
+## Qué es Big Data
+
+Durante décadas, los datos de una empresa cabían en una **base de datos relacional**: tablas con filas y columnas, en un servidor, consultadas con SQL. Funciona de maravilla mientras los datos sean ordenados y crezcan despacio. Hoy llegan otros: fotos, vídeos, textos libres, mensajes de sensores, eventos de una app a millones por hora. Y llegan en tal cantidad y a tal ritmo que **un solo servidor, por grande que sea, no da abasto**.
+
+**Big Data** es el nombre que se da a los conjuntos de datos tan grandes, tan rápidos o tan variados que **no se pueden capturar, guardar y procesar en un tiempo útil con las herramientas tradicionales**, y también al conjunto de tecnologías y técnicas que se inventaron para hacerlo: repartir los datos y el cálculo entre muchas máquinas, guardar formatos que no son tablas, procesar lo que llega sin esperar a tenerlo todo.
+
+Fíjate en que la definición no da una cifra. No hay un número mágico de gigas a partir del cual algo «es» Big Data: depende de lo que haya que hacer y de en cuánto tiempo. Ordenar 50 GB una vez al mes cabe en un buen portátil; contestar en menos de un segundo a una consulta sobre 2.000 millones de envíos, no.
+
+<Aside type="note" title="Big Data no es «muchos datos» a secas">
+Si solo fuera tamaño, bastaría con comprar discos. Lo que convierte un problema en Big Data es que alguna de sus características (cantidad, velocidad de llegada, variedad de formatos) **rompe la forma clásica de trabajar**. Por eso se describe con varias «V», y no con un tamaño.
+</Aside>
+
+### Errores típicos
+
+- **Buscar el umbral en gigas.** No existe. Un mismo volumen puede ser trivial para un informe mensual e inmanejable para una respuesta en tiempo real.
+- **Creer que Big Data sustituye a las bases de datos relacionales.** Las complementa. La facturación de una empresa sigue viviendo en tablas SQL, y es lo correcto (lo verás en el tema 7).
+
+## Las unidades del volumen
+
+Antes de hablar de volumen hay que saber leerlo. Cada unidad es **mil veces** la anterior:
+
+| Unidad | Bytes | Para hacerse una idea |
+|---|---|---|
+| kilobyte (kB) | 10³ | Un párrafo de texto |
+| megabyte (MB) | 10⁶ | Una canción de 4 minutos en MP3 a 128 kbit/s: 3,84 MB |
+| gigabyte (GB) | 10⁹ | Una hora de vídeo HD a 5 Mbit/s: 2,25 GB |
+| terabyte (TB) | 10¹² | El disco de un portátil |
+| petabyte (PB) | 10¹⁵ | Mil discos de portátil |
+| exabyte (EB) | 10¹⁸ | Un millón de discos |
+| zettabyte (ZB) | 10²¹ | La escala con la que se mide lo que genera el mundo en un año |
+
+Lo importante no es memorizar la tabla, sino ver **qué significa en tiempo**. Un disco duro lee del orden de **200 MB por segundo**. Recorrer un terabyte entero, solo leerlo, sin calcular nada:
+
+<PythonCell client:visible codigo={`velocidad = 200e6        # bytes por segundo (un disco duro, unos 200 MB/s)
+
+for nombre, tam in [("1 GB", 1e9), ("1 TB", 1e12), ("1 PB", 1e15)]:
+    segundos = tam / velocidad
+    print(f"{nombre}: {segundos:>12,.0f} s = {segundos / 3600:>9.2f} h = {segundos / 86400:>6.2f} días")
+
+# ¿Y si los datos están repartidos entre 1000 máquinas que leen a la vez?
+print()
+print(f"1 PB con 1000 máquinas: {1e15 / velocidad / 1000:,.0f} s")`} />
+
+Un petabyte, con un solo disco, son **casi 58 días** de lectura ininterrumpida. Repartido entre mil máquinas que leen a la vez, unos 83 minutos. Esa es, en una línea, la idea de toda la asignatura: cuando los datos no caben en el tiempo de una máquina, **se reparten**.
+
+<Simuladores tema="introbd" solo={0} />
+
+<Aside type="caution" title="kB y KiB">
+En informática conviven dos sistemas. El del SI cuenta en potencias de 10 (1 kB = 1000 bytes, 1 TB = 10¹² bytes), y es el que usan los fabricantes de discos y los apuntes («1 TB = 1.000.000 MB»). El binario cuenta en potencias de 2 (1 KiB = 1024 bytes, 1 TiB = 2⁴⁰ bytes ≈ 1,0995·10¹² bytes), y es el que muestran muchos sistemas operativos. Por eso un disco «de 1 TB» aparece en Windows como 931 GB: son los mismos bytes medidos en TiB. En esta asignatura se usan las del SI.
+</Aside>
+
+### Errores típicos
+
+- **Confundir bits y bytes.** Las velocidades de red y los bitrates van en **bits** por segundo (Mbit/s); los tamaños, en **bytes**. Un byte son 8 bits: una conexión de 100 Mbit/s descarga, como mucho, 12,5 MB por segundo.
+- **Pensar en el tamaño y olvidar el tiempo.** Lo que duele no es guardar un petabyte (se compran discos), sino **leerlo** entero cada vez que se quiere calcular algo.
+
+<ExerciseBlock tema="sbd/01-introduccion" id="unidades" />
+
+## Las cinco V
+
+Para describir qué hace difícil un conjunto de datos se usan unas palabras que, en inglés y en castellano, empiezan por V. Las tres clásicas describen cuánto, qué tan deprisa y en qué formas llegan los datos; las dos siguientes, si se puede confiar en ellos y si sirven para algo.
+
+| V | Pregunta que contesta | Reto que impone | Ejemplo |
+|---|---|---|---|
+| **Volumen** | ¿Cuántos datos hay? | Guardarlos y recorrerlos: no caben en una máquina | Años de pedidos de una tienda online |
+| **Velocidad** | ¿A qué ritmo llegan y cambian? | Procesar al menos tan deprisa como llegan | Posiciones GPS de una flota cada 5 segundos |
+| **Variedad** | ¿En cuántos formatos llegan? | Combinar tablas, JSON, texto, imágenes y vídeo | Ventas en CSV + reseñas en texto + fotos de paquetes |
+| **Veracidad** | ¿Cuánto me puedo fiar de ellos? | Detectar datos incompletos, duplicados o falsos | Un sensor averiado que marca 300 °C |
+| **Valor** | ¿Sirven para lo que quiero? | Convertirlos en decisiones; si no, son coste | Saber qué almacén retrasa más los envíos |
+
+Algunos detalles que se olvidan:
+
+- La **velocidad** no es solo «llegan muchos»: limita **cuánto hay que procesar cada segundo**. Si llegan 400 mensajes por segundo y el sistema procesa 300, la cola crece sin fin, por mucho disco que haya.
+- La **variedad** se suele clasificar en datos **estructurados** (tablas con esquema fijo), **semiestructurados** (JSON, XML, logs: tienen etiquetas, pero no una tabla rígida) y **no estructurados** (texto libre, imágenes, audio, vídeo). Lo verás con detalle en el tema 3.
+- El **valor** depende de las demás: un dato poco fiable (veracidad), muy antiguo o incompleto vale menos, y además depende de **para qué** se quiera y de cómo se **interprete**. El mismo registro de clics vale mucho para recomendar productos y nada para la contabilidad.
+
+Con el tiempo se han ido añadiendo más V (hay quien habla de 7, de 10 o más). Las más citadas son la **variabilidad** (el significado o el ritmo de los datos cambia: una palabra que se usa con otro sentido, picos de tráfico en rebajas) y la **visualización** (presentar los resultados de forma que se entiendan). Son útiles como lista de comprobación, pero no hay una lista oficial: lo que conviene dominar son las cinco primeras.
+
+<Simuladores tema="introbd" solo={1} />
+
+### Errores típicos
+
+- **Usar las V como definición de «grande».** No hace falta tenerlas todas: un flujo de sensores rápido pero pequeño ya plantea un problema de velocidad.
+- **Confundir veracidad y valor.** La veracidad es si el dato **es correcto**; el valor, si **sirve** para el objetivo. Un dato puede ser perfectamente cierto e inútil para la pregunta que te hacen.
+- **Pensar que la variedad es un problema de cantidad.** Es un problema de **combinación**: unir una tabla de ventas con reseñas en texto exige procesos distintos para cada formato.
+
+## De dónde salen tantos datos
+
+Casi todo lo que se digitaliza deja rastro. Las fuentes típicas son:
+
+- **Personas:** redes sociales, mensajes, búsquedas, fotos y vídeos que se suben, reseñas.
+- **Transacciones:** compras, pagos, reservas, cada línea de cada ticket.
+- **Máquinas y sensores (IoT):** contadores, termostatos, motores, coches, el GPS de cada camión.
+- **Sistemas informáticos:** registros (*logs*) de servidores y aplicaciones, cada clic en una web.
+
+Las máquinas son las que más registros generan y las que más crecen, porque no se cansan: un sensor no envía un mensaje al día, sino uno por segundo, todos los días. Hagamos la cuenta con un caso modesto:
+
+<PythonCell client:visible codigo={`bytes_por_mensaje = 100       # una lectura con fecha, id del sensor y valor
+mensajes_por_segundo = 1
+sensores = 10_000
+
+por_dia = bytes_por_mensaje * mensajes_por_segundo * 86_400 * sensores
+print(f"Al día: {por_dia / 1e9:.1f} GB")
+print(f"Al año: {por_dia * 365 / 1e12:.1f} TB")
+
+# Velocidad: una flota de 2000 camiones que manda su posición cada 5 segundos
+camiones, cada = 2000, 5
+print(f"Flota: {camiones / cada:.0f} mensajes por segundo, {camiones / cada * 86_400:,.0f} al día")`} />
+
+Diez mil sensores pequeños son 86 GB al día y más de 31 TB al año. Y la flota de camiones no es grande en bytes, pero sí en **velocidad**: 400 mensajes cada segundo, sin parar, más de 34 millones al día.
+
+Encima, los datos **crecen más deprisa que la potencia de los ordenadores**: los apuntes lo resumen con que el volumen de datos se duplica más o menos cada año, mientras que la capacidad de cálculo de un procesador lo hace cada año y medio. Esa diferencia, y lo que implica, es el tema 2.
+
+### Errores típicos
+
+- **Pensar que los datos los generan sobre todo las personas.** En número de registros, las máquinas (sensores, logs, eventos de aplicaciones) ganan con diferencia. En bytes, eso sí, pesa mucho el vídeo que suben y ven las personas.
+- **Olvidar que guardar «por si acaso» también cuesta.** Cada byte que se guarda hay que almacenarlo, protegerlo y, a veces, borrarlo por ley. Lo verás en el tema 6, con la gobernanza.
+
+<ExerciseBlock tema="sbd/01-introduccion" id="sensores" />
+
+## El viaje del dato por capas
+
+Un sistema Big Data no es un programa, sino una **cadena de etapas** por las que pasa el dato desde que nace hasta que sirve para decidir. Piensa en un cliente que pulsa «Comprar» en la app de una tienda: ese clic acaba, horas o segundos después, en el gráfico de ventas que mira la dirección. Por el camino pasa por cuatro capas:
+
+| Capa | Pregunta | Qué hace | Ejemplos |
+|---|---|---|---|
+| **1. Ingesta** | ¿Cómo llega? | Captura los datos de sus fuentes | APIs, sensores, logs, ficheros |
+| **2. Almacenamiento** | ¿Dónde se guarda? | Los guarda, repartidos y con copias | Sistemas distribuidos (HDFS), almacenamiento en la nube |
+| **3. Procesamiento** | ¿Cómo se limpia y se calcula? | Limpia, transforma, integra y calcula | Spark, procesos ETL |
+| **4. Análisis y visualización** | ¿Qué decisión permite? | Estadística, ML, cuadros de mando | Informes, *dashboards*, modelos |
+
+El orden de las capas 2 y 3 depende del caso: a veces se transforma el dato antes de guardarlo y a veces se guarda en bruto y se transforma después (son los procesos **ETL** y **ELT** del tema 5). Lo que no cambia es la idea de **especializar**: cada capa hace una cosa y la hace bien, y eso permite repartir cada una entre muchas máquinas.
+
+<Simuladores tema="introbd" solo={2} />
+
+Esta cadena es el mapa de la asignatura:
+
+- **Tema 2:** por qué hace falta repartir el trabajo (complejidad y escalabilidad).
+- **Tema 3:** la arquitectura por dentro, los tipos de datos, los formatos y los repositorios.
+- **Tema 4:** el procesamiento distribuido: MapReduce, Hadoop y Spark.
+- **Tema 5:** cómo se prepara el dato (ETL/ELT) y cuándo se procesa (batch, streaming, tiempo real).
+- **Tema 6:** cómo se asegura que el dato es fiable (calidad y gobernanza).
+- **Temas 7 y 8:** dónde se guarda: almacenamiento distribuido, NoSQL y MongoDB.
+
+<Aside type="note" title="Los apuntes cambian el orden">
+En la diapositiva de la visión general, las capas aparecen como ingesta, procesamiento, almacenamiento y análisis, y en la sesión siguiente como ingesta, almacenamiento, procesamiento y análisis. No es una contradicción: depende de si el dato se transforma antes de guardarse o después. La arquitectura de referencia habitual pone primero el almacenamiento (se guarda el dato en bruto y se procesa a partir de ahí), y es la que se usa en el resto de temas.
+</Aside>
+
+### Errores típicos
+
+- **Pensar que Big Data es una herramienta.** Hadoop, Spark o MongoDB son piezas de **una** capa. Un sistema necesita todas.
+- **Saltarse la capa de procesamiento.** Los datos que llegan de la ingesta casi nunca están listos para analizar: hay duplicados, formatos distintos, valores imposibles. Visualizar sin limpiar es pintar errores.
+
+## Cuestionario
+
+<QuizBlock tema="sbd/01-introduccion" />
+
+<Fuentes />

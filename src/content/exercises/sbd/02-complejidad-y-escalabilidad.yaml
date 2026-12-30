@@ -1,0 +1,140 @@
+tema: sbd/02-complejidad-y-escalabilidad
+ejercicios:
+  - id: contar-operaciones
+    concepto: medir-el-trabajo-de-un-algoritmo
+    titulo: Contar las comparaciones de «todos contra todos»
+    enunciado: |
+      Para buscar clientes duplicados en una lista, un programa compara **cada cliente con todos los que tiene detrás**
+      (el primero con los otros n − 1, el segundo con los n − 2 restantes, y así).
+
+      - Completa `comparaciones(n)` para que **cuente** las comparaciones con dos bucles anidados, sin fórmulas: un
+        contador que empieza en 0 y suma 1 por cada pareja `(i, j)` con `i < j`.
+      - `factor`: cuántas veces más comparaciones hay con 2000 clientes que con 1000 (divide los dos resultados).
+      - `complejidad`: escribe `"O(n)"`, `"O(n^2)"` u `"O(2^n)"`, la que corresponda.
+    inicial: |
+      def comparaciones(n):
+          contador = 0
+          ...
+          return contador
+
+      factor = ...
+      complejidad = ...
+    solucion: |
+      def comparaciones(n):
+          contador = 0
+          for i in range(n):
+              for j in range(i + 1, n):
+                  contador += 1
+          return contador
+
+      factor = comparaciones(2000) / comparaciones(1000)
+      complejidad = "O(n^2)"
+      print(comparaciones(5), comparaciones(1000), factor)
+    comprobaciones: |
+      assert comparaciones(5) == 10, f"Con 5 clientes hay 4 + 3 + 2 + 1 = 10 comparaciones; tu función da {comparaciones(5)}"
+      assert comparaciones(1) == 0 and comparaciones(2) == 1, "Con 1 cliente no hay nada que comparar; con 2, una comparación"
+      assert comparaciones(1000) == 499500, f"Con 1000 clientes son 1000 · 999 / 2 = 499500; tu función da {comparaciones(1000)}"
+      assert factor is not Ellipsis, "Falta factor: comparaciones(2000) / comparaciones(1000)"
+      assert abs(factor - 4.002) < 0.01, f"factor vale {factor}; al duplicar los clientes, las comparaciones se multiplican casi por 4"
+      assert complejidad is not Ellipsis, "Falta complejidad"
+      assert complejidad.replace(" ", "").replace("**", "^").replace("²", "^2").upper() == "O(N^2)", f"Has puesto {complejidad}: si duplicar n multiplica el trabajo por 4, el crecimiento es cuadrático, O(n^2)"
+
+  - id: doblar-maquina
+    concepto: el-límite-del-escalado-vertical
+    titulo: ¿Cuánto más problema con el doble de máquina?
+    enunciado: |
+      Una máquina hace `ops = 10**12` operaciones en el tiempo de que dispones. Calcula el **mayor tamaño `n`** que
+      resuelve para cada complejidad, como `int`:
+
+      - `n_lineal`: un algoritmo de n operaciones.
+      - `n_cuadratico`: uno de n² operaciones (pista: `math.isqrt` da la raíz cuadrada entera).
+      - `n_exponencial`: uno de 2ⁿ operaciones (el mayor n con `2**n <= ops`; pista: `int(math.log2(ops))`).
+
+      Repite los tres cálculos con el **doble** de operaciones y guarda en `ganancias` un diccionario
+      `{"lineal": ..., "cuadratico": ..., "exponencial": ...}` con **cuántas veces más grande** es cada n (n nuevo /
+      n anterior).
+    inicial: |
+      import math
+
+      ops = 10**12
+
+      n_lineal = ...
+      n_cuadratico = ...
+      n_exponencial = ...
+
+      ganancias = ...
+    solucion: |
+      import math
+
+      ops = 10**12
+
+      def tamanos(o):
+          return o, math.isqrt(o), int(math.log2(o))
+
+      n_lineal, n_cuadratico, n_exponencial = tamanos(ops)
+      l2, c2, e2 = tamanos(2 * ops)
+      ganancias = {"lineal": l2 / n_lineal, "cuadratico": c2 / n_cuadratico, "exponencial": e2 / n_exponencial}
+      print(n_lineal, n_cuadratico, n_exponencial)
+      print(ganancias)
+    comprobaciones: |
+      assert n_lineal is not Ellipsis and n_lineal == 10**12, f"n_lineal: con n operaciones se llega a n = ops = 10**12; tienes {n_lineal}"
+      assert n_cuadratico is not Ellipsis and n_cuadratico == 10**6, f"n_cuadratico: n² ≤ 10**12 da n = 10**6; tienes {n_cuadratico}"
+      assert n_exponencial is not Ellipsis and n_exponencial == 39, f"n_exponencial: 2**39 ≈ 5,5·10**11 cabe y 2**40 ≈ 1,1·10**12 no; tienes {n_exponencial}"
+      assert ganancias is not Ellipsis and isinstance(ganancias, dict), "Falta ganancias: un diccionario con las tres razones"
+      assert set(ganancias) == {"lineal", "cuadratico", "exponencial"}, f"Las claves de ganancias tienen que ser lineal, cuadratico y exponencial; tienes {sorted(ganancias)}"
+      assert abs(ganancias["lineal"] - 2) < 1e-9, "Con el doble de operaciones, el algoritmo lineal resuelve el doble"
+      assert abs(ganancias["cuadratico"] - 1.41421) < 1e-3, f"Con el doble de operaciones, el cuadrático solo crece por √2 ≈ 1,41; tienes {ganancias['cuadratico']}"
+      assert abs(ganancias["exponencial"] - 40 / 39) < 1e-9, f"Con el doble de operaciones, el exponencial pasa de 39 a 40: un solo elemento más (×1,026); tienes {ganancias['exponencial']}"
+
+  - id: media-distribuida
+    concepto: repartir-el-cálculo-la-media-distribuida
+    titulo: Una media repartida entre tres nodos
+    enunciado: |
+      Las ventas de un día están repartidas entre tres nodos, con **cantidades distintas** de datos en cada uno.
+
+      - Completa `parcial(trozo)`: lo que manda cada nodo, la tupla `(suma, cuenta)` de su trozo.
+      - Completa `combinar(parciales)`: recibe la lista de tuplas y devuelve la **media total**.
+      - `media_ok`: la media de las ventas usando las dos funciones (aplica `parcial` a cada trozo de `nodos`).
+      - `media_de_medias`: la media de las tres medias (el error típico), para comparar.
+    inicial: |
+      nodos = [
+          [120, 80, 100],                      # nodo 1
+          [60, 40],                            # nodo 2
+          [200, 180, 220, 190, 210],           # nodo 3
+      ]
+
+      def parcial(trozo):
+          return ...
+
+      def combinar(parciales):
+          return ...
+
+      media_ok = ...
+      media_de_medias = ...
+    solucion: |
+      nodos = [
+          [120, 80, 100],                      # nodo 1
+          [60, 40],                            # nodo 2
+          [200, 180, 220, 190, 210],           # nodo 3
+      ]
+
+      def parcial(trozo):
+          return (sum(trozo), len(trozo))
+
+      def combinar(parciales):
+          suma = sum(s for s, c in parciales)
+          cuenta = sum(c for s, c in parciales)
+          return suma / cuenta
+
+      media_ok = combinar([parcial(t) for t in nodos])
+      media_de_medias = sum(sum(t) / len(t) for t in nodos) / len(nodos)
+      print(media_ok, media_de_medias)
+    comprobaciones: |
+      assert parcial([1, 2, 3]) is not Ellipsis, "Falta el return de parcial"
+      assert tuple(parcial([1, 2, 3])) == (6, 3), f"parcial([1, 2, 3]) tiene que dar (6, 3), la suma y la cuenta; da {parcial([1, 2, 3])}"
+      assert combinar([(6, 3)]) is not Ellipsis, "Falta el return de combinar"
+      assert abs(combinar([(6, 3), (4, 1)]) - 2.5) < 1e-9, "combinar([(6, 3), (4, 1)]) tiene que dar 10 / 4 = 2,5: suma de sumas entre suma de cuentas"
+      assert media_ok is not Ellipsis, "Falta media_ok: combinar([parcial(t) for t in nodos])"
+      assert abs(media_ok - 140) < 1e-9, f"media_ok vale {media_ok}; las 10 ventas suman 1400, así que la media es 140"
+      assert media_de_medias is not Ellipsis, "Falta media_de_medias: la media de las tres medias"
+      assert abs(media_de_medias - 116.6667) < 1e-3, f"media_de_medias vale {media_de_medias}; las medias son 100, 50 y 200, y su media es 116,67, que NO es la media real (140)"

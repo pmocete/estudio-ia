@@ -1,0 +1,153 @@
+{
+  "tema": "sbd/02-complejidad-y-escalabilidad",
+  "preguntas": [
+    {
+      "id": "desacoplamiento",
+      "concepto": "los-datos-crecen-más-deprisa-que-la-potencia",
+      "tipo": "numerica",
+      "enunciado": "Si los datos se duplican cada 12 meses y la potencia de cálculo cada 18, ¿por cuánto se multiplican **los datos que le tocan a cada unidad de potencia** en 8 años? Redondea a un decimal.",
+      "correcta": 6.3,
+      "tolerancia": 0.1,
+      "explicacion": "En 8 años los datos se multiplican por $2^{8} = 256$ y la potencia por $2^{8/1{,}5} \\approx 40{,}3$. La razón es $256 / 40{,}3 \\approx$ **6,3**: cada procesador tiene seis veces más datos que al principio. Es el *desacoplamiento*: la diferencia entre dos exponenciales de distinta tasa también crece de forma exponencial."
+    },
+    {
+      "id": "segundos-no",
+      "concepto": "medir-el-trabajo-de-un-algoritmo",
+      "tipo": "unica",
+      "enunciado": "¿Por qué se mide la complejidad de un algoritmo en número de operaciones y no en segundos?",
+      "opciones": [
+        "Porque los segundos son difíciles de medir con precisión",
+        "Porque el tiempo depende de la máquina, del lenguaje y del compilador, y el número de operaciones en función de n no",
+        "Porque los algoritmos de Big Data siempre tardan más de un segundo",
+        "Porque así sale un número más pequeño"
+      ],
+      "correcta": 1,
+      "explicacion": "Un mismo algoritmo tarda distinto en un portátil y en un servidor, en Python y en C. Contar operaciones como función del tamaño de los datos, $T(n)$, da una medida **independiente de la máquina**: permite comparar algoritmos y prever cómo crece el trabajo cuando crecen los datos."
+    },
+    {
+      "id": "burbuja-300",
+      "concepto": "medir-el-trabajo-de-un-algoritmo",
+      "tipo": "unica",
+      "enunciado": "La burbuja hace 44 850 comparaciones para ordenar 300 elementos en el peor caso. Aproximadamente, ¿cuántas hará con 600?",
+      "opciones": ["Unas 89 700 (el doble)", "Unas 180 000 (el cuádruple)", "Unas 45 150 (300 más)", "Unas 2 000 000 (al cuadrado)"],
+      "correcta": 1,
+      "explicacion": "La burbuja es $O(n^2)$: hace $n(n-1)/2$ comparaciones. Con $n = 600$ son $600 \\cdot 599 / 2 = 179\\,700$, unas **cuatro veces** más. Duplicar los datos de un algoritmo cuadrático cuadruplica el trabajo."
+    },
+    {
+      "id": "constantes-o",
+      "concepto": "medir-el-trabajo-de-un-algoritmo",
+      "tipo": "vf",
+      "enunciado": "Un algoritmo que hace $5n^2 + 3n$ operaciones y otro que hace $n(n-1)/2$ tienen la misma complejidad en notación O.",
+      "correcta": true,
+      "explicacion": "La notación O se queda con **el término que más crece** y quita las constantes: los dos son $O(n^2)$. No dice que tarden lo mismo (el primero hace unas diez veces más operaciones), sino que su trabajo **crece igual** cuando crece $n$: al duplicar los datos, los dos multiplican su trabajo por cuatro."
+    },
+    {
+      "id": "n200",
+      "concepto": "polinómico-frente-a-exponencial",
+      "tipo": "vf",
+      "enunciado": "Un algoritmo $O(n^{200})$ es siempre más lento que uno $O(2^n)$, porque 200 es un exponente enorme.",
+      "correcta": false,
+      "explicacion": "Para $n$ pequeños sí, pero el exponencial crece **más deprisa que cualquier polinomio**: a partir de $n = 2224$, $2^n$ supera a $n^{200}$ y ya no lo deja de superar. Por eso se dice que los problemas con algoritmos polinómicos son tratables y los que solo tienen exponenciales, no."
+    },
+    {
+      "id": "sumar-uno",
+      "concepto": "polinómico-frente-a-exponencial",
+      "tipo": "unica",
+      "enunciado": "Un algoritmo es $O(2^n)$. Si pasas de $n = 30$ a $n = 31$, ¿qué le pasa al trabajo?",
+      "opciones": ["Sube un 3 %", "Se duplica", "Se multiplica por 31", "Se eleva al cuadrado"],
+      "correcta": 1,
+      "explicacion": "Con $2^n$, cada elemento más **duplica** el trabajo: $2^{31} = 2 \\cdot 2^{30}$. Por eso duplicar la potencia de la máquina solo permite resolver **un** elemento más en el mismo tiempo. (Elevarse al cuadrado es lo que pasa al **duplicar** $n$: $2^{2n} = (2^n)^2$.)"
+    },
+    {
+      "id": "rsa-doble",
+      "concepto": "el-límite-del-escalado-vertical",
+      "tipo": "unica",
+      "enunciado": "Con el modelo de los apuntes, un Roadrunner factoriza en un año números de hasta 217 cifras. ¿Qué pasa con dos Roadrunner?",
+      "opciones": [
+        "Llegan a 434 cifras, el doble",
+        "Llegan a unas 307 cifras (×√2)",
+        "Llegan a 222 cifras: solo cinco más",
+        "No cambia nada"
+      ],
+      "correcta": 2,
+      "explicacion": "El coste de factorizar crece más deprisa que cualquier polinomio, así que duplicar las operaciones disponibles apenas mueve el tamaño máximo: **222 cifras**. Ni con un millón de Roadrunner se pasa de 324, y las claves RSA actuales tienen más de 600. Un ordenador más potente no salva un algoritmo complejo."
+    },
+    {
+      "id": "techo-vertical",
+      "concepto": "el-límite-del-escalado-vertical",
+      "tipo": "multiple",
+      "enunciado": "¿Qué límites tiene seguir mejorando un único servidor central?",
+      "opciones": [
+        "Físico: llega un punto en que no existen piezas más potentes",
+        "Económico: cada mejora cuesta más que la anterior",
+        "Matemático: con algoritmos de complejidad alta, más potencia da muy poco más tamaño",
+        "Ninguno: con dinero suficiente se puede resolver cualquier problema"
+      ],
+      "correcta": [0, 1, 2],
+      "explicacion": "Los tres techos son reales: el **físico** (las piezas tienen un máximo), el **económico** (el hardware de gama alta cuesta más que proporcionalmente) y el **matemático** (la complejidad del algoritmo se come la mejora). Por eso el escalado vertical es ineficiente o inviable para Big Data."
+    },
+    {
+      "id": "vertical-horizontal",
+      "concepto": "escalado-vertical-y-horizontal",
+      "tipo": "multiple",
+      "enunciado": "¿Qué características son del **escalado horizontal** (*scale-out*)?",
+      "opciones": [
+        "Se añaden ordenadores estándar que trabajan en red",
+        "Tiene un punto único de fallo",
+        "Si falla un nodo, los demás pueden asumir su trabajo",
+        "Su coste crece casi de forma lineal"
+      ],
+      "correcta": [0, 2, 3],
+      "explicacion": "El escalado horizontal añade **nodos baratos** (*commodity*) en red: el coste crece casi linealmente y hay **tolerancia a fallos**. El punto único de fallo es del **vertical**: si el servidor central se cae, se para todo. A cambio, el horizontal exige repartir el trabajo y coordinar las máquinas."
+    },
+    {
+      "id": "media-de-medias",
+      "concepto": "repartir-el-cálculo-la-media-distribuida",
+      "tipo": "numerica",
+      "enunciado": "Un nodo tiene los datos 2 y 4; otro, 6, 8 y 10. ¿Cuál es la media **correcta** de los cinco datos, combinando lo que manda cada nodo?",
+      "correcta": 6,
+      "tolerancia": 0,
+      "explicacion": "Cada nodo manda su (suma, cuenta): (6, 2) y (24, 3). Se combinan sumando: 30 / 5 = **6**. La media de las medias, (3 + 8) / 2 = 5,5, **está mal** porque los grupos tienen distinto tamaño: el nodo con tres datos pesa más."
+    },
+    {
+      "id": "producto-suma",
+      "concepto": "repartir-el-cálculo-la-media-distribuida",
+      "tipo": "numerica",
+      "enunciado": "Con el modelo de los apuntes (tiempo $m + K$, con $m = n/K$), ¿cuántas veces más rápido es repartir 10⁸ datos entre 10⁴ ordenadores que hacerlo en uno solo?",
+      "correcta": 5000,
+      "tolerancia": 1,
+      "explicacion": "En secuencial son $n = 10^8$ pasos. Repartido: cada ordenador tiene $m = 10^8 / 10^4 = 10^4$ datos y combinar lleva $K = 10^4$ pasos, en total $2 \\cdot 10^4$. La aceleración es $10^8 / (2 \\cdot 10^4) =$ **5000**. El reparto convierte el producto $m \\cdot K$ en la suma $m + K$."
+    },
+    {
+      "id": "mas-maquinas",
+      "concepto": "repartir-el-cálculo-la-media-distribuida",
+      "tipo": "vf",
+      "enunciado": "En la media distribuida, añadir ordenadores siempre reduce el tiempo total.",
+      "correcta": false,
+      "explicacion": "El tiempo es $n/K + K$: el primer término baja al añadir máquinas, pero el segundo (combinar los $K$ resultados) sube. El mínimo está en $K = \\sqrt{n}$; a partir de ahí, cada máquina más **empeora** el tiempo. Repartir tiene un coste de coordinación."
+    },
+    {
+      "id": "mediana",
+      "concepto": "repartir-el-cálculo-la-media-distribuida",
+      "tipo": "unica",
+      "enunciado": "¿Cuál de estos cálculos **no** se puede obtener simplemente combinando un resultado parcial de cada nodo (como la suma y la cuenta en la media)?",
+      "opciones": ["El máximo", "La suma", "La mediana", "El número de filas"],
+      "correcta": 2,
+      "explicacion": "El máximo es el máximo de los máximos; la suma, la suma de las sumas; la cuenta, la suma de las cuentas. La **mediana** no: la mediana de las medianas de cada nodo no es, en general, la mediana de todos los datos. Hace falta otro planteamiento (ordenar o repartir los datos por rangos)."
+    },
+    {
+      "id": "def-distribuido",
+      "concepto": "qué-es-un-sistema-distribuido",
+      "tipo": "unica",
+      "enunciado": "¿Cuál es la definición de sistema distribuido?",
+      "opciones": [
+        "Un servidor muy potente con muchos procesadores",
+        "Un conjunto de ordenadores independientes que aparecen ante el usuario como un único sistema coherente",
+        "Cualquier aplicación que se ejecuta en la nube",
+        "Un conjunto de copias de seguridad en distintos discos"
+      ],
+      "correcta": 1,
+      "explicacion": "Lo que lo define es que son **máquinas independientes** (cada una con su CPU, memoria y disco, unidas por la red) coordinadas para que el usuario vea **un solo sistema**. Un servidor con muchos procesadores es escalado vertical; la nube es una forma de alquilar máquinas, distribuidas o no."
+    }
+  ]
+}

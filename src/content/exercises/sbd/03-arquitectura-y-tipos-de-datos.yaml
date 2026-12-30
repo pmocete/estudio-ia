@@ -1,0 +1,128 @@
+tema: sbd/03-arquitectura-y-tipos-de-datos
+ejercicios:
+  - id: aplanar-json
+    concepto: estructurados-semiestructurados-y-no-estructurados
+    titulo: De JSON semiestructurado a tabla
+    enunciado: |
+      `lecturas` son mensajes JSON de los escáneres de FL Logistics. No todos tienen los mismos campos.
+
+      - `tabla`: los mensajes en un `DataFrame`, con lo anidado aplanado (`pd.json_normalize`).
+      - `columnas`: la **lista** de nombres de columna de `tabla`, en el orden en que salen.
+      - `sin_temperatura`: cuántos mensajes **no** traen temperatura (cuenta los `NaN` de esa columna), como `int`.
+      - `frio`: los `id` de los mensajes con temperatura **por encima de 5 °C** (una cadena de frío rota), como lista.
+    inicial: |
+      import pandas as pd
+
+      lecturas = [
+          {"id": 101, "almacen": "ALM-03", "paquete": {"peso_kg": 2.5, "fragil": False}},
+          {"id": 102, "almacen": "ALM-03", "paquete": {"peso_kg": 1.2, "fragil": True}, "temperatura": 4.0},
+          {"id": 103, "almacen": "ALM-07", "paquete": {"peso_kg": 8.0, "fragil": False}},
+          {"id": 104, "almacen": "ALM-07", "paquete": {"peso_kg": 0.8, "fragil": True}, "temperatura": 7.5},
+          {"id": 105, "almacen": "ALM-01", "paquete": {"peso_kg": 3.1, "fragil": False}, "temperatura": 6.1},
+      ]
+
+      tabla = ...
+      columnas = ...
+      sin_temperatura = ...
+      frio = ...
+    solucion: |
+      import pandas as pd
+
+      lecturas = [
+          {"id": 101, "almacen": "ALM-03", "paquete": {"peso_kg": 2.5, "fragil": False}},
+          {"id": 102, "almacen": "ALM-03", "paquete": {"peso_kg": 1.2, "fragil": True}, "temperatura": 4.0},
+          {"id": 103, "almacen": "ALM-07", "paquete": {"peso_kg": 8.0, "fragil": False}},
+          {"id": 104, "almacen": "ALM-07", "paquete": {"peso_kg": 0.8, "fragil": True}, "temperatura": 7.5},
+          {"id": 105, "almacen": "ALM-01", "paquete": {"peso_kg": 3.1, "fragil": False}, "temperatura": 6.1},
+      ]
+
+      tabla = pd.json_normalize(lecturas)
+      columnas = list(tabla.columns)
+      sin_temperatura = int(tabla["temperatura"].isna().sum())
+      frio = list(tabla.loc[tabla["temperatura"] > 5, "id"])
+      print(tabla)
+      print(columnas, sin_temperatura, frio)
+    comprobaciones: |
+      import pandas as pd
+      assert tabla is not Ellipsis and isinstance(tabla, pd.DataFrame), "Falta tabla: pd.json_normalize(lecturas)"
+      assert len(tabla) == 5, f"tabla tiene que tener una fila por mensaje (5); tiene {len(tabla)}"
+      assert "paquete.peso_kg" in tabla.columns, "Lo anidado no está aplanado: con json_normalize, paquete se convierte en paquete.peso_kg y paquete.fragil"
+      assert columnas is not Ellipsis, "Falta columnas: list(tabla.columns)"
+      assert isinstance(columnas, list) and columnas == list(tabla.columns), "columnas tiene que ser una lista con las columnas de tabla, en su orden: list(tabla.columns)"
+      assert sin_temperatura is not Ellipsis, "Falta sin_temperatura: tabla['temperatura'].isna().sum()"
+      assert int(sin_temperatura) == 2, f"sin_temperatura vale {sin_temperatura}; los mensajes 101 y 103 no traen temperatura"
+      assert frio is not Ellipsis, "Falta frio: los id con temperatura > 5"
+      assert isinstance(frio, list), "frio tiene que ser una lista: usa list(...) o .tolist()"
+      assert [int(x) for x in frio] == [104, 105], f"frio vale {frio}; los mensajes con más de 5 °C son el 104 (7,5) y el 105 (6,1)"
+
+  - id: parquet-selectivo
+    concepto: formatos-por-filas-y-por-columnas
+    titulo: CSV frente a Parquet
+    enunciado: |
+      `envios` es una tabla de 50 000 envíos. Escríbela en memoria en los dos formatos y compáralos:
+
+      - `bytes_csv`: los bytes del CSV (`envios.to_csv(index=False).encode()`), y `tam_csv`, su longitud.
+      - `bytes_parquet` y `tam_parquet`: lo mismo con Parquet. Pista: escribe en un `io.BytesIO()` con
+        `envios.to_parquet(buf, index=False)` y saca los bytes con `buf.getvalue()`.
+      - `veces`: cuántas veces más ocupa el CSV que el Parquet.
+      - `peso_medio`: la media de la columna `peso_kg` leyendo del Parquet **solo esa columna** (`columns=[...]` en
+        `pd.read_parquet`). Guarda en `leidas` el `DataFrame` que has leído, para comprobar que solo trae una columna.
+    inicial: |
+      import io
+      import numpy as np
+      import pandas as pd
+      import pyarrow
+
+      rng = np.random.default_rng(3)
+      n = 50_000
+      envios = pd.DataFrame({
+          "id_envio": np.arange(1, n + 1),
+          "almacen": [f"ALM-{k:02d}" for k in rng.integers(1, 11, n)],
+          "peso_kg": rng.gamma(2, 3, n).round(2),
+          "retraso_min": rng.integers(0, 240, n),
+      })
+
+      bytes_csv = ...
+      tam_csv = ...
+      bytes_parquet = ...
+      tam_parquet = ...
+      veces = ...
+      leidas = ...
+      peso_medio = ...
+    solucion: |
+      import io
+      import numpy as np
+      import pandas as pd
+      import pyarrow
+
+      rng = np.random.default_rng(3)
+      n = 50_000
+      envios = pd.DataFrame({
+          "id_envio": np.arange(1, n + 1),
+          "almacen": [f"ALM-{k:02d}" for k in rng.integers(1, 11, n)],
+          "peso_kg": rng.gamma(2, 3, n).round(2),
+          "retraso_min": rng.integers(0, 240, n),
+      })
+
+      bytes_csv = envios.to_csv(index=False).encode()
+      tam_csv = len(bytes_csv)
+      buf = io.BytesIO()
+      envios.to_parquet(buf, index=False)
+      bytes_parquet = buf.getvalue()
+      tam_parquet = len(bytes_parquet)
+      veces = tam_csv / tam_parquet
+      leidas = pd.read_parquet(io.BytesIO(bytes_parquet), columns=["peso_kg"])
+      peso_medio = leidas["peso_kg"].mean()
+      print(tam_csv, tam_parquet, round(veces, 2), round(peso_medio, 3))
+    comprobaciones: |
+      import io
+      import pandas as pd
+      assert tam_csv is not Ellipsis and tam_parquet is not Ellipsis, "Faltan tam_csv o tam_parquet: len() de los bytes de cada formato"
+      assert tam_csv == len(envios.to_csv(index=False).encode()), "tam_csv tiene que ser la longitud de los bytes del CSV"
+      assert isinstance(bytes_parquet, (bytes, bytearray)) and bytes_parquet[:4] == b"PAR1", "bytes_parquet tiene que ser el contenido de un fichero Parquet (empieza por PAR1): usa buf.getvalue()"
+      assert tam_parquet == len(bytes_parquet), "tam_parquet tiene que ser len(bytes_parquet)"
+      assert veces is not Ellipsis and abs(veces - tam_csv / tam_parquet) < 1e-9, "veces = tam_csv / tam_parquet"
+      assert veces > 1.5, "El Parquet tendría que ocupar bastante menos que el CSV"
+      assert leidas is not Ellipsis and isinstance(leidas, pd.DataFrame), "Falta leidas: pd.read_parquet(io.BytesIO(bytes_parquet), columns=['peso_kg'])"
+      assert list(leidas.columns) == ["peso_kg"], f"Has leído las columnas {list(leidas.columns)}; la gracia de Parquet es leer solo la que hace falta: columns=['peso_kg']"
+      assert peso_medio is not Ellipsis and abs(peso_medio - envios["peso_kg"].mean()) < 1e-9, "peso_medio tiene que ser la media de peso_kg de lo que has leído"

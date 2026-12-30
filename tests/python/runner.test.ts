@@ -107,4 +107,11 @@ describe('ejecutar', { timeout: 180_000 }, () => {
     expect(r.stdout).toBe('a\n');
     expect(r.stderr).toBe('b\n');
   });
+
+  it('Parquet funciona aunque pandas se importara antes que pyarrow', async () => {
+    await ejecutar(py, { codigo: 'import pandas as pd\nprint(pd.DataFrame({"a": [1]}).shape)' }, sinArchivos);
+    const r = await ejecutar(py, { codigo: 'import io\nimport pandas as pd\nb = io.BytesIO()\npd.DataFrame({"a": [1, 2]}).to_parquet(b)\nprint(pd.read_parquet(io.BytesIO(b.getvalue()))["a"].sum())' }, sinArchivos);
+    expect(r.error ?? '').toBe('');
+    expect(r.stdout).toBe('3\n');
+  });
 });

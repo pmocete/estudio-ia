@@ -92,7 +92,15 @@ export async function ejecutar(
   preparar(py);
   try {
     if (req.paquetes?.length) await py.loadPackage(req.paquetes, silencio);
-    await py.loadPackagesFromImports(`${req.codigo}\n${req.comprobaciones ?? ''}`, silencio);
+    const fuente = `${req.codigo}\n${req.comprobaciones ?? ''}`;
+    await py.loadPackagesFromImports(fuente, silencio);
+    if (/parquet|pyarrow/i.test(fuente)) {
+      // pandas usa pyarrow para Parquet sin importarlo. Si pandas se importó antes de que pyarrow estuviera
+      // instalado (una celda anterior), cree que es una versión vieja y aplica un parche de seguridad que
+      // con pyarrow ≥ 14.1 falla. La versión de Pyodide no lo necesita: se marca como ya aplicado.
+      await py.loadPackage('pyarrow', silencio);
+      py.runPython('import pyarrow\npyarrow._hotfix_installed = True');
+    }
     for (const a of req.archivos ?? []) py.FS.writeFile(a.ruta, await leer(a.url));
   } catch (e) {
     return {

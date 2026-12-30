@@ -27,8 +27,8 @@ export const asignaturas: Asignatura[] = [
     id: 'sbd',
     nombre: 'Sistemas de Big Data',
     sigla: 'SBD',
-    descripcion: 'Por qué distribuir, procesamiento masivo paralelo, del dato bruto al dato útil, calidad del dato y MongoDB.',
-    disponible: false,
+    descripcion: 'Por qué distribuir, MapReduce y Spark, ETL y tipos de procesamiento, calidad del dato, NoSQL y MongoDB.',
+    disponible: true,
   },
   {
     id: 'bda',

@@ -1,0 +1,19 @@
+---
+title: Sistemas de Big Data
+description: Por qué los datos masivos obligan a repartir el trabajo entre muchas máquinas, cómo se procesan y se limpian, y dónde se guardan, de MapReduce y Spark a NoSQL y MongoDB.
+sidebar:
+  label: Inicio de la asignatura
+  order: 0
+---
+
+import TemaList from '../../../components/TemaList.astro';
+import { LinkCard } from '@astrojs/starlight/components';
+import { url as aUrl } from '../../../lib/url';
+
+Esta asignatura va de **qué hacer cuando los datos no caben en un ordenador**, o llegan tan deprisa que uno solo no da abasto. Empieza por el problema (por qué una máquina más potente no basta), sigue por cómo se reparte el trabajo (MapReduce, Spark), cómo se preparan y se limpian los datos (ETL, calidad, gobernanza) y termina en dónde se guardan: almacenamiento distribuido, NoSQL y MongoDB. Cada tema tiene explicaciones, código Python que puedes ejecutar aquí mismo (con pandas haciendo el papel de Spark, que no corre en el navegador), simuladores y un cuestionario que te dice qué repasar.
+
+<LinkCard title="Mi progreso" description="Qué conceptos dominas y cuáles tienes flojos." href={aUrl('/sbd/progreso/')} />
+
+## Temas
+
+<TemaList asignatura="sbd" />

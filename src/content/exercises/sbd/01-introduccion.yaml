@@ -1,0 +1,77 @@
+tema: sbd/01-introduccion
+ejercicios:
+  - id: unidades
+    concepto: las-unidades-del-volumen
+    titulo: Bits, bytes y tiempos
+    enunciado: |
+      Usa unidades del SI (1 MB = 10⁶ bytes, 1 TB = 10¹² bytes, 1 PB = 10¹⁵ bytes) y calcula, sin escribir el resultado a
+      mano:
+
+      - `mb_por_segundo`: cuántos **megabytes** por segundo descarga, como mucho, una conexión de **100 Mbit/s**
+        (un byte son 8 bits).
+      - `horas_tb`: cuántas **horas** se tarda en descargar 1 TB por esa conexión.
+      - `maquinas`: cuántas máquinas, leyendo a la vez a **200 MB/s** cada una, hacen falta como mínimo para leer
+        **1 PB en una hora o menos**. Tiene que ser un `int` (no se puede tener media máquina: redondea hacia arriba con
+        `math.ceil`).
+    inicial: |
+      import math
+
+      mb_por_segundo = ...
+      horas_tb = ...
+      maquinas = ...
+    solucion: |
+      import math
+
+      mb_por_segundo = 100e6 / 8 / 1e6
+      horas_tb = 1e12 / (mb_por_segundo * 1e6) / 3600
+      segundos_una = 1e15 / 200e6
+      maquinas = math.ceil(segundos_una / 3600)
+      print(mb_por_segundo, round(horas_tb, 2), maquinas)
+    comprobaciones: |
+      assert mb_por_segundo is not Ellipsis, "Falta mb_por_segundo: 100 millones de bits por segundo entre 8, y luego en MB"
+      assert abs(mb_por_segundo - 12.5) < 1e-9, f"mb_por_segundo vale {mb_por_segundo}; 100 Mbit/s son 100e6 / 8 = 12,5 millones de bytes por segundo: 12,5 MB/s"
+      assert horas_tb is not Ellipsis, "Falta horas_tb: bytes de 1 TB entre bytes por segundo, y luego entre 3600"
+      assert abs(horas_tb - 22.2222) < 0.01, f"horas_tb vale {horas_tb}; 1e12 bytes / 12,5e6 bytes/s = 80000 s, que son unas 22,2 horas"
+      assert maquinas is not Ellipsis, "Falta maquinas: segundos que tarda una sola máquina entre 3600, redondeado hacia arriba"
+      assert isinstance(maquinas, int), "maquinas tiene que ser un int: usa math.ceil"
+      assert maquinas == 1389, f"maquinas vale {maquinas}; una sola máquina tarda 1e15 / 200e6 = 5 millones de segundos (1388,9 horas), así que hacen falta 1389 para bajar de una hora"
+
+  - id: sensores
+    concepto: de-dónde-salen-tantos-datos
+    titulo: Cuántos datos genera una flota de sensores
+    enunciado: |
+      Completa dos funciones para una flota de dispositivos que mandan **un mensaje cada `cada_segundos`**, de
+      `bytes_mensaje` bytes cada uno:
+
+      - `mensajes_por_segundo(dispositivos, cada_segundos)`: los mensajes que llegan, en total, cada segundo.
+      - `bytes_al_ano(dispositivos, cada_segundos, bytes_mensaje)`: los bytes que se acumulan en un año de 365 días
+        (un día tiene 86 400 segundos). Usa la primera función.
+
+      Después calcula `tb_flota`: los **terabytes** al año de 5000 contadores eléctricos que mandan 250 bytes cada 15
+      minutos.
+    inicial: |
+      def mensajes_por_segundo(dispositivos, cada_segundos):
+          return ...
+
+      def bytes_al_ano(dispositivos, cada_segundos, bytes_mensaje):
+          return ...
+
+      tb_flota = ...
+    solucion: |
+      def mensajes_por_segundo(dispositivos, cada_segundos):
+          return dispositivos / cada_segundos
+
+      def bytes_al_ano(dispositivos, cada_segundos, bytes_mensaje):
+          return mensajes_por_segundo(dispositivos, cada_segundos) * 86_400 * 365 * bytes_mensaje
+
+      tb_flota = bytes_al_ano(5000, 15 * 60, 250) / 1e12
+      print(mensajes_por_segundo(2000, 5), tb_flota)
+    comprobaciones: |
+      assert mensajes_por_segundo(2000, 5) is not Ellipsis, "Falta el return de mensajes_por_segundo"
+      assert abs(mensajes_por_segundo(2000, 5) - 400) < 1e-9, f"2000 camiones que mandan un mensaje cada 5 s son 400 mensajes por segundo; tu función da {mensajes_por_segundo(2000, 5)}"
+      assert abs(mensajes_por_segundo(10, 1) - 10) < 1e-9, "Con 10 dispositivos que mandan uno por segundo llegan 10 por segundo"
+      assert bytes_al_ano(1, 1, 1) is not Ellipsis, "Falta el return de bytes_al_ano"
+      assert abs(bytes_al_ano(1, 1, 1) - 31_536_000) < 1e-6, f"Un dispositivo que manda 1 byte por segundo acumula 86400 * 365 = 31536000 bytes al año; tu función da {bytes_al_ano(1, 1, 1)}"
+      assert abs(bytes_al_ano(10_000, 1, 100) - 31.536e12) < 1, "10000 sensores de 100 bytes por segundo son 31,536 TB al año"
+      assert tb_flota is not Ellipsis, "Falta tb_flota: bytes_al_ano(5000, 15 * 60, 250) entre 1e12"
+      assert abs(tb_flota - 0.0438) < 1e-4, f"tb_flota vale {tb_flota}; cada 15 minutos son 900 segundos: 5000 / 900 mensajes por segundo × 250 bytes × 31536000 s = 0,0438 TB (unos 44 GB). Es poco volumen: no todo es Big Data"

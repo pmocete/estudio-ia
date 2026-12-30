@@ -1,0 +1,297 @@
+---
+title: '2. Complejidad y escalabilidad'
+description: Por qué un servidor central acaba saturándose. Los datos crecen más deprisa que la potencia, cómo se mide el trabajo de un algoritmo con la notación O, por qué un ordenador más potente no salva un algoritmo exponencial (el caso RSA), escalado vertical frente a horizontal y cómo repartir un cálculo entre varias máquinas.
+tema: sbd/02-complejidad-y-escalabilidad
+sidebar:
+  order: 2
+conceptos:
+  - { id: los-datos-crecen-más-deprisa-que-la-potencia, nombre: Los datos crecen más deprisa que la potencia }
+  - { id: medir-el-trabajo-de-un-algoritmo, nombre: Medir el trabajo de un algoritmo }
+  - { id: polinómico-frente-a-exponencial, nombre: Polinómico frente a exponencial }
+  - { id: el-límite-del-escalado-vertical, nombre: El límite del escalado vertical }
+  - { id: escalado-vertical-y-horizontal, nombre: Escalado vertical y horizontal }
+  - { id: repartir-el-cálculo-la-media-distribuida, nombre: 'Repartir el cálculo: la media distribuida' }
+  - { id: qué-es-un-sistema-distribuido, nombre: Qué es un sistema distribuido }
+fuentes:
+  - 'UD1. El problema real y la necesidad de distribuir (sesión 2): complejidad y escalabilidad, computación distribuida'
+---
+
+import ConceptList from '../../../components/ConceptList.astro';
+import QuizBlock from '../../../components/QuizBlock.astro';
+import ExerciseBlock from '../../../components/ExerciseBlock.astro';
+import PythonCell from '../../../components/PythonCell';
+import Fuentes from '../../../components/Fuentes.astro';
+import Simuladores from '../../../components/Simuladores.astro';
+import { Aside } from '@astrojs/starlight/components';
+
+Si un programa va lento, la primera tentación es comprar un ordenador más rápido. A veces funciona. Pero hay problemas en los que duplicar la potencia apenas se nota, y otros en los que los datos crecen tan deprisa que ninguna máquina, por cara que sea, los alcanza. Este tema explica por qué, con dos herramientas: la **complejidad computacional**, que mide cuánto trabajo da un algoritmo según el tamaño de los datos, y la **escalabilidad**, que mide cuánto mejora el resultado al añadir recursos.
+
+La conclusión, que es la razón de ser de toda la asignatura, es que llega un punto en que la única salida es **repartir el trabajo entre muchas máquinas**. Y al final verás, con un cálculo muy sencillo (una media), cómo se hace y cuánto se gana.
+
+<ConceptList />
+
+## Los datos crecen más deprisa que la potencia
+
+Los apuntes lo resumen con dos ritmos de duplicación:
+
+- El **volumen de datos** que se genera se duplica, más o menos, **cada 12 meses**.
+- La **capacidad de cálculo** de un procesador se duplica **cada 18 meses** (la llamada *ley de Moore*).
+
+Las dos curvas son exponenciales, pero no van igual de deprisa, y la diferencia también crece de forma exponencial. Haz la cuenta:
+
+<PythonCell client:visible codigo={`for anos in [1, 3, 6, 10, 15]:
+    datos = 2 ** anos              # se duplica cada año
+    potencia = 2 ** (anos / 1.5)   # se duplica cada año y medio
+    print(f"{anos:>2} años: datos x{datos:>6,.0f}   potencia x{potencia:>6,.0f}   "
+          f"datos por unidad de potencia x{datos / potencia:,.1f}")`} />
+
+En diez años, los datos se multiplican por unos mil y la potencia por unos cien: cada procesador tiene **diez veces más datos** que tratar que al principio. Es lo que los apuntes llaman **desacoplamiento**: por mucho que mejore el hardware, siempre llegará un volumen que un ordenador solo no alcanza a tratar.
+
+<Aside type="note" title="Qué dice de verdad la ley de Moore">
+La ley de Moore no habla de velocidad, sino de que el número de **transistores** que caben en un chip se duplica cada cierto tiempo (Gordon Moore lo estimó en un año en 1965 y lo corrigió a dos en 1975; los 18 meses son una cifra popular intermedia). Durante décadas eso se tradujo en procesadores más rápidos, pero desde mediados de los 2000 la velocidad de cada núcleo apenas sube: los chips ganan potencia añadiendo **más núcleos**, es decir, repartiendo el trabajo. Dentro de un solo chip ya pasa lo mismo que en Big Data.
+</Aside>
+
+### Errores típicos
+
+- **Leer «exponencial» como «muy rápido».** Las dos curvas son exponenciales; lo que importa es que una tiene una **tasa** mayor, y entonces su ventaja se dispara con el tiempo.
+- **Tomar los ritmos como leyes físicas.** Son tendencias aproximadas. Lo que no cambia es la conclusión: no se puede contar con que el hardware del año que viene resuelva el problema de este año.
+
+## Medir el trabajo de un algoritmo
+
+Para saber si un sistema se va a saturar hay que medir cuánto trabajo le damos. La primera idea es cronometrar, pero **los segundos no sirven para comparar algoritmos**: el mismo programa tarda distinto según la máquina, el lenguaje o el compilador.
+
+La medida que sí sirve es el **número de operaciones** que hace el algoritmo, contado en función del **tamaño de los datos**, $n$. Se escribe $T(n)$: el trabajo que hace falta para un problema de tamaño $n$. Esa medida no depende de la máquina: una máquina el doble de rápida hace las mismas operaciones en la mitad de tiempo.
+
+Un ejemplo clásico es **ordenar una lista con el método de la burbuja**: se recorre la lista comparando cada elemento con el siguiente y se intercambian si están mal ordenados; así el mayor «sube» hasta el final, como una burbuja. Luego se repite con el resto. Contemos las comparaciones:
+
+<PythonCell client:visible codigo={`def burbuja(lista):
+    a = list(lista)
+    comparaciones = 0
+    for i in range(len(a)):
+        for j in range(len(a) - 1 - i):      # el final ya está ordenado
+            comparaciones += 1
+            if a[j] > a[j + 1]:
+                a[j], a[j + 1] = a[j + 1], a[j]
+    return a, comparaciones
+
+print(burbuja([5, 1, 4, 2, 3]))
+
+for n in [10, 100, 1000, 2000]:
+    _, c = burbuja(range(n, 0, -1))          # lista al revés: el peor caso
+    print(f"n = {n:>5}: {c:>9,} comparaciones   (n²/2 = {n * n // 2:,})")`} />
+
+Con 10 elementos son 45 comparaciones; con 1000, casi medio millón; con 2000, casi dos millones: **al duplicar los datos, el trabajo se multiplica por cuatro**. La fórmula exacta es $n(n-1)/2$, pero cuando $n$ es grande lo que manda es el término que más crece, $n^2$.
+
+Para no arrastrar constantes y términos pequeños se usa la **notación O grande**: se dice que la burbuja es $O(n^2)$, **complejidad cuadrática**, que significa que en el peor caso el número de operaciones está acotado por algo proporcional a $n^2$. Las más habituales, de mejor a peor:
+
+| Complejidad | Nombre | Ejemplo | Al duplicar $n$, el trabajo… |
+|---|---|---|---|
+| $O(1)$ | constante | Leer un elemento de una lista por su posición | no cambia |
+| $O(\log n)$ | logarítmica | Buscar en una lista ordenada partiéndola por la mitad | sube un paso |
+| $O(n)$ | lineal | Sumar todos los elementos, calcular una media | se duplica |
+| $O(n \log n)$ | casi lineal | Los buenos algoritmos de ordenación (el `sorted` de Python) | algo más que se duplica |
+| $O(n^2)$ | cuadrática | La burbuja; comparar cada elemento con todos los demás | se multiplica por 4 |
+| $O(2^n)$ | exponencial | Probar todas las combinaciones de $n$ elementos | **se eleva al cuadrado** |
+
+### Errores típicos
+
+- **Medir en segundos para comparar algoritmos.** Mide la máquina, no el algoritmo.
+- **Quedarse con las constantes.** $n(n-1)/2$ y $5n^2$ son los dos $O(n^2)$: lo que importa es **cómo crece**, no el número exacto.
+- **Pensar que O dice cuánto tarda.** Dice cómo **crece** el trabajo. Un algoritmo $O(n^2)$ puede ser más rápido que uno $O(n)$ para listas de diez elementos (depende de las constantes); a partir de cierto tamaño, nunca.
+
+<ExerciseBlock tema="sbd/02-complejidad-y-escalabilidad" id="contar-operaciones" />
+
+## Polinómico frente a exponencial
+
+Todas las complejidades de la tabla crecen cuando crece $n$, pero no todas igual. Hay dos familias:
+
+- **Crecimiento polinómico:** $n$, $n^2$, $n^{10}$… Crece deprisa, pero de forma **manejable**: si duplicas la potencia, el tamaño que puedes tratar en el mismo tiempo sube en una proporción fija (con $n^2$, por $\sqrt{2} \approx 1{,}41$).
+- **Crecimiento exponencial:** $2^n$, $10^n$… Crece **más deprisa que cualquier polinomio**, sea cual sea su grado. Con $2^n$, sumar **un solo** elemento duplica el trabajo.
+
+«Cualquier polinomio» es literal. Incluso $n^{200}$, un polinomio absurdamente alto, acaba superado por $2^n$:
+
+<PythonCell client:visible codigo={`n = 3
+while n ** 200 >= 2 ** n:
+    n += 1
+print("2^n supera a n^200 a partir de n =", n)
+
+# Cuántas cifras tiene cada uno en ese punto (son números enormes)
+print("cifras de n^200:", len(str(n ** 200)), "   cifras de 2^n:", len(str(2 ** n)))`} />
+
+A partir de $n = 2224$, el exponencial gana para siempre. Por eso, en la práctica, se considera que un problema es **tratable** si existe un algoritmo polinómico para resolverlo, e **intratable** si solo se conocen algoritmos exponenciales: para tamaños grandes, no hay máquina que los resuelva.
+
+Compara las curvas tú mismo:
+
+<Simuladores tema="escalabilidad" solo={0} />
+
+### Errores típicos
+
+- **Pensar que un polinomio de grado alto «es como» un exponencial.** Para $n$ pequeños puede ser peor ($n^{200}$ es enorme con $n = 10$), pero a la larga el exponencial siempre gana.
+- **Leer el eje de las gráficas sin mirar la escala.** Para dibujar crecimientos tan distintos se usa una escala **logarítmica** en el eje vertical, en la que cada marca es diez veces la anterior. Ahí $2^n$ se ve como una recta, y no por eso crece despacio.
+
+## El límite del escalado vertical
+
+Ahora un caso real. **RSA** es el sistema de cifrado de clave pública que protege buena parte de internet. Su seguridad se basa en que es muy fácil multiplicar dos números primos grandes, pero **muy difícil hacer lo contrario**: dado el producto, encontrar los dos primos (*factorizar*; con números pequeños es trivial, $15 = 3 \times 5$, pero con números de cientos de cifras no). Romper una clave RSA es factorizar un número enorme.
+
+Los apuntes usan un modelo simplificado del coste de factorizar un número de $n$ cifras con los mejores algoritmos conocidos:
+
+$$
+f(n) = 10^{\sqrt{n \cdot \log_{10} n}}
+$$
+
+Y una máquina muy potente: el **Roadrunner** («Correcaminos») de IBM, el primer superordenador en pasar de un petaflop, 1,105·10¹⁵ operaciones por segundo. Preguntas: ¿cuánto tarda en factorizar un número de 50 cifras? ¿Y hasta cuántas cifras puede romper en **un año** de trabajo? ¿Y con dos Roadrunner?
+
+<PythonCell client:visible codigo={`import math
+
+def coste(n):
+    """Operaciones para factorizar un número de n cifras (modelo simplificado)."""
+    return 10 ** math.sqrt(n * math.log10(n))
+
+velocidad = 1.105e15                 # operaciones por segundo del Roadrunner
+ano = 365 * 86400                    # segundos de un año
+
+print(f"50 cifras: {coste(50):.3g} operaciones, {coste(50) / velocidad:.2g} segundos")
+
+def cifras_maximas(operaciones):
+    n = 2
+    while coste(n + 1) <= operaciones:
+        n += 1
+    return n
+
+for maquinas in [1, 2, 1000, 1_000_000]:
+    print(f"{maquinas:>9,} Roadrunner durante un año: hasta {cifras_maximas(maquinas * velocidad * ano)} cifras")`} />
+
+El resultado es desolador:
+
+- 50 cifras se factorizan en **1,5 microsegundos**. Muy bien.
+- En un año entero, el Roadrunner llega a **217 cifras**.
+- Con el **doble** de máquina, no llega al doble de cifras: llega a **222**. Cinco cifras más por duplicar la inversión.
+- Con **un millón** de Roadrunner, 324 cifras. Las claves RSA actuales tienen más de 600.
+
+Es la **escalabilidad** en acción: la pregunta no es lo rápida que es la máquina, sino **cuánto más problema puedes resolver al añadir recursos**. Con un algoritmo de este tipo, casi nada.
+
+<Simuladores tema="escalabilidad" solo={1} />
+
+<Aside type="caution" title="Dos matices a los apuntes">
+Los apuntes dicen que factorizar 50 cifras lleva «menos de 1 microsegundo»; su propia cuenta da $1{,}65 \cdot 10^{9} / 1{,}105 \cdot 10^{15} \approx 1{,}5 \cdot 10^{-6}$ s, es decir, **1,5 microsegundos**, un poco más. Y el modelo $10^{\sqrt{n \log n}}$ no es exponencial en sentido estricto (sería $10^{n}$): crece **más despacio que cualquier exponencial, pero más deprisa que cualquier polinomio**. Se llama *subexponencial*. Para la conclusión da igual: sigue siendo intratable a gran escala.
+</Aside>
+
+La conclusión de los apuntes es la frase que conviene recordar: **un ordenador más potente no salva un algoritmo complejo**. Mejorar la máquina tiene un techo físico (no hay piezas infinitamente rápidas), económico (cada mejora cuesta más que la anterior) y matemático (el que acabas de ver).
+
+### Errores típicos
+
+- **Esperar que el doble de potencia dé el doble de tamaño.** Solo pasa con algoritmos lineales, $O(n)$, o mejores (con $O(\log n)$, el tamaño se eleva al cuadrado). Con $O(n^2)$ da un 41 % más; con un algoritmo exponencial o subexponencial, unos pocos elementos más.
+- **Pensar que es un problema solo de criptografía.** Cualquier proceso que compare todo con todo, o que pruebe combinaciones, se comporta igual cuando los datos crecen.
+
+<ExerciseBlock tema="sbd/02-complejidad-y-escalabilidad" id="doblar-maquina" />
+
+## Escalado vertical y horizontal
+
+Hay dos formas de dar más recursos a un sistema:
+
+- **Escalado vertical** (*scale-up*): comprar una máquina más grande, con más CPU, más memoria y más disco. Un camión cada vez mayor.
+- **Escalado horizontal** (*scale-out*): añadir más máquinas normales que trabajan juntas en red. Más camiones repartiendo la carga.
+
+| | Escalado vertical (*scale-up*) | Escalado horizontal (*scale-out*) |
+|---|---|---|
+| Cómo se crece | Se cambia el servidor por otro con más CPU, memoria y disco | Se suman nodos normales conectados por red |
+| Hasta dónde | Hasta la máquina más grande que se fabrique (y se pueda pagar) | No hay un techo claro; el freno es el coste de coordinar cada vez más nodos |
+| Ante una avería | Hay un **punto único de fallo**: sin ese servidor no funciona nada | **Tolerancia a fallos**: el trabajo del nodo averiado pasa a otros |
+| Cuánto cuesta crecer | Cada salto es más caro que el anterior: el servidor de gama alta vale mucho más que dos medianos | Doblar el clúster cuesta, más o menos, el doble: piezas estándar y baratas (*commodity*) |
+| Dónde se usa | Bases de datos clásicas y cargas medianas | Hadoop, Spark, MongoDB y casi todo lo que se alquila en la nube |
+
+El escalado horizontal no es gratis: el trabajo hay que **poder repartirlo**, y repartirlo y juntar los resultados cuesta comunicación. Pero cuando el problema se deja dividir, es la única forma de seguir creciendo. La sección siguiente lo muestra con un ejemplo.
+
+### Errores típicos
+
+- **Pensar que el escalado vertical es inútil.** Para cargas pequeñas o medianas es lo más sencillo, y muchas bases de datos relacionales escalan así perfectamente. Lo que tiene es **techo**.
+- **Pensar que el horizontal no tiene coste.** Cada máquina más es más coordinación, más red y más cosas que pueden fallar. Lo que se gana es que esos costes crecen despacio.
+
+## Repartir el cálculo: la media distribuida
+
+Calcular la media de $n$ números en una máquina es un algoritmo lineal: $n-1$ sumas y una división, unas $n$ operaciones, $O(n)$. ¿Qué pasa si los repartimos entre $K$ ordenadores?
+
+La receta, que es la idea de **divide y vencerás** y la base de MapReduce (tema 4), tiene tres pasos:
+
+1. **Partir** los datos en $K$ grupos de $m$ datos cada uno ($n = m \cdot K$).
+2. Cada ordenador **procesa su grupo** a la vez que los demás y produce un **resultado intermedio**.
+3. Un último paso **junta** los $K$ resultados intermedios en el resultado final.
+
+El cuidado está en **qué** resultado intermedio se manda. Si cada ordenador manda solo su media, la media de las medias **en general no coincide** con la media real cuando los grupos no tienen el mismo tamaño (puede acertar por casualidad, pero no hay que contar con ello). Lo correcto es mandar la **suma y la cuenta** de cada grupo (o la media y la cuenta, y hacer una media ponderada):
+
+<PythonCell client:visible codigo={`datos = [2, 4, 6, 8, 10]
+
+# Repartidos entre 2 ordenadores, con grupos de distinto tamaño
+grupo_a = datos[:2]          # [2, 4]
+grupo_b = datos[2:]          # [6, 8, 10]
+
+# Fase 1, en paralelo: cada ordenador resume su trozo en (suma, cuenta)
+parcial_a = (sum(grupo_a), len(grupo_a))
+parcial_b = (sum(grupo_b), len(grupo_b))
+print("resultados intermedios:", parcial_a, parcial_b)
+
+# Fase 2: un último ordenador combina los K resultados
+suma = parcial_a[0] + parcial_b[0]
+cuenta = parcial_a[1] + parcial_b[1]
+print("media distribuida:", suma / cuenta)
+print("media en una sola máquina:", sum(datos) / len(datos))
+
+# El error típico: la media de las medias
+media_a, media_b = sum(grupo_a) / len(grupo_a), sum(grupo_b) / len(grupo_b)
+print("media de las medias (MAL):", (media_a + media_b) / 2)`} />
+
+¿Cuánto se gana? En secuencial, el trabajo es $O(m \cdot K) = O(n)$. En distribuido:
+
+- **Fase 1:** los $K$ ordenadores trabajan **a la vez** con $m$ datos cada uno, así que el tiempo es el de uno solo: $O(m)$.
+- **Fase 2:** un ordenador combina $K$ resultados: $O(K)$.
+- **Total:** $O(m) + O(K)$.
+
+$$
+O(m \cdot K) \;\longrightarrow\; O(m) + O(K)
+$$
+
+El reparto convierte un **producto** en una **suma**. Con un millón de datos y 1000 ordenadores, se pasa de un millón de pasos a $1000 + 1000 = 2000$: **500 veces menos tiempo**. La ganancia máxima, si la fase de combinar fuera gratis, sería $\times K$.
+
+Pero fíjate en el término $O(K)$: añadir máquinas sin límite **no** ayuda siempre. Con un millón de datos y cien mil ordenadores, cada uno tiene solo 10 datos, pero combinar cien mil resultados lleva cien mil pasos. Prueba a moverlo:
+
+<Simuladores tema="escalabilidad" solo={2} />
+
+<Aside type="note" title="El punto óptimo">
+Como el tiempo es $m + K = n/K + K$, el mínimo está donde los dos términos se igualan: $K = \sqrt{n}$. Con un millón de datos, mil máquinas. Es un modelo de juguete (en la realidad también cuesta mandar los datos por la red, y la combinación se puede hacer en varios niveles, en árbol), pero enseña algo que sí es real: **repartir tiene un coste de coordinación**, y por eso no todo se acelera sin fin al añadir nodos.
+</Aside>
+
+No todos los cálculos se dejan repartir así. La suma, la cuenta, el máximo o el mínimo, sí: se combinan los resultados parciales y sale el total. La **mediana**, no: la mediana de las medianas de cada grupo no es la mediana de todos los datos. Qué se puede repartir, y cómo, es el tema de MapReduce.
+
+### Errores típicos
+
+- **Hacer la media de las medias.** Solo es correcta si todos los grupos tienen el mismo tamaño. Con grupos desiguales hay que ponderar por la cuenta.
+- **Pensar que $K$ máquinas siempre dan $K$ veces menos tiempo.** Es el **máximo**; la fase de combinar y la comunicación se comen parte de la ganancia.
+- **Repartir cálculos que no se pueden combinar.** La mediana o los percentiles exactos no se obtienen juntando resultados parciales simples.
+
+<ExerciseBlock tema="sbd/02-complejidad-y-escalabilidad" id="media-distribuida" />
+
+## Qué es un sistema distribuido
+
+Todo lo anterior desemboca en la definición que sostiene la asignatura. La definición clásica es la de Andrew Tanenbaum: un **sistema distribuido** es «una colección de ordenadores independientes que se presenta a sus usuarios como un único sistema coherente». Quien consulta no sabe (ni le importa) en cuántas máquinas están sus datos ni cuál ha hecho cada parte del cálculo.
+
+En Big Data se usan para que muchas máquinas, coordinadas, hagan juntas un trabajo que ninguna podría terminar sola, y sus ventajas son las del escalado horizontal:
+
+| Ventaja | Qué significa |
+|---|---|
+| **Escalabilidad** | Se crece añadiendo máquinas, con un coste casi lineal |
+| **Tolerancia a fallos** | Si un nodo falla, su trabajo se reasigna a otro |
+| **Rendimiento** | Muchas máquinas trabajan en paralelo |
+| **Coste** | Hardware estándar y barato (*commodity*) en vez de servidores de gama alta |
+
+Y sus dificultades, que irán apareciendo en los temas siguientes: hay que **repartir** los datos y el trabajo, **mover** datos por la red (que es lento), **coordinar** las máquinas y decidir qué pasa cuando **una falla o se queda incomunicada** (el teorema CAP del tema 7).
+
+### Errores típicos
+
+- **Confundir distribuido con «en la nube».** Un clúster puede estar en un sótano; la nube es una forma de alquilar máquinas, distribuidas o no.
+- **Pensar que más nodos es siempre mejor.** Más nodos son más capacidad, pero también más coordinación y más probabilidad de que alguno falle en un momento dado. Por eso la tolerancia a fallos no es un extra: es imprescindible.
+
+## Cuestionario
+
+<QuizBlock tema="sbd/02-complejidad-y-escalabilidad" />
+
+<Fuentes />

@@ -1,0 +1,174 @@
+{
+  "tema": "sbd/01-introduccion",
+  "preguntas": [
+    {
+      "id": "tener-no-es-valor",
+      "concepto": "el-dato-como-activo",
+      "tipo": "vf",
+      "enunciado": "Una empresa que guarda todos sus datos ya tiene, solo por eso, una ventaja frente a la competencia.",
+      "correcta": false,
+      "explicacion": "Los datos son un activo **si se explotan**: hay que poder consultarlos, fiarse de ellos y convertirlos en decisiones. Un almacén lleno de datos que nadie analiza solo es coste (de disco, de seguridad, de cumplir la ley). Es como el petróleo de la metáfora: en bruto no mueve nada hasta que se refina."
+    },
+    {
+      "id": "que-hace-big-data",
+      "concepto": "qué-es-big-data",
+      "tipo": "unica",
+      "enunciado": "¿Qué convierte un problema de datos en un problema de Big Data?",
+      "opciones": [
+        "Que los datos ocupen más de 1 TB",
+        "Que los datos no se puedan guardar y procesar en un tiempo útil con las herramientas tradicionales, por su volumen, su velocidad o su variedad",
+        "Que los datos estén en la nube",
+        "Que se usen técnicas de machine learning"
+      ],
+      "correcta": 1,
+      "explicacion": "No hay un umbral en gigas: lo que define Big Data es que alguna característica de los datos (cuántos son, a qué ritmo llegan, en cuántos formatos) **rompe la forma clásica de trabajar** con un servidor y una base relacional. La nube y el machine learning se usan mucho con Big Data, pero no lo definen."
+    },
+    {
+      "id": "umbral-gigas",
+      "concepto": "qué-es-big-data",
+      "tipo": "vf",
+      "enunciado": "Un conjunto de 50 GB nunca puede plantear un problema de Big Data, porque cabe en un portátil.",
+      "correcta": false,
+      "explicacion": "Depende de **qué** haya que hacer y en **cuánto tiempo**. Ordenar 50 GB una vez al mes es fácil; si esos 50 GB llegan cada hora como un flujo de eventos que hay que procesar al momento, el problema es de **velocidad**, aunque el volumen total sea modesto."
+    },
+    {
+      "id": "leer-un-pb",
+      "concepto": "las-unidades-del-volumen",
+      "tipo": "numerica",
+      "enunciado": "¿Cuántos **días** tarda un único disco que lee a 200 MB/s en leer 1 PB (10¹⁵ bytes)? Redondea a un decimal.",
+      "correcta": 57.9,
+      "tolerancia": 0.1,
+      "explicacion": "1 PB son 10¹⁵ bytes y el disco lee 200·10⁶ bytes por segundo: $10^{15} / (2 \\cdot 10^{8}) = 5 \\cdot 10^{6}$ segundos. Entre 86 400 segundos por día salen unos **57,9 días** sin parar, solo leyendo. Repartido entre 1000 discos a la vez serían 5000 segundos, unos 83 minutos."
+    },
+    {
+      "id": "gigabit",
+      "concepto": "las-unidades-del-volumen",
+      "tipo": "unica",
+      "enunciado": "Una conexión de **1 Gbit/s**, ¿cuántos megabytes por segundo puede descargar como mucho?",
+      "opciones": [
+        "1000 MB/s",
+        "125 MB/s",
+        "1024 MB/s",
+        "8 MB/s"
+      ],
+      "correcta": 1,
+      "explicacion": "Las velocidades de red van en **bits** por segundo y los tamaños en **bytes**, y un byte son 8 bits: $10^{9} / 8 = 1{,}25 \\cdot 10^{8}$ bytes/s, es decir, **125 MB/s**. Confundir bits y bytes da un error de ocho veces."
+    },
+    {
+      "id": "kilo-si",
+      "concepto": "las-unidades-del-volumen",
+      "tipo": "vf",
+      "enunciado": "En el sistema internacional (SI), 1 kB son 1024 bytes.",
+      "correcta": false,
+      "explicacion": "En el SI, **1 kB = 1000 bytes**, y cada unidad es mil veces la anterior. Las potencias de 2 tienen sus propios nombres: 1 KiB (kibibyte) = 1024 bytes. Por eso un disco de 1 TB (10¹² bytes) aparece en algunos sistemas como 931 GB: lo están midiendo en GiB."
+    },
+    {
+      "id": "sensor-300",
+      "concepto": "las-cinco-v",
+      "tipo": "unica",
+      "enunciado": "Un sensor de temperatura de una oficina averiado empieza a mandar lecturas de 300 °C. ¿Con qué V tiene que ver este problema?",
+      "opciones": [
+        "Volumen",
+        "Velocidad",
+        "Veracidad",
+        "Variedad"
+      ],
+      "correcta": 2,
+      "explicacion": "La **veracidad** es cuánto te puedes fiar de los datos: valores imposibles, incompletos, duplicados o ruidosos. Un sistema Big Data tiene que detectarlos (en la capa de procesamiento; la calidad del dato se trata en el tema 6) antes de que estropeen los análisis: una media con lecturas de 300 °C no dice nada de la oficina."
+    },
+    {
+      "id": "combinar-formatos",
+      "concepto": "las-cinco-v",
+      "tipo": "unica",
+      "enunciado": "Una cadena de tiendas quiere analizar juntas sus ventas (en CSV), las reseñas de los clientes (texto libre) y las fotos de los productos devueltos. ¿Qué V describe mejor la dificultad?",
+      "opciones": [
+        "Variedad",
+        "Velocidad",
+        "Volumen",
+        "Valor"
+      ],
+      "correcta": 0,
+      "explicacion": "La **variedad** es la mezcla de formatos: estructurados (la tabla de ventas), no estructurados (texto, imágenes). El reto no es la cantidad, sino **combinar** datos que necesitan procesos distintos para poder analizarse juntos."
+    },
+    {
+      "id": "retos-velocidad",
+      "concepto": "las-cinco-v",
+      "tipo": "multiple",
+      "enunciado": "¿Qué situaciones son, sobre todo, un reto de **velocidad**?",
+      "opciones": [
+        "Llegan 400 posiciones GPS por segundo y hay que pintarlas en un mapa en cuanto llegan",
+        "Hay que guardar diez años de pedidos de una tienda",
+        "Un sistema procesa 300 mensajes por segundo y le llegan 500",
+        "Las facturas llegan en PDF y los pedidos en JSON"
+      ],
+      "correcta": [
+        0,
+        2
+      ],
+      "explicacion": "La velocidad limita la **capacidad de cálculo por unidad de tiempo**: si llegan más mensajes por segundo de los que se procesan, la cola crece sin fin, aunque cada mensaje sea pequeño. Guardar diez años es **volumen**, y mezclar PDF y JSON es **variedad**."
+    },
+    {
+      "id": "veracidad-valor",
+      "concepto": "las-cinco-v",
+      "tipo": "vf",
+      "enunciado": "Si un dato es veraz (correcto y fiable), también tiene valor.",
+      "correcta": false,
+      "explicacion": "Son cosas distintas. La **veracidad** es si el dato es correcto; el **valor**, si **sirve** para el objetivo. El registro exacto de los clics de una web vale mucho para recomendar productos y nada para hacer la contabilidad. Eso sí, un dato poco veraz pierde valor: están relacionadas."
+    },
+    {
+      "id": "gb-al-dia",
+      "concepto": "de-dónde-salen-tantos-datos",
+      "tipo": "numerica",
+      "enunciado": "1000 dispositivos mandan un mensaje de 500 bytes cada 10 segundos. ¿Cuántos **GB** (10⁹ bytes) se acumulan en un día?",
+      "correcta": 4.32,
+      "tolerancia": 0.01,
+      "explicacion": "Llegan 1000 / 10 = 100 mensajes por segundo. En un día (86 400 s) son 8 640 000 mensajes, que por 500 bytes dan $4{,}32 \\cdot 10^{9}$ bytes: **4,32 GB** al día, unos 1,6 TB al año."
+    },
+    {
+      "id": "quien-genera",
+      "concepto": "de-dónde-salen-tantos-datos",
+      "tipo": "unica",
+      "enunciado": "¿Qué tipo de fuente genera más **registros** (mensajes, eventos) y es la que más crece?",
+      "opciones": [
+        "Las personas, con lo que escriben en redes sociales",
+        "Las máquinas: sensores, logs de servidores y eventos de aplicaciones",
+        "Las bases de datos de facturación",
+        "Los formularios que rellenan los clientes"
+      ],
+      "correcta": 1,
+      "explicacion": "Una persona escribe unos pocos mensajes al día; un sensor manda uno **cada segundo, todos los días**, sin cansarse, y cada servidor registra cada petición que recibe. Por eso las máquinas (IoT, logs, eventos) son las que más registros aportan y más deprisa crecen. (Medido en bytes, el vídeo que suben las personas también pesa mucho.)"
+    },
+    {
+      "id": "capa-duplicados",
+      "concepto": "el-viaje-del-dato-por-capas",
+      "tipo": "unica",
+      "enunciado": "La app de una tienda reenvía a veces el mismo pedido si la red falla, y llegan duplicados. ¿En qué capa de un sistema Big Data se eliminan?",
+      "opciones": [
+        "Ingesta",
+        "Almacenamiento",
+        "Procesamiento",
+        "Análisis y visualización"
+      ],
+      "correcta": 2,
+      "explicacion": "La capa de **procesamiento** limpia, transforma e integra los datos: quita duplicados, descarta valores imposibles, unifica formatos, y después agrega. La ingesta solo los recibe tal cual, y si se saltara el procesamiento, el cuadro de mando contaría más ventas de las que hubo."
+    },
+    {
+      "id": "capas-verdad",
+      "concepto": "el-viaje-del-dato-por-capas",
+      "tipo": "multiple",
+      "enunciado": "¿Qué afirmaciones sobre la arquitectura por capas son correctas?",
+      "opciones": [
+        "Un sistema Big Data es una cadena de etapas, no una única herramienta",
+        "Hadoop, por sí solo, ya es un sistema Big Data completo, de la ingesta a los cuadros de mando",
+        "Especializar cada capa permite repartir cada una entre muchas máquinas",
+        "A veces se guarda el dato en bruto y se transforma después"
+      ],
+      "correcta": [
+        0,
+        2,
+        3
+      ],
+      "explicacion": "La arquitectura es un *pipeline* de capas (ingesta, almacenamiento, procesamiento, análisis) en el que cada una se especializa y se puede escalar por separado. Hadoop cubre almacenamiento (HDFS) y procesamiento (MapReduce), pero no la ingesta ni la visualización. Y guardar en bruto para transformar después es el enfoque **ELT** del tema 5."
+    }
+  ]
+}

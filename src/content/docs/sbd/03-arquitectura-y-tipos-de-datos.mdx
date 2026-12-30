@@ -1,0 +1,222 @@
+---
+title: '3. Arquitectura y tipos de datos'
+description: Cómo se organiza por dentro un sistema Big Data. La arquitectura de referencia por capas, el clúster con su nodo maestro y sus trabajadores, los datos estructurados, semiestructurados y no estructurados, los formatos por filas y por columnas (CSV, JSON, Parquet) y los repositorios donde se guarda el dato (Data Warehouse, Data Lake y Data Mart).
+tema: sbd/03-arquitectura-y-tipos-de-datos
+sidebar:
+  order: 3
+conceptos:
+  - { id: la-arquitectura-de-referencia, nombre: La arquitectura de referencia }
+  - { id: el-clúster-maestro-y-trabajadores, nombre: 'El clúster: maestro y trabajadores' }
+  - { id: estructurados-semiestructurados-y-no-estructurados, nombre: 'Estructurados, semiestructurados y no estructurados' }
+  - { id: formatos-por-filas-y-por-columnas, nombre: Formatos por filas y por columnas }
+  - { id: data-warehouse-data-lake-y-data-mart, nombre: 'Data Warehouse, Data Lake y Data Mart' }
+fuentes:
+  - 'UD1. El problema real y la necesidad de distribuir (sesión 2): arquitectura y tipología de datos'
+---
+
+import ConceptList from '../../../components/ConceptList.astro';
+import QuizBlock from '../../../components/QuizBlock.astro';
+import ExerciseBlock from '../../../components/ExerciseBlock.astro';
+import PythonCell from '../../../components/PythonCell';
+import Fuentes from '../../../components/Fuentes.astro';
+import Simuladores from '../../../components/Simuladores.astro';
+import { Aside } from '@astrojs/starlight/components';
+
+En el tema 2 quedó claro **por qué** hay que repartir el trabajo entre muchas máquinas, y en el tema 1 viste de pasada las capas por las que pasa un dato. Aquí se entra en cada una. Pero un sistema Big Data no es «muchos ordenadores» sin más: es una cadena de piezas organizada, por la que viaja el dato desde que nace hasta que alguien decide algo con él. Este tema abre esa cadena por dentro.
+
+Primero, el mapa: las capas de la **arquitectura de referencia** y la **infraestructura** (el clúster, sus nodos y quién manda). Después, la materia prima: qué **tipos de datos** hay, en qué **formatos** se escriben en disco (y por qué eso cambia el tamaño y la velocidad) y en qué **repositorios** se guardan. El ejemplo que se repite es el de la asignatura: **FL Logistics**, una empresa de reparto con almacenes, furgonetas y millones de envíos.
+
+<ConceptList />
+
+## La arquitectura de referencia
+
+La **arquitectura** de un sistema Big Data es su plano: qué piezas tiene (máquinas y programas) y cómo encajan entre sí. La *arquitectura de referencia* es el plano genérico que repiten casi todos los sistemas: una cadena de etapas, un **pipeline** (tubería), en la que cada etapa recibe el dato de la anterior y se lo pasa a la siguiente.
+
+```
+INGESTA  →  ALMACENAMIENTO  →  PROCESAMIENTO  →  ANÁLISIS Y VISUALIZACIÓN
+¿Cómo llega?  ¿Dónde se guarda?  ¿Cómo se limpia     ¿Qué decisión
+                                  y se calcula?        permite?
+```
+
+Sigue un clic: un cliente de una tienda de calzado pulsa «Comprar zapatillas» en el móvil. ¿Por qué estaciones pasa ese dato hasta que la directora ve el gráfico de ventas del día?
+
+| Capa | Qué hace | En la tienda de calzado |
+|---|---|---|
+| **1. Ingesta** (*data ingestion*) | Recoge lo que mandan las fuentes (apps, sensores, ficheros de log, redes sociales) y lo deja entrar al sistema | La app manda el evento de compra a una API |
+| **2. Almacenamiento distribuido** | Guarda grandes volúmenes de forma **redundante** en varios nodos. Hay que decidir **en qué formato** y **en qué tipo de repositorio** | El evento se guarda, con copias, junto a millones de otros |
+| **3. Procesamiento** | Analiza, transforma y calcula: limpieza, estructuración, integración. Es donde pesa la complejidad computacional | Se quitan duplicados y se agregan las ventas por hora y por modelo |
+| **4. Análisis y visualización** | Estadística, minería de datos y machine learning; cuadros de mando e informes | El gráfico de ventas del día, y un modelo que predice qué talla reponer |
+
+La ventaja de separar en capas es que **cada módulo se especializa** y puede repartirse entre muchas máquinas por su cuenta: el almacenamiento crece añadiendo discos y el procesamiento añadiendo CPU, sin rediseñar lo demás.
+
+### Errores típicos
+
+- **Confundir la arquitectura de referencia con un producto.** Es un **esquema**: qué capas hay. Cada empresa la monta con piezas distintas (Kafka, S3, Spark, Power BI…).
+- **Creer que el dato recorre las capas una sola vez.** Un mismo dato guardado se procesa muchas veces, para preguntas distintas. Precisamente por eso se guarda.
+
+## El clúster: maestro y trabajadores
+
+Por debajo de las capas está el hierro. El vocabulario básico:
+
+- **Clúster** (*cluster*): un grupo de ordenadores corrientes, unidos por la red, que se reparten un mismo trabajo.
+- **Nodo:** cada máquina, física o virtual, del clúster.
+  - **Nodo maestro** (*master* o *driver*): no calcula; organiza. Decide cómo se trocea el trabajo y qué trozo va a cada máquina.
+  - **Nodos trabajadores** (*workers* o *executors*): hacen el cálculo, todos a la vez, y cada uno tiene en su disco una parte de los datos.
+
+  Los apuntes usan *master* y *driver* como sinónimos, y lo mismo *workers* y *executors*. Es una simplificación: en Spark (tema 4) el *driver* planifica, un gestor de recursos asigna las máquinas y los *executors* son procesos que corren dentro de los nodos trabajadores.
+- **Motor de procesamiento:** el programa que trocea el trabajo, manda cada trozo a un nodo, recoge las respuestas y **relanza los trozos que se pierden** si una máquina falla. Los ejemplos de la asignatura son **Hadoop MapReduce** y **Spark** (tema 4).
+
+Los apuntes usan una imagen que conviene tener presente: el maestro es el **jefe de cocina** que reparte las comandas, y los trabajadores son los cocineros, cada uno con su parte. El jefe no cocina: si se pone a cocinar, nadie coordina.
+
+Prueba a repartir trabajo y a tirar un nodo:
+
+<Simuladores tema="arquitectura" solo={1} />
+
+Fíjate en lo último de la definición del motor: **relanzar lo que se pierde**. Con cien máquinas, que una falle en mitad de un cálculo largo no es una desgracia excepcional, es lo normal. El motor lo asume: como sabe qué trozo tenía cada trabajador, se lo da a otro.
+
+### Errores típicos
+
+- **Pensar que el maestro hace el trabajo pesado.** Coordina; si los datos tuvieran que pasar todos por él, sería un cuello de botella.
+- **Pensar que un fallo obliga a empezar de cero.** El motor rehace solo la parte del nodo caído, en otro nodo. (Con un matiz que el simulador simplifica: si los resultados que ese nodo ya había terminado estaban guardados en su propio disco, también se pierden y hay que rehacerlos.)
+
+## Estructurados, semiestructurados y no estructurados
+
+La materia prima de un sistema Big Data llega de tres tipos, según cuánta estructura tenga:
+
+| Tipo | Qué es | Ejemplos | En FL Logistics |
+|---|---|---|---|
+| **Estructurados** | Filas y columnas con un **esquema rígido**: cada fila tiene los mismos campos y cada campo su tipo | Tablas SQL, el ERP de pedidos, la tabla de empleados | El listado de clientes y sus tarifas |
+| **Semiestructurados** | Tienen **etiquetas o una estructura en árbol**, pero no una tabla rígida: los campos pueden variar de un registro a otro | JSON de una API, XML, logs de servidores, mensajes de sensores IoT, correos (cabeceras estándar, como remitente o fecha, más un cuerpo libre y adjuntos) | Las lecturas de posición de las furgonetas que llegan por la API |
+| **No estructurados** | No tienen formato fijo ni campos predefinidos | Fotos, vídeos, audios, PDF, texto libre | Fotos de paquetes dañados, PDF de albaranes de proveedores |
+
+Un mensaje JSON de un escáner es el caso típico de semiestructurado: tiene campos con nombre, pero **no todos los mensajes tienen los mismos**. Uno de carga refrigerada lleva temperatura; otro no. Meterlo en una tabla obliga a decidir qué columnas tener y qué poner donde falta:
+
+<PythonCell client:visible codigo={`import pandas as pd
+
+eventos = [
+    {"id": 1, "furgo": "V-12", "pos": {"lat": 39.47, "lon": -0.38}, "estado": "en_ruta"},
+    {"id": 2, "furgo": "V-07", "pos": {"lat": 38.35, "lon": -0.48}, "estado": "entregado",
+     "firma": "M. Pons"},
+    {"id": 3, "furgo": "F-02", "pos": {"lat": 39.99, "lon": -0.05}, "estado": "en_ruta",
+     "temperatura": 3.5},       # furgoneta frigorífica: un campo que los demás no tienen
+]
+
+tabla = pd.json_normalize(eventos)      # aplana los campos anidados: pos.lat, pos.lon
+print(tabla)
+print()
+print("columnas:", list(tabla.columns))
+print("huecos por columna:")
+print(tabla.isna().sum())`} />
+
+`json_normalize` aplana lo anidado (`pos` se convierte en `pos.lat` y `pos.lon`) y pone un hueco (`NaN`) donde un evento no tiene un campo. Con tres eventos se ve bien; con millones, y con campos que aparecen y desaparecen, es justo el problema que resuelven las bases documentales del tema 8, que guardan cada JSON tal cual.
+
+Los semiestructurados tienen una ventaja: sus **metadatos** (las etiquetas que describen qué es cada cosa) permiten clasificarlos y buscar por palabras clave. Cuando esa estructura se acepta por convención, se convierte en un formato estándar, como HTML, XML o JSON. Los no estructurados, en cambio, necesitan otro tipo de almacenamiento (por ejemplo, ficheros en un Data Lake o bases NoSQL) y técnicas específicas para sacarles información (visión por computador, procesamiento del lenguaje natural).
+
+### Errores típicos
+
+- **Pensar que JSON es no estructurado.** Tiene estructura (claves, anidamiento); lo que no tiene es un **esquema rígido** igual para todos los registros. Es semiestructurado.
+- **Pensar que un CSV siempre es estructurado y limpio.** El formato es tabular, pero nada impide que cada tienda use columnas distintas o que una fecha venga escrita de tres maneras. La estructura es una promesa que hay que comprobar.
+
+<ExerciseBlock tema="sbd/03-arquitectura-y-tipos-de-datos" id="aplanar-json" />
+
+## Formatos por filas y por columnas
+
+Una vez decidido qué se guarda, hay que decidir **cómo se escribe en el fichero**. Parece un detalle, pero cambia el tamaño en disco y, sobre todo, la velocidad de las consultas.
+
+**Formatos de texto, orientados a filas: CSV y JSON.** Cada línea es un registro completo, uno detrás de otro.
+
+- A favor: son sencillos, universales y **legibles por personas**; cualquier programa los abre.
+- En contra: **ocupan mucho** (cada valor se escribe como texto, y los que se repiten, como el nombre de un almacén o una fecha, se escriben enteros una y otra vez), **no guardan tipos** (una fecha es solo una cadena de texto: al leerla, el programa tiene que adivinar qué es) y son **lentos para analítica masiva**: para calcular la media de **una** columna hay que leer el fichero **entero**, porque los valores de esa columna están desperdigados entre todas las filas.
+
+**Formatos optimizados, orientados a columnas: Parquet y ORC.** Guardan juntos **los valores de cada columna** (por bloques de muchas filas, llamados *row groups*), en binario, con el tipo de cada una y comprimidos: un valor repetido miles de veces se guarda una vez en un diccionario y luego solo se apunta.
+
+- A favor: **altísima compresión** (los valores de una columna se parecen entre sí y se comprimen muy bien) y **lectura selectiva**: si la consulta solo necesita dos columnas, se leen solo esas dos.
+- Uso: son el formato estándar en Spark, Databricks y los Data Lakes.
+
+Compruébalo con 100 000 envíos sintéticos de FL Logistics:
+
+<PythonCell client:visible codigo={`import io
+import numpy as np
+import pandas as pd
+import pyarrow          # el motor que usa pandas para leer y escribir Parquet
+
+rng = np.random.default_rng(0)
+n = 100_000
+envios = pd.DataFrame({
+    "id_envio": np.arange(1, n + 1),
+    "fecha": pd.Timestamp("2026-01-01") + pd.to_timedelta(rng.integers(0, 365, n), unit="D"),
+    "almacen": [f"ALM-{k:02d}" for k in rng.integers(1, 11, n)],
+    "ciudad": rng.choice(["Valencia", "Alicante", "Castellón", "Madrid", "Sevilla"], n),
+    "peso_kg": rng.gamma(2, 3, n).round(2),
+    "retraso_min": rng.integers(0, 240, n),
+})
+
+csv = envios.to_csv(index=False).encode()
+buf = io.BytesIO(); envios.to_parquet(buf, index=False); parquet = buf.getvalue()
+print(f"CSV:     {len(csv) / 1e6:.2f} MB")
+print(f"Parquet: {len(parquet) / 1e6:.2f} MB  ({len(csv) / len(parquet):.1f} veces menos)")
+
+# El CSV no guarda tipos: la fecha vuelve como texto
+del_csv = pd.read_csv(io.BytesIO(csv))
+del_parquet = pd.read_parquet(io.BytesIO(parquet))
+print("tipo de 'fecha' leída del CSV:    ", del_csv["fecha"].dtype)
+print("tipo de 'fecha' leída del Parquet:", del_parquet["fecha"].dtype)
+
+# Lectura selectiva: solo la columna que hace falta para la media
+una = pd.read_parquet(io.BytesIO(parquet), columns=["retraso_min"])
+print(f"retraso medio: {una['retraso_min'].mean():.1f} min, leyendo {una.shape[1]} de {envios.shape[1]} columnas")`} />
+
+El Parquet ocupa casi cuatro veces menos, la fecha vuelve como fecha y la media se calcula leyendo **una** columna de seis. Con miles de millones de filas, y en servicios como BigQuery o Athena que cobran por byte leído, esa diferencia es mucho dinero.
+
+Mira qué bytes hay que leer en cada caso:
+
+<Simuladores tema="arquitectura" solo={0} />
+
+<Aside type="caution" title="Avro no es columnar">
+Los apuntes meten Avro, Parquet y ORC en el mismo grupo de formatos «orientados a columnas». Avro es un formato **binario** optimizado para Big Data, como los otros dos, pero guarda los datos **por filas**: cada registro completo, uno tras otro, con su esquema incluido en el fichero. Se usa sobre todo para **mover** registros (por ejemplo, mensajes entre sistemas, o para escribir muchos registros deprisa), no para consultas analíticas. Los columnares son **Parquet** y **ORC**.
+</Aside>
+
+Los apuntes adelantan un nombre que verás en el tema 7: **Delta Lake**, que es Parquet más un **historial de cambios** (qué se escribió, cuándo, y la posibilidad de volver atrás).
+
+### Errores típicos
+
+- **Pensar que Parquet sirve para todo.** Para leer o modificar **un registro suelto** (el pedido 4821), lo mejor es una **base de datos** con un índice, que va directa a él. Un fichero (CSV o Parquet) hay que recorrerlo para encontrarlo y reescribirlo para cambiarlo; y en Parquet, además, los campos de ese pedido están repartidos entre todas las columnas.
+- **Abrir un Parquet con el bloc de notas.** Es binario: no se lee a ojo. Esa es la contrapartida de su eficiencia.
+- **Fiarse de los tipos que adivina un CSV.** Un código postal como `03001` puede volver como el número `3001`. Si el tipo importa, hay que fijarlo al leer.
+
+<ExerciseBlock tema="sbd/03-arquitectura-y-tipos-de-datos" id="parquet-selectivo" />
+
+## Data Warehouse, Data Lake y Data Mart
+
+Falta la segunda decisión del almacenamiento: **en qué tipo de repositorio** vive el dato. Hay dos filosofías opuestas.
+
+**Data Warehouse, el almacén ordenado.** Guarda datos **limpios, estructurados y modelados**: antes de entrar, cada dato se transforma para que encaje en un esquema definido. Es lo que se llama **esquema en escritura** (*schema-on-write*). Está orientado a la analítica de negocio: informes, SQL, cuadros de mando de dirección.
+
+**Data Lake, el océano de datos en bruto.** Guarda **todo en su formato original** (tablas, JSON, imágenes, logs), a bajo coste, sin transformarlo. La estructura se le da **al leerlo**, cuando alguien lo va a procesar: **esquema en lectura** (*schema-on-read*). Está orientado a la ciencia de datos, el machine learning y la analítica avanzada, donde a menudo no se sabe de antemano qué preguntas se harán.
+
+**Data Mart.** Un conjunto de datos **para un área de negocio concreta**: solo lo que necesita el departamento de logística, o el de marketing. Lo habitual es sacarlo del Data Warehouse, aunque también los hay que se cargan directamente de las fuentes.
+
+| | Data Warehouse | Data Lake |
+|---|---|---|
+| Qué guarda | Datos limpios y estructurados | Datos en bruto de cualquier tipo |
+| Momento del esquema | **Al escribir** (*schema-on-write*): se define antes de guardar | **Al leer** (*schema-on-read*): se define al consultar |
+| Usuarios típicos | Analistas de negocio, dirección (BI, SQL) | Científicos de datos, ingenieros de ML |
+| Coste por byte | Alto | Bajo |
+| Ventaja | Consultas rápidas y fiables; todos usan las mismas definiciones | Flexibilidad: se guarda todo, y se decide después qué hacer |
+| Riesgo principal | **Rigidez** ante nuevos tipos de datos: un campo nuevo exige cambiar el esquema | Convertirse en un **pantano de datos** (*data swamp*): nadie sabe qué hay ni si se puede fiar de ello |
+
+El pantano de datos merece una explicación. Un Data Lake al que se tira todo sin anotar de dónde viene, qué significa cada campo ni quién es responsable se llena de ficheros que nadie entiende, duplicados y versiones contradictorias. Los datos siguen ahí, pero ya no valen nada. Evitarlo es tarea de la **gobernanza** del tema 6, con catálogos de metadatos y responsables de cada conjunto.
+
+Las dos filosofías no se excluyen: lo habitual hoy es tener las dos, o combinarlas en un **Lakehouse** (los ficheros baratos del lago con las garantías y la rapidez del almacén), que verás en el tema 7.
+
+### Errores típicos
+
+- **Pensar que el Data Lake no tiene esquema.** Lo tiene, pero se aplica **al leer**. Alguien, en algún momento, tiene que decidir qué significa cada campo.
+- **Confundir un Data Mart con un segundo almacén para toda la empresa.** Es pequeño y está orientado a **un** departamento y a sus preguntas.
+- **Tirar todo al lago «por si acaso» y olvidarlo.** Así nace el pantano.
+
+## Cuestionario
+
+<QuizBlock tema="sbd/03-arquitectura-y-tipos-de-datos" />
+
+<Fuentes />
