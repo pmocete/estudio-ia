@@ -1,0 +1,345 @@
+tema: bda/05-instalar-hadoop
+ejercicios:
+  - id: que-falta-jps
+    concepto: formatear-y-arrancar
+    titulo: "¿Qué proceso no ha arrancado?"
+    enunciado: |
+      Después de arrancar Hadoop se comprueba con `jps`, que imprime una línea por proceso Java: el número de proceso y
+      el nombre. `ESPERADOS` dice qué procesos tiene que haber en una máquina pseudodistribuida según lo que se haya
+      arrancado.
+
+      Escribe `faltan(salida_jps, arrancado)`, donde `arrancado` es `"dfs"` (solo `start-dfs.sh`) o `"dfs+yarn"`
+      (también `start-yarn.sh`). Devuelve la lista **ordenada** de procesos esperados que no aparecen. El propio `Jps` no
+      cuenta, y puede haber líneas vacías.
+    inicial: |
+      ESPERADOS = {
+          "dfs": ["NameNode", "DataNode", "SecondaryNameNode"],
+          "dfs+yarn": ["NameNode", "DataNode", "SecondaryNameNode", "ResourceManager", "NodeManager"],
+      }
+
+      def faltan(salida_jps, arrancado):
+          return ...
+
+      ejemplo = """4821 NameNode
+      5214 SecondaryNameNode
+      5390 Jps
+      """
+      print(faltan(ejemplo, "dfs"))
+    solucion: |
+      ESPERADOS = {
+          "dfs": ["NameNode", "DataNode", "SecondaryNameNode"],
+          "dfs+yarn": ["NameNode", "DataNode", "SecondaryNameNode", "ResourceManager", "NodeManager"],
+      }
+
+      def faltan(salida_jps, arrancado):
+          vivos = {linea.split()[1] for linea in salida_jps.splitlines() if len(linea.split()) == 2}
+          return sorted(p for p in ESPERADOS[arrancado] if p not in vivos)
+
+      ejemplo = """4821 NameNode
+      5214 SecondaryNameNode
+      5390 Jps
+      """
+      print(faltan(ejemplo, "dfs"))
+    comprobaciones: |
+      assert callable(faltan), "faltan tiene que ser una función"
+      _todo = "4821 NameNode\n4980 DataNode\n5214 SecondaryNameNode\n5390 Jps\n"
+      assert faltan(_todo, "dfs") == [], "Si están los tres procesos de HDFS, no falta nada"
+      assert faltan("4821 NameNode\n5214 SecondaryNameNode\n5390 Jps\n", "dfs") == ["DataNode"], "Sin la línea del DataNode, falta DataNode (típico tras formatear dos veces)"
+      assert faltan(_todo, "dfs+yarn") == ["NodeManager", "ResourceManager"], "Si se esperaba también YARN, faltan sus dos procesos, en orden alfabético"
+      assert faltan("\n7001 Jps\n\n", "dfs") == ["DataNode", "NameNode", "SecondaryNameNode"], "Con solo Jps (y líneas vacías) falta todo: no te caigas con las líneas vacías"
+      assert faltan("4821 DataNodeX\n", "dfs") == ["DataNode", "NameNode", "SecondaryNameNode"], "Compara el nombre entero: DataNodeX no es DataNode"
+  - id: cluster-id
+    concepto: formatear-y-arrancar
+    titulo: "¿Puede unirse el DataNode?"
+    enunciado: |
+      El NameNode y el DataNode guardan un fichero `VERSION` con líneas `clave=valor` (y alguna línea de comentario que
+      empieza por `#`). El DataNode solo se une al clúster si su `clusterID` coincide con el del NameNode.
+
+      1. Escribe `leer_version(texto)`, que devuelva un diccionario con las claves y valores (sin comentarios ni líneas
+         vacías). Corta cada línea por el **primer** `=`.
+      2. Escribe `puede_unirse(version_nn, version_dn)`, que reciba los dos textos y devuelva `True` o `False`.
+    inicial: |
+      NN = """#Tue Jan 05 10:12:01 CET 2027
+      namespaceID=184239011
+      clusterID=CID-7f3a9c2e-51d4-4b8e-9a61-2c0e5d7b8f14
+      cTime=1767604321000
+      storageType=NAME_NODE
+      layoutVersion=-66
+      """
+      DN = """#Tue Jan 05 10:15:44 CET 2027
+      datanodeUuid=9b2d41c7-3e8a-4f06-b5d2-71ac0e9f3b58
+      storageType=DATA_NODE
+      clusterID=CID-7f3a9c2e-51d4-4b8e-9a61-2c0e5d7b8f14
+      layoutVersion=-57
+      """
+
+      def leer_version(texto):
+          return ...
+
+      def puede_unirse(version_nn, version_dn):
+          return ...
+
+      print(puede_unirse(NN, DN))
+    solucion: |
+      NN = """#Tue Jan 05 10:12:01 CET 2027
+      namespaceID=184239011
+      clusterID=CID-7f3a9c2e-51d4-4b8e-9a61-2c0e5d7b8f14
+      cTime=1767604321000
+      storageType=NAME_NODE
+      layoutVersion=-66
+      """
+      DN = """#Tue Jan 05 10:15:44 CET 2027
+      datanodeUuid=9b2d41c7-3e8a-4f06-b5d2-71ac0e9f3b58
+      storageType=DATA_NODE
+      clusterID=CID-7f3a9c2e-51d4-4b8e-9a61-2c0e5d7b8f14
+      layoutVersion=-57
+      """
+
+      def leer_version(texto):
+          datos = {}
+          for linea in texto.splitlines():
+              linea = linea.strip()
+              if not linea or linea.startswith("#"):
+                  continue
+              clave, valor = linea.split("=", 1)
+              datos[clave] = valor
+          return datos
+
+      def puede_unirse(version_nn, version_dn):
+          return leer_version(version_nn).get("clusterID") == leer_version(version_dn).get("clusterID")
+
+      print(puede_unirse(NN, DN))
+    comprobaciones: |
+      assert callable(leer_version) and callable(puede_unirse), "leer_version y puede_unirse tienen que ser funciones"
+      _v = leer_version("#comentario\nclusterID=CID-1\n\nstorageType=DATA_NODE\n")
+      assert _v == {"clusterID": "CID-1", "storageType": "DATA_NODE"}, f"leer_version tiene que saltarse comentarios y líneas vacías: {_v}"
+      assert leer_version("clave=a=b") == {"clave": "a=b"}, "Corta por el primer =: el valor puede contener más signos ="
+      assert puede_unirse(NN, DN) is True, "Los dos VERSION de ejemplo tienen el mismo clusterID"
+      _nn2 = NN.replace("CID-7f3a9c2e", "CID-00aa11bb")
+      assert puede_unirse(_nn2, DN) is False, "Tras volver a formatear, el NameNode tiene otro clusterID y el DataNode no puede unirse"
+  - id: p-inst-leer
+    concepto: los-ficheros-de-configuración
+    practica: "Revisar una instalación"
+    titulo: "Paso 1: leer los XML"
+    datasets: [bda/instalacion.py]
+    enunciado: |
+      `CONFIG` es un diccionario nombre de fichero → texto XML. Escribe `leer(xml)`, que devuelva un diccionario nombre →
+      valor con las propiedades de un fichero (`ET.fromstring`, y luego `findall("property")`, `find("name").text` y
+      `find("value").text`). Guarda en `config` un diccionario fichero → propiedades, con los cuatro ficheros.
+    inicial: |
+      import xml.etree.ElementTree as ET
+      from instalacion import CONFIG, DEFECTOS, MAQUINA
+
+      def leer(xml):
+          return ...
+
+      config = ...
+    solucion: |
+      import xml.etree.ElementTree as ET
+      from instalacion import CONFIG, DEFECTOS, MAQUINA
+
+      def leer(xml):
+          raiz = ET.fromstring(xml)
+          return {p.find("name").text: p.find("value").text for p in raiz.findall("property")}
+
+      config = {fichero: leer(texto) for fichero, texto in CONFIG.items()}
+      print(config)
+    comprobaciones: |
+      assert callable(leer), "leer tiene que ser una función"
+      assert leer("<configuration><property><name>a</name><value>1</value></property></configuration>") == {"a": "1"}, "leer tiene que devolver {nombre: valor}, con el valor como texto"
+      assert leer("<configuration></configuration>") == {}, "Un fichero sin propiedades da un diccionario vacío"
+      assert isinstance(config, dict) and set(config) == {"core-site.xml", "hdfs-site.xml", "mapred-site.xml", "yarn-site.xml"}, "config tiene que tener los cuatro ficheros"
+      assert config["core-site.xml"] == {"fs.defaultFS": "hdfs://localhost:9000"}, "core-site.xml tiene una sola propiedad, fs.defaultFS"
+      assert len(config["hdfs-site.xml"]) == 2, "hdfs-site.xml tiene dos propiedades"
+  - id: p-inst-efectiva
+    concepto: los-ficheros-de-configuración
+    practica: "Revisar una instalación"
+    titulo: "Paso 2: la configuración que Hadoop usa de verdad"
+    datasets: [bda/instalacion.py]
+    enunciado: |
+      Lo que no aparece en los ficheros toma su valor por defecto. Construye `efectiva`: una **copia** de `DEFECTOS`
+      sobre la que se aplican las propiedades de los cuatro ficheros. No modifiques `DEFECTOS`.
+    inicial: |
+      import xml.etree.ElementTree as ET
+      from instalacion import CONFIG, DEFECTOS, MAQUINA
+
+      def leer(xml):
+          raiz = ET.fromstring(xml)
+          return {p.find("name").text: p.find("value").text for p in raiz.findall("property")}
+
+      config = {fichero: leer(texto) for fichero, texto in CONFIG.items()}
+
+      efectiva = ...
+    solucion: |
+      import xml.etree.ElementTree as ET
+      from instalacion import CONFIG, DEFECTOS, MAQUINA
+
+      def leer(xml):
+          raiz = ET.fromstring(xml)
+          return {p.find("name").text: p.find("value").text for p in raiz.findall("property")}
+
+      config = {fichero: leer(texto) for fichero, texto in CONFIG.items()}
+
+      efectiva = dict(DEFECTOS)
+      for props in config.values():
+          efectiva.update(props)
+      for clave, valor in efectiva.items():
+          print(f"{clave:32} {valor}")
+    comprobaciones: |
+      from instalacion import DEFECTOS as _D
+      assert _D["fs.defaultFS"] == "file:///", "Has modificado DEFECTOS: empieza con una copia, dict(DEFECTOS)"
+      assert isinstance(efectiva, dict), "efectiva tiene que ser un diccionario"
+      assert efectiva.get("fs.defaultFS") == "hdfs://localhost:9000", "fs.defaultFS tiene que tomar el valor de core-site.xml"
+      assert efectiva.get("dfs.replication") == "3", "dfs.replication no está en ningún fichero: se queda con el valor por defecto, 3"
+      assert efectiva.get("yarn.nodemanager.aux-services") == "", "yarn.nodemanager.aux-services tampoco se ha configurado: vale el defecto, vacío"
+      assert len(efectiva) == len(_D), "En este caso todas las propiedades de los ficheros están en DEFECTOS: efectiva tiene las mismas claves"
+  - id: p-inst-revisar
+    concepto: los-ficheros-de-configuración
+    practica: "Revisar una instalación"
+    titulo: "Paso 3: encontrar los problemas"
+    datasets: [bda/instalacion.py]
+    enunciado: |
+      Comprueba estas cuatro reglas sobre `efectiva`, **en este orden**, y añade a la lista `problemas` el código de cada
+      una que **no** se cumpla:
+
+      1. `"localhost"`: `fs.defaultFS` no puede contener `localhost` ni `127.0.0.1`.
+      2. `"replicacion"`: `dfs.replication` (un texto: conviértelo a entero) no puede ser mayor que `MAQUINA["datanodes"]`.
+      3. `"mismo-directorio"`: `dfs.namenode.name.dir` y `dfs.datanode.data.dir` tienen que ser distintos.
+      4. `"shuffle"`: si `mapreduce.framework.name` es `yarn`, `yarn.nodemanager.aux-services` tiene que contener
+         `mapreduce_shuffle`.
+    inicial: |
+      import xml.etree.ElementTree as ET
+      from instalacion import CONFIG, DEFECTOS, MAQUINA
+
+      def leer(xml):
+          raiz = ET.fromstring(xml)
+          return {p.find("name").text: p.find("value").text for p in raiz.findall("property")}
+
+      config = {fichero: leer(texto) for fichero, texto in CONFIG.items()}
+
+      efectiva = dict(DEFECTOS)
+      for props in config.values():
+          efectiva.update(props)
+
+      problemas = []
+    solucion: |
+      import xml.etree.ElementTree as ET
+      from instalacion import CONFIG, DEFECTOS, MAQUINA
+
+      def leer(xml):
+          raiz = ET.fromstring(xml)
+          return {p.find("name").text: p.find("value").text for p in raiz.findall("property")}
+
+      config = {fichero: leer(texto) for fichero, texto in CONFIG.items()}
+
+      efectiva = dict(DEFECTOS)
+      for props in config.values():
+          efectiva.update(props)
+
+      problemas = []
+      if "localhost" in efectiva["fs.defaultFS"] or "127.0.0.1" in efectiva["fs.defaultFS"]:
+          problemas.append("localhost")
+      if int(efectiva["dfs.replication"]) > MAQUINA["datanodes"]:
+          problemas.append("replicacion")
+      if efectiva["dfs.namenode.name.dir"] == efectiva["dfs.datanode.data.dir"]:
+          problemas.append("mismo-directorio")
+      if efectiva["mapreduce.framework.name"] == "yarn" and "mapreduce_shuffle" not in efectiva["yarn.nodemanager.aux-services"]:
+          problemas.append("shuffle")
+      print(problemas)
+    comprobaciones: |
+      assert isinstance(problemas, list), "problemas tiene que ser una lista"
+      assert "localhost" in problemas, "fs.defaultFS es hdfs://localhost:9000: tiene que salir 'localhost'"
+      assert "replicacion" in problemas, "La replicación efectiva es 3 (la de por defecto) y solo hay 1 DataNode. ¿Has convertido el texto a entero?"
+      assert "mismo-directorio" in problemas, "Los dos directorios de HDFS son /datos/hdfs"
+      assert "shuffle" in problemas, "MapReduce va sobre YARN pero aux-services está vacío"
+      assert problemas == ["localhost", "replicacion", "mismo-directorio", "shuffle"], f"Los cuatro códigos tienen que ir en el orden de las reglas, sin repetir: {problemas}"
+  - id: p-inst-corregir
+    concepto: los-ficheros-de-configuración
+    practica: "Revisar una instalación"
+    titulo: "Paso 4: un hdfs-site.xml corregido"
+    datasets: [bda/instalacion.py]
+    enunciado: |
+      1. Escribe `escribir(props)`, que convierta un diccionario nombre → valor en el texto de un fichero de configuración:
+         `<configuration>`, una `<property>` con su `<name>` y su `<value>` por cada entrada, y `</configuration>`.
+      2. Construye `nuevo_hdfs` con tres propiedades: la replicación igual al número de DataNodes de `MAQUINA` (como
+         texto), `dfs.namenode.name.dir` en `/datos/namenode` y `dfs.datanode.data.dir` en `/datos/datanode`.
+      3. Guarda en `hdfs_site` el texto generado con `escribir(nuevo_hdfs)`.
+    inicial: |
+      import xml.etree.ElementTree as ET
+      from instalacion import CONFIG, DEFECTOS, MAQUINA
+
+      def leer(xml):
+          raiz = ET.fromstring(xml)
+          return {p.find("name").text: p.find("value").text for p in raiz.findall("property")}
+
+      config = {fichero: leer(texto) for fichero, texto in CONFIG.items()}
+
+      efectiva = dict(DEFECTOS)
+      for props in config.values():
+          efectiva.update(props)
+
+      problemas = []
+      if "localhost" in efectiva["fs.defaultFS"] or "127.0.0.1" in efectiva["fs.defaultFS"]:
+          problemas.append("localhost")
+      if int(efectiva["dfs.replication"]) > MAQUINA["datanodes"]:
+          problemas.append("replicacion")
+      if efectiva["dfs.namenode.name.dir"] == efectiva["dfs.datanode.data.dir"]:
+          problemas.append("mismo-directorio")
+      if efectiva["mapreduce.framework.name"] == "yarn" and "mapreduce_shuffle" not in efectiva["yarn.nodemanager.aux-services"]:
+          problemas.append("shuffle")
+
+      def escribir(props):
+          return ...
+
+      nuevo_hdfs = ...
+      hdfs_site = ...
+    solucion: |
+      import xml.etree.ElementTree as ET
+      from instalacion import CONFIG, DEFECTOS, MAQUINA
+
+      def leer(xml):
+          raiz = ET.fromstring(xml)
+          return {p.find("name").text: p.find("value").text for p in raiz.findall("property")}
+
+      config = {fichero: leer(texto) for fichero, texto in CONFIG.items()}
+
+      efectiva = dict(DEFECTOS)
+      for props in config.values():
+          efectiva.update(props)
+
+      problemas = []
+      if "localhost" in efectiva["fs.defaultFS"] or "127.0.0.1" in efectiva["fs.defaultFS"]:
+          problemas.append("localhost")
+      if int(efectiva["dfs.replication"]) > MAQUINA["datanodes"]:
+          problemas.append("replicacion")
+      if efectiva["dfs.namenode.name.dir"] == efectiva["dfs.datanode.data.dir"]:
+          problemas.append("mismo-directorio")
+      if efectiva["mapreduce.framework.name"] == "yarn" and "mapreduce_shuffle" not in efectiva["yarn.nodemanager.aux-services"]:
+          problemas.append("shuffle")
+
+      def escribir(props):
+          lineas = ["<configuration>"]
+          for nombre, valor in props.items():
+              lineas.append(f"  <property><name>{nombre}</name><value>{valor}</value></property>")
+          lineas.append("</configuration>")
+          return "\n".join(lineas)
+
+      nuevo_hdfs = {
+          "dfs.replication": str(MAQUINA["datanodes"]),
+          "dfs.namenode.name.dir": "/datos/namenode",
+          "dfs.datanode.data.dir": "/datos/datanode",
+      }
+      hdfs_site = escribir(nuevo_hdfs)
+      print(hdfs_site)
+    comprobaciones: |
+      import xml.etree.ElementTree as _ET
+      assert callable(escribir), "escribir tiene que ser una función"
+      _t = escribir({"a": "1", "b": "x"})
+      try:
+          _r = _ET.fromstring(_t)
+      except Exception as _e:
+          raise AssertionError(f"escribir no genera un XML válido: {_e}")
+      assert _r.tag == "configuration", "El elemento raíz tiene que ser <configuration>"
+      assert {p.find("name").text: p.find("value").text for p in _r.findall("property")} == {"a": "1", "b": "x"}, "Cada entrada tiene que ser una <property> con su <name> y su <value>"
+      assert nuevo_hdfs == {"dfs.replication": "1", "dfs.namenode.name.dir": "/datos/namenode", "dfs.datanode.data.dir": "/datos/datanode"}, f"nuevo_hdfs no cuadra: {nuevo_hdfs}. La replicación, como texto"
+      assert leer(hdfs_site) == nuevo_hdfs, "Al leer hdfs_site con leer() tiene que salir nuevo_hdfs"

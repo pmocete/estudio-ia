@@ -1,0 +1,235 @@
+---
+title: '5. Instalar Hadoop en una máquina'
+description: 'Los tres modos de Hadoop y cómo se monta uno pseudodistribuido en una sola máquina: usuario y directorios, Java y variables de entorno, SSH sin contraseña, los ficheros de configuración XML, formatear el NameNode y arrancar HDFS y YARN. Con los errores que más se repiten y cómo reconocerlos.'
+tema: bda/05-instalar-hadoop
+sidebar:
+  order: 5
+conceptos:
+  - { id: tres-modos-de-funcionamiento, nombre: Tres modos de funcionamiento }
+  - { id: preparar-la-máquina, nombre: Preparar la máquina }
+  - { id: java-y-variables-de-entorno, nombre: Java y variables de entorno }
+  - { id: ssh-sin-contraseña, nombre: SSH sin contraseña }
+  - { id: los-ficheros-de-configuración, nombre: Los ficheros de configuración }
+  - { id: formatear-y-arrancar, nombre: Formatear y arrancar }
+fuentes:
+  - 'Prácticas: instalar Hadoop y probarlo; configurar SSH; instalación pseudodistribuida'
+---
+
+import ConceptList from '../../../components/ConceptList.astro';
+import QuizBlock from '../../../components/QuizBlock.astro';
+import ExerciseBlock from '../../../components/ExerciseBlock.astro';
+import PythonCell from '../../../components/PythonCell';
+import Fuentes from '../../../components/Fuentes.astro';
+import Simuladores from '../../../components/Simuladores.astro';
+import { Aside } from '@astrojs/starlight/components';
+
+Hasta aquí Hadoop ha sido teoría. Este tema recorre la instalación que harás en clase, en una sola máquina Linux, pero explicando **por qué** va cada paso: si sabes qué hace cada pieza, cuando algo falle (y fallará) sabrás dónde mirar. Los comandos se ejecutan en tu máquina virtual, no en esta web; aquí tienes simuladores para ver qué pasa y ejercicios en Python para revisar configuraciones como lo haría un administrador.
+
+<ConceptList />
+
+## Tres modos de funcionamiento
+
+El mismo Hadoop puede funcionar de tres maneras, y se pasa de una a otra **solo cambiando la configuración**:
+
+| Modo | Qué se ejecuta | Dónde están los datos | Para qué sirve |
+|---|---|---|---|
+| **Local** (*standalone*) | Un único proceso Java, sin NameNode, DataNodes ni YARN | En el disco local, como ficheros normales | Comprobar que la instalación funciona y depurar programas |
+| **Pseudodistribuido** | Todos los procesos (NameNode, DataNode, ResourceManager, NodeManager…) por separado, pero en **una sola máquina** | En HDFS, con un solo DataNode | Aprender y probar: se comporta como un clúster de un nodo |
+| **Completamente distribuido** | Los procesos repartidos entre muchas máquinas: maestros por un lado y trabajadores por otro | En HDFS, repartidos y replicados | Producción |
+
+El modo local es el que hay **sin configurar nada**: por eso la primera prueba de la instalación (el `grep` del tema 3) funciona en cuanto descomprimes Hadoop. El pseudodistribuido es el que montarás en este tema.
+
+Prueba los tres modos en el simulador: mira qué procesos Java hay en cada máquina y dónde acaban los datos.
+
+<Simuladores tema="instalacion" solo={0} />
+
+### Errores típicos
+
+- **Pensar que el modo local ya usa HDFS.** En modo local, una ruta como `/tmp/input` es una carpeta de tu disco. HDFS solo existe cuando `fs.defaultFS` apunta a un NameNode y los procesos están arrancados.
+- **Creer que el pseudodistribuido es un juguete distinto.** Es el mismo software con la misma configuración que un clúster real; solo cambian los nombres de las máquinas y el factor de replicación.
+
+## Preparar la máquina
+
+Antes de tocar Hadoop se prepara el terreno, como `root`:
+
+- **Un usuario propio**, `hadoop`, que será el dueño de todo y el que arranque los procesos. Así Hadoop no se ejecuta como `root`, y sus ficheros no se mezclan con los de otros usuarios. Se crea con `useradd -m -s /bin/bash hadoop` y se le pone contraseña con `passwd hadoop`.
+- **Un directorio de instalación**, `/opt/hadoop` (en Linux, `/opt` es el sitio habitual para el software que no viene con el sistema), que pertenezca al usuario `hadoop`: `chown -R hadoop:hadoop /opt/hadoop`.
+- **Un directorio para los datos de HDFS**, por ejemplo `/datos`, también del usuario `hadoop`. Ahí irán los metadatos del NameNode y los bloques del DataNode.
+- **Un nombre de máquina fijo**, como `nodo1` (`hostnamectl set-hostname nodo1`). En `/etc/hosts` se cambia el nombre de la línea `127.0.1.1` por `nodo1`, sin tocar la de `127.0.0.1 localhost`. La configuración se escribe con ese nombre, no con `localhost`, para que valga igual cuando haya más nodos.
+- **Un servidor SSH** (`apt install openssh-server`), que hará falta para arrancar los procesos; sin él, los scripts fallan con `Connection refused`.
+
+Después, ya como usuario `hadoop`, se descarga la versión binaria de Hadoop de `hadoop.apache.org` (un `.tar.gz` de cerca de 1 GB) y se descomprime en `/opt/hadoop`:
+
+```bash
+cd /opt/hadoop
+tar xzf ~/Descargas/hadoop-3.4.1.tar.gz --strip-components=1
+ls        # bin  etc  include  lib  libexec  sbin  share  LICENSE.txt ...
+```
+
+La opción `--strip-components=1` quita la carpeta `hadoop-3.4.1/` que viene dentro del archivo, para que `bin`, `etc`, `sbin`… queden directamente en `/opt/hadoop`. Lo que hay dentro:
+
+| Carpeta | Qué contiene |
+|---|---|
+| `bin/` | Los comandos de usuario: `hadoop`, `hdfs`, `yarn`, `mapred` |
+| `sbin/` | Los scripts de administración: `start-dfs.sh`, `stop-dfs.sh`, `start-yarn.sh`… |
+| `etc/hadoop/` | **La configuración**: los XML y `hadoop-env.sh` |
+| `share/hadoop/` | Las librerías `.jar`, entre ellas la de ejemplos de MapReduce |
+| `logs/` | Aparece al arrancar: un log por proceso, lo primero que hay que mirar cuando algo falla |
+
+### Errores típicos
+
+- **Descomprimir como `root`.** Los ficheros quedan de `root` y el usuario `hadoop` no puede escribir en `logs/` ni arrancar nada. Si pasa, `chown -R hadoop:hadoop /opt/hadoop`.
+- **Usar `localhost` en la configuración.** Funciona en una máquina, pero cuando añadas nodos cada uno entenderá `localhost` como «yo mismo» y no encontrarán al maestro.
+
+## Java y variables de entorno
+
+Hadoop está escrito en Java, así que necesita un **JDK** (el JDK trae además herramientas como `jps`, que usarás para ver los procesos). Cada versión de Hadoop soporta unas versiones concretas de Java; las de la rama 3.3 y 3.4 funcionan con **Java 8 y Java 11**. Se puede instalar desde el gestor de paquetes indicando la versión (`apt install openjdk-11-jdk`; ojo, `default-jdk` instala una versión más nueva, no soportada) o descomprimir un JDK en una carpeta.
+
+Para que el sistema encuentre Java y Hadoop se definen unas **variables de entorno**. Lo habitual es ponerlas al final del `~/.bashrc` del usuario `hadoop` (el fichero que bash lee cada vez que abres una terminal):
+
+```bash
+export JAVA_HOME=/usr/lib/jvm/java-11-openjdk-amd64
+export HADOOP_HOME=/opt/hadoop
+export PATH=$PATH:$JAVA_HOME/bin:$HADOOP_HOME/bin:$HADOOP_HOME/sbin
+```
+
+- `JAVA_HOME` dice dónde está Java. Hadoop lo usa para arrancar sus procesos.
+- `HADOOP_HOME` dice dónde está Hadoop.
+- `PATH` es la lista de carpetas donde la terminal busca los comandos. Añadir `bin` y `sbin` permite escribir `hdfs` o `start-dfs.sh` desde cualquier sitio, sin la ruta completa.
+
+Los cambios en `.bashrc` se aplican en las terminales nuevas; en la actual hay que cargarlo con `source ~/.bashrc` (o `. ~/.bashrc`, que es lo mismo). Se comprueba con `hadoop version`.
+
+Hay un segundo sitio donde conviene poner `JAVA_HOME`: el fichero **`etc/hadoop/hadoop-env.sh`** de Hadoop. Los scripts de arranque lanzan los procesos a través de SSH (lo verás en el siguiente apartado), y una sesión SSH que solo ejecuta un comando no es interactiva: el `.bashrc` de Ubuntu, por ejemplo, termina en sus primeras líneas cuando la shell no es interactiva, así que los `export` que añadiste al final no se ejecutan. Si `JAVA_HOME` solo está en `.bashrc`, puede aparecer el error `JAVA_HOME is not set and could not be found` aunque `java -version` funcione en tu terminal.
+
+### Errores típicos
+
+- **Editar `.bashrc` y no recargarlo.** La terminal abierta sigue con las variables antiguas, y `hdfs` da `command not found`. Abre otra terminal o haz `source ~/.bashrc`.
+- **Escribir `PATH=$JAVA_HOME/bin`** sin el `$PATH:` delante. Sustituye la lista entera en lugar de añadir, y de repente ni `ls` funciona en esa terminal.
+- **Poner `JAVA_HOME` apuntando a `.../bin`.** Tiene que apuntar a la carpeta raíz del JDK, la que **contiene** `bin`.
+
+## SSH sin contraseña
+
+Los scripts `start-dfs.sh` y `start-yarn.sh` no arrancan los procesos directamente: se conectan **por SSH** a cada máquina de la lista (el maestro y los trabajadores de `etc/hadoop/workers`, que de fábrica contiene solo `localhost`) y lanzan allí el proceso que toca. Se conectan en modo no interactivo: si la máquina pide contraseña, no la preguntan, fallan. Además, en un clúster de 100 nodos nadie escribiría 100 contraseñas. Por eso se configura el acceso **con claves**, sin contraseña, y también en una sola máquina, porque los scripts funcionan igual aunque la máquina de destino sea la misma.
+
+El mecanismo es el de cualquier acceso SSH con claves:
+
+1. `ssh-keygen -t rsa` genera un par de claves en `~/.ssh/`: la **privada** (`id_rsa`, que no sale nunca de la máquina) y la **pública** (`id_rsa.pub`). Se deja la frase de paso vacía para que no la pida.
+2. La clave pública se añade al fichero **`~/.ssh/authorized_keys`** de cada máquina a la que quieres entrar. Quien demuestre tener la privada correspondiente entra sin contraseña. En la propia máquina: `cat ~/.ssh/id_rsa.pub >> ~/.ssh/authorized_keys`; hacia otras: `ssh-copy-id hadoop@nodo2`.
+3. Se prueba con `ssh nodo1` y `ssh localhost`. La primera vez preguntan si te fías de la máquina (responde `yes`); a partir de ahí no deben pedir nada.
+
+### Errores típicos
+
+- **Permisos demasiado abiertos.** SSH ignora `authorized_keys` si la carpeta `~/.ssh` o el fichero los puede escribir otro usuario, y vuelve a pedir contraseña sin decir por qué. Lo correcto: `chmod 700 ~/.ssh` y `chmod 600 ~/.ssh/authorized_keys`.
+- **Olvidar instalar o arrancar el servidor SSH.** `ssh nodo1` responde `Connection refused`: no es un problema de claves, es que no hay nadie escuchando.
+
+## Los ficheros de configuración
+
+La configuración de Hadoop son ficheros **XML** en `etc/hadoop/`. Todos tienen la misma forma: una lista de propiedades, cada una con un nombre y un valor.
+
+```xml
+<configuration>
+  <property>
+    <name>dfs.replication</name>
+    <value>1</value>
+  </property>
+</configuration>
+```
+
+Cada propiedad tiene un **valor por defecto** (documentado en `core-default.xml`, `hdfs-default.xml`, etc.); en tus ficheros solo se escribe lo que quieres cambiar. Para el modo pseudodistribuido, lo esencial es esto (las cuatro primeras filas son las de HDFS, que es lo que montarás primero; las de YARN hacen falta para lanzar trabajos):
+
+| Fichero | Propiedad | Valor | Para qué |
+|---|---|---|---|
+| `core-site.xml` | `fs.defaultFS` | `hdfs://nodo1:9000` | Dónde está el NameNode. Por defecto vale `file:///` (el disco local): es lo que hace que Hadoop esté en modo local |
+| `hdfs-site.xml` | `dfs.replication` | `1` | Con un solo DataNode no hay dónde poner más copias |
+| `hdfs-site.xml` | `dfs.namenode.name.dir` | `/datos/namenode` | Dónde guarda el NameNode sus metadatos (tema 7) |
+| `hdfs-site.xml` | `dfs.datanode.data.dir` | `/datos/datanode` | Dónde guarda el DataNode los bloques |
+| `mapred-site.xml` | `mapreduce.framework.name` | `yarn` | Que los trabajos MapReduce se ejecuten sobre YARN y no en un solo proceso local |
+| `yarn-site.xml` | `yarn.resourcemanager.hostname` | `nodo1` | Dónde está el ResourceManager |
+| `yarn-site.xml` | `yarn.nodemanager.aux-services` | `mapreduce_shuffle` | El servicio de los NodeManager que reparte la salida de los maps a los reducers; sin él no se lanzan las tareas MapReduce |
+
+Además, en Hadoop 3 los trabajos MapReduce sobre YARN necesitan saber dónde están las librerías de MapReduce: se añade en `mapred-site.xml` la propiedad `mapreduce.application.classpath` (la documentación oficial de la instalación en un solo nodo trae el valor). Sin ella, los trabajos fallan con `Could not find or load main class org.apache.hadoop.mapreduce.v2.app.MRAppMaster`.
+
+Antes de arrancar conviene crear tú mismo las carpetas (`mkdir -p /datos/namenode /datos/datanode`), para asegurarte de que son del usuario `hadoop`.
+
+¿Por qué indicar los dos directorios de HDFS? Porque si no, los dos cuelgan de `hadoop.tmp.dir`, que por defecto es **`/tmp/hadoop-<usuario>`**. Y muchos Linux vacían `/tmp` al reiniciar: perderías los metadatos del NameNode, y con ellos todo HDFS.
+
+Esta celda lee un fichero de configuración con `xml.etree`, la librería de XML de Python, igual que harás en la práctica:
+
+<PythonCell client:visible codigo={`import xml.etree.ElementTree as ET
+
+hdfs_site = """<configuration>
+  <property><name>dfs.replication</name><value>1</value></property>
+  <property><name>dfs.namenode.name.dir</name><value>/datos/namenode</value></property>
+  <property><name>dfs.datanode.data.dir</name><value>/datos/datanode</value></property>
+</configuration>"""
+
+raiz = ET.fromstring(hdfs_site)
+for prop in raiz.findall("property"):
+    print(prop.find("name").text, "=", prop.find("value").text)`} />
+
+### Errores típicos
+
+- **Un XML mal cerrado.** Una etiqueta sin cerrar hace que falle cualquier orden de Hadoop, con un error de análisis del XML que nombra el fichero y la línea. Léelo: dice exactamente dónde está el problema.
+- **El mismo directorio para el NameNode y el DataNode.** Cada uno crea su propia estructura (`current/`, `VERSION`…) y se pisan. Siempre dos carpetas distintas.
+- **Dejar la replicación en 3 con un solo DataNode.** Nada se rompe, pero todos los bloques aparecen siempre como infrarreplicados en `hdfs fsck` y en la web, y es fácil que eso esconda un problema de verdad.
+
+## Formatear y arrancar
+
+Con todo configurado quedan tres pasos.
+
+**1. Formatear el NameNode**, una sola vez:
+
+```bash
+hdfs namenode -format
+```
+
+No formatea ningún disco: crea en `dfs.namenode.name.dir` la estructura de un HDFS **vacío** (la carpeta `current/` con un primer `fsimage` y un fichero `VERSION`). En `VERSION` se apunta un identificador único del clúster, el **clusterID**. Si la carpeta ya tiene datos, pregunta antes `Re-format filesystem in Storage Directory …? (Y or N)`: es el momento de pensárselo.
+
+**2. Arrancar HDFS** con `start-dfs.sh`. El script arranca por SSH el **NameNode**, el **DataNode** (en cada trabajador; aquí, el mismo `nodo1`) y el **Secondary NameNode**. La orden `jps` (del JDK) lista los procesos Java del usuario; tiene que salir algo así (también se ven con `ps -ef | grep java`, con mucho más detalle):
+
+```text
+4821 NameNode
+4980 DataNode
+5214 SecondaryNameNode
+5390 Jps
+```
+
+La web del NameNode queda en **`http://nodo1:9870`**: capacidad, DataNodes vivos y un explorador de ficheros (*Utilities → Browse the file system*). Al arrancar por primera vez, el DataNode crea su `current/` en `dfs.datanode.data.dir` (junto a un `in_use.lock`, que indica que un proceso la está usando) y copia en su propio `VERSION` el clusterID del NameNode.
+
+**3. Arrancar YARN** con `start-yarn.sh`, que añade el **ResourceManager** y el **NodeManager**. Su web está en **`http://nodo1:8088`**. Para parar todo: `stop-yarn.sh` y `stop-dfs.sh`.
+
+<Aside type="caution" title="No vuelvas a formatear «para arreglarlo»">
+Formatear otra vez **borra todos los metadatos** (HDFS queda vacío, aunque los bloques sigan en los discos) y genera un **clusterID nuevo**. El DataNode, que guardó el antiguo, se niega a unirse: en su log aparece `Incompatible clusterIDs` y `jps` ya no lo muestra. En un clúster de prácticas se arregla vaciando también la carpeta del DataNode; en uno real, es perder los datos.
+</Aside>
+
+El segundo simulador recorre la instalación: marca qué pasos has hecho y lanza el arranque para ver qué procesos salen y qué error aparece cuando falta algo.
+
+<Simuladores tema="instalacion" solo={1} />
+
+### Errores típicos
+
+- **Un proceso que no sale en `jps`.** No hay mensaje en la terminal: el motivo está en `$HADOOP_HOME/logs/hadoop-hadoop-<proceso>-nodo1.log`. Los más frecuentes: el directorio no tiene permisos, el puerto está ocupado o el clusterID no coincide.
+- **Arrancar YARN sin `mapreduce_shuffle`.** YARN arranca, pero los trabajos MapReduce fallan nada más empezar: el NodeManager se niega a lanzar sus contenedores porque no tiene el servicio auxiliar que pide el trabajo (`The auxService:mapreduce_shuffle do not exist`).
+
+<ExerciseBlock tema="bda/05-instalar-hadoop" id="que-falta-jps" />
+
+<ExerciseBlock tema="bda/05-instalar-hadoop" id="cluster-id" />
+
+## Práctica: revisar una instalación
+
+Un compañero ha configurado su Hadoop pseudodistribuido y no le funciona. Tienes sus cuatro ficheros XML (`CONFIG`), los valores por defecto de Hadoop (`DEFECTOS`) y los datos de su máquina (`MAQUINA`). En cuatro pasos leerás la configuración, calcularás la que Hadoop usa de verdad, encontrarás los problemas y generarás un `hdfs-site.xml` corregido. Cada paso empieza con el código de los anteriores ya resuelto.
+
+<ExerciseBlock tema="bda/05-instalar-hadoop" id="p-inst-leer" />
+
+<ExerciseBlock tema="bda/05-instalar-hadoop" id="p-inst-efectiva" />
+
+<ExerciseBlock tema="bda/05-instalar-hadoop" id="p-inst-revisar" />
+
+<ExerciseBlock tema="bda/05-instalar-hadoop" id="p-inst-corregir" />
+{/* práctica: fin */}
+
+## Cuestionario
+
+<QuizBlock tema="bda/05-instalar-hadoop" />
+
+<Fuentes />

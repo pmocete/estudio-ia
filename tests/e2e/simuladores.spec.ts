@@ -41,6 +41,7 @@ const PAGINAS: Record<string, number> = {
   '/estudio-ia/bda/02-bases-de-datos-y-sql/': 3,
   '/estudio-ia/bda/03-ecosistema-hadoop/': 3,
   '/estudio-ia/bda/04-hdfs/': 3,
+  '/estudio-ia/bda/05-instalar-hadoop/': 2,
 };
 
 for (const [url, n] of Object.entries(PAGINAS)) {
