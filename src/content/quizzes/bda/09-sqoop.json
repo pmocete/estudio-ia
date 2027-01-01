@@ -1,0 +1,196 @@
+{
+  "tema": "bda/09-sqoop",
+  "preguntas": [
+    {
+      "id": "que-hace",
+      "concepto": "qué-es-sqoop",
+      "tipo": "unica",
+      "enunciado": "¿Qué hace Sqoop por debajo cuando importas una tabla?",
+      "opciones": [
+        "Copia el fichero de la base de datos a HDFS con hdfs dfs -put",
+        "Lanza un trabajo MapReduce solo con mappers; cada uno lee por JDBC un trozo de la tabla y lo escribe en HDFS",
+        "Convierte la tabla en una tabla Hive sin copiar datos",
+        "Lanza un trabajo con un mapper por fila"
+      ],
+      "correcta": 1,
+      "explicacion": "Sqoop genera una clase Java para las filas y lanza un trabajo map-only. Por eso la salida son ficheros `part-m-…`, uno por mapper."
+    },
+    {
+      "id": "part-m",
+      "concepto": "qué-es-sqoop",
+      "tipo": "numerica",
+      "enunciado": "Importas una tabla grande con `-m 3`. ¿Cuántos ficheros `part-m-…` aparecen en la carpeta de destino?",
+      "correcta": 3,
+      "tolerancia": 0,
+      "explicacion": "Cada mapper escribe su fichero: `part-m-00000`, `part-m-00001` y `part-m-00002` (además del `_SUCCESS`), aunque alguno quede vacío."
+    },
+    {
+      "id": "retirado",
+      "concepto": "qué-es-sqoop",
+      "tipo": "vf",
+      "enunciado": "Sqoop sigue recibiendo versiones nuevas con regularidad en la Apache Software Foundation.",
+      "correcta": false,
+      "explicacion": "Su última versión es la 1.4.7 (2017) y el proyecto se retiró al Attic de Apache en 2021. Hoy se suele usar Spark con JDBC u otras herramientas de integración."
+    },
+    {
+      "id": "conector",
+      "concepto": "instalar-y-conectar",
+      "tipo": "unica",
+      "enunciado": "`sqoop list-tables` falla diciendo que no encuentra el driver de MySQL. ¿Qué falta?",
+      "opciones": [
+        "Arrancar YARN",
+        "Copiar el conector JDBC de MySQL (un .jar) en `$SQOOP_HOME/lib`",
+        "Formatear HDFS",
+        "Crear la carpeta de destino"
+      ],
+      "correcta": 1,
+      "explicacion": "Sqoop habla con cada base de datos a través de su conector JDBC, que no viene incluido: hay que copiar su `.jar` en la carpeta `lib` de Sqoop."
+    },
+    {
+      "id": "password",
+      "concepto": "instalar-y-conectar",
+      "tipo": "unica",
+      "enunciado": "Vas a programar una importación diaria automática. ¿Cómo le pasas la contraseña a Sqoop?",
+      "opciones": [
+        "Con -P",
+        "Con --password en la propia orden",
+        "Con --password-file, apuntando a un fichero con permisos restringidos",
+        "Sin contraseña: Sqoop usa la de Hadoop"
+      ],
+      "correcta": 2,
+      "explicacion": "`-P` necesita a alguien que la escriba, y `--password` la deja a la vista en el historial y en la lista de procesos. `--password-file` es la opción para trabajos automáticos."
+    },
+    {
+      "id": "target-existe",
+      "concepto": "importar-una-tabla",
+      "tipo": "unica",
+      "enunciado": "Repites una importación con el mismo `--target-dir` y falla con `Output directory … already exists`. ¿Qué opción la deja repetir borrando lo anterior?",
+      "opciones": [
+        "--overwrite",
+        "--delete-target-dir",
+        "--append",
+        "-m 1"
+      ],
+      "correcta": 1,
+      "explicacion": "Como en cualquier trabajo MapReduce, la carpeta de salida no puede existir. `--delete-target-dir` la borra antes; no se debe usar en importaciones incrementales."
+    },
+    {
+      "id": "conditions",
+      "concepto": "importar-una-tabla",
+      "tipo": "unica",
+      "enunciado": "¿Para qué sirve `$CONDITIONS` en una importación con `--query`?",
+      "opciones": [
+        "Es una variable de entorno con la contraseña",
+        "Sqoop la sustituye en cada mapper por la condición del trozo que le toca leer",
+        "Sirve para filtrar los NULL",
+        "Indica el separador de campos"
+      ],
+      "correcta": 1,
+      "explicacion": "Cada mapper lanza la consulta con `$CONDITIONS` cambiada por su rango (por ejemplo, `id >= 250 AND id < 500`). Sqoop la exige en toda consulta libre."
+    },
+    {
+      "id": "null-texto",
+      "concepto": "importar-una-tabla",
+      "tipo": "unica",
+      "enunciado": "Importas a texto una tabla con algunos NULL, sin opciones especiales. ¿Cómo aparecen en los ficheros?",
+      "opciones": [
+        "Como campos vacíos",
+        "Como la palabra null",
+        "Como `\\N`",
+        "No aparecen: Sqoop descarta esas filas"
+      ],
+      "correcta": 1,
+      "explicacion": "Por defecto Sqoop escribe `null`. Para Hive conviene `--null-string '\\\\N' --null-non-string '\\\\N'`, porque Hive lee `\\N` como NULL."
+    },
+    {
+      "id": "split-defecto",
+      "concepto": "el-reparto-entre-mappers",
+      "tipo": "unica",
+      "enunciado": "Si no indicas `--split-by`, ¿por qué columna reparte Sqoop la tabla entre los mappers?",
+      "opciones": [
+        "Por la primera columna",
+        "Por la clave primaria",
+        "Por la columna con más valores distintos",
+        "No reparte: siempre usa un mapper"
+      ],
+      "correcta": 1,
+      "explicacion": "Usa la clave primaria. Si la tabla no tiene, hay que dar `--split-by` o importar con `-m 1`."
+    },
+    {
+      "id": "rango-numero",
+      "concepto": "el-reparto-entre-mappers",
+      "tipo": "numerica",
+      "enunciado": "La columna `id` va de 0 a 800 y importas con 4 mappers. ¿Cuál es el límite superior (no incluido) del rango del primer mapper?",
+      "correcta": 200,
+      "tolerancia": 0,
+      "explicacion": "Sqoop parte el intervalo en trozos de igual anchura: $(800 - 0) / 4 = 200$. El primer mapper lee `id >= 0 AND id < 200`."
+    },
+    {
+      "id": "desequilibrio",
+      "concepto": "el-reparto-entre-mappers",
+      "tipo": "unica",
+      "enunciado": "Una tabla tiene 1 000 000 de filas con ids del 1 al 1 000 000 y diez filas más con ids cerca de 10 000 000. Con 10 mappers partiendo por id, ¿qué pasa?",
+      "opciones": [
+        "Cada mapper lee unas 100 000 filas",
+        "El primer mapper lee casi todo y los demás casi nada",
+        "Sqoop detecta el desequilibrio y lo corrige",
+        "Falla por ids demasiado grandes"
+      ],
+      "correcta": 1,
+      "explicacion": "Los trozos tienen igual anchura de **valores** (de 1 a 10 000 000, un millón cada uno), no igual número de filas. Casi todas caen en el primero."
+    },
+    {
+      "id": "muchos-mappers",
+      "concepto": "el-reparto-entre-mappers",
+      "tipo": "vf",
+      "enunciado": "Cuantos más mappers pongas con -m, más rápida será siempre la importación.",
+      "correcta": false,
+      "explicacion": "Cada mapper es una conexión más a la base de datos, que tiene un límite y atiende también a otras aplicaciones. Pasado un punto, la base de datos es el cuello de botella o se satura."
+    },
+    {
+      "id": "append-update",
+      "concepto": "importación-incremental",
+      "tipo": "unica",
+      "enunciado": "Usas `--incremental append --check-column id` cada noche. Un cliente antiguo cambia de dirección. ¿Qué pasa en HDFS?",
+      "opciones": [
+        "Se actualiza su fila",
+        "Se añade una segunda fila con la dirección nueva",
+        "Nada: el cambio no se importa nunca",
+        "La importación falla"
+      ],
+      "correcta": 2,
+      "explicacion": "`append` solo trae las filas cuyo id es mayor que el último importado. Para traer modificaciones hace falta `lastmodified` con una columna de fecha de modificación."
+    },
+    {
+      "id": "merge-key",
+      "concepto": "importación-incremental",
+      "tipo": "unica",
+      "enunciado": "En una importación `lastmodified` sobre una carpeta que ya tiene datos, ¿qué hace `--merge-key id`?",
+      "opciones": [
+        "Ordena las filas por id",
+        "Fusiona lo nuevo con lo que ya había, quedándose con la versión más reciente de cada id",
+        "Borra la carpeta antes de importar",
+        "Elige la columna para repartir entre mappers"
+      ],
+      "correcta": 1,
+      "explicacion": "Sin ella, una fila modificada aparecería dos veces (la vieja y la nueva). Con `--merge-key`, Sqoop lanza un paso de fusión que deja una sola versión por id."
+    },
+    {
+      "id": "export-modos",
+      "concepto": "exportar-a-la-base-de-datos",
+      "tipo": "multiple",
+      "enunciado": "Exportas con `--update-key id --update-mode allowinsert`. La tabla ya tiene el id 10, y el fichero trae los ids 10 y 20. ¿Qué ocurre?",
+      "opciones": [
+        "La fila 10 se actualiza",
+        "La fila 20 se inserta",
+        "El trabajo falla por clave duplicada",
+        "La fila 20 se ignora"
+      ],
+      "correcta": [
+        0,
+        1
+      ],
+      "explicacion": "`allowinsert` actualiza las filas que ya existen e inserta las nuevas. Con `updateonly` la 20 se ignoraría, y sin `--update-key` la 10 daría un error de clave duplicada."
+    }
+  ]
+}

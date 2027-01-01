@@ -1,0 +1,230 @@
+---
+title: '9. Sqoop: de la base de datos a Hadoop y vuelta'
+description: 'Qué es Apache Sqoop y cómo convierte una importación en un trabajo MapReduce; instalarlo y conectarlo por JDBC; importar tablas, columnas, filas y consultas libres; cómo se reparte el trabajo entre mappers con --split-by y $CONDITIONS; las importaciones incrementales; y exportar de HDFS a la base de datos, insertando o actualizando.'
+tema: bda/09-sqoop
+sidebar:
+  order: 9
+conceptos:
+  - { id: qué-es-sqoop, nombre: Qué es Sqoop }
+  - { id: instalar-y-conectar, nombre: Instalar y conectar }
+  - { id: importar-una-tabla, nombre: Importar una tabla }
+  - { id: el-reparto-entre-mappers, nombre: El reparto entre mappers }
+  - { id: importación-incremental, nombre: Importación incremental }
+  - { id: exportar-a-la-base-de-datos, nombre: Exportar a la base de datos }
+fuentes:
+  - 'Instalar y configurar Sqoop'
+  - 'Práctica: Sqoop con MySQL'
+---
+
+import ConceptList from '../../../components/ConceptList.astro';
+import QuizBlock from '../../../components/QuizBlock.astro';
+import ExerciseBlock from '../../../components/ExerciseBlock.astro';
+import PythonCell from '../../../components/PythonCell';
+import Fuentes from '../../../components/Fuentes.astro';
+import Simuladores from '../../../components/Simuladores.astro';
+import { Aside } from '@astrojs/starlight/components';
+
+Muchos de los datos que una empresa quiere analizar en Hadoop no nacen en HDFS: están en sus bases de datos relacionales, las del tema 2, donde viven los clientes, los pedidos y las facturas. **Apache Sqoop** (de *SQL to Hadoop*) es la herramienta clásica para llevarlos de un lado a otro: **importa** tablas de la base de datos a HDFS (o a Hive) y **exporta** resultados de HDFS a la base de datos.
+
+<ConceptList />
+
+## Qué es Sqoop
+
+Sqoop es un programa de línea de órdenes. Le dices qué tabla quieres y adónde, y él se encarga del resto:
+
+1. Se conecta a la base de datos por **JDBC**, el sistema estándar de Java para hablar con bases de datos, y lee la estructura de la tabla (columnas y tipos).
+2. **Genera una clase Java** que representa una fila de esa tabla (verás aparecer un `DEPARTMENTS.java` en la carpeta desde la que lo lanzas).
+3. Lanza un **trabajo MapReduce solo con mappers**, sin reducers: cada mapper lee por JDBC un trozo de la tabla y lo escribe en HDFS. Por eso los ficheros de salida se llaman `part-m-00000`, `part-m-00001`… (la `m` es de *map*).
+
+Que sea un trabajo MapReduce tiene dos consecuencias. La buena: la copia se hace **en paralelo**, desde varios nodos a la vez. La mala: para copiar diez filas hay que arrancar un trabajo entero en YARN, así que incluso una importación diminuta tarda decenas de segundos.
+
+<Aside type="caution" title="Sqoop está retirado">
+La última versión de Sqoop es la 1.4.7, de 2017, y el proyecto se **retiró** en 2021 al *Attic* de Apache, donde van los proyectos sin mantenimiento. Se sigue estudiando porque aparece en muchísimos sistemas existentes y porque sus ideas (leer una tabla en paralelo partiéndola por rangos de una columna) son las mismas que usan sus sustitutos: hoy lo normal es leer por JDBC con **Spark** (tema 10), que reparte la lectura con la misma idea (rangos de una columna), o usar herramientas de integración como Apache NiFi o Kafka Connect.
+</Aside>
+
+### Errores típicos
+
+- **Esperar que Sqoop tarde poco con tablas pequeñas.** Cada orden lanza un trabajo en YARN: el tiempo mínimo lo pone el arranque del trabajo, no los datos.
+- **Buscar la salida en un solo fichero.** Hay un `part-m-…` por mapper.
+
+## Instalar y conectar
+
+Sqoop 1.4.7 se publicó para Hadoop 2, así que sobre Hadoop 3 hay que arreglar a mano un par de cosas. Los pasos son:
+
+1. Descomprimir la distribución (por ejemplo, en `/opt/sqoop`) y definir en `~/.bashrc` `SQOOP_HOME`, añadir `$SQOOP_HOME/bin` al `PATH` y decirle dónde está Hadoop con `HADOOP_COMMON_HOME` y `HADOOP_MAPRED_HOME` (también en `conf/sqoop-env.sh`).
+2. Copiar en `$SQOOP_HOME/lib` el **conector JDBC** de la base de datos: el `.jar` que sabe hablar con MySQL (MySQL Connector/J), con PostgreSQL, etc. Sin él, Sqoop no sabe conectarse.
+3. Con Hadoop 3, añadir también la librería **Commons Lang 2**, que Sqoop necesita y Hadoop 3 ya no trae. Su ausencia se nota con un error `NoClassDefFoundError: org/apache/commons/lang/StringUtils`.
+4. En la base de datos, crear un usuario para Sqoop con permisos sobre la base que se va a usar.
+
+La conexión se indica con una **URL JDBC**: `jdbc:mysql://servidor:3306/empresa`. Detrás del `?` van opciones del conector; en una práctica local se suelen añadir `useSSL=false&allowPublicKeyRetrieval=true` para no configurar certificados, algo que no se debe hacer en un servidor real. Como la URL lleva `&`, hay que ponerla **entre comillas** para que la terminal no la corte.
+
+Las dos órdenes para comprobar que todo funciona son `sqoop list-databases` y `sqoop list-tables`:
+
+```bash
+sqoop list-tables --connect 'jdbc:mysql://localhost:3306/empresa?useSSL=false&allowPublicKeyRetrieval=true' \
+  --username sqoopuser -P
+```
+
+Para la contraseña hay tres opciones: `-P` la pide por teclado; `--password secreto` la escribe en la orden, donde queda en el historial de la terminal y la puede ver cualquiera que liste los procesos; y `--password-file` la lee de un fichero con permisos restringidos (solo lectura para su dueño, `chmod 400`; créalo con `echo -n`, porque un salto de línea al final pasaría a formar parte de la contraseña), que es lo que se usa en trabajos automáticos.
+
+### Errores típicos
+
+- **Olvidar las comillas en la URL JDBC.** Sin ellas, la terminal interpreta el `&` como «lanza esto en segundo plano» y Sqoop recibe una URL cortada.
+- **Poner la contraseña con `--password` en scripts compartidos.** Queda a la vista. Mejor `-P` a mano o `--password-file`.
+
+## Importar una tabla
+
+La orden básica copia una tabla entera a una carpeta de HDFS:
+
+```bash
+sqoop import --connect '…/empresa' --username sqoopuser -P \
+  --table DEPARTMENTS --target-dir /practicas/departamentos -m 1
+```
+
+| Opción | Para qué |
+|---|---|
+| `--table T` | La tabla que se importa |
+| `--target-dir /ruta` | La carpeta de HDFS donde se escribe. En una importación normal **no puede existir** (como en cualquier trabajo MapReduce); las incrementales sí escriben en una que ya existe |
+| `--delete-target-dir` | Borra antes esa carpeta. Útil para repetir pruebas; nunca en importaciones incrementales |
+| `--columns "A,B"` | Solo esas columnas |
+| `--where "condición"` | Solo las filas que la cumplan |
+| `--query "SELECT …"` | Una **consulta libre** (por ejemplo, con un `JOIN`) en lugar de una tabla |
+| `-m N` / `--num-mappers N` | Cuántos mappers (por defecto, 4) |
+| `--fields-terminated-by ','` | El separador de campos (en texto, la coma es el de por defecto) |
+| `--as-textfile`, `--as-parquetfile`, `--as-avrodatafile` | El formato de salida (texto, por defecto) |
+| `--hive-import` | Además de copiar, crea la tabla en Hive y carga en ella los datos |
+
+En texto, cada fila es una línea con los campos separados por comas, y un `NULL` de la base de datos se escribe como la palabra `null`. Para Hive conviene cambiarlo por `\N`, que es como Hive representa el `NULL` en texto: `--null-string '\\N' --null-non-string '\\N'` (la primera para columnas de texto, la segunda para las demás).
+
+Con `--query`, la consulta tiene que incluir en su `WHERE` la marca **`$CONDITIONS`**. Sqoop la sustituye, en cada mapper, por la condición que le toca (por ejemplo, `id >= 1 AND id < 251`), y así cada uno lee un trozo distinto. Con `-m 1`, la sustituye por una condición siempre verdadera. Si la consulta va entre comillas dobles, hay que escribir `\$CONDITIONS` para que la terminal no intente sustituirla como una variable suya.
+
+```bash
+sqoop import --connect '…/empresa' --username sqoopuser -P \
+  --query "SELECT e.ID, e.NOMBRE, d.NOMBRE AS DEPARTAMENTO, e.SUELDO
+           FROM EMPLEADOS e JOIN DEPARTAMENTOS d ON e.DEP_ID = d.ID
+           WHERE e.SUELDO > 2000 AND \$CONDITIONS" \
+  --split-by ID -m 4 --target-dir /practicas/empleados_dpto
+```
+
+Con una consulta libre y más de un mapper, `--split-by` es **obligatorio**: Sqoop no puede adivinar la clave primaria de una consulta. Además, para calcular los límites envuelve tu consulta (`SELECT MIN(ID), MAX(ID) FROM (tu consulta) AS t1`), así que la columna de `--split-by` tiene que estar **en el `SELECT`**.
+
+<Aside type="note" title="Un detalle de las prácticas">
+En las prácticas de clase aparece `--split-by` junto con `-m 1`. No es un error, pero con un solo mapper no hay nada que repartir: `--split-by` solo sirve cuando hay varios mappers (y entonces, con `--query`, es obligatorio). Lo mismo con `$CONDITIONS`: con `-m 1` hay que ponerlo igualmente, porque Sqoop lo exige en toda consulta libre.
+</Aside>
+
+La sustitución de `$CONDITIONS` se entiende mejor viéndola:
+
+<PythonCell client:visible codigo={`consulta = "SELECT nombre, gasto FROM clientes WHERE gasto > 50 AND $CONDITIONS"
+
+for condicion in ["id >= 1 AND id < 251", "id >= 251 AND id < 501", "(1 = 1)"]:
+    print(consulta.replace("$CONDITIONS", condicion))`} />
+
+### Errores típicos
+
+- **Repetir una importación sobre la misma carpeta.** Falla con `Output directory … already exists`. Usa otra carpeta o `--delete-target-dir`.
+- **Olvidar `$CONDITIONS` en `--query`.** Sqoop se niega a lanzar la importación.
+- **Importar a texto datos con comas.** Un nombre como `García, Ana` rompe el formato. Elige otro separador (`--fields-terminated-by '\t'`) o un formato binario como Parquet.
+
+<ExerciseBlock tema="bda/09-sqoop" id="sustituir-condiciones" />
+
+## El reparto entre mappers
+
+Para que varios mappers lean a la vez sin repetir filas, Sqoop parte la tabla **por rangos de una columna**, la de `--split-by` (si no la indicas, la **clave primaria**):
+
+1. Lanza una consulta de límites: `SELECT MIN(id), MAX(id) FROM tabla`.
+2. Divide el intervalo entre el mínimo y el máximo en tantos **trozos de igual anchura** como mappers. Con enteros, la anchura es la división entera `(máximo − mínimo) // mappers`, y el resto se reparte sumando 1 a los primeros trozos.
+3. Cada mapper lee su trozo: `WHERE id >= 1 AND id < 251`, `WHERE id >= 251 AND id < 501`… (el último incluye el máximo).
+
+El reparto es **por valores, no por filas**: si los ids tienen huecos, los trozos quedan desequilibrados. Con los ids `1` a `12`, `500` a `502` y `1000`, cuatro mappers cubren los rangos `[1, 251)`, `[251, 501)`, `[501, 751)` y `[751, 1000]` (la anchura es 999 // 4 = 249, y los tres primeros trozos se llevan una unidad más del resto), y reciben 12, 1, 2 y 1 filas: uno trabaja y los demás casi no. Para repartir bien, la columna de `--split-by` debe tener valores **repartidos de forma uniforme**.
+
+Si la tabla **no tiene clave primaria** y no das `--split-by`, Sqoop no sabe cómo partirla y falla, salvo que uses `-m 1` (todo en un mapper). Subir el número de mappers tampoco es gratis: cada uno es una conexión más a la base de datos, que también atiende a la aplicación de la empresa; con demasiados, la saturas.
+
+Prueba el reparto con distintas columnas y números de mappers:
+
+<Simuladores tema="sqoop" solo={0} />
+
+### Errores típicos
+
+- **Partir por una columna con valores muy desiguales.** Un mapper acaba haciendo todo el trabajo, y la importación tarda como si fuera secuencial.
+- **Poner muchísimos mappers «para ir más rápido».** El cuello de botella suele ser la base de datos, y se la puede tumbar.
+- **Partir por una columna de texto.** Sqoop lo permite solo si se activa expresamente, y los rangos de texto se reparten muy mal. Mejor una columna numérica o de fecha.
+
+<ExerciseBlock tema="bda/09-sqoop" id="rangos-mappers" />
+
+## Importación incremental
+
+Volver a importar una tabla de millones de filas cada día para traer unas pocas nuevas es un desperdicio. La **importación incremental** trae solo lo que ha cambiado desde la última vez. Se apoya en una **columna de control** (`--check-column`) y en el **último valor** que ya se importó (`--last-value`):
+
+- **`--incremental append`**: trae las filas cuyo valor en la columna de control es **mayor** que `--last-value`. Sirve para tablas en las que solo se **añaden** filas, con un id que crece. Los ficheros nuevos se añaden a la carpeta junto a los anteriores.
+- **`--incremental lastmodified`**: la columna de control es una fecha de última modificación, y trae las filas **modificadas** desde `--last-value` (en concreto, con la fecha `>=` que ese valor y anterior al momento de lanzar la importación), incluidas las que ya existían. Como entonces una fila puede llegar dos veces (la versión vieja y la nueva), hay que decir qué hacer: `--append` para añadirlas sin más, o `--merge-key id` para **fusionar** y quedarse con la versión más reciente de cada id.
+
+```bash
+sqoop import --connect '…/tienda' --username sqoopuser -P --table PEDIDOS \
+  --target-dir /datos/pedidos \
+  --incremental append --check-column ID --last-value 15230
+```
+
+Al terminar, Sqoop muestra el valor que habrá que usar como `--last-value` la próxima vez. Para no tener que apuntarlo, se guarda la orden como un **trabajo de Sqoop**: `sqoop job --create nuevos_empleados -- import …` y luego `sqoop job --exec nuevos_empleados`, que recuerda el último valor entre ejecuciones. Los trabajos se guardan en un pequeño *metastore* de Sqoop (por defecto, en `~/.sqoop` del usuario); si el trabajo usa `-P`, pedirá la contraseña en cada `--exec`, así que para automatizarlo se combina con `--password-file`.
+
+Mira en el simulador qué trae cada modo cuando se insertan y se modifican filas:
+
+<Simuladores tema="sqoop" solo={1} />
+
+### Errores típicos
+
+- **Usar `append` en una tabla cuyas filas se modifican.** Los cambios en filas antiguas no se traen nunca: su id no ha crecido.
+- **Poner `--delete-target-dir` en una incremental.** Borraría todo lo que ya se había importado. Sqoop no deja combinarlas.
+- **Calcular `--last-value` a ojo.** Si te quedas corto, duplicas filas; si te pasas, pierdes filas. Usa un trabajo guardado.
+
+## Exportar a la base de datos
+
+`sqoop export` hace el camino inverso: lee ficheros de una carpeta de HDFS y los escribe en una tabla de la base de datos. Es lo que se usa para devolver a la base de datos de la empresa el resultado de un análisis hecho en Hadoop (un resumen de ventas, una clasificación de clientes).
+
+```bash
+sqoop export --connect '…/empresa' --username sqoopuser -P \
+  --table RESUMEN_VENTAS --export-dir /resultados/resumen_ventas \
+  --input-fields-terminated-by '\t'
+```
+
+- La tabla de destino **tiene que existir**: Sqoop no la crea.
+- Hay que decirle cómo leer los ficheros: el separador (`--input-fields-terminated-by`) y qué texto significa `NULL` (`--input-null-string`, `--input-null-non-string`). Por defecto, Sqoop ya entiende como `NULL` la palabra `null` (y, en columnas que no son de texto, también el campo vacío), que es justo lo que escribe al importar; estas opciones hacen falta cuando los ficheros usan otra marca, como el `\N` de Hive.
+- Por defecto, cada línea se convierte en un **`INSERT`**. Si se repite la exportación, las filas chocan con la clave primaria (`Duplicate entry`) y el trabajo falla.
+
+Para actualizar en lugar de insertar se indica la columna que identifica cada fila con `--update-key`, y el modo:
+
+| Modo | Filas que ya existen | Filas nuevas |
+|---|---|---|
+| Por defecto (sin `--update-key`) | Error por clave duplicada | Se insertan |
+| `--update-mode updateonly` | Se actualizan (`UPDATE`) | Se **ignoran** |
+| `--update-mode allowinsert` | Se actualizan | Se insertan |
+
+`allowinsert` depende de que el conector de la base de datos lo sepa hacer: con MySQL funciona (usa `INSERT … ON DUPLICATE KEY UPDATE`), pero no con todos.
+
+Hay un detalle importante: la exportación **no es atómica**. Cada mapper escribe en varias transacciones, así que si el trabajo falla a mitad, parte de las filas ya están en la tabla. Para evitarlo se usa `--staging-table`: Sqoop escribe primero en una tabla auxiliar y, solo si todo ha ido bien, pasa las filas a la de verdad de una vez. La tabla auxiliar tiene que existir, con la misma estructura, y estar vacía (o añadir `--clear-staging-table`), y no se puede combinar con `--update-key`.
+
+<Simuladores tema="sqoop" solo={2} />
+
+### Errores típicos
+
+- **Exportar a una tabla que no existe.** Hay que crearla antes en la base de datos.
+- **Repetir una exportación por defecto.** Choca con la clave primaria. Vacía la tabla antes o usa `--update-key`.
+- **Esperar que `updateonly` añada las filas nuevas.** Solo actualiza; para las dos cosas, `allowinsert`.
+
+## Práctica: una importación hecha a mano
+
+Para ver qué hace Sqoop por dentro, vas a repetir sus pasos con una base de datos SQLite de verdad, creada en memoria con `crear_bd()`: la tabla `clientes`, con un hueco grande en los ids. Buscarás los límites, repartirás la tabla entre cuatro «mappers», escribirás sus ficheros `part-m-…` y harás una importación incremental. Cada paso empieza con el código de los anteriores ya resuelto.
+
+<ExerciseBlock tema="bda/09-sqoop" id="p-sq-limites" />
+
+<ExerciseBlock tema="bda/09-sqoop" id="p-sq-mappers" />
+
+<ExerciseBlock tema="bda/09-sqoop" id="p-sq-ficheros" />
+
+<ExerciseBlock tema="bda/09-sqoop" id="p-sq-incremental" />
+{/* práctica: fin */}
+
+## Cuestionario
+
+<QuizBlock tema="bda/09-sqoop" />
+
+<Fuentes />

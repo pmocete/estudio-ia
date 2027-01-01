@@ -1,0 +1,299 @@
+tema: bda/09-sqoop
+ejercicios:
+  - id: sustituir-condiciones
+    concepto: importar-una-tabla
+    titulo: "La consulta de cada mapper"
+    enunciado: |
+      Escribe `consulta_mapper(consulta, condicion)`, que devuelva la consulta que lanza un mapper: la `consulta` libre
+      con la marca `$CONDITIONS` sustituida por `condicion`, entre paréntesis. Si `condicion` es `None` (un solo mapper),
+      sustitúyela por `(1 = 1)`. Si la consulta **no** contiene `$CONDITIONS`, lanza un `ValueError`, como hace Sqoop.
+    inicial: |
+      def consulta_mapper(consulta, condicion):
+          return ...
+
+      q = "SELECT nombre FROM clientes WHERE gasto > 50 AND $CONDITIONS"
+      print(consulta_mapper(q, "id >= 1 AND id < 251"))
+      print(consulta_mapper(q, None))
+    solucion: |
+      def consulta_mapper(consulta, condicion):
+          if "$CONDITIONS" not in consulta:
+              raise ValueError("La consulta tiene que incluir $CONDITIONS en su WHERE")
+          return consulta.replace("$CONDITIONS", f"({condicion})" if condicion else "(1 = 1)")
+
+      q = "SELECT nombre FROM clientes WHERE gasto > 50 AND $CONDITIONS"
+      print(consulta_mapper(q, "id >= 1 AND id < 251"))
+      print(consulta_mapper(q, None))
+    comprobaciones: |
+      assert callable(consulta_mapper), "consulta_mapper tiene que ser una función"
+      _q = "SELECT nombre FROM clientes WHERE gasto > 50 AND $CONDITIONS"
+      assert consulta_mapper(_q, "id >= 1 AND id < 251") == "SELECT nombre FROM clientes WHERE gasto > 50 AND (id >= 1 AND id < 251)", "La condición va entre paréntesis en el lugar de $CONDITIONS"
+      assert consulta_mapper(_q, None) == "SELECT nombre FROM clientes WHERE gasto > 50 AND (1 = 1)", "Con un solo mapper, $CONDITIONS se cambia por (1 = 1)"
+      try:
+          consulta_mapper("SELECT * FROM clientes", "id < 5")
+          _ok = False
+      except ValueError:
+          _ok = True
+      assert _ok, "Sin $CONDITIONS en la consulta tiene que lanzar ValueError"
+  - id: rangos-mappers
+    concepto: el-reparto-entre-mappers
+    titulo: "Repartir una columna entre mappers"
+    enunciado: |
+      Escribe `condiciones(col, minimo, maximo, m)`, que devuelva la lista de las `m` condiciones con las que Sqoop
+      reparte una columna entera entre `m` mappers. Como Sqoop: la anchura de cada trozo es `(maximo - minimo) // m` y
+      el resto de esa división se reparte sumando 1 a los primeros trozos; los límites empiezan en `minimo` y van
+      sumando la anchura de cada trozo, así que el último es `maximo`. Cada condición tiene la forma
+      `"col >= a AND col < b"`, salvo la última, que usa `<=` para incluir el máximo.
+    inicial: |
+      def condiciones(col, minimo, maximo, m):
+          return ...
+
+      print(condiciones("id", 1, 1000, 4))
+    solucion: |
+      def condiciones(col, minimo, maximo, m):
+          anchura, resto = divmod(maximo - minimo, m)
+          limites = [minimo]
+          for i in range(m):
+              limites.append(limites[-1] + anchura + (1 if i < resto else 0))
+          res = []
+          for i in range(m):
+              cierre = "<=" if i == m - 1 else "<"
+              res.append(f"{col} >= {limites[i]} AND {col} {cierre} {limites[i + 1]}")
+          return res
+
+      for c in condiciones("id", 1, 1000, 4):
+          print(c)
+    comprobaciones: |
+      assert callable(condiciones), "condiciones tiene que ser una función"
+      assert condiciones("id", 1, 1000, 4) == ["id >= 1 AND id < 251", "id >= 251 AND id < 501", "id >= 501 AND id < 751", "id >= 751 AND id <= 1000"], f"Con 4 mappers entre 1 y 1000 no sale lo esperado: {condiciones('id', 1, 1000, 4)}"
+      assert condiciones("id", 1, 1000, 1) == ["id >= 1 AND id <= 1000"], "Con un mapper, una sola condición que incluye los dos extremos"
+      assert condiciones("x", 0, 10, 3) == ["x >= 0 AND x < 4", "x >= 4 AND x < 7", "x >= 7 AND x <= 10"], "De 0 a 10 con 3 mappers: anchura 3 y resto 1, que se lleva el primer trozo (límites 0, 4, 7, 10). Usa también el nombre de columna que te pasan"
+  - id: p-sq-limites
+    concepto: el-reparto-entre-mappers
+    practica: "Una importación hecha a mano"
+    titulo: "Paso 1: la consulta de límites"
+    datasets: [bda/sqoop_clientes.py]
+    enunciado: |
+      `con` es una conexión a la base de datos (SQLite, en memoria). Lanza la consulta de límites que haría Sqoop para
+      partir la tabla `clientes` por su clave primaria, `id`, y guarda los dos valores en `minimo` y `maximo`.
+    inicial: |
+      from sqoop_clientes import crear_bd
+
+      con = crear_bd()
+
+      minimo, maximo = ..., ...
+    solucion: |
+      from sqoop_clientes import crear_bd
+
+      con = crear_bd()
+      minimo, maximo = con.execute("SELECT MIN(id), MAX(id) FROM clientes").fetchone()
+      print(minimo, maximo)
+    comprobaciones: |
+      assert minimo == 1, f"El id más pequeño es 1, y sale {minimo}"
+      assert maximo == 1000, f"El id más grande es 1000, y sale {maximo}. ¿Has usado MAX(id)?"
+  - id: p-sq-mappers
+    concepto: el-reparto-entre-mappers
+    practica: "Una importación hecha a mano"
+    titulo: "Paso 2: cuatro mappers"
+    datasets: [bda/sqoop_clientes.py]
+    enunciado: |
+      Escribe `condiciones(col, minimo, maximo, m)` como en el ejercicio «Repartir una columna entre mappers». Después, para cada una de las
+      4 condiciones de `id`, lanza `SELECT * FROM clientes WHERE <condición> ORDER BY id` y guarda las filas de cada
+      mapper en la lista `lotes` (una lista de filas por mapper). En `filas_por_mapper`, cuántas filas lee cada uno.
+    inicial: |
+      from sqoop_clientes import crear_bd
+
+      con = crear_bd()
+      minimo, maximo = con.execute("SELECT MIN(id), MAX(id) FROM clientes").fetchone()
+
+      def condiciones(col, minimo, maximo, m):
+          ...
+
+      lotes = ...
+      filas_por_mapper = ...
+    solucion: |
+      from sqoop_clientes import crear_bd
+
+      con = crear_bd()
+      minimo, maximo = con.execute("SELECT MIN(id), MAX(id) FROM clientes").fetchone()
+
+      def condiciones(col, minimo, maximo, m):
+          anchura, resto = divmod(maximo - minimo, m)
+          limites = [minimo]
+          for i in range(m):
+              limites.append(limites[-1] + anchura + (1 if i < resto else 0))
+          res = []
+          for i in range(m):
+              cierre = "<=" if i == m - 1 else "<"
+              res.append(f"{col} >= {limites[i]} AND {col} {cierre} {limites[i + 1]}")
+          return res
+
+      lotes = [con.execute(f"SELECT * FROM clientes WHERE {w} ORDER BY id").fetchall()
+               for w in condiciones("id", minimo, maximo, 4)]
+      filas_por_mapper = [len(lote) for lote in lotes]
+      print(filas_por_mapper)
+    comprobaciones: |
+      assert callable(condiciones) and len(condiciones("id", 1, 1000, 4)) == 4, "condiciones tiene que devolver una condición por mapper"
+      assert isinstance(lotes, list) and len(lotes) == 4, "lotes tiene que tener una lista de filas por cada uno de los 4 mappers"
+      assert sum(len(l) for l in lotes) == 16, "Entre todos los mappers tienen que leer las 16 filas, sin repetir ni saltarse ninguna"
+      assert filas_por_mapper == [12, 1, 2, 1], f"El reparto es por valores, no por filas: tiene que salir [12, 1, 2, 1], y sale {filas_por_mapper}"
+      assert lotes[3][0][0] == 1000, "El último mapper tiene que incluir el máximo (<=)"
+  - id: p-sq-ficheros
+    concepto: importar-una-tabla
+    practica: "Una importación hecha a mano"
+    titulo: "Paso 3: los ficheros part-m"
+    datasets: [bda/sqoop_clientes.py]
+    enunciado: |
+      Cada mapper escribe su fichero de texto: `part-m-00000`, `part-m-00001`… Guarda en el diccionario `ficheros`
+      nombre → contenido. Cada fila es una línea terminada en `\n` con los campos separados por comas, cada valor
+      convertido con `str`, y los `None` escritos como `null` (como hace Sqoop por defecto).
+    inicial: |
+      from sqoop_clientes import crear_bd
+
+      con = crear_bd()
+      minimo, maximo = con.execute("SELECT MIN(id), MAX(id) FROM clientes").fetchone()
+
+      def condiciones(col, minimo, maximo, m):
+          anchura, resto = divmod(maximo - minimo, m)
+          limites = [minimo]
+          for i in range(m):
+              limites.append(limites[-1] + anchura + (1 if i < resto else 0))
+          res = []
+          for i in range(m):
+              cierre = "<=" if i == m - 1 else "<"
+              res.append(f"{col} >= {limites[i]} AND {col} {cierre} {limites[i + 1]}")
+          return res
+
+      lotes = [con.execute(f"SELECT * FROM clientes WHERE {w} ORDER BY id").fetchall()
+               for w in condiciones("id", minimo, maximo, 4)]
+      filas_por_mapper = [len(lote) for lote in lotes]
+
+      ficheros = ...
+    solucion: |
+      from sqoop_clientes import crear_bd
+
+      con = crear_bd()
+      minimo, maximo = con.execute("SELECT MIN(id), MAX(id) FROM clientes").fetchone()
+
+      def condiciones(col, minimo, maximo, m):
+          anchura, resto = divmod(maximo - minimo, m)
+          limites = [minimo]
+          for i in range(m):
+              limites.append(limites[-1] + anchura + (1 if i < resto else 0))
+          res = []
+          for i in range(m):
+              cierre = "<=" if i == m - 1 else "<"
+              res.append(f"{col} >= {limites[i]} AND {col} {cierre} {limites[i + 1]}")
+          return res
+
+      lotes = [con.execute(f"SELECT * FROM clientes WHERE {w} ORDER BY id").fetchall()
+               for w in condiciones("id", minimo, maximo, 4)]
+      filas_por_mapper = [len(lote) for lote in lotes]
+
+      def campo(valor):
+          return "null" if valor is None else str(valor)
+
+      ficheros = {}
+      for i, lote in enumerate(lotes):
+          ficheros[f"part-m-{i:05d}"] = "".join(",".join(campo(v) for v in fila) + "\n" for fila in lote)
+      for nombre, texto in ficheros.items():
+          print(nombre, repr(texto[:60]))
+    comprobaciones: |
+      assert isinstance(ficheros, dict) and sorted(ficheros) == ["part-m-00000", "part-m-00001", "part-m-00002", "part-m-00003"], f"Tiene que haber cuatro ficheros con nombres part-m-00000 a part-m-00003: {sorted(ficheros) if isinstance(ficheros, dict) else ficheros}"
+      assert ficheros["part-m-00001"] == "500,Nuria Prieto,Barcelona,410.0,2026-12-10 10:10:00\n", "El segundo mapper solo leyó el cliente 500: su fichero tiene una línea"
+      assert "3,Marta Ruiz,null,310.25,2026-11-05 17:40:00\n" in ficheros["part-m-00000"], "Los NULL se escriben como la palabra null, y cada línea acaba en salto de línea"
+      assert sum(t.count("\n") for t in ficheros.values()) == 16, "En total tiene que haber 16 líneas"
+      assert sum(t.count(",null,") for t in ficheros.values()) == 3, "Hay 3 clientes sin ciudad"
+  - id: p-sq-incremental
+    concepto: importación-incremental
+    practica: "Una importación hecha a mano"
+    titulo: "Paso 4: una importación incremental"
+    datasets: [bda/sqoop_clientes.py]
+    enunciado: |
+      Después de la importación, en la base de datos se han insertado dos clientes y se ha modificado el 3 (ya está en el
+      código). Calcula lo que traería cada modo incremental:
+
+      - `nuevos_append`: los ids (ordenados) que traería `--incremental append --check-column id --last-value <maximo>`,
+        es decir, los que tienen un id mayor que el `maximo` del paso 1.
+      - `siguiente_last_value`: el `--last-value` que habría que usar la próxima vez.
+      - `modificados`: los ids (ordenados) que traería `--incremental lastmodified --check-column modificado
+        --last-value '2026-12-31 00:00:00'`: los modificados en esa fecha o después (Sqoop compara con `>=`; las fechas en este
+        formato se pueden comparar como texto).
+    inicial: |
+      from sqoop_clientes import crear_bd
+
+      con = crear_bd()
+      minimo, maximo = con.execute("SELECT MIN(id), MAX(id) FROM clientes").fetchone()
+
+      def condiciones(col, minimo, maximo, m):
+          anchura, resto = divmod(maximo - minimo, m)
+          limites = [minimo]
+          for i in range(m):
+              limites.append(limites[-1] + anchura + (1 if i < resto else 0))
+          res = []
+          for i in range(m):
+              cierre = "<=" if i == m - 1 else "<"
+              res.append(f"{col} >= {limites[i]} AND {col} {cierre} {limites[i + 1]}")
+          return res
+
+      lotes = [con.execute(f"SELECT * FROM clientes WHERE {w} ORDER BY id").fetchall()
+               for w in condiciones("id", minimo, maximo, 4)]
+      filas_por_mapper = [len(lote) for lote in lotes]
+
+      def campo(valor):
+          return "null" if valor is None else str(valor)
+
+      ficheros = {}
+      for i, lote in enumerate(lotes):
+          ficheros[f"part-m-{i:05d}"] = "".join(",".join(campo(v) for v in fila) + "\n" for fila in lote)
+
+      # Mientras tanto, en la base de datos:
+      con.execute("INSERT INTO clientes VALUES (1001, 'Alba Serrano', 'Málaga', 70.0, '2027-01-02 10:00:00'), "
+                  "(1002, 'Marc Soler', 'Girona', 35.0, '2027-01-02 11:30:00')")
+      con.execute("UPDATE clientes SET gasto = gasto + 50, modificado = '2027-01-02 12:00:00' WHERE id = 3")
+
+      nuevos_append = ...
+      siguiente_last_value = ...
+      modificados = ...
+    solucion: |
+      from sqoop_clientes import crear_bd
+
+      con = crear_bd()
+      minimo, maximo = con.execute("SELECT MIN(id), MAX(id) FROM clientes").fetchone()
+
+      def condiciones(col, minimo, maximo, m):
+          anchura, resto = divmod(maximo - minimo, m)
+          limites = [minimo]
+          for i in range(m):
+              limites.append(limites[-1] + anchura + (1 if i < resto else 0))
+          res = []
+          for i in range(m):
+              cierre = "<=" if i == m - 1 else "<"
+              res.append(f"{col} >= {limites[i]} AND {col} {cierre} {limites[i + 1]}")
+          return res
+
+      lotes = [con.execute(f"SELECT * FROM clientes WHERE {w} ORDER BY id").fetchall()
+               for w in condiciones("id", minimo, maximo, 4)]
+      filas_por_mapper = [len(lote) for lote in lotes]
+
+      def campo(valor):
+          return "null" if valor is None else str(valor)
+
+      ficheros = {}
+      for i, lote in enumerate(lotes):
+          ficheros[f"part-m-{i:05d}"] = "".join(",".join(campo(v) for v in fila) + "\n" for fila in lote)
+
+      # Mientras tanto, en la base de datos:
+      con.execute("INSERT INTO clientes VALUES (1001, 'Alba Serrano', 'Málaga', 70.0, '2027-01-02 10:00:00'), "
+                  "(1002, 'Marc Soler', 'Girona', 35.0, '2027-01-02 11:30:00')")
+      con.execute("UPDATE clientes SET gasto = gasto + 50, modificado = '2027-01-02 12:00:00' WHERE id = 3")
+
+      nuevos_append = [r[0] for r in con.execute("SELECT id FROM clientes WHERE id > ? ORDER BY id", (maximo,))]
+      siguiente_last_value = max(nuevos_append)
+      modificados = [r[0] for r in con.execute(
+          "SELECT id FROM clientes WHERE modificado >= ? ORDER BY id", ("2026-12-31 00:00:00",))]
+      print(nuevos_append, siguiente_last_value, modificados)
+    comprobaciones: |
+      assert nuevos_append == [1001, 1002], f"append solo trae los ids mayores que 1000: [1001, 1002], y sale {nuevos_append}"
+      assert 3 not in nuevos_append, "append no ve el cambio del cliente 3: su id no ha crecido"
+      assert siguiente_last_value == 1002, "La próxima vez hay que partir del id más alto importado, 1002"
+      assert modificados == [3, 1001, 1002], f"lastmodified trae también el cliente 3, porque se modificó: [3, 1001, 1002], y sale {modificados}"
