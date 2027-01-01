@@ -1,0 +1,23 @@
+---
+title: Big Data Aplicado
+description: La parte práctica del Big Data con Hadoop. Bases de datos y SQL, el ecosistema Hadoop, HDFS por dentro y por fuera, los metadatos del NameNode, Hive, Sqoop y Spark.
+sidebar:
+  label: Inicio de la asignatura
+  order: 0
+---
+
+import TemaList from '../../../components/TemaList.astro';
+import { LinkCard } from '@astrojs/starlight/components';
+import { url as aUrl } from '../../../lib/url';
+
+Esta asignatura es la **parte de taller** del Big Data: montar un Hadoop, guardar ficheros en HDFS, entender qué pasa dentro del NameNode y consultar, importar y procesar datos con Hive, Sqoop y Spark. Empieza con lo que hace falta saber antes (qué es el Big Data y cómo se consulta una base de datos con SQL) y sigue el orden de las prácticas de clase.
+
+En el navegador no se puede instalar Hadoop, así que cada tema hace dos cosas: explica **los comandos tal como se escriben en la máquina virtual**, con lo que significa cada línea de su salida, y reproduce en Python lo que esos comandos hacen por dentro (cortar un fichero en bloques, aplicar el registro de cambios del NameNode, repartir una importación de Sqoop entre mappers…), para que puedas tocarlo. Las consultas SQL sí son de verdad: se ejecutan con SQLite.
+
+Si ya has hecho **Sistemas de Big Data**, verás que los temas 1 y 10 repasan cosas conocidas (las V, MapReduce, Spark); aquí se cuentan desde el lado de quien instala y usa las herramientas.
+
+<LinkCard title="Mi progreso" description="Qué conceptos dominas y cuáles tienes flojos." href={aUrl('/bda/progreso/')} />
+
+## Temas
+
+<TemaList asignatura="bda" />

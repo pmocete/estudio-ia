@@ -16,6 +16,7 @@ const EVALUACIONES = {
   mia: [{ label: '1ª evaluación', desde: 1 }, { label: '2ª evaluación', desde: 6 }],
   'pia-a': [{ label: '1ª evaluación', desde: 1 }],
   sbd: [{ label: '1ª evaluación', desde: 1 }],
+  bda: [{ label: '1ª evaluación', desde: 1 }],
 };
 
 /** Grupo del sidebar de una asignatura: inicio, una subcarpeta por evaluación y Mi progreso. */
@@ -69,6 +70,7 @@ export default defineConfig({
         asignatura('Sistemas de Aprendizaje Automático', 'saa'),
         asignatura('Modelos de Inteligencia Artificial', 'mia'),
         asignatura('Sistemas de Big Data', 'sbd'),
+        asignatura('Big Data Aplicado', 'bda'),
         asignatura('Programación de IA (A)', 'pia-a'),
       ],
     }),

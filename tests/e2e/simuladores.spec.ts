@@ -37,6 +37,7 @@ const PAGINAS: Record<string, number> = {
   '/estudio-ia/sbd/06-calidad-del-dato-y-gobernanza/': 3,
   '/estudio-ia/sbd/07-almacenamiento-y-nosql/': 3,
   '/estudio-ia/sbd/08-mongodb-practico-i/': 3,
+  '/estudio-ia/bda/01-introduccion/': 3,
 };
 
 for (const [url, n] of Object.entries(PAGINAS)) {

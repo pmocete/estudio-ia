@@ -1,0 +1,266 @@
+---
+title: '1. Introducción al Big Data'
+description: 'Qué se entiende por Big Data y por qué no basta con una base de datos normal. Los tipos de datos, on-premise frente a la nube, Data Warehouse frente a Data Lake (esquema al escribir o al leer), el ciclo de vida de los datos, las fases de un proyecto y sus perfiles, y cómo se organiza un sistema distribuido.'
+tema: bda/01-introduccion
+sidebar:
+  order: 1
+conceptos:
+  - { id: qué-es-big-data, nombre: Qué es Big Data }
+  - { id: estructurados-semiestructurados-y-no-estructurados, nombre: 'Estructurados, semiestructurados y no estructurados' }
+  - { id: on-premise-o-en-la-nube, nombre: On-premise o en la nube }
+  - { id: data-warehouse-o-data-lake, nombre: Data Warehouse o Data Lake }
+  - { id: el-ciclo-de-vida-de-los-datos, nombre: El ciclo de vida de los datos }
+  - { id: fases-de-un-proyecto-y-perfiles, nombre: Fases de un proyecto y perfiles }
+  - { id: la-estructura-de-un-sistema-big-data, nombre: La estructura de un sistema Big Data }
+fuentes:
+  - 'Introducción a Big Data (presentación de la asignatura)'
+---
+
+import ConceptList from '../../../components/ConceptList.astro';
+import QuizBlock from '../../../components/QuizBlock.astro';
+import ExerciseBlock from '../../../components/ExerciseBlock.astro';
+import PythonCell from '../../../components/PythonCell';
+import Fuentes from '../../../components/Fuentes.astro';
+import Simuladores from '../../../components/Simuladores.astro';
+import { Aside } from '@astrojs/starlight/components';
+
+Antes de instalar Hadoop conviene tener claro **qué problema resuelve**. Este tema recorre el vocabulario que se usa en el resto de la asignatura: qué tipos de datos hay, dónde se guardan, por qué etapas pasan y quién trabaja con ellos. Termina con la idea que justifica todo lo demás: repartir los datos y el cálculo entre muchas máquinas.
+
+<Aside type="tip" title="Si ya has hecho Sistemas de Big Data">
+Varios de estos conceptos (las V, los tipos de datos, ETL, Data Lake) se cuentan con más detalle en los temas [1](/estudio-ia/sbd/01-introduccion/), [3](/estudio-ia/sbd/03-arquitectura-y-tipos-de-datos/) y [5](/estudio-ia/sbd/05-del-dato-bruto-al-dato-util/) de esa asignatura. Aquí van más resumidos y con el foco en lo que usarás con Hadoop.
+</Aside>
+
+<ConceptList />
+
+## Qué es Big Data
+
+Piensa en una ferretería de barrio. Al principio los datos de los clientes van en una libreta: de unos hay teléfono, de otros la dirección, de otros nada. Luego pasan a una hoja de cálculo con columnas, y más tarde a una base de datos. Hasta aquí, nada de Big Data.
+
+El problema aparece cuando el dueño se da cuenta de que **sus datos vienen de muchos sitios a la vez**: las ventas de la tienda, los correos, los mensajes de las redes sociales, las visitas de la web, el inventario, los proveedores, la contabilidad. Si pudiera juntarlos sabría, por ejemplo, que la persona que se quejó en Instagram es la misma que le escribió un correo la semana pasada y la que compra pintura cada mes. Eso vale dinero. Ahora multiplica la ferretería por una multinacional con millones de clientes y sedes en varios países: el volumen, el ritmo y la variedad de los datos superan lo que un ordenador y una base de datos tradicional pueden manejar.
+
+**Big Data** es el nombre de esa situación y de lo que se hace con ella: datos que, por su **cantidad**, por el **ritmo** al que llegan o por la **mezcla de formatos**, desbordan a una base de datos y un servidor convencionales: no hay forma de guardarlos o de analizarlos a tiempo con ellos. La palabra se usa con cuatro sentidos, y conviene distinguirlos:
+
+1. **Los datos** en sí: un conjunto masivo de datos.
+2. Las **técnicas y herramientas para almacenarlos** (HDFS, Data Lakes, bases NoSQL).
+3. Las **técnicas y herramientas para procesarlos** y transformarlos mientras fluyen (MapReduce, Spark).
+4. Los **algoritmos de análisis** que sacan valor de ellos (estadística, machine learning).
+
+### De dónde salen tantos datos
+
+Casi toda actividad deja un rastro digital. Los datos se generan:
+
+- **por personas**: correos, comentarios en redes sociales, búsquedas, fotos;
+- **entre máquinas**: dispositivos que se hablan por la red, wifi o bluetooth (sensores de una fábrica, un contador eléctrico que informa solo);
+- **por sensores biométricos**: lectores de huella, reconocimiento facial o de voz;
+- **al navegar**: cada clic, cada página vista y el tiempo que pasas en ella se mide para estudiar el comportamiento de los usuarios (marketing web);
+- **en transacciones**: transferencias, reservas de billetes, compras online.
+
+### Las V
+
+La forma clásica de describirlo es con palabras que empiezan por V. Las tres originales son **volumen** (cuántos datos), **velocidad** (a qué ritmo llegan y hay que procesarlos) y **variedad** (cuántos formatos distintos). Después se añadieron **veracidad** (cuánto te puedes fiar de ellos) y **valor** (qué beneficio dan). Y hay quien añade más:
+
+| V | Qué pregunta responde |
+|---|---|
+| **Viabilidad** | ¿La empresa es capaz de usar de verdad todos esos datos, o solo los acumula? |
+| **Visualización** | ¿Se pueden representar de forma que alguien los entienda? |
+| **Variabilidad** | ¿Cambian con el tiempo, de modo que los modelos que funcionaban dejan de hacerlo? |
+| **Vulnerabilidad** | ¿Están protegidos frente a brechas y ataques? |
+
+La lista de V no es una definición formal: es una forma de recordar los problemas que hay que resolver. Lo que tienen en común es que **ninguna se arregla comprando un ordenador más grande**.
+
+### Errores típicos
+
+- **Creer que Big Data es solo volumen.** Mil millones de filas de una tabla bien ordenada se pueden manejar en una buena base de datos. Lo que suele romper los sistemas tradicionales es la **combinación**: mucho, deprisa y en formatos distintos.
+- **Confundir tener datos con sacarles valor.** La V de viabilidad existe por eso: guardar todo «por si acaso» cuesta dinero y no aporta nada si nadie lo analiza.
+
+## Estructurados, semiestructurados y no estructurados
+
+Los datos se clasifican según **cuánta estructura traen**, es decir, cuánto sabes de su forma antes de abrirlos:
+
+| Tipo | Qué tiene | Ejemplos |
+|---|---|---|
+| **Estructurados** | Una estructura fija: filas y columnas, cada columna con su tipo | Tablas de una base de datos SQL, hojas de cálculo, tickets de venta, inventario, respuestas de un formulario |
+| **Semiestructurados** | Cierta organización (etiquetas, claves) pero sin un esquema rígido: cada registro puede traer campos distintos | JSON, XML, HTML |
+| **No estructurados** | Ningún modelo predefinido | Textos libres, PDF o Word, correos, imágenes, audio, vídeo |
+
+La diferencia entre los dos últimos se ve con un ejemplo. Un pedido en JSON puede traer o no el campo `cupon`, pero si lo trae, sabes dónde está y cómo se llama: un programa puede leerlo. En un correo en el que el cliente escribe «uso el descuento que me disteis», el dato está, pero para sacarlo hay que **interpretar el texto**.
+
+<PythonCell client:visible codigo={`import json
+
+pedidos_json = [
+    '{"id": 1, "cliente": "Ana", "total": 35.5}',
+    '{"id": 2, "cliente": "Luis", "total": 12.0, "cupon": "VERANO"}',
+    '{"id": 3, "cliente": "Marta", "total": 80.0, "envio": {"ciudad": "Valencia", "urgente": true}}',
+]
+# Semiestructurado: cada registro tiene sus campos, pero se leen sin adivinar nada
+for linea in pedidos_json:
+    p = json.loads(linea)
+    print(p["id"], "campos:", sorted(p), "· cupón:", p.get("cupon", "—"))
+
+# No estructurado: el dato está, pero escondido en el texto
+correo = "Hola, quería usar el descuento VERANO en mi pedido de ayer. Gracias, Luis"
+print("¿menciona el cupón?", "VERANO" in correo)`} />
+
+### Errores típicos
+
+- **Decir que un CSV es siempre estructurado.** Lo es si todas las filas tienen las mismas columnas y cada columna un tipo claro. Un CSV con columnas que cambian de significado a mitad de fichero, o con texto libre metido en una celda, es estructurado solo en apariencia.
+- **Pensar que «no estructurado» significa inútil.** Es la mayor parte de los datos que se generan. Simplemente exige más trabajo (procesamiento de lenguaje, visión por computador) para convertirlo en algo que se pueda consultar.
+
+## On-premise o en la nube
+
+Para procesar todo esto hacen falta muchas máquinas. Hay dos formas de tenerlas:
+
+- **On-premise** («en las instalaciones»): la empresa compra su propio hardware, lo instala en su sala de servidores y lo administra su propio personal. Era la única opción hasta hace unos años. Es caro: hace falta espacio, refrigeración, gente especializada y renovar los equipos cuando se quedan viejos. A cambio, los datos no salen de casa. El software típico en este mundo es **Hadoop**, el que instalarás en esta asignatura.
+- **En la nube** (*cloud computing*): alquilas capacidad de cálculo y almacenamiento a un proveedor (**AWS** de Amazon, **Google Cloud Platform**, **Azure** de Microsoft) y pagas por lo que usas. Si un mes necesitas cien máquinas, las pides; si al siguiente no, las devuelves.
+
+| | On-premise | Nube |
+|---|---|---|
+| Coste inicial | Alto: hay que comprar todo | Casi nulo |
+| Coste por uso | Bajo una vez comprado, pero pagas aunque esté parado | Pagas por hora o por GB |
+| Escalar | Lento: comprar, esperar, instalar | En minutos |
+| Control de los datos | Total | Los datos están en los centros del proveedor |
+| Quién lo mantiene | Tu equipo | El proveedor (parte o todo) |
+
+No hay una opción mejor siempre. Un banco con obligaciones legales sobre dónde están los datos puede preferir on-premise; una empresa que empieza y no sabe cuánto va a crecer, la nube. Y muchas combinan las dos (**nube híbrida**).
+
+### Errores típicos
+
+- **Pensar que la nube siempre es más barata.** Lo es para empezar y para cargas que suben y bajan. Un clúster que trabaja al 100 % todo el día, todos los días, puede salir más caro alquilado que comprado. (Los apuntes de clase presentan la nube como «más barata que on-premise»: es cierto en el caso típico de una empresa que empieza, y es lo que conviene responder si te lo preguntan así, pero no es una regla sin excepciones.)
+- **Creer que Hadoop y la nube son alternativas excluyentes.** Los proveedores de nube ofrecen Hadoop y Spark ya montados (Amazon EMR, Google Dataproc, Azure HDInsight). Lo que cambia es quién pone las máquinas.
+
+## Data Warehouse o Data Lake
+
+Cuando los datos llegan de muchas fuentes, hay que juntarlos en algún sitio para analizarlos. Hay dos filosofías, y la diferencia está en **cuándo se decide la estructura**.
+
+Un **Data Warehouse** (almacén de datos) es una base de datos estructurada donde se integra todo lo que la empresa quiere analizar. Antes de guardar nada, se decide el esquema (qué tablas, qué columnas, qué tipos) y cada dato que llega **se transforma para encajar en él**. Es el **esquema al escribir** (*schema-on-write*). Si un registro no encaja, se corrige o se rechaza en la entrada. La recompensa es que consultar es rápido y fiable: los analistas y los equipos de negocio (BI) sacan informes e indicadores (KPI) sin sorpresas. Ejemplo: una cadena de gimnasios que guarda cada pago de cuota en una tabla con socio, centro, mes e importe, y que cada lunes saca un informe de altas y bajas por centro.
+
+Un **Data Lake** (lago de datos) guarda los datos **en crudo, en su formato original**: CSV, JSON, imágenes, vídeos, logs. No se decide ninguna estructura al guardar; la estructura se aplica cuando alguien **lee** los datos para un análisis concreto. Es el **esquema al leer** (*schema-on-read*). Es flexible y barato, y se usa para explorar y entrenar modelos de machine learning. Sus usuarios típicos son ingenieros y científicos de datos. La misma cadena de gimnasios podría echar al lago los registros de los tornos de entrada, las lecturas de las máquinas de cardio, las valoraciones de la app y los vídeos de las clases, sin saber todavía qué hará con ellos; meses después, un científico de datos los usa para predecir qué socios están a punto de darse de baja.
+
+| | Data Warehouse | Data Lake |
+|---|---|---|
+| Datos | Estructurados, ya procesados | De todo tipo, en crudo |
+| Esquema | Al escribir | Al leer |
+| Un registro raro… | Se rechaza o se corrige al cargarlo | Se guarda tal cual; el problema aparece al leer |
+| Para qué | Informes, KPI, BI | Exploración, machine learning, análisis avanzado |
+| Quién lo usa | Analistas y negocio | Ingenieros y científicos de datos |
+
+El simulador lo muestra con los mismos registros en los dos sitios. Cambia de almacén y fíjate **en qué momento** da problemas cada registro raro.
+
+<Simuladores tema="bdaintro" solo={0} />
+
+### Errores típicos
+
+- **Creer que el Data Lake no necesita ningún orden.** Sin un catálogo que diga qué hay, de dónde viene y quién lo usa, el lago se convierte en un **pantano de datos** (*data swamp*): está todo, pero nadie encuentra nada ni se fía de nada.
+- **Pensar que son excluyentes.** Lo normal hoy es tener las dos cosas: un lago donde cae todo en crudo, y un almacén que se alimenta del lago con los datos ya limpios para los informes (y, cada vez más, arquitecturas *lakehouse* que intentan unir ambas).
+
+## El ciclo de vida de los datos
+
+¿Cómo se convierte un dato en dinero? Pasando por cuatro etapas.
+
+1. **Ingesta.** Los datos se generan o se adquieren y entran en el sistema. Puede ser **por lotes** (*batch*: cada noche se carga lo del día) o **en flujo** (*streaming*: cada evento entra según ocurre). Se elige según la naturaleza de los datos y la prisa que haya.
+2. **Almacenamiento.** Se guardan en una infraestructura que aguante su volumen y sus formatos: un Data Lake para los datos en crudo, un Data Warehouse para los ya preparados.
+3. **Procesamiento.** Se limpian, filtran, agregan, transforman o enriquecen para convertirlos en información útil. También por lotes (grandes volúmenes cada cierto tiempo) o en tiempo real (cuando el resultado hace falta ya).
+4. **Análisis.** Se usan para responder preguntas, y hay cuatro tipos según la pregunta:
+
+| Análisis | Pregunta | Ejemplo en una tienda online |
+|---|---|---|
+| **Descriptivo** | ¿Qué ha pasado? | Las ventas de marzo cayeron un 12 % |
+| **De diagnóstico** | ¿Por qué ha pasado? | Cayeron sobre todo en móvil, tras cambiar la página de pago |
+| **Predictivo** | ¿Qué va a pasar? | Un modelo prevé que abril caerá otro 8 % si no se corrige |
+| **Prescriptivo** | ¿Qué deberíamos hacer? | Volver a la página antigua para los móviles y ofrecer envío gratis |
+
+Cada tipo es más difícil y más valioso que el anterior. El predictivo suele apoyarse en el **machine learning** (aprendizaje automático): en vez de programar a mano las reglas, se le dan al ordenador muchos ejemplos y él aprende los patrones estadísticos que le permiten predecir o reconocer casos nuevos. Por eso funciona mejor cuantos más datos tiene, y por eso el Big Data y el machine learning van juntos.
+
+### ETL: juntar fuentes distintas
+
+Si los datos vienen de sitios distintos, ¿cómo se analizan como si vinieran de uno solo? Con un proceso **ETL**, que une la ingesta, el procesamiento y el almacenamiento en tres fases:
+
+- **Extracción** (*Extract*): se leen los datos de cada fuente (bases de datos, ficheros, APIs, sensores, redes sociales, logs) **sin cambiarlos**.
+- **Transformación** (*Transform*): se **limpian** (duplicados, errores, huecos), se **estandarizan** (mismos formatos y unidades), se **enriquecen** (añadir, por ejemplo, la provincia a partir del código postal), se **agregan** (resumir) y se **integran** (unir las fuentes en un único conjunto coherente).
+- **Carga** (*Load*): se guardan en el destino. La carga puede ser **completa** (se reemplaza todo cada vez) o **incremental** (solo lo nuevo o modificado desde la última carga, mucho más eficiente con volúmenes grandes). La incremental tiene un punto ciego: si se basa en una marca de fecha o en un id que crece, **no se entera de las filas borradas** en el origen, que siguen en el destino. La completa, al copiarlo todo de nuevo, sí las refleja.
+
+El segundo simulador compara las dos formas de cargar. Sube el tamaño de la tabla y observa cómo se separan.
+
+<Simuladores tema="bdaintro" solo={1} />
+
+En esta asignatura harás una ETL con herramientas reales: **Sqoop** (tema 9) extrae tablas de MySQL y las carga en HDFS, incluida la importación incremental.
+
+### Errores típicos
+
+- **Saltarse el diagnóstico.** Ir de «las ventas han caído» directamente a «hay que bajar precios» es prescribir sin saber por qué ha pasado.
+- **Hacer siempre carga completa «porque es más sencilla».** Lo es, pero mueve la tabla entera cada vez, aunque solo haya cambiado el 1 %. La incremental necesita saber qué ha cambiado (una columna con la fecha de modificación o un identificador que crece), y eso hay que preverlo al diseñar el origen.
+
+<ExerciseBlock tema="bda/01-introduccion" id="carga-incremental" />
+
+## Fases de un proyecto y perfiles
+
+Un proyecto de Big Data suele seguir seis fases. No son un orden rígido: es habitual volver atrás (al explorar los datos descubres que falta una fuente, y vuelves a recopilar).
+
+1. **Fijar el objetivo.** La pregunta que se quiere responder, para qué le sirve a la empresa, con qué datos, personas y presupuesto se cuenta, y en qué plazo.
+2. **Recopilar los datos**, internos (la base de datos de la empresa) y externos (la web, proveedores de datos), y asegurarse de tres cosas antes de seguir: que esos datos existen de verdad, que se tiene permiso y forma de llegar a ellos, y que su calidad es suficiente.
+3. **Preparar los datos**: limpiarlos, combinarlos y transformarlos. Suele ser la fase que más tiempo consume.
+4. **Explorarlos**: entender cómo se distribuyen, cómo se relacionan las variables y si hay valores atípicos, sobre todo con estadística descriptiva y gráficos.
+5. **Analizar y modelar**: construir modelos (machine learning, minería de datos, estadística) para predecir, clasificar o explicar.
+6. **Presentar y automatizar**: comunicar los resultados (informes, presentaciones, cuadros de mando) y, si el modelo funciona, dejarlo funcionando solo.
+
+Los cuatro perfiles que aparecen en estos proyectos:
+
+| Perfil | Qué hace | Herramientas típicas |
+|---|---|---|
+| **Analista de datos** | Convierte datos en información para el negocio: informes y visualizaciones que responden preguntas concretas | Hojas de cálculo, SQL, Power BI, Tableau (Python o R, a veces) |
+| **Ingeniero de datos** | Monta y mantiene la «fontanería»: las ETL, el almacenamiento y las plataformas de procesamiento por las que circulan los datos. Elige la tecnología adecuada para cada caso y es, de los cuatro, el más cercano a la ingeniería del software | Hadoop, Spark, servicios de la nube, Python, SQL |
+| **Científico de datos** | Analiza fuentes masivas y complejas con estadística y programación para crear modelos predictivos | Python, R, librerías de machine learning |
+| **Arquitecto de datos** | Define la estrategia: qué arquitectura y herramientas se usan, y cómo se gobiernan y protegen los datos | Diseño de sistemas, gobernanza, seguridad |
+
+La diferencia entre el arquitecto y el científico se resume así: **el arquitecto diseña la casa; el científico vive en ella**. Y el ingeniero es quien la construye y la mantiene en pie. Esta asignatura es, sobre todo, trabajo de ingeniería de datos.
+
+### Para qué sirve todo esto
+
+Lo que una empresa busca con un proyecto así: **decidir mejor** (con datos en vez de intuiciones), **anticipar tendencias**, **ahorrar** (optimizando procesos, inventario, rutas), **personalizar** lo que ofrece a cada cliente y atenderlo mejor, y descubrir oportunidades que sin los datos no vería. Los casos más citados son los de las plataformas que viven de recomendar: Netflix estudia qué ves, cuándo lo pausas y qué abandonas para proponerte la siguiente serie; Spotify, qué canciones saltas y qué listas creas, y además usa esos datos para detectar tendencias y orientar a los artistas; Amazon, qué buscas y compras, para prever la demanda, colocar el inventario y ajustar sus precios en tiempo real según la demanda y la competencia.
+
+### Errores típicos
+
+- **Confundir analista y científico de datos.** Los dos analizan, pero el analista responde preguntas de negocio sobre datos ya preparados, sobre todo con SQL y visualización; el científico trabaja con datos más masivos y desordenados y construye modelos predictivos.
+- **Subestimar la preparación.** Pensar que el trabajo es «entrenar el modelo» y descubrir que el 70 % del tiempo se va en limpiar y juntar datos.
+
+## La estructura de un sistema Big Data
+
+Si los datos no caben en una máquina, la solución es la **computación distribuida**: usar muchos ordenadores normales organizados en un **clúster** (un conjunto de servidores conectados por red) y repartir entre ellos los datos y el cálculo. Para que sea usable, el sistema tiene que ser **transparente**: quien lo usa trabaja como si tuviera un único ordenador enorme, sin preocuparse de en qué máquina está cada trozo, y el propio sistema gestiona los recursos, la seguridad y los fallos. Tiene que dejar que **muchos usuarios y programas lo usen a la vez**, conectar las máquinas por una red que el usuario no ve, y ofrecer a los programadores un entorno cómodo, en el que no tengan que escribir a mano el reparto entre procesadores ni el acceso remoto a los datos.
+
+Un sistema Big Data tiene tres tipos de servidores:
+
+- **Servidores que calculan resultados parciales**, cada uno sobre su trozo de los datos.
+- **Servidores que combinan** esos resultados parciales en el resultado final.
+- **Servidores de control** (el gestor de recursos), que reparten el trabajo, vigilan que ninguna tarea sature una máquina y reasignan el trabajo si una falla.
+
+Lo que lo hace posible son dos piezas: un **sistema de ficheros distribuido** (en Hadoop, HDFS: los temas 4 a 7) y un **modelo de programación distribuida**. El primero fue **MapReduce**, que trocea el trabajo en muchas tareas pequeñas y manda cada una al servidor que ya tiene el trozo de datos que le toca, para que todas avancen en paralelo. Su limitación es que pasa los datos entre etapas **por disco**, y eso es lento cuando un cálculo repite muchas pasadas, como en el machine learning. **Spark** (tema 10) resolvió eso trabajando en **memoria**.
+
+Prueba el tercer simulador: reparte unos números entre trabajadores, tira uno abajo y mira cómo lo resuelve el servidor de control. Fíjate también en qué tiene que mandar cada trabajador para que la **media** final salga bien.
+
+<Simuladores tema="bdaintro" solo={2} />
+
+### Errores típicos
+
+- **Combinar medias de trozos distintos promediándolas.** Si un trabajador tiene 3 números con media 10 y otro tiene 1 número, un 2, la media total no es $(10 + 2) / 2 = 6$, sino $(30 + 2) / 4 = 8$. Cada trabajador debe mandar **la suma y la cuenta**, y el combinador divide al final. Es lo mismo que tiene que resolver la fase Reduce de MapReduce cuando junta los resultados de muchos nodos.
+- **Pensar que repartir siempre acelera.** Repartir cuesta: mandar tareas, mover resultados por la red, coordinar. Con pocos datos, un solo ordenador es más rápido que un clúster.
+
+<ExerciseBlock tema="bda/01-introduccion" id="media-distribuida" />
+
+## Práctica: los clientes de la ferretería
+
+La historia del principio, hecha ETL. La ferretería tiene clientes en tres sitios: la caja de la tienda (un CSV), la tienda online (JSON) y la libreta de los correos. Cada fuente escribe los datos a su manera, y muchos clientes aparecen en más de una. En cuatro pasos los vas a **extraer**, **transformar** (limpiar y quitar duplicados) y **cargar** en una base de datos SQLite para consultarlos juntos. Cada paso empieza con el código de los anteriores ya resuelto.
+
+<ExerciseBlock tema="bda/01-introduccion" id="p-fe-extraer" />
+
+<ExerciseBlock tema="bda/01-introduccion" id="p-fe-normalizar" />
+
+<ExerciseBlock tema="bda/01-introduccion" id="p-fe-deduplicar" />
+
+<ExerciseBlock tema="bda/01-introduccion" id="p-fe-cargar" />
+{/* práctica: fin */}
+
+## Cuestionario
+
+<QuizBlock tema="bda/01-introduccion" />
+
+<Fuentes />

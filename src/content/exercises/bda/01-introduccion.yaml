@@ -1,0 +1,473 @@
+tema: bda/01-introduccion
+ejercicios:
+  - id: carga-incremental
+    concepto: el-ciclo-de-vida-de-los-datos
+    titulo: "Qué filas entran en la carga incremental"
+    enunciado: |
+      La tabla de productos del origen tiene una columna `modificado` con la fecha y hora de la última vez que cambió
+      cada fila, escrita como texto `"AAAA-MM-DD HH:MM"`. La última carga se hizo en `ultima_carga` y **ya incluyó** todo lo
+      modificado hasta ese instante, incluido.
+
+      (Sqoop lo hace algo distinto: en su modo `lastmodified` usa `>=` y toma como próxima marca la hora a la que empezó
+      la carga. Lo verás en el tema 9; aquí el criterio es el del enunciado.)
+
+      1. Escribe `incremental(filas, desde)`, que devuelva **solo** las filas modificadas **después** de `desde`, en el
+         mismo orden. Como las fechas están en formato año-mes-día con ceros delante, se pueden comparar como texto:
+         `"2026-03-05 10:00" > "2026-03-04 00:00"` es `True`.
+      2. Guarda en `a_cargar` el resultado para `productos` y `ultima_carga`.
+      3. Guarda en `nueva_marca` la fecha `modificado` más reciente de `a_cargar`: será el `desde` de la próxima carga.
+    inicial: |
+      productos = [
+          {"id": 1, "nombre": "Martillo", "modificado": "2026-02-27 09:15"},
+          {"id": 2, "nombre": "Destornillador", "modificado": "2026-03-04 18:40"},
+          {"id": 3, "nombre": "Taladro", "modificado": "2026-03-01 12:00"},
+          {"id": 4, "nombre": "Brocas (juego)", "modificado": "2026-03-05 08:05"},
+          {"id": 5, "nombre": "Cinta métrica", "modificado": "2026-03-04 00:00"},
+          {"id": 6, "nombre": "Nivel", "modificado": "2026-03-05 11:30"},
+      ]
+      ultima_carga = "2026-03-04 00:00"
+
+      def incremental(filas, desde):
+          return ...
+
+      a_cargar = ...
+      nueva_marca = ...
+    solucion: |
+      productos = [
+          {"id": 1, "nombre": "Martillo", "modificado": "2026-02-27 09:15"},
+          {"id": 2, "nombre": "Destornillador", "modificado": "2026-03-04 18:40"},
+          {"id": 3, "nombre": "Taladro", "modificado": "2026-03-01 12:00"},
+          {"id": 4, "nombre": "Brocas (juego)", "modificado": "2026-03-05 08:05"},
+          {"id": 5, "nombre": "Cinta métrica", "modificado": "2026-03-04 00:00"},
+          {"id": 6, "nombre": "Nivel", "modificado": "2026-03-05 11:30"},
+      ]
+      ultima_carga = "2026-03-04 00:00"
+
+      def incremental(filas, desde):
+          return [f for f in filas if f["modificado"] > desde]
+
+      a_cargar = incremental(productos, ultima_carga)
+      nueva_marca = max(f["modificado"] for f in a_cargar)
+      print([f["id"] for f in a_cargar], nueva_marca)
+    comprobaciones: |
+      assert callable(incremental), "incremental tiene que ser una función"
+      _r = incremental(productos, ultima_carga)
+      assert isinstance(_r, list), "incremental tiene que devolver una lista de filas"
+      assert [f["id"] for f in _r] == [2, 4, 6], "Tienen que entrar el 2, el 4 y el 6. Ojo con el 5: se modificó justo en la marca, y la carga anterior ya incluía lo modificado hasta la marca incluida (usa > y no >=)"
+      assert [f["id"] for f in a_cargar] == [2, 4, 6], "a_cargar tiene que ser incremental(productos, ultima_carga)"
+      assert nueva_marca == "2026-03-05 11:30", "nueva_marca es el «modificado» más alto de las filas cargadas"
+      assert incremental(productos, "2026-03-06 00:00") == [], "Si no ha cambiado nada desde la marca, no se carga nada"
+      assert len(incremental(productos, "2000-01-01 00:00")) == 6, "Con una marca muy antigua entra todo: es una carga completa"
+  - id: media-distribuida
+    concepto: la-estructura-de-un-sistema-big-data
+    titulo: "El combinador de la media"
+    enunciado: |
+      Tres trabajadores han calculado, cada uno sobre su trozo de datos, un resultado parcial. Para la media, cada
+      parcial es una tupla `(suma, cuenta)`.
+
+      1. Escribe `combinar(parciales)`, que reciba una lista de tuplas `(suma, cuenta)` y devuelva la media de **todos**
+         los datos.
+      2. Guarda en `media` el resultado para `parciales`.
+      3. Guarda en `media_de_medias` lo que saldría si cada trabajador mandara solo su media y el combinador las
+         promediara, para ver cuánto se equivoca.
+    inicial: |
+      parciales = [(30, 3), (2, 1), (48, 4)]   # (suma, cuenta) de cada trabajador
+
+      def combinar(parciales):
+          return ...
+
+      media = ...
+      media_de_medias = ...
+    solucion: |
+      parciales = [(30, 3), (2, 1), (48, 4)]   # (suma, cuenta) de cada trabajador
+
+      def combinar(parciales):
+          return sum(s for s, n in parciales) / sum(n for s, n in parciales)
+
+      media = combinar(parciales)
+      media_de_medias = sum(s / n for s, n in parciales) / len(parciales)
+      print(media, media_de_medias)
+    comprobaciones: |
+      assert callable(combinar), "combinar tiene que ser una función"
+      assert abs(combinar([(30, 3), (2, 1), (48, 4)]) - 10.0) < 1e-9, "Suma todas las sumas (80) y divide entre todas las cuentas (8)"
+      assert abs(combinar([(10, 1), (10, 1)]) - 10.0) < 1e-9, "Con dos trozos de un dato cada uno: (10 + 10) / 2"
+      assert abs(combinar([(5, 5)]) - 1.0) < 1e-9, "Con un solo trabajador, es su suma entre su cuenta"
+      assert abs(media - 10.0) < 1e-9, "media tiene que ser combinar(parciales)"
+      assert abs(media_de_medias - 8) < 1e-9, "Las medias de cada trozo son 30/3 = 10, 2/1 = 2 y 48/4 = 12, y su media es (10 + 2 + 12) / 3 = 8. Sale 8 y no 10 porque el trozo de un solo dato pesa lo mismo que el de cuatro"
+  - id: p-fe-extraer
+    concepto: el-ciclo-de-vida-de-los-datos
+    practica: "Los clientes de la ferretería"
+    titulo: "Paso 1: extraer las tres fuentes"
+    datasets: [bda/ferreteria.py]
+    enunciado: |
+      El módulo `ferreteria` trae las tres fuentes tal como llegan:
+
+      - `CAJA_CSV`: texto CSV separado por `;`, con cabecera `nombre;telefono;email`.
+      - `WEB_JSON`: lista de textos JSON con `nombre`, `email` y, a veces, `telefono`.
+      - `CORREOS`: texto con una línea por remitente, `Nombre <correo>`.
+
+      **Extraer** es leerlas sin alterar su contenido. Construye `registros`: una lista de diccionarios con las claves
+      `nombre`, `telefono`, `email` y `origen` (`"tienda"`, `"web"` o `"correo"`). Si una fuente no trae un campo, o lo
+      trae vacío, pon `None`, y quita los signos `<` y `>` que rodean el correo (son parte del formato de la libreta, no del
+      dato). Nada más: los espacios y las mayúsculas se quedan como están, porque limpiar es el paso siguiente.
+
+      Pistas: `csv.DictReader(io.StringIO(CAJA_CSV), delimiter=";")` lee el CSV; `json.loads` cada texto de la web; y en
+      cada línea de los correos, `linea.split(" <")` separa el nombre del correo (al que le sobra el `>` final).
+    inicial: |
+      import csv, io, json
+      from ferreteria import CAJA_CSV, WEB_JSON, CORREOS
+
+      registros = []
+
+      # Tienda
+      for fila in csv.DictReader(io.StringIO(CAJA_CSV), delimiter=";"):
+          ...
+
+      # Web
+      for texto in WEB_JSON:
+          ...
+
+      # Correos
+      for linea in CORREOS.splitlines():
+          ...
+    solucion: |
+      import csv, io, json
+      from ferreteria import CAJA_CSV, WEB_JSON, CORREOS
+
+      registros = []
+
+      # Tienda
+      for fila in csv.DictReader(io.StringIO(CAJA_CSV), delimiter=";"):
+          registros.append({"nombre": fila["nombre"], "telefono": fila["telefono"] or None,
+                            "email": fila["email"] or None, "origen": "tienda"})
+
+      # Web
+      for texto in WEB_JSON:
+          d = json.loads(texto)
+          registros.append({"nombre": d.get("nombre"), "telefono": d.get("telefono"),
+                            "email": d.get("email"), "origen": "web"})
+
+      # Correos
+      for linea in CORREOS.splitlines():
+          if not linea.strip():
+              continue
+          nombre, email = linea.split(" <")
+          registros.append({"nombre": nombre, "telefono": None, "email": email.rstrip(">"), "origen": "correo"})
+
+      for r in registros:
+          print(r)
+    comprobaciones: |
+      assert isinstance(registros, list) and len(registros) == 10, f"Tiene que haber 10 registros (4 de la tienda, 3 de la web y 3 de los correos), y hay {len(registros) if isinstance(registros, list) else '?'}"
+      assert all(set(r) == {"nombre", "telefono", "email", "origen"} for r in registros), "Cada registro tiene exactamente las claves nombre, telefono, email y origen"
+      _o = [r["origen"] for r in registros]
+      assert _o.count("tienda") == 4 and _o.count("web") == 3 and _o.count("correo") == 3, "Revisa el origen de cada registro: 4 tienda, 3 web, 3 correo"
+      _luis = [r for r in registros if r["origen"] == "tienda" and r["nombre"] == "Luis Gil"]
+      assert _luis and _luis[0]["telefono"] is None, "Luis no tiene teléfono en la tienda: el campo vacío tiene que ser None, no ''"
+      assert _luis[0]["email"] == " LUIS.GIL@Correo.es", "Extraer no limpia: el email de Luis en la tienda se queda con su espacio y sus mayúsculas"
+      _nuria = [r for r in registros if r["origen"] == "correo" and r["nombre"] == "Nuria Vidal"]
+      assert _nuria and _nuria[0]["email"] == "nuria@vidal.net", "El correo de Nuria es nuria@vidal.net, sin los signos < y >"
+      assert [r for r in registros if r["origen"] == "web" and r["nombre"] == "Elena Mora"][0]["telefono"] is None, "Elena no trae teléfono en la web: None"
+  - id: p-fe-normalizar
+    concepto: el-ciclo-de-vida-de-los-datos
+    practica: "Los clientes de la ferretería"
+    titulo: "Paso 2: estandarizar los campos"
+    datasets: [bda/ferreteria.py]
+    enunciado: |
+      Empieza la **transformación**. Para poder comparar registros de fuentes distintas, cada campo tiene que escribirse
+      igual en todas. Escribe `normaliza(r)`, que devuelva un diccionario **nuevo** (sin tocar `r`) con:
+
+      - `nombre`: sin espacios sobrantes y con cada palabra en mayúscula inicial (`str.strip` y `str.title`).
+      - `email`: sin espacios y en minúsculas; `None` si no hay.
+      - `telefono`: solo los dígitos (`"".join(c for c in t if c.isdigit())`). Si quedan 11 dígitos y empiezan por `34`,
+        quita ese prefijo de país para dejar los 9 del número. `None` si no hay.
+      - `origen`: igual.
+
+      Guarda en `limpios` la lista de registros normalizados.
+    inicial: |
+      import csv, io, json
+      from ferreteria import CAJA_CSV, WEB_JSON, CORREOS
+
+      registros = []
+      for fila in csv.DictReader(io.StringIO(CAJA_CSV), delimiter=";"):
+          registros.append({"nombre": fila["nombre"], "telefono": fila["telefono"] or None,
+                            "email": fila["email"] or None, "origen": "tienda"})
+      for texto in WEB_JSON:
+          d = json.loads(texto)
+          registros.append({"nombre": d.get("nombre"), "telefono": d.get("telefono"),
+                            "email": d.get("email"), "origen": "web"})
+      for linea in CORREOS.splitlines():
+          if not linea.strip():
+              continue
+          nombre, email = linea.split(" <")
+          registros.append({"nombre": nombre, "telefono": None, "email": email.rstrip(">"), "origen": "correo"})
+
+      def normaliza(r):
+          ...
+
+      limpios = ...
+    solucion: |
+      import csv, io, json
+      from ferreteria import CAJA_CSV, WEB_JSON, CORREOS
+
+      registros = []
+      for fila in csv.DictReader(io.StringIO(CAJA_CSV), delimiter=";"):
+          registros.append({"nombre": fila["nombre"], "telefono": fila["telefono"] or None,
+                            "email": fila["email"] or None, "origen": "tienda"})
+      for texto in WEB_JSON:
+          d = json.loads(texto)
+          registros.append({"nombre": d.get("nombre"), "telefono": d.get("telefono"),
+                            "email": d.get("email"), "origen": "web"})
+      for linea in CORREOS.splitlines():
+          if not linea.strip():
+              continue
+          nombre, email = linea.split(" <")
+          registros.append({"nombre": nombre, "telefono": None, "email": email.rstrip(">"), "origen": "correo"})
+
+      def normaliza(r):
+          tel = None
+          if r["telefono"]:
+              tel = "".join(c for c in r["telefono"] if c.isdigit())
+              if len(tel) == 11 and tel.startswith("34"):
+                  tel = tel[2:]
+          return {
+              "nombre": r["nombre"].strip().title(),
+              "email": r["email"].strip().lower() if r["email"] else None,
+              "telefono": tel,
+              "origen": r["origen"],
+          }
+
+      limpios = [normaliza(r) for r in registros]
+      for r in limpios:
+          print(r)
+    comprobaciones: |
+      assert callable(normaliza), "normaliza tiene que ser una función"
+      _r = {"nombre": "  ana torres ", "telefono": "+34 612-345-678", "email": " Ana.Torres@Correo.ES ", "origen": "web"}
+      _copia = dict(_r)
+      _n = normaliza(_r)
+      assert _r == _copia, "normaliza no debe modificar el registro que recibe: devuelve uno nuevo"
+      assert _n["nombre"] == "Ana Torres", f"El nombre tiene que quedar «Ana Torres» y queda «{_n['nombre']}»"
+      assert _n["email"] == "ana.torres@correo.es", "El email va sin espacios y en minúsculas"
+      assert _n["telefono"] == "612345678", "El teléfono, solo dígitos y sin el 34 del principio cuando hay 11 dígitos"
+      assert _n["origen"] == "web", "El origen no cambia"
+      _v = normaliza({"nombre": "Nuria", "telefono": None, "email": None, "origen": "correo"})
+      assert _v["telefono"] is None and _v["email"] is None, "Si no hay teléfono o email, tiene que seguir siendo None"
+      assert normaliza({"nombre": "X", "telefono": "655 44 33 22", "email": None, "origen": "t"})["telefono"] == "655443322", "Un teléfono de 9 dígitos se queda como está, solo sin separadores"
+      assert isinstance(limpios, list) and len(limpios) == 10, "limpios tiene los 10 registros, normalizados"
+      assert sorted({r["email"] for r in limpios}) == ["ana.torres@correo.es", "elena.mora@web.es", "luis.gil@correo.es", "marta.ruiz@gmail.com", "nuria@vidal.net", "pedro@mail.com"], "Tras normalizar solo quedan 6 emails distintos"
+  - id: p-fe-deduplicar
+    concepto: el-ciclo-de-vida-de-los-datos
+    practica: "Los clientes de la ferretería"
+    titulo: "Paso 3: quitar duplicados"
+    datasets: [bda/ferreteria.py]
+    enunciado: |
+      Ahora que los emails se escriben igual, el email sirve para saber que dos registros son **la misma persona**. Es la
+      parte de **integración** de la transformación.
+
+      Construye `clientes`: un diccionario cuya clave es el email y cuyo valor es la ficha de esa persona, con `nombre`,
+      `email`, `telefono` y `origenes` (la lista ordenada de las fuentes donde aparece). Al juntar dos registros de la
+      misma persona, un campo que valga `None` en uno se rellena con el valor del otro.
+    inicial: |
+      import csv, io, json
+      from ferreteria import CAJA_CSV, WEB_JSON, CORREOS
+
+      registros = []
+      for fila in csv.DictReader(io.StringIO(CAJA_CSV), delimiter=";"):
+          registros.append({"nombre": fila["nombre"], "telefono": fila["telefono"] or None,
+                            "email": fila["email"] or None, "origen": "tienda"})
+      for texto in WEB_JSON:
+          d = json.loads(texto)
+          registros.append({"nombre": d.get("nombre"), "telefono": d.get("telefono"),
+                            "email": d.get("email"), "origen": "web"})
+      for linea in CORREOS.splitlines():
+          if not linea.strip():
+              continue
+          nombre, email = linea.split(" <")
+          registros.append({"nombre": nombre, "telefono": None, "email": email.rstrip(">"), "origen": "correo"})
+
+      def normaliza(r):
+          tel = None
+          if r["telefono"]:
+              tel = "".join(c for c in r["telefono"] if c.isdigit())
+              if len(tel) == 11 and tel.startswith("34"):
+                  tel = tel[2:]
+          return {"nombre": r["nombre"].strip().title(),
+                  "email": r["email"].strip().lower() if r["email"] else None,
+                  "telefono": tel, "origen": r["origen"]}
+
+      limpios = [normaliza(r) for r in registros]
+
+      clientes = {}
+      for r in limpios:
+          ...
+    solucion: |
+      import csv, io, json
+      from ferreteria import CAJA_CSV, WEB_JSON, CORREOS
+
+      registros = []
+      for fila in csv.DictReader(io.StringIO(CAJA_CSV), delimiter=";"):
+          registros.append({"nombre": fila["nombre"], "telefono": fila["telefono"] or None,
+                            "email": fila["email"] or None, "origen": "tienda"})
+      for texto in WEB_JSON:
+          d = json.loads(texto)
+          registros.append({"nombre": d.get("nombre"), "telefono": d.get("telefono"),
+                            "email": d.get("email"), "origen": "web"})
+      for linea in CORREOS.splitlines():
+          if not linea.strip():
+              continue
+          nombre, email = linea.split(" <")
+          registros.append({"nombre": nombre, "telefono": None, "email": email.rstrip(">"), "origen": "correo"})
+
+      def normaliza(r):
+          tel = None
+          if r["telefono"]:
+              tel = "".join(c for c in r["telefono"] if c.isdigit())
+              if len(tel) == 11 and tel.startswith("34"):
+                  tel = tel[2:]
+          return {"nombre": r["nombre"].strip().title(),
+                  "email": r["email"].strip().lower() if r["email"] else None,
+                  "telefono": tel, "origen": r["origen"]}
+
+      limpios = [normaliza(r) for r in registros]
+
+      clientes = {}
+      for r in limpios:
+          ficha = clientes.setdefault(r["email"], {"nombre": None, "email": r["email"], "telefono": None, "origenes": []})
+          for campo in ("nombre", "telefono"):
+              if ficha[campo] is None:
+                  ficha[campo] = r[campo]
+          if r["origen"] not in ficha["origenes"]:
+              ficha["origenes"].append(r["origen"])
+          ficha["origenes"].sort()
+
+      for email, ficha in clientes.items():
+          print(ficha)
+    comprobaciones: |
+      assert isinstance(clientes, dict), "clientes tiene que ser un diccionario email → ficha"
+      assert len(clientes) == 6, f"Hay 6 personas distintas y clientes tiene {len(clientes)}. ¿Usas el email ya normalizado como clave?"
+      assert set(clientes) == {"ana.torres@correo.es", "elena.mora@web.es", "luis.gil@correo.es", "marta.ruiz@gmail.com", "nuria@vidal.net", "pedro@mail.com"}, "Las claves son los 6 emails normalizados"
+      _l = clientes["luis.gil@correo.es"]
+      assert _l["telefono"] == "600111222", "Luis no tiene teléfono en la tienda, pero sí en la web: la ficha tiene que quedarse con el de la web"
+      assert _l["origenes"] == ["tienda", "web"], "Los orígenes de Luis son ['tienda', 'web'], ordenados"
+      assert clientes["ana.torres@correo.es"]["nombre"] == "Ana Torres", "Ana se llama «Ana Torres» en las dos fuentes, una vez normalizado"
+      assert clientes["marta.ruiz@gmail.com"]["origenes"] == ["correo", "tienda"], "Marta aparece en el correo y en la tienda (orden alfabético: correo, tienda)"
+      assert clientes["marta.ruiz@gmail.com"]["telefono"] == "699112233", "El teléfono de Marta viene de la tienda"
+      assert clientes["nuria@vidal.net"]["origenes"] == ["correo"], "Nuria solo está en los correos"
+      assert all(set(f) >= {"nombre", "email", "telefono", "origenes"} for f in clientes.values()), "Cada ficha tiene nombre, email, telefono y origenes"
+  - id: p-fe-cargar
+    concepto: el-ciclo-de-vida-de-los-datos
+    practica: "Los clientes de la ferretería"
+    titulo: "Paso 4: cargar en SQLite y consultar"
+    datasets: [bda/ferreteria.py]
+    enunciado: |
+      Queda la **carga**. SQLite es una base de datos SQL que cabe en un fichero (aquí, en memoria) y viene con Python.
+
+      1. Crea la tabla `clientes` con las columnas `email` (clave primaria), `nombre`, `telefono`, `origenes` (texto, las
+         fuentes separadas por comas, por ejemplo `"tienda,web"`) y `n_origenes` (entero).
+      2. Inserta una fila por ficha con `con.executemany("INSERT INTO clientes VALUES (?, ?, ?, ?, ?)", filas)`.
+      3. Con una consulta SQL, guarda en `multicanal` la lista de **nombres** de los clientes que aparecen en dos o más
+         fuentes, ordenada alfabéticamente: son los que la ferretería no sabía que eran la misma persona.
+
+      Del SQL se habla a fondo en el tema 2; aquí basta con `SELECT nombre FROM clientes WHERE … ORDER BY nombre`.
+    inicial: |
+      import csv, io, json, sqlite3
+      from ferreteria import CAJA_CSV, WEB_JSON, CORREOS
+
+      registros = []
+      for fila in csv.DictReader(io.StringIO(CAJA_CSV), delimiter=";"):
+          registros.append({"nombre": fila["nombre"], "telefono": fila["telefono"] or None,
+                            "email": fila["email"] or None, "origen": "tienda"})
+      for texto in WEB_JSON:
+          d = json.loads(texto)
+          registros.append({"nombre": d.get("nombre"), "telefono": d.get("telefono"),
+                            "email": d.get("email"), "origen": "web"})
+      for linea in CORREOS.splitlines():
+          if not linea.strip():
+              continue
+          nombre, email = linea.split(" <")
+          registros.append({"nombre": nombre, "telefono": None, "email": email.rstrip(">"), "origen": "correo"})
+
+      def normaliza(r):
+          tel = None
+          if r["telefono"]:
+              tel = "".join(c for c in r["telefono"] if c.isdigit())
+              if len(tel) == 11 and tel.startswith("34"):
+                  tel = tel[2:]
+          return {"nombre": r["nombre"].strip().title(),
+                  "email": r["email"].strip().lower() if r["email"] else None,
+                  "telefono": tel, "origen": r["origen"]}
+
+      limpios = [normaliza(r) for r in registros]
+      clientes = {}
+      for r in limpios:
+          ficha = clientes.setdefault(r["email"], {"nombre": None, "email": r["email"], "telefono": None, "origenes": []})
+          for campo in ("nombre", "telefono"):
+              if ficha[campo] is None:
+                  ficha[campo] = r[campo]
+          if r["origen"] not in ficha["origenes"]:
+              ficha["origenes"].append(r["origen"])
+          ficha["origenes"].sort()
+
+      con = sqlite3.connect(":memory:")
+      # con.execute("CREATE TABLE clientes (email TEXT PRIMARY KEY, ...)")
+
+      filas = ...
+      # con.executemany("INSERT INTO clientes VALUES (?, ?, ?, ?, ?)", filas)
+
+      multicanal = ...
+    solucion: |
+      import csv, io, json, sqlite3
+      from ferreteria import CAJA_CSV, WEB_JSON, CORREOS
+
+      registros = []
+      for fila in csv.DictReader(io.StringIO(CAJA_CSV), delimiter=";"):
+          registros.append({"nombre": fila["nombre"], "telefono": fila["telefono"] or None,
+                            "email": fila["email"] or None, "origen": "tienda"})
+      for texto in WEB_JSON:
+          d = json.loads(texto)
+          registros.append({"nombre": d.get("nombre"), "telefono": d.get("telefono"),
+                            "email": d.get("email"), "origen": "web"})
+      for linea in CORREOS.splitlines():
+          if not linea.strip():
+              continue
+          nombre, email = linea.split(" <")
+          registros.append({"nombre": nombre, "telefono": None, "email": email.rstrip(">"), "origen": "correo"})
+
+      def normaliza(r):
+          tel = None
+          if r["telefono"]:
+              tel = "".join(c for c in r["telefono"] if c.isdigit())
+              if len(tel) == 11 and tel.startswith("34"):
+                  tel = tel[2:]
+          return {"nombre": r["nombre"].strip().title(),
+                  "email": r["email"].strip().lower() if r["email"] else None,
+                  "telefono": tel, "origen": r["origen"]}
+
+      limpios = [normaliza(r) for r in registros]
+      clientes = {}
+      for r in limpios:
+          ficha = clientes.setdefault(r["email"], {"nombre": None, "email": r["email"], "telefono": None, "origenes": []})
+          for campo in ("nombre", "telefono"):
+              if ficha[campo] is None:
+                  ficha[campo] = r[campo]
+          if r["origen"] not in ficha["origenes"]:
+              ficha["origenes"].append(r["origen"])
+          ficha["origenes"].sort()
+
+      con = sqlite3.connect(":memory:")
+      con.execute("CREATE TABLE clientes (email TEXT PRIMARY KEY, nombre TEXT, telefono TEXT, origenes TEXT, n_origenes INTEGER)")
+
+      filas = [(f["email"], f["nombre"], f["telefono"], ",".join(f["origenes"]), len(f["origenes"])) for f in clientes.values()]
+      con.executemany("INSERT INTO clientes VALUES (?, ?, ?, ?, ?)", filas)
+
+      multicanal = [n for (n,) in con.execute("SELECT nombre FROM clientes WHERE n_origenes >= 2 ORDER BY nombre")]
+      print(multicanal)
+      for fila in con.execute("SELECT * FROM clientes ORDER BY nombre"):
+          print(fila)
+    comprobaciones: |
+      _cols = [c[1] for c in con.execute("PRAGMA table_info(clientes)")]
+      assert _cols == ["email", "nombre", "telefono", "origenes", "n_origenes"], f"Las columnas de clientes tienen que ser email, nombre, telefono, origenes y n_origenes, en ese orden; ahora son {_cols}"
+      _pk = [c[1] for c in con.execute("PRAGMA table_info(clientes)") if c[5]]
+      assert _pk == ["email"], "email tiene que ser la clave primaria (PRIMARY KEY)"
+      assert con.execute("SELECT COUNT(*) FROM clientes").fetchone()[0] == 6, "La tabla tiene que tener 6 filas, una por cliente"
+      assert con.execute("SELECT origenes, n_origenes FROM clientes WHERE email = 'luis.gil@correo.es'").fetchone() == ("tienda,web", 2), "Luis: origenes 'tienda,web' y n_origenes 2"
+      assert multicanal == ["Ana Torres", "Luis Gil", "Marta Ruiz", "Pedro Sanz"], f"multicanal tiene que ser ['Ana Torres', 'Luis Gil', 'Marta Ruiz', 'Pedro Sanz'] y es {multicanal}"

@@ -34,8 +34,8 @@ export const asignaturas: Asignatura[] = [
     id: 'bda',
     nombre: 'Big Data Aplicado',
     sigla: 'BDA',
-    descripcion: 'Hadoop y HDFS, metadatos del NameNode, Hive, Sqoop y Spark.',
-    disponible: false,
+    descripcion: 'Bases de datos y SQL, el ecosistema Hadoop, HDFS por dentro y por fuera, metadatos del NameNode, Hive, Sqoop y Spark.',
+    disponible: true,
   },
   {
     id: 'pia-a',
