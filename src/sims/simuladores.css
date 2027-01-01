@@ -185,3 +185,11 @@
 .ei-sim .ei-mongo__doc .m-n { color: var(--sig); }
 .ei-sim .ei-mongo__doc .m-d { color: var(--muted); }
 .ei-sim .ei-oid code { font-size: 14px; letter-spacing: 0.02em; }
+
+/* Tablas de datos (SQL, HDFS…): filas que se descartan, NULL y grupos */
+.ei-sim .ei-datos { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: 14px; font-variant-numeric: tabular-nums; }
+.ei-sim .ei-datos th, .ei-sim .ei-datos td { text-align: left; padding: 5px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.ei-sim .ei-datos th { color: var(--muted); font-weight: 600; font-size: 13px; }
+.ei-sim .ei-datos tr[data-fuera] td { opacity: 0.35; text-decoration: line-through; }
+.ei-sim .ei-datos td[data-null] { color: var(--bad); font-style: italic; }
+.ei-sim .ei-datos tr[data-grupo] td:first-child { border-left: 5px solid var(--grupo, var(--line)); }

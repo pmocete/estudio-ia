@@ -1,0 +1,354 @@
+---
+title: '2. Bases de datos y SQL'
+description: 'Qué es una base de datos y qué hace un sistema gestor, quién trabaja con ella, el modelo relacional (tablas, registros, campos y claves), cómo se planifica una base de datos y las consultas SQL básicas: seleccionar, filtrar, ordenar, agrupar con funciones de agregado y unir tablas con JOIN. Todo con consultas que se ejecutan de verdad en SQLite.'
+tema: bda/02-bases-de-datos-y-sql
+sidebar:
+  order: 2
+conceptos:
+  - { id: base-de-datos-y-sistema-gestor, nombre: Base de datos y sistema gestor }
+  - { id: quién-trabaja-con-la-base-de-datos, nombre: Quién trabaja con la base de datos }
+  - { id: el-modelo-relacional, nombre: El modelo relacional }
+  - { id: planificar-una-base-de-datos, nombre: Planificar una base de datos }
+  - { id: seleccionar-y-filtrar, nombre: Seleccionar y filtrar }
+  - { id: ordenar-los-resultados, nombre: Ordenar los resultados }
+  - { id: agrupar-y-resumir, nombre: Agrupar y resumir }
+  - { id: unir-tablas-con-join, nombre: Unir tablas con JOIN }
+fuentes:
+  - 'Introducción a las bases de datos (presentación)'
+  - 'Consultas SQL básicas (documento de ejemplos)'
+---
+
+import ConceptList from '../../../components/ConceptList.astro';
+import QuizBlock from '../../../components/QuizBlock.astro';
+import ExerciseBlock from '../../../components/ExerciseBlock.astro';
+import PythonCell from '../../../components/PythonCell';
+import Fuentes from '../../../components/Fuentes.astro';
+import Simuladores from '../../../components/Simuladores.astro';
+import { Aside } from '@astrojs/starlight/components';
+
+Casi todo el Big Data termina, tarde o temprano, en una consulta SQL. **Hive** (tema 8) deja consultar ficheros de HDFS con un lenguaje casi idéntico; **Sqoop** (tema 9) mueve tablas entre MySQL y Hadoop; **Spark SQL** (tema 10) procesa datos repartidos escribiendo SQL. Por eso este tema va antes que Hadoop: primero qué es una base de datos relacional y luego cómo se le hacen preguntas.
+
+Las consultas de este tema se ejecutan de verdad, con **SQLite**, una base de datos SQL que cabe en un fichero y viene con Python. Los datos son los de una librería inventada con tres tablas: `autores`, `libros` y `ventas`. El SQL que se ve aquí es el estándar: funciona igual en MySQL, PostgreSQL o Hive, salvo detalles que se avisan.
+
+<ConceptList />
+
+## Base de datos y sistema gestor
+
+Tres términos que se mezclan a menudo:
+
+- Una **base de datos** (BD) es un conjunto de datos **relacionados entre sí y organizados** con una estructura, sobre un mismo tema. Los datos de un videoclub (películas, clientes, alquileres, distribuidoras) o los de la librería de este tema.
+- Un **sistema gestor de bases de datos** (SGBD, o DBMS en inglés) es el **programa** que permite trabajar con ellas. Oracle, MySQL, PostgreSQL, SQL Server, DB2 o SQLite son SGBD; Access o LibreOffice Base también, aunque más limitados.
+- Un **sistema de bases de datos** es el conjunto completo: la base de datos, el SGBD, las aplicaciones que los usan y las personas que los administran. Su objetivo es que la información se guarde y se recupere de forma **cómoda y eficiente**.
+
+El SGBD hace tres cosas con una base de datos:
+
+| Operación | Qué significa | Ejemplo en SQL |
+|---|---|---|
+| **Definirla** | Decir qué estructura tiene: tablas, tipos de datos, restricciones y relaciones | `CREATE TABLE libros (…)` |
+| **Construirla** | Guardar los datos por primera vez en un almacenamiento que controla él | La carga inicial, con `INSERT INTO libros VALUES (…)` |
+| **Manipularla** | Consultar, añadir, modificar y borrar datos en el día a día, y generar informes | `SELECT`, `INSERT`, `UPDATE`, `DELETE` |
+
+La clave es que **nadie toca los ficheros directamente**: todo pasa por el SGBD, que comprueba las restricciones, controla quién puede hacer qué y evita que dos usuarios a la vez dejen los datos inconsistentes.
+
+<PythonCell client:visible datasets={["bda/libreria.py"]} codigo={`import sqlite3
+
+con = sqlite3.connect(":memory:")      # una base de datos nueva, en memoria
+
+# Definir: la estructura
+con.execute("CREATE TABLE socios (id INTEGER PRIMARY KEY, nombre TEXT NOT NULL, ciudad TEXT)")
+
+# Construir: los datos
+con.executemany("INSERT INTO socios VALUES (?, ?, ?)", [(1, "Ana", "Valencia"), (2, "Luis", "Elche")])
+
+# Manipular: consultar y modificar
+con.execute("UPDATE socios SET ciudad = 'Alicante' WHERE id = 2")
+print(con.execute("SELECT * FROM socios").fetchall())
+
+# El SGBD hace cumplir las restricciones: el nombre no puede faltar
+try:
+    con.execute("INSERT INTO socios VALUES (3, NULL, 'Gandia')")
+except sqlite3.IntegrityError as e:
+    print("rechazado:", e)`} />
+
+### Errores típicos
+
+- **Llamar «base de datos» a MySQL.** MySQL es el gestor; dentro de un mismo MySQL puede haber muchas bases de datos (en el tema 9 crearás la base `empresa`).
+- **Confundir una base de datos con una tabla.** Una base de datos suele tener varias tablas relacionadas (clientes, proveedores, artículos…) y otros objetos: vistas, índices, consultas guardadas.
+
+## Quién trabaja con la base de datos
+
+No todo el mundo se relaciona igual con una base de datos:
+
+- El **administrador** (ABD, o DBA) es quien mantiene el sistema en marcha. Decide **quién puede ver y tocar qué** (permisos), se asegura de que haya **copias de seguridad** y de que se pueda volver a ellas, ajusta cómo se guardan los datos para que las consultas vayan rápidas (índices, almacenamiento), cambia la estructura cuando hace falta, atiende a los usuarios cuando algo falla o va lento, y pide el hardware y el software que el sistema necesita.
+- Los **diseñadores** hablan con quienes van a usar la base de datos para entender qué necesitan, deciden qué se guarda y cómo se representa, y construyen el diseño final integrando lo que necesita cada grupo.
+- Los **usuarios finales**, para quienes existe la base de datos. Pueden ser:
+  - **paramétricos**: el grupo más numeroso. Repiten una y otra vez las mismas operaciones a través de pantallas ya preparadas, sin ver el SQL: la cajera que registra una venta, el empleado de un banco que consulta un saldo;
+  - **ocasionales**: un directivo que de vez en cuando necesita un dato concreto y lo pide con una consulta, distinta cada vez;
+  - **avanzados** o especializados: analistas, científicos o ingenieros que escriben sus propias consultas y programas porque sus preguntas no caben en una pantalla preparada;
+  - **autónomos**: quien lleva su propia pequeña base de datos con una aplicación de escritorio, como una agenda de clientes en Access.
+
+### Errores típicos
+
+- **Pensar que el administrador diseña la base de datos.** Suele modificar la estructura y mantenerla, pero entender qué necesita la organización y decidir el modelo es trabajo de diseño. En equipos pequeños, eso sí, la misma persona hace las dos cosas.
+
+## El modelo relacional
+
+Hay varias formas de organizar una base de datos; la más extendida es el **modelo relacional**, en el que todo se guarda en **tablas**:
+
+- Un **campo** es la unidad mínima de información: un título, un precio, un país. En la tabla es una **columna**, con un nombre único dentro de la tabla y un tipo.
+- Un **registro** es un conjunto de campos que describen una misma cosa: todos los datos de un libro. En la tabla es una **fila**.
+- Una **tabla** es un conjunto de registros del mismo tipo: todos los libros.
+
+Dos reglas del modelo: **no hay dos filas iguales** y **el orden de las filas no importa** (una tabla no está ordenada; si quieres un orden, lo pides en la consulta). SQL es algo más permisivo que la teoría: una tabla sin clave primaria admite filas repetidas, y el resultado de una consulta también puede tenerlas (`SELECT genero FROM libros` repite «novela» cuatro veces). Para quitarlas se escribe `SELECT DISTINCT genero FROM libros`.
+
+Para que no haya filas repetidas, cada tabla tiene una **clave primaria** (*primary key*): una columna, o varias, cuyo valor identifica cada fila sin ambigüedad. En `libros` es `id`. Las tablas se relacionan mediante **claves foráneas** (*foreign keys*): una columna de una tabla que guarda la clave primaria de otra. `libros.autor_id` guarda el `id` de un autor de la tabla `autores`; así no hace falta repetir el nombre y el país del autor en cada libro suyo.
+
+Estas son las tres tablas de la librería:
+
+<PythonCell client:visible datasets={["bda/libreria.py"]} codigo={`from libreria import conectar, ver
+
+con = conectar()
+ver(con, "SELECT * FROM autores")
+print()
+ver(con, "SELECT * FROM libros")
+print()
+ver(con, "SELECT * FROM ventas LIMIT 6")   # tiene 20 filas; aquí solo las 6 primeras`} />
+
+Fíjate en tres detalles. `Aprender a mirar` tiene `autor_id` a **NULL**: es un libro sin autor conocido, y `NULL` significa «no hay valor», no cero ni texto vacío. `Lucía Ortega` no tiene ningún libro. Y la clave primaria de `ventas` son **dos columnas juntas**, `(libro_id, trimestre)`: un libro aparece varias veces, pero solo una por trimestre. Los dos primeros importarán al unir tablas; el tercero, al agrupar las ventas por libro.
+
+### Errores típicos
+
+- **Usar como clave primaria algo que puede repetirse**, como el nombre de una persona. Dos clientes pueden llamarse igual; por eso se usan identificadores.
+- **Esperar que las filas salgan en el orden en que se insertaron.** A menudo salen así, pero no está garantizado: sin `ORDER BY`, el gestor las devuelve en el orden que le resulte más cómodo.
+
+## Planificar una base de datos
+
+Como los datos se reparten en tablas relacionadas, antes de crear nada hay que **diseñar**. Cambiar la estructura de una base de datos que ya tiene datos y aplicaciones encima es caro. Un orden razonable:
+
+1. **Tener clara la finalidad**: qué se quiere guardar y qué preguntas se le harán. Determina todo lo demás.
+2. **Enumerar las tablas**: una por cada tipo de cosa de la que guardas datos. En la librería: autores, libros y ventas. En un inventario de maquinaria de una constructora: máquinas, tipos de máquina, almacenes.
+3. **Decidir los campos de cada tabla**, con su tipo. Un libro: título, género, precio, páginas.
+4. **Decidir las relaciones**: qué tabla apunta a cuál. Cada libro tiene un autor (una clave foránea en `libros`); cada venta es de un libro.
+5. **Pensar en el resto de objetos**: qué consultas, formularios o informes necesitarán quienes la usen.
+
+Una señal de que algo está mal diseñado es **la repetición**: si al guardar un libro tienes que volver a escribir el país de su autor, ese dato está en la tabla equivocada. Cuando el autor se mude, habrá que cambiarlo en todos sus libros, y si se olvida uno, la base de datos se contradice.
+
+Otra decisión de diseño: cómo guardar datos que se repiten en el tiempo. En la librería, `ventas` tiene **una fila por libro y trimestre** (formato *largo*). También se podría haber hecho con **una fila por libro y una columna por trimestre**, `t1`, `t2`, `t3`, `t4` (formato *ancho*). En el ancho, las ventas del primer semestre son una suma entre columnas de la misma fila (`SELECT libro_id, t1 + t2 AS semestre1 FROM …`); en el largo, un `SUM` con `WHERE trimestre <= 2`. El largo es más flexible: el año que viene no hay que añadir columnas, y agrupar o filtrar por trimestre es inmediato.
+
+### Errores típicos
+
+- **Meter varios valores en un campo**, como `"novela, relatos"` en `genero`. Así no se puede filtrar ni contar bien. Si un libro puede tener varios géneros, hace falta otra tabla.
+- **Empezar por las tablas en vez de por las preguntas.** Sin saber qué se va a consultar, es fácil olvidar el dato que hará falta (la fecha de cada venta, por ejemplo).
+
+## Seleccionar y filtrar
+
+La sentencia para consultar es `SELECT`. Su forma más simple dice **qué columnas** quieres (`SELECT`) y **de qué tabla** (`FROM`):
+
+```sql
+SELECT * FROM libros;                    -- todas las columnas (* = todas)
+SELECT titulo FROM libros;               -- una columna
+SELECT titulo, precio FROM libros;       -- varias, separadas por comas
+```
+
+Para quedarte solo con algunas filas se añade `WHERE` con una **condición**. La condición se evalúa fila a fila, y solo salen las filas en que es verdadera:
+
+| Operador | Significa |
+|---|---|
+| `=` | igual |
+| `<>` (o `!=`) | distinto |
+| `>`, `<`, `>=`, `<=` | mayor, menor, mayor o igual, menor o igual |
+| `AND`, `OR`, `NOT` | y, o, no: combinan condiciones |
+| `BETWEEN a AND b` | entre `a` y `b`, ambos incluidos |
+| `IN (…)` | igual a alguno de la lista |
+| `LIKE 'El %'` | texto que encaja con un patrón: `%` es cualquier texto (también vacío) y `_`, exactamente un carácter. En SQLite y MySQL no distingue mayúsculas; en PostgreSQL y Hive, sí |
+| `IS NULL`, `IS NOT NULL` | el campo no tiene valor / sí lo tiene |
+
+Los textos y las fechas van **entre comillas simples** (`'novela'`); los números, sin comillas.
+
+También se puede **calcular** en el `SELECT` con `+`, `-`, `*`, `/` y `%` (resto), y poner nombre a la columna calculada con `AS` (un **alias**):
+
+<PythonCell client:visible datasets={["bda/libreria.py"]} codigo={`from libreria import conectar, ver
+con = conectar()
+
+ver(con, "SELECT titulo, precio FROM libros WHERE genero = 'novela' AND precio < 20")
+print()
+ver(con, "SELECT titulo, paginas FROM libros WHERE paginas < 160 OR paginas > 400")
+print()
+# Una columna calculada, con alias
+ver(con, "SELECT titulo, precio, ROUND(precio * 1.04, 2) AS precio_con_iva FROM libros WHERE genero IN ('relatos', 'divulgación')")
+print()
+ver(con, "SELECT titulo FROM libros WHERE autor_id IS NULL")`} />
+
+Prueba a construir consultas en el simulador: elige columnas, añade una condición y mira qué filas sobreviven.
+
+<Simuladores tema="sql" solo={0} />
+
+### Errores típicos
+
+- **Comparar con NULL usando `=`.** `WHERE autor_id = NULL` no devuelve nada, nunca: cualquier comparación con `NULL` da «desconocido», ni verdadero ni falso. Se escribe `IS NULL`.
+- **Mezclar `AND` y `OR` sin paréntesis.** `AND` se evalúa antes que `OR`, así que `genero = 'novela' OR genero = 'relatos' AND precio < 15` significa «novelas de cualquier precio, o relatos baratos». Si querías las dos cosas baratas: `(genero = 'novela' OR genero = 'relatos') AND precio < 15`.
+- **Olvidar las comillas del texto** (`WHERE genero = novela`): el gestor busca una **columna** llamada `novela` y da error.
+
+<ExerciseBlock tema="bda/02-bases-de-datos-y-sql" id="filtrar-libros" />
+
+## Ordenar los resultados
+
+`ORDER BY` ordena la salida. Por defecto es **ascendente** (`ASC`, se puede omitir): alfabético para textos, de menor a mayor para números, de más antiguo a más reciente para fechas. Con `DESC` es descendente.
+
+Se puede ordenar por **varias columnas**, separadas por comas, cada una con su sentido. La segunda solo decide cuando la primera empata:
+
+```sql
+SELECT titulo, genero, precio
+FROM libros
+ORDER BY genero ASC, precio DESC;    -- por género, y dentro de cada género, del más caro al más barato
+```
+
+El orden de las columnas en el `ORDER BY` **importa**: `ORDER BY precio DESC, genero` da otro resultado, porque ordena primero por precio.
+
+Con `LIMIT n` te quedas con las `n` primeras filas del resultado. Junto con `ORDER BY` responde a preguntas de tipo «los tres más…»:
+
+<PythonCell client:visible datasets={["bda/libreria.py"]} codigo={`from libreria import conectar, ver
+con = conectar()
+
+ver(con, "SELECT titulo, genero, precio FROM libros ORDER BY genero, precio DESC")
+print()
+ver(con, "SELECT titulo, paginas FROM libros ORDER BY paginas DESC LIMIT 3")`} />
+
+### Errores típicos
+
+- **Usar `LIMIT` sin `ORDER BY`** y creer que salen «los primeros». Sin orden, los primeros son cualquiera.
+- **`LIMIT` no es universal.** En SQLite, MySQL, PostgreSQL y Hive se escribe `LIMIT`; en SQL Server es `TOP` y en Oracle, `FETCH FIRST n ROWS ONLY`.
+
+## Agrupar y resumir
+
+Muchas preguntas no son sobre filas sueltas sino sobre **grupos**: cuántos libros hay de cada género, cuál es el precio medio de cada autor. Para eso están las **funciones de agregado**, que resumen muchas filas en un valor:
+
+| Función | Devuelve |
+|---|---|
+| `COUNT(*)` | cuántas filas hay |
+| `COUNT(col)` | cuántas filas tienen un valor en `col` (no cuenta los `NULL`) |
+| `SUM(col)`, `AVG(col)` | la suma y la media |
+| `MIN(col)`, `MAX(col)` | el mínimo y el máximo |
+
+Sin más, resumen la tabla entera. Con **`GROUP BY col`**, el gestor primero **reparte las filas en grupos** según el valor de `col`, y después calcula el agregado **en cada grupo**: sale una fila por grupo.
+
+<PythonCell client:visible datasets={["bda/libreria.py"]} codigo={`from libreria import conectar, ver
+con = conectar()
+
+ver(con, "SELECT COUNT(*) AS libros, COUNT(autor_id) AS con_autor, AVG(precio) AS precio_medio FROM libros")
+print()
+ver(con, """
+    SELECT genero, COUNT(*) AS libros, AVG(precio) AS precio_medio, MAX(paginas) AS mas_largo
+    FROM libros
+    GROUP BY genero
+""")`} />
+
+Hay **dos sitios para filtrar**, y no son intercambiables:
+
+- `WHERE` filtra **filas, antes de agrupar**. No puede usar agregados.
+- `HAVING` filtra **grupos, después de agrupar**. Sí puede usarlos.
+
+El orden en que el gestor ejecuta una consulta explica por qué: `FROM` → `WHERE` → `GROUP BY` → `HAVING` → `SELECT` → `ORDER BY` → `LIMIT`. Cuando se aplica `WHERE`, los grupos aún no existen.
+
+```sql
+SELECT genero, COUNT(*) AS n
+FROM libros
+WHERE precio < 20          -- 1) quita los libros de 20 € o más
+GROUP BY genero            -- 2) agrupa los que quedan
+HAVING COUNT(*) >= 2;      -- 3) quita los grupos con menos de 2
+```
+
+El simulador hace estos pasos uno a uno. Cambia la columna de agrupación y la función, y activa el `WHERE` y el `HAVING` para ver en qué momento actúa cada uno.
+
+<Simuladores tema="sql" solo={1} />
+
+### Errores típicos
+
+- **Poner en el `SELECT` una columna que no está en el `GROUP BY` ni dentro de un agregado.** `SELECT genero, titulo, COUNT(*) FROM libros GROUP BY genero` no tiene sentido: cada grupo tiene varios títulos, ¿cuál sale? MySQL (con la opción `ONLY_FULL_GROUP_BY`, activa por defecto desde la versión 5.7), PostgreSQL y Hive dan error; SQLite elige uno cualquiera sin avisar, que es peor.
+- **Usar `WHERE COUNT(*) > 1`.** Da error: los agregados van en `HAVING`.
+- **`COUNT(*)` frente a `COUNT(col)`.** En la librería, `COUNT(*)` da 8 libros y `COUNT(autor_id)` da 7, porque uno tiene el autor a `NULL`. Elige el que responde a tu pregunta.
+- **Usar en el `HAVING` un alias que coincide con el nombre de una columna.** Con `SUM(v.unidades) AS unidades … HAVING unidades > 50`, SQLite entiende `unidades` como la columna `v.unidades`, no como el alias, y el resultado sale mal sin avisar. Escribe el agregado entero en el `HAVING` (`HAVING SUM(v.unidades) > 50`), que funciona en cualquier gestor.
+- **Que `AVG` ignora los `NULL`.** La media de `(10, NULL, 20)` es 15, no 10: el `NULL` no cuenta ni en la suma ni en la cuenta.
+
+<ExerciseBlock tema="bda/02-bases-de-datos-y-sql" id="agrupar-generos" />
+
+## Unir tablas con JOIN
+
+Los títulos están en `libros` y los nombres de los autores, en `autores`. Para verlos juntos hay que **unir** las tablas con `JOIN … ON`, indicando qué columnas deben coincidir: casi siempre, la clave foránea de una con la clave primaria de la otra.
+
+```sql
+SELECT l.titulo, a.nombre
+FROM libros l                       -- «l» es un alias de la tabla
+JOIN autores a ON l.autor_id = a.id;
+```
+
+Los alias de tabla (`l`, `a`) ahorran escribir y, sobre todo, dicen de qué tabla viene cada columna, algo imprescindible cuando las dos tienen una columna con el mismo nombre (aquí, las dos tienen `id`).
+
+La pregunta importante es **qué pasa con las filas que no encuentran pareja**: el libro sin autor y la autora sin libros. Eso lo decide el tipo de `JOIN`:
+
+| Tipo | Qué devuelve | En la librería |
+|---|---|---|
+| `INNER JOIN` (o `JOIN`) | Solo las parejas que coinciden | 7 filas: ni el libro sin autor ni la autora sin libros |
+| `LEFT JOIN` | Todas las filas de la tabla de la izquierda; si no tienen pareja, las columnas de la derecha a `NULL` | `autores LEFT JOIN libros`: 8 filas, Lucía Ortega con título `NULL` |
+| `RIGHT JOIN` | Lo mismo, al revés: todas las de la derecha | `autores RIGHT JOIN libros`: 8 filas, el libro sin autor con nombre `NULL` |
+| `FULL JOIN` | Todas las filas de las dos; `NULL` donde falte pareja | 9 filas |
+| `CROSS JOIN` | Todas las combinaciones, sin condición (producto cartesiano) | 8 libros × 5 autores = 40 filas |
+
+El simulador lo enseña con las mismas dos tablas. Cambia el tipo de `JOIN` y fíjate en las filas con `NULL`.
+
+<Simuladores tema="sql" solo={2} />
+
+Se pueden unir más de dos tablas encadenando `JOIN`, y luego filtrar, agrupar y ordenar como con una sola. Por ejemplo, las unidades vendidas por cada autor:
+
+<PythonCell client:visible datasets={["bda/libreria.py"]} codigo={`from libreria import conectar, ver
+con = conectar()
+
+ver(con, """
+    SELECT a.nombre, SUM(v.unidades) AS unidades
+    FROM autores a
+    JOIN libros l ON l.autor_id = a.id
+    JOIN ventas v ON v.libro_id = l.id
+    GROUP BY a.nombre
+    ORDER BY unidades DESC
+""")
+print()
+# Con LEFT JOIN, Lucía Ortega aparece aunque no tenga ventas; COALESCE cambia su NULL por 0
+ver(con, """
+    SELECT a.nombre, COALESCE(SUM(v.unidades), 0) AS unidades
+    FROM autores a
+    LEFT JOIN libros l ON l.autor_id = a.id
+    LEFT JOIN ventas v ON v.libro_id = l.id
+    GROUP BY a.nombre
+    ORDER BY unidades DESC
+""")`} />
+
+<Aside type="note" title="RIGHT y FULL JOIN en SQLite">
+SQLite los admite desde su versión 3.39 (2022), que es la que usa esta web. En versiones anteriores, y en MySQL en el caso de `FULL JOIN`, no existen: un `RIGHT JOIN` se escribe como un `LEFT JOIN` con las tablas al revés, y un `FULL JOIN`, como la unión (`UNION`) de un `LEFT` y un `RIGHT`.
+</Aside>
+
+### Errores típicos
+
+- **Una condición de unión equivocada, o ninguna.** Escribir `FROM libros, autores` sin `WHERE`, o un `ON` que no relaciona las tablas (`ON 1 = 1`), da un producto cartesiano: con dos tablas de un millón de filas, un billón de filas. (Un `JOIN` sin `ON` es un error de sintaxis en PostgreSQL y en el estándar, pero SQLite y MySQL lo aceptan y lo tratan como un `CROSS JOIN`.)
+- **Usar `INNER JOIN` cuando la pregunta incluye a quien no tiene pareja.** «Ventas de cada autor» con `INNER JOIN` hace desaparecer a Lucía Ortega, en vez de mostrarla con 0.
+- **Filtrar en el `WHERE` la tabla de la derecha de un `LEFT JOIN`.** `WHERE l.genero = 'novela'` elimina las filas con `l.genero` a `NULL`, y el `LEFT` vuelve a comportarse como un `INNER`. Si solo quieres restringir qué libros se emparejan, la condición va en el `ON`.
+
+<ExerciseBlock tema="bda/02-bases-de-datos-y-sql" id="left-join-autores" />
+
+## Práctica: el informe de ventas de la librería
+
+La dueña de la librería quiere saber qué le está dando dinero. En cuatro pasos vas a construir su informe con SQL, cada uno sobre el anterior: unidades por libro, ingresos por libro, ingresos por autor (sin olvidar a nadie) y qué géneros superan un umbral. Cada paso guarda la consulta en una variable de texto; las comprobaciones la ejecutan y comparan el resultado con los datos.
+
+<ExerciseBlock tema="bda/02-bases-de-datos-y-sql" id="p-lib-unidades" />
+
+<ExerciseBlock tema="bda/02-bases-de-datos-y-sql" id="p-lib-ingresos" />
+
+<ExerciseBlock tema="bda/02-bases-de-datos-y-sql" id="p-lib-autores" />
+
+<ExerciseBlock tema="bda/02-bases-de-datos-y-sql" id="p-lib-generos" />
+{/* práctica: fin */}
+
+## Cuestionario
+
+<QuizBlock tema="bda/02-bases-de-datos-y-sql" />
+
+<Fuentes />

@@ -1,0 +1,389 @@
+tema: bda/02-bases-de-datos-y-sql
+ejercicios:
+  - id: filtrar-libros
+    concepto: seleccionar-y-filtrar
+    titulo: "Novelas y relatos por menos de 19 €"
+    datasets: [bda/libreria.py]
+    enunciado: |
+      Escribe en `sql_baratos` una consulta que devuelva el **título y el precio** (en ese orden) de los libros que sean
+      **novelas o relatos** y cuesten **menos de 19 €**, ordenados del más barato al más caro.
+
+      Cuidado con cómo se combinan `AND` y `OR`: `AND` se evalúa primero.
+    inicial: |
+      from libreria import conectar, ver
+      con = conectar()
+
+      sql_baratos = """
+          SELECT ...
+          FROM libros
+      """
+      # ver(con, sql_baratos)
+    solucion: |
+      from libreria import conectar, ver
+      con = conectar()
+
+      sql_baratos = """
+          SELECT titulo, precio
+          FROM libros
+          WHERE (genero = 'novela' OR genero = 'relatos') AND precio < 19
+          ORDER BY precio
+      """
+      ver(con, sql_baratos)
+    comprobaciones: |
+      from libreria import LIBROS as _L
+      import sqlite3 as _sq
+      try:
+          _r = con.execute(sql_baratos).fetchall()
+      except _sq.Error as _e:
+          raise AssertionError(f"La consulta da un error de SQL: {_e}")
+      assert all(len(f) == 2 for f in _r), "Cada fila tiene que tener dos columnas: titulo y precio"
+      _esp = sorted([(t, p) for (_, t, _a, g, p, _pg) in _L if g in ("novela", "relatos") and p < 19], key=lambda x: x[1])
+      _titulos = [t for t, _ in _r]
+      if ("La ciudad de sal" in _titulos or "Noches en Lisboa" in _titulos) and "Manual del huerto" not in _titulos:
+          raise AssertionError("Salen novelas de 19 € o más: el AND se está aplicando solo a los relatos. Pon paréntesis alrededor del OR")
+      assert sorted(_r) == sorted(_esp), f"Tienen que salir {[t for t, _ in _esp]}: novelas o relatos, y de menos de 19 €"
+      assert _r == _esp, "Las filas son las correctas, pero no en orden: ordénalas por precio, de menor a mayor"
+  - id: agrupar-generos
+    concepto: agrupar-y-resumir
+    titulo: "Géneros con al menos dos libros"
+    datasets: [bda/libreria.py]
+    enunciado: |
+      Escribe en `sql_generos` una consulta que devuelva, **por cada género**, el género, el **número de libros** y la
+      **media de páginas**, pero solo de los géneros que tengan **al menos 2 libros**. Ordena de más libros a menos.
+    inicial: |
+      from libreria import conectar, ver
+      con = conectar()
+
+      sql_generos = """
+          SELECT ...
+          FROM libros
+      """
+      # ver(con, sql_generos)
+    solucion: |
+      from libreria import conectar, ver
+      con = conectar()
+
+      sql_generos = """
+          SELECT genero, COUNT(*) AS libros, AVG(paginas) AS paginas_medias
+          FROM libros
+          GROUP BY genero
+          HAVING COUNT(*) >= 2
+          ORDER BY libros DESC
+      """
+      ver(con, sql_generos)
+    comprobaciones: |
+      from libreria import LIBROS as _L
+      import sqlite3 as _sq
+      try:
+          _r = con.execute(sql_generos).fetchall()
+      except _sq.Error as _e:
+          _m = str(_e)
+          raise AssertionError(f"La consulta da un error de SQL: {_m}" + (". Los agregados como COUNT(*) no pueden ir en el WHERE: van en el HAVING" if "misuse of aggregate" in _m else ""))
+      assert all(len(f) == 3 for f in _r), "Cada fila tiene tres columnas: genero, número de libros y media de páginas"
+      _g = {}
+      for (_, _t, _a, g, _p, pg) in _L:
+          _g.setdefault(g, []).append(pg)
+      _esp = sorted([(g, len(v), sum(v) / len(v)) for g, v in _g.items() if len(v) >= 2], key=lambda x: -x[1])
+      assert len(_r) == len(_esp), f"Tienen que salir {len(_esp)} géneros ({', '.join(g for g, *_ in _esp)}); «relatos» tiene un solo libro y no debe salir"
+      for (g, n, m), (eg, en, em) in zip(_r, _esp):
+          assert (g, n) == (eg, en), f"El orden o los recuentos no cuadran: se esperaba {[(x, y) for x, y, _ in _esp]}"
+          assert abs(m - em) < 0.01, f"La media de páginas de {g} tiene que ser {em:.2f}"
+  - id: left-join-autores
+    concepto: unir-tablas-con-join
+    titulo: "Cuántos libros tiene cada autor, incluidos los que no tienen"
+    datasets: [bda/libreria.py]
+    enunciado: |
+      Escribe en `sql_catalogo` una consulta que devuelva el **nombre de cada autor** y **cuántos libros tiene** en la
+      librería, ordenados por nombre. Tienen que salir **todos** los autores, también los que no tienen ningún libro (con
+      un 0).
+
+      Dos pistas: qué `JOIN` conserva las filas de la tabla de la izquierda, y qué diferencia hay entre `COUNT(*)` y
+      `COUNT(columna)` cuando la columna vale `NULL`.
+    inicial: |
+      from libreria import conectar, ver
+      con = conectar()
+
+      sql_catalogo = """
+          SELECT ...
+          FROM autores a
+      """
+      # ver(con, sql_catalogo)
+    solucion: |
+      from libreria import conectar, ver
+      con = conectar()
+
+      sql_catalogo = """
+          SELECT a.nombre, COUNT(l.id) AS libros
+          FROM autores a
+          LEFT JOIN libros l ON l.autor_id = a.id
+          GROUP BY a.id, a.nombre
+          ORDER BY a.nombre
+      """
+      ver(con, sql_catalogo)
+    comprobaciones: |
+      from libreria import AUTORES as _A, LIBROS as _L
+      import sqlite3 as _sq
+      try:
+          _r = con.execute(sql_catalogo).fetchall()
+      except _sq.Error as _e:
+          raise AssertionError(f"La consulta da un error de SQL: {_e}")
+      _esp = sorted([(n, sum(1 for l in _L if l[2] == i)) for (i, n, _p) in _A])
+      _nombres = [f[0] for f in _r]
+      assert "Lucía Ortega" in _nombres, "Falta Lucía Ortega, que no tiene libros: con un INNER JOIN desaparece. Usa LEFT JOIN desde autores"
+      _luc = [f for f in _r if f[0] == "Lucía Ortega"][0]
+      assert _luc[1] == 0, f"Lucía Ortega tiene que salir con 0 libros y sale con {_luc[1]}. COUNT(*) cuenta la fila que rellena el LEFT JOIN; cuenta una columna de libros, que ahí vale NULL"
+      assert _r == _esp, f"Se esperaba {_esp}"
+  - id: p-lib-unidades
+    concepto: agrupar-y-resumir
+    practica: "El informe de ventas de la librería"
+    titulo: "Paso 1: unidades vendidas por libro"
+    datasets: [bda/libreria.py]
+    enunciado: |
+      La tabla `ventas` tiene una fila por libro y trimestre. Escribe en `sql_unidades` una consulta que devuelva, por cada
+      libro, su `libro_id` y el **total de unidades vendidas** (con el alias `unidades`), de más vendido a menos.
+    inicial: |
+      from libreria import conectar, ver
+      con = conectar()
+
+      sql_unidades = """
+          SELECT ...
+          FROM ventas
+      """
+      # ver(con, sql_unidades)
+    solucion: |
+      from libreria import conectar, ver
+      con = conectar()
+
+      sql_unidades = """
+          SELECT libro_id, SUM(unidades) AS unidades
+          FROM ventas
+          GROUP BY libro_id
+          ORDER BY unidades DESC
+      """
+      ver(con, sql_unidades)
+    comprobaciones: |
+      from libreria import VENTAS as _V
+      import sqlite3 as _sq
+      try:
+          _cur = con.execute(sql_unidades); _r = _cur.fetchall()
+      except _sq.Error as _e:
+          raise AssertionError(f"La consulta da un error de SQL: {_e}")
+      _t = {}
+      for l, _q, u in _V:
+          _t[l] = _t.get(l, 0) + u
+      assert len(_r) == len(_t), f"Tiene que salir una fila por libro ({len(_t)}), y salen {len(_r)}. ¿Has agrupado por libro_id?"
+      assert [d[0] for d in _cur.description] == ["libro_id", "unidades"], "Las columnas se tienen que llamar libro_id y unidades (usa AS unidades)"
+      assert dict(_r) == _t, "Algún total no cuadra: suma las unidades de todos los trimestres de cada libro"
+      assert [u for _, u in _r] == sorted(_t.values(), reverse=True), "Ordena de más unidades a menos (ORDER BY unidades DESC)"
+  - id: p-lib-ingresos
+    concepto: unir-tablas-con-join
+    practica: "El informe de ventas de la librería"
+    titulo: "Paso 2: ingresos por libro"
+    datasets: [bda/libreria.py]
+    enunciado: |
+      Los precios están en `libros`; las unidades, en `ventas`. Escribe en `sql_ingresos` una consulta que devuelva, por
+      cada libro, el `titulo`, las `unidades` vendidas y los `ingresos` (unidades por precio, redondeados a 2 decimales con
+      `ROUND(..., 2)`), de más ingresos a menos.
+    inicial: |
+      from libreria import conectar, ver
+      con = conectar()
+
+      sql_unidades = """
+          SELECT libro_id, SUM(unidades) AS unidades
+          FROM ventas
+          GROUP BY libro_id
+          ORDER BY unidades DESC
+      """
+
+      sql_ingresos = """
+          SELECT ...
+          FROM libros l
+      """
+      # ver(con, sql_ingresos)
+    solucion: |
+      from libreria import conectar, ver
+      con = conectar()
+
+      sql_unidades = """
+          SELECT libro_id, SUM(unidades) AS unidades
+          FROM ventas
+          GROUP BY libro_id
+          ORDER BY unidades DESC
+      """
+
+      sql_ingresos = """
+          SELECT l.titulo, SUM(v.unidades) AS unidades, ROUND(SUM(v.unidades * l.precio), 2) AS ingresos
+          FROM libros l
+          JOIN ventas v ON v.libro_id = l.id
+          GROUP BY l.id, l.titulo
+          ORDER BY ingresos DESC
+      """
+      ver(con, sql_ingresos)
+    comprobaciones: |
+      from libreria import LIBROS as _L, VENTAS as _V
+      import sqlite3 as _sq
+      try:
+          _cur = con.execute(sql_ingresos); _r = _cur.fetchall()
+      except _sq.Error as _e:
+          raise AssertionError(f"La consulta da un error de SQL: {_e}")
+      _precio = {i: p for (i, _t, _a, _g, p, _pg) in _L}
+      _tit = {i: t for (i, t, *_x) in _L}
+      _u = {}
+      for l, _q, u in _V:
+          _u[l] = _u.get(l, 0) + u
+      _esp = sorted([(_tit[l], u, round(u * _precio[l], 2)) for l, u in _u.items()], key=lambda x: -x[2])
+      assert [d[0] for d in _cur.description] == ["titulo", "unidades", "ingresos"], "Las columnas tienen que ser titulo, unidades e ingresos"
+      assert len(_r) == len(_esp), f"Tiene que salir una fila por libro vendido ({len(_esp)}); si salen más, falta el GROUP BY"
+      _id = {t: i for i, t in _tit.items()}
+      assert all(f[0] in _id for f in _r), "La primera columna tiene que ser el título del libro (l.titulo)"
+      _falso = [f for f in _r if f[1] != _u[_id[f[0]]]]
+      assert not _falso, "Las unidades no cuadran: súmalas por libro (GROUP BY) después de unir las tablas"
+      assert all(abs(a[2] - b[2]) < 0.01 for a, b in zip(_r, _esp)) and [f[0] for f in _r] == [f[0] for f in _esp], f"Los ingresos o el orden no cuadran. El primero tiene que ser {_esp[0][0]} con {_esp[0][2]:.2f} €"
+  - id: p-lib-autores
+    concepto: unir-tablas-con-join
+    practica: "El informe de ventas de la librería"
+    titulo: "Paso 3: ingresos por autor, sin olvidar a nadie"
+    datasets: [bda/libreria.py]
+    enunciado: |
+      1. Escribe en `sql_autores` una consulta que devuelva el `nombre` de **cada** autor y sus `ingresos` (redondeados a 2
+         decimales), de más a menos. Los autores sin ventas tienen que salir con `0`: usa `LEFT JOIN` y
+         `COALESCE(valor, 0)`, que cambia un `NULL` por `0`.
+      2. Hay un libro sin autor. Sus ingresos no aparecen en `sql_autores`. Guarda en `sin_autor` (un número) los ingresos
+         de los libros cuyo `autor_id` es `NULL`, calculándolos con otra consulta.
+    inicial: |
+      from libreria import conectar, ver
+      con = conectar()
+
+      sql_ingresos = """
+          SELECT l.titulo, SUM(v.unidades) AS unidades, ROUND(SUM(v.unidades * l.precio), 2) AS ingresos
+          FROM libros l
+          JOIN ventas v ON v.libro_id = l.id
+          GROUP BY l.id, l.titulo
+          ORDER BY ingresos DESC
+      """
+
+      sql_autores = """
+          SELECT ...
+          FROM autores a
+      """
+      # ver(con, sql_autores)
+
+      sin_autor = ...
+    solucion: |
+      from libreria import conectar, ver
+      con = conectar()
+
+      sql_ingresos = """
+          SELECT l.titulo, SUM(v.unidades) AS unidades, ROUND(SUM(v.unidades * l.precio), 2) AS ingresos
+          FROM libros l
+          JOIN ventas v ON v.libro_id = l.id
+          GROUP BY l.id, l.titulo
+          ORDER BY ingresos DESC
+      """
+
+      sql_autores = """
+          SELECT a.nombre, COALESCE(ROUND(SUM(v.unidades * l.precio), 2), 0) AS ingresos
+          FROM autores a
+          LEFT JOIN libros l ON l.autor_id = a.id
+          LEFT JOIN ventas v ON v.libro_id = l.id
+          GROUP BY a.id, a.nombre
+          ORDER BY ingresos DESC
+      """
+      ver(con, sql_autores)
+
+      sin_autor = con.execute("""
+          SELECT SUM(v.unidades * l.precio)
+          FROM libros l JOIN ventas v ON v.libro_id = l.id
+          WHERE l.autor_id IS NULL
+      """).fetchone()[0]
+      print("sin autor:", sin_autor)
+    comprobaciones: |
+      from libreria import AUTORES as _A, LIBROS as _L, VENTAS as _V
+      import sqlite3 as _sq
+      try:
+          _r = con.execute(sql_autores).fetchall()
+      except _sq.Error as _e:
+          raise AssertionError(f"La consulta da un error de SQL: {_e}")
+      _precio = {i: p for (i, _t, _a, _g, p, _pg) in _L}
+      _autor = {i: a for (i, _t, a, *_x) in _L}
+      _ing = {i: 0.0 for (i, _n, _p) in _A}
+      _sin = 0.0
+      for l, _q, u in _V:
+          if _autor[l] is None:
+              _sin += u * _precio[l]
+          else:
+              _ing[_autor[l]] += u * _precio[l]
+      _nom = {i: n for (i, n, _p) in _A}
+      _esp = sorted([(_nom[i], round(v, 2)) for i, v in _ing.items()], key=lambda x: -x[1])
+      assert len(_r) == len(_A), f"Tienen que salir los {len(_A)} autores y salen {len(_r)}. ¿Falta alguno sin ventas? Usa LEFT JOIN en los dos JOIN"
+      _luc = [f for f in _r if f[0] == "Lucía Ortega"]
+      assert _luc and _luc[0][1] is not None, "Lucía Ortega sale con NULL: usa COALESCE(..., 0)"
+      assert all(a[0] == b[0] and abs(a[1] - b[1]) < 0.01 for a, b in zip(_r, _esp)), f"Se esperaba {_esp}"
+      assert sin_autor is not None, "sin_autor vale None: la consulta no ha encontrado ningún libro. ¿Has filtrado con = NULL? Se escribe WHERE l.autor_id IS NULL"
+      assert isinstance(sin_autor, (int, float)) and not isinstance(sin_autor, bool), "sin_autor tiene que ser un número (usa .fetchone()[0])"
+      assert abs(sin_autor - _sin) < 0.01, f"Los ingresos de los libros sin autor son {_sin:.2f}. Filtra con WHERE l.autor_id IS NULL (no con = NULL)"
+  - id: p-lib-generos
+    concepto: agrupar-y-resumir
+    practica: "El informe de ventas de la librería"
+    titulo: "Paso 4: los géneros que superan las 50 unidades"
+    datasets: [bda/libreria.py]
+    enunciado: |
+      Para el final del informe, la dueña quiere saber qué géneros venden **más de 50 unidades** en el año. Escribe en
+      `sql_top` una consulta que devuelva el `genero` y sus `unidades` totales, solo de esos géneros, de más a menos.
+
+      El filtro va sobre un agregado (`SUM`), así que no puede ir en el `WHERE`.
+    inicial: |
+      from libreria import conectar, ver
+      con = conectar()
+
+      sql_autores = """
+          SELECT a.nombre, COALESCE(ROUND(SUM(v.unidades * l.precio), 2), 0) AS ingresos
+          FROM autores a
+          LEFT JOIN libros l ON l.autor_id = a.id
+          LEFT JOIN ventas v ON v.libro_id = l.id
+          GROUP BY a.id, a.nombre
+          ORDER BY ingresos DESC
+      """
+
+      sql_top = """
+          SELECT ...
+          FROM libros l
+      """
+      # ver(con, sql_top)
+    solucion: |
+      from libreria import conectar, ver
+      con = conectar()
+
+      sql_autores = """
+          SELECT a.nombre, COALESCE(ROUND(SUM(v.unidades * l.precio), 2), 0) AS ingresos
+          FROM autores a
+          LEFT JOIN libros l ON l.autor_id = a.id
+          LEFT JOIN ventas v ON v.libro_id = l.id
+          GROUP BY a.id, a.nombre
+          ORDER BY ingresos DESC
+      """
+
+      sql_top = """
+          SELECT l.genero, SUM(v.unidades) AS unidades
+          FROM libros l
+          JOIN ventas v ON v.libro_id = l.id
+          GROUP BY l.genero
+          HAVING SUM(v.unidades) > 50
+          ORDER BY unidades DESC
+      """
+      ver(con, sql_top)
+    comprobaciones: |
+      from libreria import LIBROS as _L, VENTAS as _V
+      import sqlite3 as _sq
+      try:
+          _r = con.execute(sql_top).fetchall()
+      except _sq.Error as _e:
+          _m = str(_e)
+          raise AssertionError(f"La consulta da un error de SQL: {_m}" + (". El SUM no puede ir en el WHERE: usa HAVING" if "misuse of aggregate" in _m else ""))
+      _gen = {i: g for (i, _t, _a, g, *_x) in _L}
+      _u = {}
+      for l, _q, u in _V:
+          _u[_gen[l]] = _u.get(_gen[l], 0) + u
+      _esp = sorted([(g, u) for g, u in _u.items() if u > 50], key=lambda x: -x[1])
+      assert _r, "La consulta no devuelve nada. Si has escrito HAVING unidades > 50, SQLite entiende unidades como la columna v.unidades (de cada venta), no como el alias: escribe HAVING SUM(v.unidades) > 50"
+      assert _r == _esp, f"Se esperaba {_esp}; «relatos» vende {_u['relatos']} y no debe salir"
