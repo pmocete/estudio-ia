@@ -1,0 +1,246 @@
+tema: bda/03-ecosistema-hadoop
+ejercicios:
+  - id: yarn-contenedores
+    concepto: yarn-quién-ejecuta-qué
+    titulo: "¿En cuántas olas se ejecuta el trabajo?"
+    enunciado: |
+      Un clúster tiene varios nodos con la misma memoria para YARN, y cada contenedor ocupa la misma memoria. Un trabajo
+      necesita **un contenedor para su ApplicationMaster**, que ocupa su hueco durante todo el trabajo, y uno por cada
+      tarea map. Si no caben todas las tareas a la vez, se ejecutan por **olas**: cuando termina una ola, empieza la
+      siguiente.
+
+      1. Escribe `huecos(nodos, mem_nodo, mem_contenedor)`: cuántos contenedores caben en todo el clúster (en cada nodo
+         caben `mem_nodo // mem_contenedor`; un contenedor no se reparte entre dos nodos).
+      2. Escribe `olas(tareas, nodos, mem_nodo, mem_contenedor)`: cuántas olas hacen falta para las tareas map, teniendo
+         en cuenta que el ApplicationMaster ocupa un hueco. Usa `math.ceil`.
+      3. Guarda en `mi_trabajo` las olas de 40 tareas en 4 nodos de 8192 MB con contenedores de 2048 MB.
+    inicial: |
+      import math
+
+      def huecos(nodos, mem_nodo, mem_contenedor):
+          return ...
+
+      def olas(tareas, nodos, mem_nodo, mem_contenedor):
+          return ...
+
+      mi_trabajo = ...
+    solucion: |
+      import math
+
+      def huecos(nodos, mem_nodo, mem_contenedor):
+          return nodos * (mem_nodo // mem_contenedor)
+
+      def olas(tareas, nodos, mem_nodo, mem_contenedor):
+          para_tareas = huecos(nodos, mem_nodo, mem_contenedor) - 1   # uno es del ApplicationMaster
+          return math.ceil(tareas / para_tareas)
+
+      mi_trabajo = olas(40, 4, 8192, 2048)
+      print(huecos(4, 8192, 2048), mi_trabajo)
+    comprobaciones: |
+      assert callable(huecos) and callable(olas), "huecos y olas tienen que ser funciones"
+      assert huecos(4, 8192, 2048) == 16, "En cada nodo de 8192 MB caben 4 contenedores de 2048 MB: 16 en 4 nodos"
+      assert huecos(3, 6000, 2048) == 6, "Con 6000 MB por nodo caben 2 contenedores de 2048 (sobran 1904 MB que no llegan a otro): 6 en 3 nodos. Usa la división entera //, por nodo"
+      assert olas(15, 4, 8192, 2048) == 1, "Con 16 huecos, uno para el ApplicationMaster, 15 tareas caben en una ola"
+      assert olas(16, 4, 8192, 2048) == 2, "16 tareas ya no caben en una ola: el ApplicationMaster ocupa uno de los 16 huecos"
+      assert mi_trabajo == 3, "40 tareas con 15 huecos libres: 15 + 15 + 10, tres olas"
+  - id: cuantos-maps
+    concepto: un-trabajo-mapreduce-en-hadoop
+    titulo: "Cuántas tareas map lanza un trabajo"
+    enunciado: |
+      Por defecto Hadoop lanza una tarea map por cada bloque de 128 MB de cada fichero de entrada, y un fichero más pequeño
+      que un bloque tiene su propia tarea.
+
+      1. Escribe `n_maps(tamanos_mb, bloque=128)`, que reciba la lista de tamaños (en MB) de los ficheros de entrada y
+         devuelva el número de tareas map.
+      2. Guarda en `uno_grande` las tareas para un solo fichero de 1000 MB y en `mil_pequenos` las tareas para 1000
+         ficheros de 1 MB cada uno.
+
+      (Se ignora aquí el matiz del último trozo muy pequeño: los tamaños de las comprobaciones no caen en ese caso.)
+    inicial: |
+      import math
+
+      def n_maps(tamanos_mb, bloque=128):
+          return ...
+
+      uno_grande = ...
+      mil_pequenos = ...
+    solucion: |
+      import math
+
+      def n_maps(tamanos_mb, bloque=128):
+          return sum(math.ceil(t / bloque) for t in tamanos_mb)
+
+      uno_grande = n_maps([1000])
+      mil_pequenos = n_maps([1] * 1000)
+      print(uno_grande, mil_pequenos)
+    comprobaciones: |
+      assert callable(n_maps), "n_maps tiene que ser una función"
+      assert n_maps([128]) == 1, "Un fichero de exactamente 128 MB ocupa un bloque: una tarea"
+      assert n_maps([300]) == 3, "300 MB son 128 + 128 + 44: tres bloques, tres tareas"
+      assert n_maps([10, 20]) == 2, "Dos ficheros pequeños no se juntan: cada uno tiene su tarea"
+      assert n_maps([300], bloque=64) == 5, "Con bloques de 64 MB, 300 MB son 5 bloques: usa el parámetro bloque"
+      assert uno_grande == 8, "1000 MB entre 128 son 7,8: ocho bloques, ocho tareas"
+      assert mil_pequenos == 1000, "Cada uno de los 1000 ficheros pequeños lanza su tarea: 1000, para el mismo volumen que el fichero grande"
+  - id: p-grep-map
+    concepto: un-trabajo-mapreduce-en-hadoop
+    practica: "El grep de la instalación, a mano"
+    titulo: "Paso 1: el map que busca"
+    datasets: [bda/configxml.py]
+    enunciado: |
+      `FICHEROS` es un diccionario nombre → texto con cuatro ficheros de configuración de Hadoop. En el trabajo `grep`, cada
+      tarea map recibe un fichero (aquí todos caben en un bloque) y emite un par `(coincidencia, 1)` por cada trozo de
+      texto que encaja con la expresión regular `dfs[a-z.]+`: «dfs» seguido de una o más letras minúsculas o puntos.
+
+      1. Escribe `mapear(texto)`, que devuelva la lista de pares `(coincidencia, 1)` de un texto, en el orden en que
+         aparecen. `re.findall(PATRON, texto)` devuelve las coincidencias.
+      2. Guarda en `pares` todos los pares de los cuatro ficheros juntos.
+    inicial: |
+      import re
+      from configxml import FICHEROS
+
+      PATRON = r"dfs[a-z.]+"
+
+      def mapear(texto):
+          return ...
+
+      pares = []
+      for nombre, texto in FICHEROS.items():
+          ...
+    solucion: |
+      import re
+      from configxml import FICHEROS
+
+      PATRON = r"dfs[a-z.]+"
+
+      def mapear(texto):
+          return [(m, 1) for m in re.findall(PATRON, texto)]
+
+      pares = []
+      for nombre, texto in FICHEROS.items():
+          pares.extend(mapear(texto))
+      for p in pares:
+          print(p)
+    comprobaciones: |
+      import re as _re
+      from configxml import FICHEROS as _F
+      assert callable(mapear), "mapear tiene que ser una función"
+      assert mapear("nada que ver") == [], "Si no hay coincidencias, mapear devuelve una lista vacía"
+      assert mapear("<name>dfs.replication</name> y dfs.blocksize") == [("dfs.replication", 1), ("dfs.blocksize", 1)], "Cada coincidencia da un par (coincidencia, 1), en orden"
+      assert mapear("hdfs://nodo1:9000") == [], "«hdfs:» contiene «dfs», pero detrás va «:», que no es letra ni punto: no encaja (el + exige al menos un carácter)"
+      _esp = [(m, 1) for t in _F.values() for m in _re.findall(r"dfs[a-z.]+", t)]
+      assert isinstance(pares, list) and len(pares) == len(_esp), f"Tiene que haber {len(_esp)} pares en total y hay {len(pares) if isinstance(pares, list) else '?'}"
+      assert sorted(pares) == sorted(_esp), "Algún par no es el esperado: junta los pares de todos los ficheros"
+      assert ("dfs.namenode.http", 1) in pares, "Fíjate en que de «dfs.namenode.http-address» solo encaja «dfs.namenode.http»: el guion no es letra ni punto"
+  - id: p-grep-reduce
+    concepto: un-trabajo-mapreduce-en-hadoop
+    practica: "El grep de la instalación, a mano"
+    titulo: "Paso 2: el reduce que suma"
+    datasets: [bda/configxml.py]
+    enunciado: |
+      El shuffle junta todos los pares con la misma clave y el reduce los suma. Construye `cuentas`: un diccionario
+      coincidencia → número de apariciones, sumando los valores de `pares`. Hazlo con un bucle y `dict.get`, como haría un
+      reducer, sin usar `Counter`.
+    inicial: |
+      import re
+      from configxml import FICHEROS
+
+      PATRON = r"dfs[a-z.]+"
+
+      def mapear(texto):
+          return [(m, 1) for m in re.findall(PATRON, texto)]
+
+      pares = []
+      for nombre, texto in FICHEROS.items():
+          pares.extend(mapear(texto))
+
+      cuentas = {}
+      for clave, valor in pares:
+          ...
+    solucion: |
+      import re
+      from configxml import FICHEROS
+
+      PATRON = r"dfs[a-z.]+"
+
+      def mapear(texto):
+          return [(m, 1) for m in re.findall(PATRON, texto)]
+
+      pares = []
+      for nombre, texto in FICHEROS.items():
+          pares.extend(mapear(texto))
+
+      cuentas = {}
+      for clave, valor in pares:
+          cuentas[clave] = cuentas.get(clave, 0) + valor
+      print(cuentas)
+    comprobaciones: |
+      import re as _re
+      from collections import Counter as _C
+      from configxml import FICHEROS as _F
+      _esp = dict(_C(m for t in _F.values() for m in _re.findall(r"dfs[a-z.]+", t)))
+      assert isinstance(cuentas, dict), "cuentas tiene que ser un diccionario"
+      assert set(cuentas) == set(_esp), f"Tiene que haber {len(_esp)} coincidencias distintas (una entrada por clave)"
+      assert cuentas == _esp, "Alguna cuenta no cuadra: suma los valores de los pares de cada clave"
+      assert cuentas.get("dfs.replication") == 2 and cuentas.get("dfs.blocksize") == 2, "dfs.replication y dfs.blocksize aparecen dos veces cada una: en hdfs-site.xml y en un comentario de core-site.xml"
+  - id: p-grep-ordenar
+    concepto: un-trabajo-mapreduce-en-hadoop
+    practica: "El grep de la instalación, a mano"
+    titulo: "Paso 3: el segundo trabajo, que ordena"
+    datasets: [bda/configxml.py]
+    enunciado: |
+      El segundo trabajo del `grep` invierte cada par a `(cuenta, coincidencia)` y ordena por cuenta, **de más a menos**.
+      Hadoop no garantiza el orden entre empates; para que tu resultado sea reproducible, desempata **alfabéticamente**.
+
+      Construye `salida`: la lista de líneas del `part-r-00000`, cada una con la cuenta, un tabulador (`\t`) y la
+      coincidencia, por ejemplo `"2\tdfs.replication"`.
+    inicial: |
+      import re
+      from configxml import FICHEROS
+
+      PATRON = r"dfs[a-z.]+"
+
+      def mapear(texto):
+          return [(m, 1) for m in re.findall(PATRON, texto)]
+
+      pares = []
+      for nombre, texto in FICHEROS.items():
+          pares.extend(mapear(texto))
+
+      cuentas = {}
+      for clave, valor in pares:
+          cuentas[clave] = cuentas.get(clave, 0) + valor
+
+      invertidos = ...
+      salida = ...
+    solucion: |
+      import re
+      from configxml import FICHEROS
+
+      PATRON = r"dfs[a-z.]+"
+
+      def mapear(texto):
+          return [(m, 1) for m in re.findall(PATRON, texto)]
+
+      pares = []
+      for nombre, texto in FICHEROS.items():
+          pares.extend(mapear(texto))
+
+      cuentas = {}
+      for clave, valor in pares:
+          cuentas[clave] = cuentas.get(clave, 0) + valor
+
+      invertidos = [(n, clave) for clave, n in cuentas.items()]
+      invertidos.sort(key=lambda par: (-par[0], par[1]))
+      salida = [f"{n}\t{clave}" for n, clave in invertidos]
+      print("\n".join(salida))
+    comprobaciones: |
+      import re as _re
+      from collections import Counter as _C
+      from configxml import FICHEROS as _F
+      _c = _C(m for t in _F.values() for m in _re.findall(r"dfs[a-z.]+", t))
+      _esp = [f"{n}\t{k}" for k, n in sorted(_c.items(), key=lambda kv: (-kv[1], kv[0]))]
+      assert isinstance(salida, list) and all(isinstance(x, str) for x in salida), "salida tiene que ser una lista de textos"
+      assert len(salida) == len(_esp), f"Tiene que haber {len(_esp)} líneas, una por coincidencia distinta"
+      assert all("\t" in x for x in salida), "Cada línea lleva la cuenta, un tabulador (\\t) y la coincidencia"
+      assert salida[0].split("\t")[0] == "2", "Las primeras líneas son las de más apariciones (2)"
+      assert salida == _esp, f"El orden no cuadra: primero por cuenta de más a menos y, en empate, alfabéticamente. La primera línea tiene que ser {_esp[0]!r}"

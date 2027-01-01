@@ -1,0 +1,206 @@
+{
+  "tema": "bda/03-ecosistema-hadoop",
+  "preguntas": [
+    {
+      "id": "fallo-norma",
+      "concepto": "qué-es-hadoop",
+      "tipo": "unica",
+      "enunciado": "Un clúster tiene 2000 discos y cada disco falla, de media, una vez cada 50 años. ¿Cada cuánto se rompe un disco en el clúster, más o menos?",
+      "opciones": [
+        "Cada 50 años",
+        "Cada año",
+        "Cada 9 días",
+        "Nunca: los discos de servidor no fallan"
+      ],
+      "correcta": 2,
+      "explicacion": "2000 discos que fallan una vez cada 50 años dan $2000 / 50 = 40$ fallos al año: uno cada $365 / 40 \\approx 9$ días. Por eso Hadoop trata el fallo como **algo normal** y se recupera solo, en lugar de confiar en que no pase."
+    },
+    {
+      "id": "tolerancia",
+      "concepto": "qué-es-hadoop",
+      "tipo": "multiple",
+      "enunciado": "Un nodo de un clúster Hadoop se apaga de golpe mientras ejecuta tareas. ¿Qué hace Hadoop?",
+      "opciones": [
+        "Vuelve a copiar en otros nodos los bloques que se han quedado con menos réplicas",
+        "Relanza en otros nodos las tareas que se estaban ejecutando en él",
+        "Detiene todo el clúster hasta que un administrador lo revise",
+        "Cuando el nodo vuelve, lo reincorpora al clúster"
+      ],
+      "correcta": [
+        0,
+        1,
+        3
+      ],
+      "explicacion": "La tolerancia a fallos es automática: se recupera el número de réplicas y se relanzan las tareas perdidas, y el nodo vuelve a trabajar cuando se recupera. Parar todo el clúster por un nodo sería justo lo contrario de lo que busca Hadoop."
+    },
+    {
+      "id": "modulo-funcion",
+      "concepto": "los-cuatro-módulos",
+      "tipo": "unica",
+      "enunciado": "¿Qué módulo de Hadoop decide en qué nodo se ejecuta cada tarea y con cuánta memoria?",
+      "opciones": [
+        "HDFS",
+        "YARN",
+        "MapReduce",
+        "Hadoop Common"
+      ],
+      "correcta": 1,
+      "explicacion": "**YARN** gestiona los recursos del clúster. **HDFS** guarda los datos, **MapReduce** es el modelo de procesamiento y **Common** son las librerías compartidas. Desde Hadoop 2 la gestión de recursos está separada de MapReduce."
+    },
+    {
+      "id": "yarn-separado",
+      "concepto": "los-cuatro-módulos",
+      "tipo": "unica",
+      "enunciado": "¿Qué ganó Hadoop al separar YARN de MapReduce en la versión 2?",
+      "opciones": [
+        "Que MapReduce pasara a trabajar en memoria",
+        "Que otros motores, como Spark o Tez, pudieran ejecutarse en el mismo clúster compartiendo HDFS y YARN",
+        "Que HDFS dejara de replicar bloques",
+        "Que ya no hiciera falta un nodo maestro"
+      ],
+      "correcta": 1,
+      "explicacion": "Con YARN como gestor general, MapReduce es solo **una** de las aplicaciones posibles. Spark, Tez o Flink piden contenedores a YARN igual que MapReduce y leen de HDFS, así que un mismo clúster sirve para todos."
+    },
+    {
+      "id": "localidad",
+      "concepto": "llevar-el-cálculo-a-los-datos",
+      "tipo": "unica",
+      "enunciado": "¿Qué es la localidad de datos?",
+      "opciones": [
+        "Guardar todos los datos en un servidor central cercano a los usuarios",
+        "Ejecutar cada tarea en el nodo que ya tiene en su disco el bloque que va a procesar",
+        "Guardar los datos en la misma región de la nube que la empresa",
+        "Replicar los datos tres veces en el mismo nodo"
+      ],
+      "correcta": 1,
+      "explicacion": "Se mueve el programa (kilobytes) en lugar del dato (un bloque de 128 MB). HDFS reparte los bloques entre los mismos nodos que calculan, y YARN intenta asignar cada tarea a un nodo que tenga su bloque."
+    },
+    {
+      "id": "hadoop-bd",
+      "concepto": "qué-es-hadoop",
+      "tipo": "vf",
+      "enunciado": "Hadoop es una base de datos distribuida que se consulta con SQL.",
+      "correcta": false,
+      "explicacion": "Hadoop guarda **ficheros** (HDFS) y los procesa **por lotes** (MapReduce, u otros motores sobre YARN). Consultar con SQL es posible gracias a herramientas que se montan encima, como Hive, que traduce las consultas a trabajos sobre esos ficheros."
+    },
+    {
+      "id": "rm-am",
+      "concepto": "yarn-quién-ejecuta-qué",
+      "tipo": "unica",
+      "enunciado": "En un clúster se están ejecutando a la vez 5 trabajos MapReduce. ¿Cuántos ResourceManager y cuántos ApplicationMaster hay?",
+      "opciones": [
+        "5 ResourceManager y 1 ApplicationMaster",
+        "1 ResourceManager y 5 ApplicationMaster",
+        "1 y 1",
+        "5 y 5"
+      ],
+      "correcta": 1,
+      "explicacion": "El **ResourceManager** es uno para todo el clúster y reparte los recursos. Cada aplicación tiene su propio **ApplicationMaster**, que pide contenedores para sus tareas y las vigila."
+    },
+    {
+      "id": "nodemanager",
+      "concepto": "yarn-quién-ejecuta-qué",
+      "tipo": "multiple",
+      "enunciado": "¿Qué hace el NodeManager de un nodo?",
+      "opciones": [
+        "Informa periódicamente al ResourceManager de los recursos libres de su nodo",
+        "Arranca y vigila los contenedores de su nodo",
+        "Decide cuántas tareas map necesita cada trabajo",
+        "Guarda los bloques de HDFS de su nodo"
+      ],
+      "correcta": [
+        0,
+        1
+      ],
+      "explicacion": "El NodeManager es el agente de YARN en cada nodo: informa de lo que tiene libre (el latido) y ejecuta los contenedores que le piden. Calcular las tareas de un trabajo es cosa del ApplicationMaster, y guardar bloques, del **DataNode** de HDFS, que es otro proceso."
+    },
+    {
+      "id": "contenedor",
+      "concepto": "yarn-quién-ejecuta-qué",
+      "tipo": "numerica",
+      "enunciado": "Nodos con 16 GB para YARN y contenedores de 3 GB. ¿Cuántos contenedores caben en un nodo?",
+      "correcta": 5,
+      "explicacion": "Un contenedor no se puede partir: caben $\\lfloor 16/3 \\rfloor = 5$ y sobra 1 GB que no alcanza para otro.",
+      "tolerancia": 0
+    },
+    {
+      "id": "num-maps",
+      "concepto": "un-trabajo-mapreduce-en-hadoop",
+      "tipo": "numerica",
+      "enunciado": "La entrada de un trabajo son 3 ficheros de 200 MB, 50 MB y 10 MB, con bloques de 128 MB. ¿Cuántas tareas map se lanzan?",
+      "correcta": 4,
+      "explicacion": "Una tarea por bloque de cada fichero: el de 200 MB tiene 2 bloques (128 + 72) y los otros dos, uno cada uno. $2 + 1 + 1 = 4$. Los ficheros pequeños **no** se juntan en una misma tarea: cada uno tiene su split.",
+      "tolerancia": 0
+    },
+    {
+      "id": "salida-existe",
+      "concepto": "un-trabajo-mapreduce-en-hadoop",
+      "tipo": "unica",
+      "enunciado": "Un compañero lanza cada noche el mismo script con `hadoop jar … wordcount /logs /informe`. La primera noche funciona; la segunda, el trabajo falla sin procesar nada. ¿Por qué?",
+      "opciones": [
+        "Porque /logs ha cambiado",
+        "Porque el directorio de salida /informe ya existe, y Hadoop se niega a empezar para no pisarlo",
+        "Porque el jar solo se puede usar una vez",
+        "Porque los ficheros de /logs ya se procesaron y Hadoop los salta"
+      ],
+      "correcta": 1,
+      "explicacion": "Hadoop comprueba antes de empezar que el directorio de salida **no** existe. El script tendría que borrarlo antes (`hdfs dfs -rm -r /informe`) o escribir cada noche en uno distinto, por ejemplo con la fecha en el nombre."
+    },
+    {
+      "id": "part-files",
+      "concepto": "un-trabajo-mapreduce-en-hadoop",
+      "tipo": "unica",
+      "enunciado": "Un trabajo con 6 tareas map y 2 reducers termina bien. ¿Cuántos ficheros `part-…` deja en la salida, y de qué tipo?",
+      "opciones": [
+        "6 ficheros part-m",
+        "2 ficheros part-r",
+        "8: 6 part-m y 2 part-r",
+        "1 fichero part-r con todo"
+      ],
+      "correcta": 1,
+      "explicacion": "Cuando hay fase reduce, solo escriben en la salida los **reducers**, uno cada uno: `part-r-00000` y `part-r-00001` (más `_SUCCESS`). La salida de los maps es intermedia y se borra. Los `part-m` aparecen solo en trabajos sin reduce."
+    },
+    {
+      "id": "contadores",
+      "concepto": "un-trabajo-mapreduce-en-hadoop",
+      "tipo": "unica",
+      "enunciado": "En un wordcount sobre un texto de 4 líneas y 30 palabras, de las que 12 son distintas, ¿cuánto vale `Reduce input groups`?",
+      "opciones": [
+        "4",
+        "30",
+        "12",
+        "1"
+      ],
+      "correcta": 2,
+      "explicacion": "`Reduce input groups` cuenta las **claves distintas** que llegan a los reducers: en wordcount, las palabras distintas, 12. `Map input records` serían las 4 líneas y `Map output records`, las 30 palabras."
+    },
+    {
+      "id": "herramienta",
+      "concepto": "las-herramientas-del-ecosistema",
+      "tipo": "unica",
+      "enunciado": "Tienes que copiar cada noche la tabla `pedidos` de una base MySQL a HDFS. ¿Qué herramienta del ecosistema está pensada para eso?",
+      "opciones": [
+        "Flume",
+        "Sqoop",
+        "ZooKeeper",
+        "Pig"
+      ],
+      "correcta": 1,
+      "explicacion": "**Sqoop** transfiere tablas entre bases relacionales y Hadoop por lotes. **Flume** está pensado para flujos continuos de eventos (logs), **ZooKeeper** coordina servicios distribuidos y **Pig** transforma datos que ya están en Hadoop."
+    },
+    {
+      "id": "hive-hbase",
+      "concepto": "las-herramientas-del-ecosistema",
+      "tipo": "unica",
+      "enunciado": "Una web necesita leer en milisegundos el perfil de un usuario concreto, por su identificador, entre 2000 millones. ¿Hive o HBase?",
+      "opciones": [
+        "Hive, porque usa SQL",
+        "HBase, porque está pensada para leer y escribir filas sueltas por su clave muy deprisa",
+        "Cualquiera de las dos, porque ambas guardan tablas en HDFS",
+        "Ninguna: Hadoop no guarda tablas"
+      ],
+      "correcta": 1,
+      "explicacion": "**HBase** es una base NoSQL con acceso rápido por clave. **Hive** traduce cada consulta en trabajos que recorren muchos datos: ideal para análisis, pero tarda segundos o minutos, no milisegundos."
+    }
+  ]
+}

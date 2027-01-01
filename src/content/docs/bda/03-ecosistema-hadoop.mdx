@@ -1,0 +1,258 @@
+---
+title: '3. El ecosistema Hadoop'
+description: 'Qué es Apache Hadoop y por qué trata el fallo como algo normal. Sus cuatro módulos (Common, HDFS, YARN y MapReduce), por qué hace falta un sistema de ficheros distribuido que acerque el cálculo a los datos, cómo reparte YARN el clúster, qué pasa al lanzar un trabajo MapReduce y qué hace cada herramienta del ecosistema.'
+tema: bda/03-ecosistema-hadoop
+sidebar:
+  order: 3
+conceptos:
+  - { id: qué-es-hadoop, nombre: Qué es Hadoop }
+  - { id: los-cuatro-módulos, nombre: Los cuatro módulos }
+  - { id: llevar-el-cálculo-a-los-datos, nombre: Llevar el cálculo a los datos }
+  - { id: yarn-quién-ejecuta-qué, nombre: 'YARN: quién ejecuta qué' }
+  - { id: un-trabajo-mapreduce-en-hadoop, nombre: Un trabajo MapReduce en Hadoop }
+  - { id: las-herramientas-del-ecosistema, nombre: Las herramientas del ecosistema }
+fuentes:
+  - 'Ecosistema Hadoop (presentación)'
+  - 'Prácticas: instalar Hadoop y probarlo en modo standalone; trabajar con HDFS (primer proceso MapReduce)'
+---
+
+import ConceptList from '../../../components/ConceptList.astro';
+import QuizBlock from '../../../components/QuizBlock.astro';
+import ExerciseBlock from '../../../components/ExerciseBlock.astro';
+import PythonCell from '../../../components/PythonCell';
+import Fuentes from '../../../components/Fuentes.astro';
+import Simuladores from '../../../components/Simuladores.astro';
+import { Aside } from '@astrojs/starlight/components';
+
+Si Big Data es el problema, **Apache Hadoop** fue durante años *la* respuesta: el software que permitió a empresas normales montar un clúster con cientos de ordenadores baratos y tratarlo como si fuera uno. Hoy muchas de sus piezas se han sustituido (Spark en lugar de MapReduce, almacenamiento en la nube en lugar de HDFS), pero las ideas siguen siendo las mismas, y entender Hadoop es la forma más directa de entender cualquier sistema distribuido. Este tema da la vista de conjunto; los siguientes bajan a cada pieza.
+
+<ConceptList />
+
+## Qué es Hadoop
+
+Hadoop es un **framework de código abierto** de la fundación Apache (`hadoop.apache.org`) para **guardar y procesar grandes cantidades de datos repartidos entre muchos ordenadores**, usando modelos de programación sencillos. Más que un programa, es un proyecto que reúne varias herramientas. Puede crecer hasta miles de máquinas y petabytes de datos.
+
+Lo que lo hace útil se resume en cuatro propiedades:
+
+- **Crece añadiendo máquinas.** Cuando el clúster se queda corto, se le suman nodos (escalado **horizontal**), en lugar de cambiar cada servidor por otro más caro (escalado **vertical**), que tiene techo.
+- **No pierde datos porque se rompa una máquina**: cada dato está copiado en varias máquinas distintas.
+- **Se arregla solo**: si un nodo deja de responder, vuelve a copiar lo que ha quedado con menos copias y repite en otra máquina el trabajo que estaba a medias; cuando el nodo vuelve, lo reincorpora. A esto se le llama **tolerancia a fallos**.
+- **No pide hardware especial**: está escrito en Java y funciona en servidores corrientes (en la práctica, casi siempre Linux).
+
+La idea de fondo es que **el fallo es la norma, no la excepción**. Con un ordenador, una avería de disco es un accidente raro. Con mil ordenadores y varios discos en cada uno, se rompe alguno **cada pocos días**. Hadoop está diseñado para asumirlo: en lugar de comprar máquinas carísimas que casi nunca fallan, usa máquinas baratas y hace que el software aguante los fallos.
+
+<PythonCell client:visible codigo={`# Cada año falla, de media, un 2 % de los discos duros (una cifra habitual en los centros de datos)
+tasa_anual_de_fallo = 0.02
+
+for nodos in [1, 10, 100, 1000, 4000]:
+    discos = nodos * 4                      # 4 discos por nodo
+    fallos_al_año = discos * tasa_anual_de_fallo
+    print(f"{nodos:>5} nodos, {discos:>6} discos: {fallos_al_año:6.1f} fallos al año, uno cada {365 / fallos_al_año:6.1f} días")`} />
+
+### Errores típicos
+
+- **Pensar que «tolerante a fallos» significa que nunca se pierde nada.** Si se rompen a la vez todas las máquinas que tenían copia de un bloque, ese bloque se pierde. La replicación hace que eso sea muy improbable, no imposible.
+- **Creer que Hadoop es una base de datos.** Es un sistema para guardar ficheros y procesarlos en lote. Consultar con SQL llega con herramientas que se montan encima, como Hive (tema 8).
+
+## Los cuatro módulos
+
+Hadoop tiene cuatro módulos básicos:
+
+| Módulo | Qué hace |
+|---|---|
+| **Hadoop Common** | Las utilidades y librerías que comparten los demás módulos, y los scripts para arrancar Hadoop |
+| **HDFS** (*Hadoop Distributed File System*) | El **almacenamiento**: un sistema de ficheros repartido entre todos los nodos, tolerante a fallos y pensado para hardware barato |
+| **YARN** (*Yet Another Resource Negotiator*) | La **gestión de recursos**: decide qué programa se ejecuta en qué nodo y con cuánta memoria y CPU |
+| **MapReduce** | El **procesamiento**: el modelo de programación para procesar en paralelo grandes conjuntos de datos |
+
+Para quien lo usa, HDFS se maneja con órdenes parecidas a las de Linux (`hdfs dfs -ls /`, `hdfs dfs -cat fichero`); que cada fichero esté troceado en muchas máquinas queda escondido.
+
+La separación entre YARN y MapReduce es importante. En la primera versión de Hadoop, MapReduce hacía las dos cosas: un proceso maestro, el **JobTracker**, repartía el clúster y vigilaba los trabajos, y un **TaskTracker** en cada nodo ejecutaba las tareas. Desde Hadoop 2, **YARN gestiona y MapReduce solo procesa**, y eso permitió que otros motores (Spark, Tez) se ejecuten sobre el mismo clúster, compartiendo HDFS y YARN.
+
+### Errores típicos
+
+- **Usar «Hadoop» y «MapReduce» como sinónimos.** MapReduce es uno de los cuatro módulos; puedes usar HDFS y YARN de Hadoop y procesar con Spark sin escribir una línea de MapReduce.
+
+## Llevar el cálculo a los datos
+
+Un **sistema de ficheros** es la parte del sistema operativo que organiza lo que hay en un disco: asigna espacio a los ficheros, lleva la cuenta del espacio libre y controla el acceso. Lo presenta como un **árbol** de carpetas y ficheros, y a cada fichero se llega por su ruta.
+
+Cuando los datos no caben en un disco, la primera idea es un **sistema de ficheros en red** (como NFS o una carpeta compartida): un servidor guarda los ficheros y los demás ordenadores los leen a través de la red. Sirve para compartir, pero no para Big Data, porque **los datos no están donde se calcula**: cada vez que un nodo procesa algo, el dato tiene que viajar por la red desde el servidor. Con terabytes, la red se convierte en el cuello de botella.
+
+HDFS le da la vuelta. Reparte los ficheros en **bloques** entre los discos de los **mismos nodos que van a calcular**, y YARN intenta ejecutar cada tarea **en el nodo que ya tiene su bloque**. Es la **localidad de datos** (*data locality*): se mueve el programa, que ocupa kilobytes, en lugar de los datos, que ocupan gigabytes.
+
+| | Sistema de ficheros en red | HDFS |
+|---|---|---|
+| Dónde están los datos | En un servidor (o unos pocos) | Repartidos entre todos los nodos del clúster |
+| Dónde se calcula | En otros nodos | Preferentemente, en el nodo que tiene el dato |
+| Qué viaja por la red | Los datos, cada vez | El programa y, al final, los resultados |
+| Si el servidor de datos cae | Nadie puede leer | Hay otras copias en otros nodos |
+
+### Errores típicos
+
+- **Pensar que en Hadoop nunca se mueven datos por la red.** La localidad es una preferencia: si el nodo que tiene el bloque está ocupado, YARN puede lanzar la tarea en otro nodo del mismo rack, y entonces el bloque viaja. Y la fase de *shuffle* de MapReduce mueve siempre datos entre nodos.
+
+## YARN: quién ejecuta qué
+
+Un clúster lo usan muchos programas a la vez. Alguien tiene que decidir qué se ejecuta en cada máquina y evitar que un trabajo se quede con todo. Ese es **YARN**, y tiene tres piezas:
+
+- El **ResourceManager** (uno por clúster, en el nodo maestro) conoce los recursos de todo el clúster y **los reparte** entre las aplicaciones. Su web está en el puerto **8088**.
+- Un **NodeManager** en cada nodo trabajador: informa periódicamente al ResourceManager de cuánta memoria y CPU tiene libres (es el *latido* o *heartbeat*), y arranca y vigila los procesos de su nodo.
+- Un **ApplicationMaster** por cada aplicación que se lanza: es el «jefe de obra» de ese trabajo concreto. Pide recursos al ResourceManager, reparte las tareas y vigila que terminen; si una falla, la relanza.
+
+Los recursos se reparten en **contenedores**: un trozo de memoria y CPU de un nodo concreto, por ejemplo 2 GB y 1 núcleo en el nodo 3, donde se ejecuta una tarea.
+
+Lo que pasa cuando lanzas un trabajo, paso a paso:
+
+1. El cliente envía la aplicación al **ResourceManager**.
+2. El ResourceManager busca un nodo libre y le pide a su **NodeManager** que arranque un contenedor con el **ApplicationMaster** de esa aplicación.
+3. El ApplicationMaster lee cuántas tareas hacen falta (en MapReduce, una por cada trozo de la entrada, que el cliente calculó al enviar el trabajo, más las tareas reduce) y **pide contenedores** al ResourceManager, indicando en qué nodos le gustaría tenerlos (donde están los datos).
+4. El ResourceManager se los concede según lo que haya libre, y el ApplicationMaster pide a los NodeManager correspondientes que arranquen las tareas.
+5. Las tareas informan de su progreso al ApplicationMaster. Al terminar todas, este se lo comunica al ResourceManager y libera sus contenedores.
+
+El simulador reparte las tareas de un trabajo entre los nodos. Cada tarea quiere ejecutarse donde está su bloque; cambia el número de tareas y de nodos, y activa o desactiva la preferencia por la localidad para ver cuántos datos acaban viajando por la red.
+
+<Simuladores tema="yarn" solo={0} />
+
+### Errores típicos
+
+- **Confundir el ResourceManager con el ApplicationMaster.** Hay **un** ResourceManager para todo el clúster, que reparte recursos sin saber qué hace cada aplicación. Hay **un ApplicationMaster por aplicación**, que sí sabe cómo se divide su trabajo.
+- **Confundir YARN con HDFS.** Son dos sistemas distintos que conviven en los mismos nodos: HDFS tiene NameNode y DataNodes (datos); YARN tiene ResourceManager y NodeManagers (cálculo). En el tema 5 verás que se arrancan por separado, con `start-dfs.sh` y `start-yarn.sh`.
+
+<ExerciseBlock tema="bda/03-ecosistema-hadoop" id="yarn-contenedores" />
+
+## Un trabajo MapReduce en Hadoop
+
+El modelo MapReduce (pares clave-valor, Map, Shuffle y Reduce) se explica con calma en [el tema 4 de Sistemas de Big Data](/estudio-ia/sbd/04-mapreduce-hadoop-y-spark/#map-shuffle-y-reduce). Aquí interesa lo que se ve **al usarlo en Hadoop**.
+
+Hadoop trae programas de ejemplo en un `.jar`. Se lanzan con `hadoop jar`, el nombre del programa, la entrada y la salida:
+
+```bash
+hadoop jar $HADOOP_HOME/share/hadoop/mapreduce/hadoop-mapreduce-examples-3.3.6.jar \
+    wordcount /textos /conteo
+```
+
+Lo que ocurre:
+
+- La entrada se divide en **splits** (trozos). Por defecto hay **un split por cada bloque** de cada fichero, y un fichero más pequeño que un bloque tiene su propio split. Se lanza **una tarea map por split**. (Con un matiz: si lo que sobra al final de un fichero es muy poco, menos del 10 % de un bloque, Hadoop lo junta con el trozo anterior en un solo split; un fichero de 130 MB tiene dos bloques pero un solo split.)
+- Los pares que emiten los maps se **ordenan y se reparten por clave** entre los reducers (el shuffle).
+- Se lanzan tantas tareas **reduce** como se configure (por defecto, **una**). Cada reducer escribe **un fichero de salida**.
+- El directorio de salida **no puede existir**: Hadoop se niega a empezar para no pisar resultados anteriores.
+
+El resultado es un directorio con un fichero `_SUCCESS` vacío (la marca de que el trabajo terminó bien) y un fichero `part-r-00000` por reducer (`r` de reduce; un trabajo sin reduce, como las importaciones de Sqoop del tema 9, deja `part-m-00000`, con `m` de map):
+
+```bash
+hdfs dfs -ls /conteo
+# -rw-r--r--   1 hadoop supergroup      0 … /conteo/_SUCCESS
+# -rw-r--r--   1 hadoop supergroup   1380 … /conteo/part-r-00000
+```
+
+Al terminar, Hadoop imprime una lista de **contadores** que dicen qué ha pasado. Los que más informan son estos:
+
+| Contador | Qué cuenta |
+|---|---|
+| `Map input records` | Registros que han leído los maps (en un texto, **líneas**) |
+| `Map output records` | Pares clave-valor que han emitido los maps (en wordcount, una por **palabra**) |
+| `Combine input / output records` | Pares que entran y salen del **combinador** (una agregación parcial dentro de cada map) |
+| `Reduce input groups` | **Claves distintas** que llegan a los reducers |
+| `Reduce output records` | Líneas escritas en la salida |
+| `Shuffled Maps` | Cuántas salidas de map se han copiado a los reducers |
+
+Esta celda imita un wordcount con dos ficheros y calcula los mismos contadores. Cambia los textos y mira cómo se mueven:
+
+<PythonCell client:visible codigo={`from collections import Counter
+
+ficheros = {
+    "cuento.txt": ["hola mundo hola", "adiós mundo"],
+    "poema.txt": ["hola de nuevo", "mundo mundo mundo"],
+}
+
+# Map: una tarea por fichero (cada uno cabe en un bloque), un par (palabra, 1) por palabra
+salidas_map = {f: [(p, 1) for linea in lineas for p in linea.split()] for f, lineas in ficheros.items()}
+# Combinador: cada map suma sus propias palabras antes de mandarlas
+combinadas = {f: list(Counter(p for p, _ in pares).items()) for f, pares in salidas_map.items()}
+# Shuffle + Reduce (un reducer): suma por palabra
+resultado = Counter()
+for pares in combinadas.values():
+    for p, n in pares:
+        resultado[p] += n
+
+print("Map input records     =", sum(len(l) for l in ficheros.values()))
+print("Map output records    =", sum(len(p) for p in salidas_map.values()))
+print("Combine output records=", sum(len(p) for p in combinadas.values()))
+print("Reduce input groups   =", len(resultado))
+print("Reduce output records =", len(resultado))
+print()
+print("part-r-00000:")
+for palabra in sorted(resultado):          # el shuffle entrega las claves ordenadas
+    print(f"{palabra}\\t{resultado[palabra]}")`} />
+
+El segundo simulador hace lo mismo con ficheros de cualquier tamaño: mueve el tamaño y el número de reducers y mira cuántas tareas se lanzan y qué ficheros salen.
+
+<Simuladores tema="yarn" solo={1} />
+
+### Errores típicos
+
+- **Lanzar dos veces el mismo trabajo con la misma salida.** La segunda vez falla con `Output directory … already exists`. Hay que borrarla (`hdfs dfs -rm -r /conteo`) o usar otra.
+- **Esperar un único fichero de resultado con varios reducers.** Con 4 reducers hay `part-r-00000` a `part-r-00003`, cada uno con una parte de las claves. Para juntarlos en un fichero local: `hdfs dfs -getmerge /conteo resultado.txt`.
+- **Muchos ficheros pequeños.** Mil ficheros de 1 MB lanzan mil tareas map, cada una con su arranque; un fichero de 1 GB lanza solo 8. Es uno de los motivos por los que HDFS prefiere ficheros grandes (tema 4).
+
+<ExerciseBlock tema="bda/03-ecosistema-hadoop" id="cuantos-maps" />
+
+## Las herramientas del ecosistema
+
+Alrededor de los cuatro módulos creció un **ecosistema** de herramientas, casi todas también de Apache. Las más conocidas:
+
+| Herramienta | Para qué sirve |
+|---|---|
+| **Hive** | Consultar datos de HDFS como si fueran tablas, con un lenguaje casi igual que SQL (HiveQL). Traduce las consultas a trabajos que se ejecutan en el clúster: hoy con Tez; en versiones antiguas, con MapReduce o Spark (tema 8) |
+| **HBase** | Base de datos NoSQL de **familias de columnas** sobre HDFS (cada fila puede tener columnas distintas, agrupadas en familias; no confundir con los formatos columnares como Parquet), para tablas enormes (miles de millones de filas y millones de columnas) con lecturas y escrituras rápidas de filas sueltas |
+| **Pig** | Un lenguaje de alto nivel, Pig Latin, para describir transformaciones de datos; un compilador las convierte en trabajos MapReduce |
+| **Sqoop** | Transferir datos entre bases de datos relacionales y Hadoop, en las dos direcciones (tema 9) |
+| **Flume** | Recoger, agregar y mover a Hadoop grandes flujos de datos continuos, como logs o mensajes de redes sociales |
+| **ZooKeeper** | Coordinar aplicaciones distribuidas: guardar configuración compartida, elegir qué nodo es el líder, saber quién está vivo |
+| **Spark** | Motor de procesamiento que trabaja en memoria, mucho más rápido que MapReduce en cálculos que repiten pasadas. Puede ir sobre Hadoop o por su cuenta (tema 10) |
+| **Ambari** | Instalar, configurar, gestionar y monitorizar un clúster Hadoop desde una web |
+
+<Aside type="caution" title="Spark no es «tiempo real»">
+Se suele decir que MapReduce es para lotes y Spark para tiempo real. Lo cierto es que Spark también trabaja sobre todo por lotes; lo que lo hace más rápido es guardar los datos intermedios en memoria. Para flujos tiene Spark Streaming, que procesa los datos en lotes muy pequeños, cada pocos segundos: casi tiempo real, no tiempo real estricto.
+</Aside>
+
+Instalar y hacer encajar todas estas piezas a mano (versiones compatibles, configuración de cada una) es trabajoso, por eso surgieron las **distribuciones**: paquetes con Hadoop y su ecosistema ya probados juntos. Las históricas fueron **Cloudera**, **Hortonworks** (que se fusionó con Cloudera en 2019) y **MapR** (comprada por HPE). Hoy lo más habitual es usar los servicios gestionados de la nube, como **Amazon EMR**, **Google Dataproc** o **Azure HDInsight**, que montan el clúster en minutos.
+
+Explora el mapa del ecosistema: pulsa cada herramienta para ver en qué capa encaja y con qué otras se relaciona.
+
+<Simuladores tema="yarn" solo={2} />
+
+### Errores típicos
+
+- **Confundir Hive con HBase.** Los dos guardan «tablas» sobre HDFS, pero Hive es para **consultas analíticas** que recorren muchos datos (SQL por lotes), y HBase para **leer o escribir filas sueltas** muy deprisa por su clave.
+- **Pensar que Sqoop y Flume hacen lo mismo.** Los dos meten datos en Hadoop, pero Sqoop copia **tablas de bases de datos relacionales** por lotes, y Flume recoge **flujos continuos** de eventos, como líneas de log.
+- **Dar por hecho que estas herramientas siguen todas vivas.** Pig apenas evoluciona, y Sqoop (en 2021) y después Flume han pasado al *Apache Attic*, donde van los proyectos retirados, y muchas funciones las hace hoy Spark. Se estudian porque siguen en muchas empresas y porque explican bien cada problema.
+
+## Práctica: el grep de la instalación, a mano
+
+Al instalar Hadoop, la primera prueba que se hace en clase es el ejemplo `grep`: busca en los ficheros de configuración todas las apariciones de `dfs` seguido de letras o puntos y cuenta cuántas veces sale cada una.
+
+```bash
+hadoop jar share/hadoop/mapreduce/hadoop-mapreduce-examples-3.3.6.jar grep /tmp/input /tmp/output 'dfs[a-z.]+'
+```
+
+<Aside type="note" title="Esta prueba no usa ni HDFS ni YARN">
+La primera vez que se lanza, Hadoop está en **modo local** (*standalone*): sin configurar nada, todo se ejecuta en un solo proceso Java de tu máquina, y `/tmp/input` es una carpeta de tu disco, no de HDFS. Sirve para comprobar que la instalación funciona. Luego vienen el modo **pseudodistribuido** (todos los procesos de HDFS y YARN en una sola máquina, tema 5) y el **completamente distribuido** (un clúster de verdad).
+</Aside>
+
+Por dentro no es un trabajo sino **dos**, uno detrás de otro: el primero **busca y cuenta** (un map que emite `(coincidencia, 1)` y un reduce que suma) y el segundo **ordena** el resultado por número de apariciones, de más a menos. En tres pasos vas a reproducirlo en Python con cuatro ficheros de configuración de ejemplo, y a obtener su `part-r-00000` (con una diferencia: Hadoop no fija el orden entre claves con la misma cuenta, y tú desempatarás alfabéticamente). Cada paso empieza con el código de los anteriores ya resuelto.
+
+<ExerciseBlock tema="bda/03-ecosistema-hadoop" id="p-grep-map" />
+
+<ExerciseBlock tema="bda/03-ecosistema-hadoop" id="p-grep-reduce" />
+
+<ExerciseBlock tema="bda/03-ecosistema-hadoop" id="p-grep-ordenar" />
+{/* práctica: fin */}
+
+## Cuestionario
+
+<QuizBlock tema="bda/03-ecosistema-hadoop" />
+
+<Fuentes />
