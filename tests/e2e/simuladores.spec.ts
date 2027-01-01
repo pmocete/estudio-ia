@@ -43,6 +43,7 @@ const PAGINAS: Record<string, number> = {
   '/estudio-ia/bda/04-hdfs/': 3,
   '/estudio-ia/bda/05-instalar-hadoop/': 2,
   '/estudio-ia/bda/06-trabajar-con-hdfs/': 3,
+  '/estudio-ia/bda/07-metadatos-y-snapshots/': 3,
 };
 
 for (const [url, n] of Object.entries(PAGINAS)) {

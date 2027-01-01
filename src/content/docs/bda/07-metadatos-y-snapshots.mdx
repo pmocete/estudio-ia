@@ -1,0 +1,206 @@
+---
+title: '7. Metadatos del NameNode y snapshots'
+description: 'Cómo guarda el NameNode sus metadatos en disco: el fsimage, el registro de edits y los identificadores de transacción; qué pasa al arrancar; cuándo y cómo hace el Secondary NameNode un checkpoint; el modo seguro; y los snapshots de HDFS para recuperar lo borrado.'
+tema: bda/07-metadatos-y-snapshots
+sidebar:
+  order: 7
+conceptos:
+  - { id: los-metadatos-en-memoria-y-en-disco, nombre: Los metadatos en memoria y en disco }
+  - { id: fsimage-y-edits, nombre: fsimage y edits }
+  - { id: el-checkpoint, nombre: El checkpoint }
+  - { id: el-modo-seguro, nombre: El modo seguro }
+  - { id: snapshots, nombre: Snapshots }
+fuentes:
+  - 'Metadatos en Hadoop HDFS: fsimage, edits y Secondary NameNode (apuntes)'
+  - 'Prácticas: trabajar con fsimage y edits; snapshots'
+---
+
+import ConceptList from '../../../components/ConceptList.astro';
+import QuizBlock from '../../../components/QuizBlock.astro';
+import ExerciseBlock from '../../../components/ExerciseBlock.astro';
+import PythonCell from '../../../components/PythonCell';
+import Fuentes from '../../../components/Fuentes.astro';
+import Simuladores from '../../../components/Simuladores.astro';
+import { Aside } from '@astrojs/starlight/components';
+
+En el tema 4 viste que el NameNode lo sabe todo sobre HDFS y que, sin él, los datos de los DataNodes son un montón de bloques sin nombre. Este tema responde a la pregunta obvia: si el NameNode guarda sus metadatos en memoria, ¿qué pasa cuando se apaga? La respuesta son dos tipos de fichero, el **fsimage** y los **edits**, y un proceso que los mantiene a raya, el **checkpoint**. Al final verás los **snapshots**, que aprovechan esos mismos metadatos para recuperar ficheros borrados sin copiar ni un byte.
+
+<ConceptList />
+
+## Los metadatos en memoria y en disco
+
+El NameNode mantiene en **memoria** el espacio de nombres completo: qué carpetas y ficheros hay, sus dueños y permisos, su tamaño y factor de replicación, y qué bloques forman cada fichero. Tenerlo en memoria hace que cada consulta (un `ls`, abrir un fichero) se responda en microsegundos.
+
+Pero la memoria se pierde al apagar. Para no perder HDFS con ella, el NameNode guarda en disco, en `dfs.namenode.name.dir`, lo necesario para **reconstruirla**:
+
+- El **fsimage**: una foto completa del espacio de nombres en un momento dado.
+- Los **edits** (el *edit log*): la lista de cambios hechos desde entonces, uno detrás de otro.
+
+Hay una cosa que **no** se guarda en disco: **en qué DataNodes está cada bloque**. Esa información cambia constantemente (nodos que caen, réplicas nuevas) y los DataNodes ya la tienen, así que el NameNode la reconstruye cada vez que arranca a partir de los informes de bloques que le mandan (tema 4).
+
+### Errores típicos
+
+- **Pensar que el fsimage guarda la ubicación de los bloques.** Guarda qué bloques tiene cada fichero, no dónde están. Por eso, tras arrancar, el NameNode necesita oír a los DataNodes antes de poder servir ficheros.
+
+## fsimage y edits
+
+¿Por qué dos ficheros y no uno? Porque reescribir la foto completa (que en un clúster grande ocupa gigabytes) cada vez que alguien crea un fichero sería lentísimo. En cambio, **añadir una línea** al final de un registro es muy rápido. Así que el NameNode hace lo segundo: cada operación que cambia el espacio de nombres (crear, borrar, renombrar, cambiar la replicación…) se apunta en los edits **antes** de confirmarse al cliente.
+
+Cada operación recibe un número de **transacción** (*txid*) que no se repite y siempre crece. Los ficheros de `/datos/namenode/current` llevan esos números en el nombre:
+
+```text
+edits_0000000000000000001-0000000000000000007
+edits_0000000000000000008-0000000000000000015
+edits_inprogress_0000000000000000016
+fsimage_0000000000000000007
+fsimage_0000000000000000007.md5
+fsimage_0000000000000000015
+fsimage_0000000000000000015.md5
+seen_txid
+VERSION
+```
+
+| Fichero | Qué es |
+|---|---|
+| `fsimage_N` | La foto del espacio de nombres **con todas las transacciones hasta la N incluida** |
+| `fsimage_N.md5` | Su suma de comprobación, para detectar si está dañado |
+| `edits_A-B` | Un **segmento cerrado** del registro: las transacciones de la A a la B |
+| `edits_inprogress_C` | El segmento **abierto**, donde se están apuntando ahora las operaciones desde la C. Nace con un tamaño reservado (1 MB) aunque esté casi vacío |
+| `seen_txid` | La transacción con la que empezó el segmento de edits abierto más reciente. Al arrancar, el NameNode comprueba que los edits llegan **al menos** hasta ahí; si falta algún segmento, se niega a arrancar |
+| `VERSION` | El clusterID, el identificador del espacio de nombres y el del *block pool* (tema 5) |
+
+**Al arrancar**, el NameNode:
+
+1. Carga en memoria el `fsimage` **más reciente** (el de N más alto).
+2. Lee los edits con transacciones **posteriores** a N, en orden, y las aplica una a una.
+3. Con la memoria ya al día, abre un `edits_inprogress` nuevo. Si la imagen que ha cargado era muy antigua (o ha tenido que aplicar muchísimos edits), guarda además un fsimage nuevo, para no repetir el trabajo en el próximo arranque.
+4. Espera en **modo seguro** a los informes de bloques de los DataNodes (último apartado antes de los snapshots).
+
+Dicho de otra forma: la foto más reciente, con los cambios posteriores aplicados encima, da el estado de ahora. Si hace mucho que no se guarda un fsimage, los edits acumulados son enormes y el arranque puede tardar horas. De eso se encarga el checkpoint.
+
+El simulador lleva el diario de un NameNode: haz operaciones, mira cómo crecen los edits y reinicia para ver cuántas transacciones tiene que volver a aplicar.
+
+<Simuladores tema="metadatos" solo={0} />
+
+### Errores típicos
+
+- **Pensar que el fsimage se actualiza con cada operación.** Solo cambia en los checkpoints (y al arrancar). Entre uno y otro, lo nuevo está en los edits.
+- **Borrar edits «viejos» a mano para ahorrar espacio.** Si un segmento hace falta para llegar desde el último fsimage hasta `seen_txid`, el NameNode no arrancará. La limpieza la hace él solo.
+
+<ExerciseBlock tema="bda/07-metadatos-y-snapshots" id="que-carga-al-arrancar" />
+
+## El checkpoint
+
+Un **checkpoint** consiste en **aplicar los edits acumulados a un fsimage y guardar el resultado como un fsimage nuevo**. Así el próximo arranque parte de una foto reciente y solo tiene que aplicar unos pocos edits, y los segmentos antiguos, ya incorporados, se pueden borrar.
+
+Hacerlo en el propio NameNode le quitaría memoria y tiempo, así que en la arquitectura clásica lo hace otro proceso, el **Secondary NameNode**, normalmente en otra máquina:
+
+1. El Secondary pide al NameNode que **cierre** el segmento de edits actual y abra uno nuevo; el NameNode sigue atendiendo operaciones, que van al segmento nuevo.
+2. El Secondary **descarga** el último fsimage y los segmentos de edits cerrados.
+3. Carga el fsimage en **su** memoria y le aplica los edits.
+4. Guarda el resultado como fsimage nuevo y lo **sube** al NameNode, que lo adopta.
+
+¿**Cuándo**? Cuando se cumple la primera de estas dos condiciones:
+
+- ha pasado **`dfs.namenode.checkpoint.period`** desde el último (por defecto, **3600 segundos**, una hora);
+- se han acumulado **`dfs.namenode.checkpoint.txns`** transacciones sin incorporar (por defecto, **un millón**). El Secondary lo comprueba cada `dfs.namenode.checkpoint.check.period` (60 segundos).
+
+El NameNode guarda los **dos últimos** fsimages (`dfs.namenode.num.checkpoints.retained`) y los edits necesarios para reconstruir a partir del más antiguo de ellos, además de un margen de transacciones extra; el resto lo borra. No es, por tanto, un historial completo de todo lo que ha pasado en HDFS.
+
+<Aside type="caution" title="El checkpoint no depende de que «se llene un bloque»">
+Es fácil encontrar explicado que el Secondary NameNode sincroniza los cambios «cuando se llena un bloque» de edits. No funciona así: los edits no tienen un tamaño que llenar, y el checkpoint se dispara por **tiempo** (una hora) o por **número de transacciones** (un millón), lo que ocurra antes. El tamaño de 1 MB que se ve en el `edits_inprogress` es solo espacio reservado por adelantado.
+
+Tampoco es cierto que el `edits_inprogress` guarde «cambios en memoria que no se han guardado»: está en disco, y cada operación se escribe en él **antes** de responder al cliente. Por eso un corte de luz no pierde operaciones confirmadas.
+</Aside>
+
+El segundo simulador dibuja un día de checkpoints según el ritmo de operaciones. Con poco tráfico manda el reloj; con mucho, el contador de transacciones:
+
+<Simuladores tema="metadatos" solo={1} />
+
+En un clúster con **alta disponibilidad** (tema 4) no hay Secondary NameNode: el NameNode *standby*, que ya tiene los metadatos al día en memoria, es el que hace los checkpoints.
+
+También se puede forzar un checkpoint a mano en el propio NameNode, por ejemplo antes de una parada planificada. Exige ponerlo antes en modo seguro:
+
+```bash
+hdfs dfsadmin -safemode enter
+hdfs dfsadmin -saveNamespace      # guarda un fsimage con todo lo que hay en memoria
+hdfs dfsadmin -safemode leave
+```
+
+### Errores típicos
+
+- **Creer que el Secondary NameNode sustituye al NameNode si cae.** No puede: no atiende a clientes ni recibe informes de bloques. Su fsimage sirve, como mucho, para recuperar los metadatos hasta su último checkpoint.
+- **Pensar que sin checkpoints se pierden datos.** No se pierde nada (todo está en los edits), pero el arranque se alarga y los edits ocupan cada vez más.
+
+<ExerciseBlock tema="bda/07-metadatos-y-snapshots" id="cuando-checkpoint" />
+
+## El modo seguro
+
+El **modo seguro** (*safe mode*) es un estado de **solo lectura** del NameNode: se puede listar y leer, pero no crear, borrar ni modificar nada, y no se re-replican bloques.
+
+El NameNode entra solo en modo seguro **al arrancar**. Acaba de reconstruir el espacio de nombres, pero todavía no sabe dónde están los bloques: si empezara a funcionar ya, creería que faltan todas las réplicas y se pondría a copiar como loco. Así que espera a que los DataNodes manden sus informes, hasta que el **99,9 %** de los bloques (`dfs.namenode.safemode.threshold-pct`) tiene al menos una réplica conocida; entonces espera 30 segundos más y sale solo.
+
+También se maneja a mano:
+
+| Orden | Qué hace |
+|---|---|
+| `hdfs dfsadmin -safemode get` | Dice si está activado (`Safe mode is ON` / `OFF`) |
+| `hdfs dfsadmin -safemode enter` | Lo activa, por ejemplo para mantenimiento o para `-saveNamespace` |
+| `hdfs dfsadmin -safemode leave` | Lo desactiva |
+| `hdfs dfsadmin -safemode wait` | Espera a que se desactive (útil en scripts que arrancan el clúster y luego escriben) |
+
+### Errores típicos
+
+- **Escribir justo después de arrancar.** Un `-put` nada más lanzar `start-dfs.sh` puede fallar con `Name node is in safe mode`. Hay que esperar unos segundos (o usar `-safemode wait`).
+- **Forzar `leave` cuando no sale solo.** Si el NameNode no sale del modo seguro es porque faltan bloques (un DataNode no ha arrancado, discos perdidos). Forzarlo no los trae de vuelta; primero hay que averiguar qué falta con `hdfs fsck`.
+
+## Snapshots
+
+Un **snapshot** es una **foto de solo lectura de una carpeta** en un momento dado. Sirve para recuperar ficheros borrados o modificados por error, y para tener una versión fija de unos datos mientras otros los cambian.
+
+Lo interesante es cómo funciona: **no copia los datos**. Crear un snapshot solo marca la carpeta en los metadatos del NameNode, y a partir de ahí el NameNode va apuntando las **diferencias** entre el estado actual y el del snapshot. Los bloques son los mismos (el mismo `blk_…` sigue en el disco del DataNode aunque borres el fichero); cuando después se borra o cambia un fichero, el NameNode conserva los bloques y metadatos antiguos porque el snapshot todavía los usa. Por eso crear un snapshot es **instantáneo** y no ocupa espacio hasta que los datos empiezan a cambiar.
+
+Los pasos:
+
+```bash
+hdfs dfsadmin -allowSnapshot /proyecto          # el administrador permite snapshots en la carpeta
+hdfs dfs -createSnapshot /proyecto antes-de-limpiar
+hdfs dfs -ls /proyecto/.snapshot                # la carpeta oculta con los snapshots
+hdfs dfs -rm /proyecto/clientes.csv             # un borrado «por error»
+hdfs dfs -cp /proyecto/.snapshot/antes-de-limpiar/clientes.csv /proyecto/
+```
+
+- Solo se pueden hacer snapshots en carpetas marcadas como **snapshottable** por el administrador (`-allowSnapshot`; se desmarca con `-disallowSnapshot`, si no quedan snapshots). Una vez marcada, el dueño de la carpeta ya puede crear snapshots. `hdfs lsSnapshottableDir` lista cuáles son. No se pueden anidar carpetas snapshottable (una dentro de otra), y cada una admite hasta 65 536 snapshots.
+- Cada snapshot aparece como una subcarpeta de **`.snapshot`**, que es oculta: no sale en un `-ls` de la carpeta, pero se puede entrar en ella por su ruta. Si no le das nombre, se le pone uno con la fecha (`s20270111-100215.123`).
+- Los snapshots son de **solo lectura**. Para recuperar algo se **copia** con `-cp` a la carpeta de verdad.
+- `-deleteSnapshot` y `-renameSnapshot` los borran y renombran; `hdfs snapshotDiff /proyecto s1 s2` dice qué ha cambiado entre dos (y con `.` en lugar de un nombre, entre un snapshot y el estado actual).
+- No se puede borrar una carpeta que tenga snapshots: primero hay que borrar los snapshots.
+
+El tercer simulador muestra una carpeta, sus snapshots y qué bloques siguen ocupando disco por culpa de ellos:
+
+<Simuladores tema="metadatos" solo={2} />
+
+### Errores típicos
+
+- **Confundir un snapshot con una copia de seguridad.** Los snapshots comparten bloques con los datos vivos: protegen de un `rm` o de una sobrescritura, pero no de perder los discos ni el clúster. Para eso hace falta copiar los datos a otro sitio (por ejemplo, con `hadoop distcp` a otro clúster).
+- **Borrar ficheros para liberar espacio y que no baje.** Si un snapshot los incluye, sus bloques siguen en disco hasta que se borre el snapshot.
+- **Confundir snapshots con checkpoints.** El checkpoint consolida los metadatos de **todo** HDFS para arrancar rápido; el snapshot congela **una carpeta** para poder volver a ella.
+
+## Práctica: reconstruir el espacio de nombres
+
+Tienes el último fsimage de un NameNode de juguete (`FSIMAGE`, con todo hasta la transacción `FSIMAGE_TXID`) y su registro de edits (`EDITS`), que empieza un poco antes de la imagen. En cuatro pasos harás lo que hace el NameNode al arrancar, resumirás el resultado y reconstruirás lo que vería un snapshot. Cada paso empieza con el código de los anteriores ya resuelto.
+
+<ExerciseBlock tema="bda/07-metadatos-y-snapshots" id="p-md-pendientes" />
+
+<ExerciseBlock tema="bda/07-metadatos-y-snapshots" id="p-md-aplicar" />
+
+<ExerciseBlock tema="bda/07-metadatos-y-snapshots" id="p-md-resumen" />
+
+<ExerciseBlock tema="bda/07-metadatos-y-snapshots" id="p-md-snapshot" />
+{/* práctica: fin */}
+
+## Cuestionario
+
+<QuizBlock tema="bda/07-metadatos-y-snapshots" />
+
+<Fuentes />

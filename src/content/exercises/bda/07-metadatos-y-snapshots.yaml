@@ -1,0 +1,374 @@
+tema: bda/07-metadatos-y-snapshots
+ejercicios:
+  - id: que-carga-al-arrancar
+    concepto: fsimage-y-edits
+    titulo: "¿Qué lee el NameNode al arrancar?"
+    enunciado: |
+      `ficheros` es la lista de nombres de `/datos/namenode/current`. Escribe `arranque(ficheros)`, que devuelva una
+      tupla `(imagen, edits)`:
+
+      - `imagen`: el nombre del `fsimage_N` con la N más alta (no los `.md5`);
+      - `edits`: la lista, ordenada por su primera transacción, de los ficheros de edits que contienen alguna transacción
+        **posterior** a N: los cerrados `edits_A-B` con `B > N` y, siempre, el `edits_inprogress_C` si lo hay (no se sabe
+        hasta dónde llega, así que se lee entero).
+
+      Los números llevan ceros delante: conviértelos con `int`.
+    inicial: |
+      ficheros = [
+          "VERSION", "seen_txid",
+          "edits_0000000000000000001-0000000000000000007",
+          "edits_0000000000000000008-0000000000000000015",
+          "edits_0000000000000000016-0000000000000000019",
+          "edits_inprogress_0000000000000000020",
+          "fsimage_0000000000000000007", "fsimage_0000000000000000007.md5",
+          "fsimage_0000000000000000015", "fsimage_0000000000000000015.md5",
+      ]
+
+      def arranque(ficheros):
+          return ...
+
+      print(arranque(ficheros))
+    solucion: |
+      ficheros = [
+          "VERSION", "seen_txid",
+          "edits_0000000000000000001-0000000000000000007",
+          "edits_0000000000000000008-0000000000000000015",
+          "edits_0000000000000000016-0000000000000000019",
+          "edits_inprogress_0000000000000000020",
+          "fsimage_0000000000000000007", "fsimage_0000000000000000007.md5",
+          "fsimage_0000000000000000015", "fsimage_0000000000000000015.md5",
+      ]
+
+      def arranque(ficheros):
+          imagenes = [f for f in ficheros if f.startswith("fsimage_") and not f.endswith(".md5")]
+          imagen = max(imagenes, key=lambda f: int(f.split("_")[1]))
+          n = int(imagen.split("_")[1])
+          edits = []
+          for f in ficheros:
+              if f.startswith("edits_inprogress_"):
+                  inicio, fin = int(f.split("_")[2]), float("inf")
+              elif f.startswith("edits_"):
+                  inicio, fin = (int(x) for x in f[len("edits_"):].split("-"))
+              else:
+                  continue
+              if fin > n:
+                  edits.append((inicio, f))
+          return imagen, [f for _, f in sorted(edits)]
+
+      print(arranque(ficheros))
+    comprobaciones: |
+      assert callable(arranque), "arranque tiene que ser una función"
+      _img, _ed = arranque(ficheros)
+      assert _img == "fsimage_0000000000000000015", f"Se carga el fsimage más reciente, el 15, y sale {_img}. ¿Has quitado los .md5 y comparado con int?"
+      assert _ed == ["edits_0000000000000000016-0000000000000000019", "edits_inprogress_0000000000000000020"], f"Solo hacen falta los edits posteriores a la transacción 15: {_ed}"
+      _f2 = ["fsimage_0000000000000000009", "fsimage_0000000000000000010", "edits_0000000000000000009-0000000000000000012", "edits_inprogress_0000000000000000013"]
+      assert arranque(_f2) == ("fsimage_0000000000000000010", ["edits_0000000000000000009-0000000000000000012", "edits_inprogress_0000000000000000013"]), "Un segmento que empieza antes de N pero acaba después (9-12 con N=10) sí hace falta: contiene las transacciones 11 y 12"
+      assert arranque(["fsimage_0000000000000000100", "edits_0000000000000000001-0000000000000000100"]) == ("fsimage_0000000000000000100", []), "Si el fsimage ya incluye todo, no hay edits que aplicar"
+  - id: cuando-checkpoint
+    concepto: el-checkpoint
+    titulo: "¿Cuándo llega el próximo checkpoint?"
+    enunciado: |
+      Justo después de un checkpoint, el NameNode recibe `ops_por_min` operaciones por minuto, todas iguales. El Secondary
+      NameNode hará el siguiente checkpoint cuando pase `period` segundos **o** cuando, en una de sus comprobaciones
+      (cada `check` segundos, la primera a los `check` segundos), vea que hay al menos `txns` transacciones pendientes.
+
+      Escribe `minutos_hasta_checkpoint(ops_por_min, period=3600, txns=1_000_000, check=60)`, que devuelva en minutos
+      cuándo llega. Prueba comprobación a comprobación (`t = check, 2·check, …`) hasta `period`.
+    inicial: |
+      def minutos_hasta_checkpoint(ops_por_min, period=3600, txns=1_000_000, check=60):
+          return ...
+
+      print(minutos_hasta_checkpoint(500), minutos_hasta_checkpoint(50_000))
+    solucion: |
+      def minutos_hasta_checkpoint(ops_por_min, period=3600, txns=1_000_000, check=60):
+          t = check
+          while t < period:
+              if ops_por_min * t / 60 >= txns:
+                  return t / 60
+              t += check
+          return period / 60
+
+      print(minutos_hasta_checkpoint(500), minutos_hasta_checkpoint(50_000))
+    comprobaciones: |
+      assert callable(minutos_hasta_checkpoint), "minutos_hasta_checkpoint tiene que ser una función"
+      assert minutos_hasta_checkpoint(500) == 60, "Con 500 operaciones por minuto, en una hora solo hay 30 000: manda el reloj, 60 minutos"
+      assert minutos_hasta_checkpoint(50_000) == 20, "Con 50 000 por minuto, el millón se alcanza justo a los 20 minutos, y hay una comprobación en ese momento"
+      assert minutos_hasta_checkpoint(30_000) == 34, "Con 30 000 por minuto, el millón se alcanza a los 33,3 minutos, pero no se ve hasta la comprobación del minuto 34"
+      assert minutos_hasta_checkpoint(1000, period=600) == 10, "Usa el parámetro period: con 600 s el checkpoint llega a los 10 minutos"
+      assert minutos_hasta_checkpoint(30_000, check=300) == 35, "Usa el parámetro check: comprobando cada 5 minutos, el millón se descubre en el minuto 35"
+  - id: p-md-pendientes
+    concepto: fsimage-y-edits
+    practica: "Reconstruir el espacio de nombres"
+    titulo: "Paso 1: qué transacciones faltan"
+    datasets: [bda/diario_nn.py]
+    enunciado: |
+      `EDITS` es una lista de tuplas `(txid, operación, argumentos)`, y el fsimage incluye todo hasta `FSIMAGE_TXID`.
+      Guarda en `pendientes` las entradas de `EDITS` con txid **posterior** a la imagen, en su orden, y en
+      `ultimo_txid` la transacción más alta del registro.
+    inicial: |
+      import copy
+      from diario_nn import FSIMAGE, FSIMAGE_TXID, EDITS
+
+      pendientes = ...
+      ultimo_txid = ...
+    solucion: |
+      import copy
+      from diario_nn import FSIMAGE, FSIMAGE_TXID, EDITS
+
+      pendientes = [e for e in EDITS if e[0] > FSIMAGE_TXID]
+      ultimo_txid = max(t for t, _, _ in EDITS)
+      print(len(pendientes), ultimo_txid)
+    comprobaciones: |
+      assert isinstance(pendientes, list), "pendientes tiene que ser una lista"
+      assert all(t > 22 for t, _, _ in pendientes), "Las transacciones hasta la 22 ya están en el fsimage: no se vuelven a aplicar"
+      assert len(pendientes) == 12, f"Faltan las transacciones 23 a 34 (12), y hay {len(pendientes)}"
+      assert [t for t, _, _ in pendientes] == list(range(23, 35)), "Mantén el orden del registro: las transacciones se aplican en orden"
+      assert ultimo_txid == 34, "La última transacción del registro es la 34"
+  - id: p-md-aplicar
+    concepto: fsimage-y-edits
+    practica: "Reconstruir el espacio de nombres"
+    titulo: "Paso 2: aplicar los edits"
+    datasets: [bda/diario_nn.py]
+    enunciado: |
+      Escribe `aplicar(estado, op, args)`, que modifique el diccionario `estado` (ruta → información) según la operación:
+
+      - `MKDIR (ruta,)`: añade `{"tipo": "dir"}`.
+      - `ADD (ruta, tam, rep)`: añade `{"tipo": "fichero", "tam": tam, "rep": rep}`.
+      - `DELETE (ruta,)`: borra la ruta **y todo lo que cuelga de ella** (las claves que empiezan por `ruta + "/"`).
+      - `RENAME (origen, destino)`: mueve la ruta y todo lo que cuelga de ella, cambiando el prefijo `origen` por
+        `destino`.
+      - `SET_REPLICATION (ruta, rep)`: cambia el `"rep"` del fichero.
+
+      Después, haz una **copia profunda** de `FSIMAGE` (`copy.deepcopy`, para no tocar la imagen) y aplícale los
+      `pendientes` en orden. El resultado, en `estado`.
+    inicial: |
+      import copy
+      from diario_nn import FSIMAGE, FSIMAGE_TXID, EDITS
+
+      pendientes = [e for e in EDITS if e[0] > FSIMAGE_TXID]
+      ultimo_txid = max(t for t, _, _ in EDITS)
+
+      def aplicar(estado, op, args):
+          ...
+
+      estado = ...
+    solucion: |
+      import copy
+      from diario_nn import FSIMAGE, FSIMAGE_TXID, EDITS
+
+      pendientes = [e for e in EDITS if e[0] > FSIMAGE_TXID]
+      ultimo_txid = max(t for t, _, _ in EDITS)
+
+      def aplicar(estado, op, args):
+          if op == "MKDIR":
+              estado[args[0]] = {"tipo": "dir"}
+          elif op == "ADD":
+              ruta, tam, rep = args
+              estado[ruta] = {"tipo": "fichero", "tam": tam, "rep": rep}
+          elif op == "DELETE":
+              ruta = args[0]
+              for k in [k for k in estado if k == ruta or k.startswith(ruta + "/")]:
+                  del estado[k]
+          elif op == "RENAME":
+              origen, destino = args
+              for k in [k for k in estado if k == origen or k.startswith(origen + "/")]:
+                  estado[destino + k[len(origen):]] = estado.pop(k)
+          elif op == "SET_REPLICATION":
+              ruta, rep = args
+              estado[ruta]["rep"] = rep
+
+      estado = copy.deepcopy(FSIMAGE)
+      for txid, op, args in pendientes:
+          aplicar(estado, op, args)
+      for ruta in sorted(estado):
+          print(ruta, estado[ruta])
+    comprobaciones: |
+      from diario_nn import FSIMAGE as _FI
+      assert "/ventas/2025.csv" in _FI and "/logs" in _FI, "Has modificado FSIMAGE: trabaja sobre copy.deepcopy(FSIMAGE)"
+      _e = {"/a": {"tipo": "dir"}, "/a/x": {"tipo": "fichero", "tam": 1, "rep": 3}, "/ab": {"tipo": "dir"}}
+      aplicar(_e, "RENAME", ("/a", "/b"))
+      assert set(_e) == {"/b", "/b/x", "/ab"}, f"RENAME tiene que mover /a y lo que cuelga de ella, pero no /ab (que solo empieza por las mismas letras): {sorted(_e)}"
+      aplicar(_e, "DELETE", ("/b",))
+      assert set(_e) == {"/ab"}, "DELETE borra la ruta y todo lo que cuelga de ella"
+      assert isinstance(estado, dict) and "/ventas/2025.csv" not in estado, "/ventas/2025.csv se borró en la transacción 31"
+      assert "/logs" not in estado and "/archivo/febrero.log" in estado, "La transacción 32 renombró /logs a /archivo, con sus ficheros"
+      assert estado["/archivo/enero.log"]["rep"] == 2, "La transacción 27 bajó la replicación de enero.log a 2 (y después se movió con el RENAME)"
+      assert "/informes/resumen.txt" in estado and "/informes/2026" not in estado, "borrador.txt se movió a /informes/resumen.txt (28), y /informes/2026 se borró entera (34)"
+      assert len(estado) == 10, f"Al final tiene que haber 10 rutas, y hay {len(estado)}"
+  - id: p-md-resumen
+    concepto: los-metadatos-en-memoria-y-en-disco
+    practica: "Reconstruir el espacio de nombres"
+    titulo: "Paso 3: resumir el espacio de nombres"
+    datasets: [bda/diario_nn.py]
+    enunciado: |
+      Con el `estado` reconstruido, calcula `n_ficheros` (cuántos ficheros hay, sin contar carpetas), `bytes_datos` (la
+      suma de sus tamaños) y `bytes_disco` (lo que ocupan con sus réplicas: tamaño por factor de cada uno).
+    inicial: |
+      import copy
+      from diario_nn import FSIMAGE, FSIMAGE_TXID, EDITS
+
+      pendientes = [e for e in EDITS if e[0] > FSIMAGE_TXID]
+      ultimo_txid = max(t for t, _, _ in EDITS)
+
+      def aplicar(estado, op, args):
+          if op == "MKDIR":
+              estado[args[0]] = {"tipo": "dir"}
+          elif op == "ADD":
+              ruta, tam, rep = args
+              estado[ruta] = {"tipo": "fichero", "tam": tam, "rep": rep}
+          elif op == "DELETE":
+              ruta = args[0]
+              for k in [k for k in estado if k == ruta or k.startswith(ruta + "/")]:
+                  del estado[k]
+          elif op == "RENAME":
+              origen, destino = args
+              for k in [k for k in estado if k == origen or k.startswith(origen + "/")]:
+                  estado[destino + k[len(origen):]] = estado.pop(k)
+          elif op == "SET_REPLICATION":
+              ruta, rep = args
+              estado[ruta]["rep"] = rep
+
+      estado = copy.deepcopy(FSIMAGE)
+      for txid, op, args in pendientes:
+          aplicar(estado, op, args)
+
+      n_ficheros = ...
+      bytes_datos = ...
+      bytes_disco = ...
+    solucion: |
+      import copy
+      from diario_nn import FSIMAGE, FSIMAGE_TXID, EDITS
+
+      pendientes = [e for e in EDITS if e[0] > FSIMAGE_TXID]
+      ultimo_txid = max(t for t, _, _ in EDITS)
+
+      def aplicar(estado, op, args):
+          if op == "MKDIR":
+              estado[args[0]] = {"tipo": "dir"}
+          elif op == "ADD":
+              ruta, tam, rep = args
+              estado[ruta] = {"tipo": "fichero", "tam": tam, "rep": rep}
+          elif op == "DELETE":
+              ruta = args[0]
+              for k in [k for k in estado if k == ruta or k.startswith(ruta + "/")]:
+                  del estado[k]
+          elif op == "RENAME":
+              origen, destino = args
+              for k in [k for k in estado if k == origen or k.startswith(origen + "/")]:
+                  estado[destino + k[len(origen):]] = estado.pop(k)
+          elif op == "SET_REPLICATION":
+              ruta, rep = args
+              estado[ruta]["rep"] = rep
+
+      estado = copy.deepcopy(FSIMAGE)
+      for txid, op, args in pendientes:
+          aplicar(estado, op, args)
+
+      ficheros = {r: v for r, v in estado.items() if v["tipo"] == "fichero"}
+      n_ficheros = len(ficheros)
+      bytes_datos = sum(v["tam"] for v in ficheros.values())
+      bytes_disco = sum(v["tam"] * v["rep"] for v in ficheros.values())
+      print(n_ficheros, bytes_datos, bytes_disco)
+    comprobaciones: |
+      assert n_ficheros == 5, f"Tiene que haber 5 ficheros, y salen {n_ficheros}. No cuentes las carpetas"
+      assert bytes_datos == 439357440, f"Los datos suman 439 357 440 bytes, y salen {bytes_datos}"
+      assert bytes_disco == 1265643520, f"Con las réplicas ocupan 1 265 643 520 bytes, y salen {bytes_disco}. Ojo: enero.log tiene factor 2"
+  - id: p-md-snapshot
+    concepto: snapshots
+    practica: "Reconstruir el espacio de nombres"
+    titulo: "Paso 4: lo que guarda un snapshot"
+    datasets: [bda/diario_nn.py]
+    enunciado: |
+      Justo después de la transacción 30 alguien hizo un snapshot de `/informes`. Escribe `estado_en(txid_limite)`, que
+      devuelva el estado del espacio de nombres tras aplicar al fsimage solo los pendientes con txid `<= txid_limite`
+      (sobre una copia nueva cada vez). Guarda en `snapshot_informes` la lista **ordenada** de rutas que veía el
+      snapshot: `/informes` y todo lo que colgaba de ella en la transacción 30.
+    inicial: |
+      import copy
+      from diario_nn import FSIMAGE, FSIMAGE_TXID, EDITS
+
+      pendientes = [e for e in EDITS if e[0] > FSIMAGE_TXID]
+      ultimo_txid = max(t for t, _, _ in EDITS)
+
+      def aplicar(estado, op, args):
+          if op == "MKDIR":
+              estado[args[0]] = {"tipo": "dir"}
+          elif op == "ADD":
+              ruta, tam, rep = args
+              estado[ruta] = {"tipo": "fichero", "tam": tam, "rep": rep}
+          elif op == "DELETE":
+              ruta = args[0]
+              for k in [k for k in estado if k == ruta or k.startswith(ruta + "/")]:
+                  del estado[k]
+          elif op == "RENAME":
+              origen, destino = args
+              for k in [k for k in estado if k == origen or k.startswith(origen + "/")]:
+                  estado[destino + k[len(origen):]] = estado.pop(k)
+          elif op == "SET_REPLICATION":
+              ruta, rep = args
+              estado[ruta]["rep"] = rep
+
+      estado = copy.deepcopy(FSIMAGE)
+      for txid, op, args in pendientes:
+          aplicar(estado, op, args)
+
+      ficheros = {r: v for r, v in estado.items() if v["tipo"] == "fichero"}
+      n_ficheros = len(ficheros)
+      bytes_datos = sum(v["tam"] for v in ficheros.values())
+      bytes_disco = sum(v["tam"] * v["rep"] for v in ficheros.values())
+
+      def estado_en(txid_limite):
+          ...
+
+      foto = estado_en(30)
+      snapshot_informes = ...
+    solucion: |
+      import copy
+      from diario_nn import FSIMAGE, FSIMAGE_TXID, EDITS
+
+      pendientes = [e for e in EDITS if e[0] > FSIMAGE_TXID]
+      ultimo_txid = max(t for t, _, _ in EDITS)
+
+      def aplicar(estado, op, args):
+          if op == "MKDIR":
+              estado[args[0]] = {"tipo": "dir"}
+          elif op == "ADD":
+              ruta, tam, rep = args
+              estado[ruta] = {"tipo": "fichero", "tam": tam, "rep": rep}
+          elif op == "DELETE":
+              ruta = args[0]
+              for k in [k for k in estado if k == ruta or k.startswith(ruta + "/")]:
+                  del estado[k]
+          elif op == "RENAME":
+              origen, destino = args
+              for k in [k for k in estado if k == origen or k.startswith(origen + "/")]:
+                  estado[destino + k[len(origen):]] = estado.pop(k)
+          elif op == "SET_REPLICATION":
+              ruta, rep = args
+              estado[ruta]["rep"] = rep
+
+      estado = copy.deepcopy(FSIMAGE)
+      for txid, op, args in pendientes:
+          aplicar(estado, op, args)
+
+      ficheros = {r: v for r, v in estado.items() if v["tipo"] == "fichero"}
+      n_ficheros = len(ficheros)
+      bytes_datos = sum(v["tam"] for v in ficheros.values())
+      bytes_disco = sum(v["tam"] * v["rep"] for v in ficheros.values())
+
+      def estado_en(txid_limite):
+          e = copy.deepcopy(FSIMAGE)
+          for txid, op, args in pendientes:
+              if txid <= txid_limite:
+                  aplicar(e, op, args)
+          return e
+
+      foto = estado_en(30)
+      snapshot_informes = sorted(r for r in foto if r == "/informes" or r.startswith("/informes/"))
+      print(snapshot_informes)
+    comprobaciones: |
+      assert callable(estado_en), "estado_en tiene que ser una función"
+      assert estado_en(22) == FSIMAGE, "estado_en(22) tiene que ser igual que el fsimage: no hay nada pendiente hasta ahí"
+      assert estado_en(34) == estado, "estado_en(34) tiene que coincidir con el estado final"
+      assert "/informes/2026/q1.pdf" in snapshot_informes, "En la transacción 30 q1.pdf todavía existía: el snapshot lo conserva aunque luego se borrara (34)"
+      assert snapshot_informes == ["/informes", "/informes/2026", "/informes/2026/q1.pdf", "/informes/resumen.txt"], f"El snapshot no cuadra: {snapshot_informes}"
