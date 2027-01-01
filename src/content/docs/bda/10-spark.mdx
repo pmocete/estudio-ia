@@ -1,0 +1,233 @@
+---
+title: '10. Spark: RDD, transformaciones y acciones'
+description: 'Qué es Apache Spark y qué librerías trae; cómo se instala sobre un Hadoop existente y cómo se lanzan programas con pyspark y spark-submit; los RDD y sus particiones; transformaciones perezosas y acciones; dependencias estrechas y anchas, shuffle y etapas; y cómo recupera Spark los datos perdidos con el linaje y cuándo conviene la caché.'
+tema: bda/10-spark
+sidebar:
+  order: 10
+conceptos:
+  - { id: qué-es-spark, nombre: Qué es Spark }
+  - { id: instalar-y-lanzar-programas, nombre: Instalar y lanzar programas }
+  - { id: los-rdd, nombre: Los RDD }
+  - { id: transformaciones-y-acciones, nombre: Transformaciones y acciones }
+  - { id: dependencias-shuffle-y-etapas, nombre: 'Dependencias, shuffle y etapas' }
+  - { id: linaje-y-caché, nombre: Linaje y caché }
+fuentes:
+  - 'Introducción a Spark'
+  - 'Práctica: instalación de Spark'
+---
+
+import ConceptList from '../../../components/ConceptList.astro';
+import QuizBlock from '../../../components/QuizBlock.astro';
+import ExerciseBlock from '../../../components/ExerciseBlock.astro';
+import PythonCell from '../../../components/PythonCell';
+import Fuentes from '../../../components/Fuentes.astro';
+import Simuladores from '../../../components/Simuladores.astro';
+import { Aside } from '@astrojs/starlight/components';
+
+El último tema cierra el recorrido por el ecosistema con la pieza que hoy más se usa para procesar datos en un clúster: **Apache Spark**. En el [tema 4 de Sistemas de Big Data](/estudio-ia/sbd/04-mapreduce-hadoop-y-spark/) viste por qué es más rápido que MapReduce y cómo se trabaja con sus tablas (*DataFrames*) desde PySpark. Aquí bajamos un nivel: cómo se instala sobre el Hadoop que montaste, y qué son los **RDD**, la estructura sobre la que está construido todo lo demás.
+
+<ConceptList />
+
+## Qué es Spark
+
+Spark es un **motor de procesamiento distribuido**: reparte un cálculo entre muchas máquinas y junta el resultado, como MapReduce, pero manteniendo los datos **en memoria** entre un paso y el siguiente en lugar de escribirlos en disco. Lo que **no** hace es guardar datos ni repartir recursos: para eso se apoya en lo que ya hay, como HDFS (o S3, o una base de datos) para leer y escribir, y YARN o Kubernetes para conseguir máquinas (también trae un gestor propio sencillo, el modo *standalone*, que se arranca con los scripts de `sbin`; el soporte de Mesos, que citan algunos apuntes, se eliminó en Spark 4). Por eso encaja sin problemas en un clúster Hadoop: lee los mismos ficheros de HDFS y sus trabajos conviven en YARN con los de MapReduce o Hive.
+
+Está escrito en **Scala** (que corre sobre Java), y tiene interfaces para Scala, Java, **Python** (PySpark), R y SQL. Alrededor de un núcleo hay varias librerías:
+
+| Pieza | Para qué |
+|---|---|
+| **Spark Core** | El motor: reparte tareas, gestiona la memoria, recupera fallos y lee y escribe en los sistemas de almacenamiento. Su estructura de datos son los **RDD** |
+| **Spark SQL** | Tablas (*DataFrames*) y consultas SQL sobre muchas fuentes (ficheros CSV, JSON o Parquet, tablas de Hive usando su metastore, bases de datos por JDBC, Cassandra…); otros programas pueden conectarse a él por JDBC/ODBC. Es lo que más se usa hoy |
+| **Streaming** | Procesar datos que llegan sin parar (un flujo de eventos, de sensores, de transacciones) |
+| **MLlib** | Aprendizaje automático distribuido: clasificación, regresión, *clustering*, preparación de datos… |
+| **GraphX** | Algoritmos sobre grafos (solo desde Scala y Java) |
+
+<Aside type="caution" title="Tres frases de los apuntes que conviene matizar">
+- **«MapReduce trabaja secuencialmente y Spark en paralelo.»** Los dos son paralelos: MapReduce también lanza muchas tareas a la vez en muchos nodos. La diferencia es que MapReduce escribe en disco el resultado de cada trabajo y el siguiente lo vuelve a leer, mientras que Spark encadena los pasos en memoria.
+- **«Spark procesa en tiempo real.»** Spark Streaming trabaja en **micro-lotes**: junta lo que ha llegado en un intervalo corto (por ejemplo, un segundo) y lo procesa como un lote pequeño. Es *casi* tiempo real, con retrasos de segundos (Structured Streaming tiene además un modo continuo de menor latencia, todavía experimental). Además, la API de los apuntes, con sus *DStreams*, es la antigua: hoy se usa **Structured Streaming**, sobre DataFrames.
+- **«Cargar datos en un DataSet con `spark.read.text`.»** Desde Python, `spark.read` devuelve un **DataFrame**. Los *Datasets* (tablas con tipos comprobados al compilar) solo existen en Scala y Java.
+</Aside>
+
+### Errores típicos
+
+- **Pensar que Spark sustituye a Hadoop entero.** Sustituye a MapReduce como motor; sigue necesitando dónde guardar los datos (HDFS) y, en un clúster, quién reparta los recursos (YARN).
+- **Pensar que Spark necesita que todos los datos quepan en memoria.** Procesa los datos por particiones y, si no caben, usa el disco. Va más rápido cuanto más cabe en memoria, pero no es un requisito.
+
+## Instalar y lanzar programas
+
+Como ya tienes Hadoop instalado (tema 5), se descarga la versión de Spark **sin Hadoop** (`spark-…-bin-without-hadoop.tgz`) y se le dice dónde están las librerías y la configuración del Hadoop existente. En `~/.bashrc`:
+
+```bash
+export SPARK_HOME=/opt/hadoop/spark
+export PATH=$PATH:$SPARK_HOME/bin:$SPARK_HOME/sbin
+export SPARK_DIST_CLASSPATH=$(hadoop classpath)      # las librerías de tu Hadoop
+export HADOOP_CONF_DIR=$HADOOP_HOME/etc/hadoop       # dónde está HDFS y dónde está YARN
+```
+
+`SPARK_DIST_CLASSPATH` es la clave de la versión sin Hadoop: sin él, Spark no arranca porque le faltan clases de Hadoop. Y `HADOOP_CONF_DIR` hace que una ruta como `/practicas/quijote.txt` se busque en **tu** HDFS (para leer un fichero local hay que escribir `file:///ruta`).
+
+Hay dos formas de usarlo:
+
+- **`pyspark`** abre un intérprete de Python con Spark listo: ya existen las variables `spark` (la sesión, para DataFrames) y `sc` (el `SparkContext`, para RDD). Es para probar cosas.
+- **`spark-submit programa.py argumentos`** lanza un programa completo. Dentro del programa hay que crear el contexto uno mismo (`SparkSession.builder.getOrCreate()` o `SparkContext(conf=…)`).
+
+Las opciones más usadas de `spark-submit` dicen **dónde** se ejecuta:
+
+| Opción | Qué hace |
+|---|---|
+| `--master local[*]` | Todo en tu máquina, en un solo proceso, con tantos hilos como núcleos. Para probar |
+| `--master yarn` | Pide los recursos a YARN, en el clúster |
+| `--deploy-mode client` | El **driver** (el proceso que dirige el programa) corre en la máquina desde la que lanzas; los *executors*, en el clúster. Ves los `print` en tu terminal |
+| `--deploy-mode cluster` | El driver también va al clúster, dentro de un contenedor de YARN. Puedes cerrar la terminal; los `print` acaban en los registros de YARN |
+| `--num-executors`, `--executor-memory`, `--executor-cores` | Cuántos executors, y cuánta memoria y cuántos núcleos para cada uno |
+| `--name` | El nombre con el que aparece la aplicación en YARN |
+
+Ojo con un detalle: si no pones `--master` (ni lo fijas en `conf/spark-defaults.conf`), Spark se ejecuta en **`local[*]`**, en tu máquina, aunque lea y escriba en HDFS. Para que el trabajo vaya al clúster hay que pedir `--master yarn`.
+
+Para usar Spark desde Jupyter sin `spark-submit`, basta con que Python encuentre sus módulos: `export PYTHONPATH=$SPARK_HOME/python:$(ls $SPARK_HOME/python/lib/py4j-*.zip)` en `~/.bashrc` (el comodín de `py4j-*.zip` no se expande dentro de una asignación de variable, por eso el `ls`), o instalar el paquete `findspark`.
+
+Mientras una aplicación está en marcha, su **interfaz web** (puerto 4040 del driver) enseña los trabajos, las etapas y las tareas, y es la mejor forma de ver lo que se explica en el resto del tema. Con YARN se llega a ella desde la web del ResourceManager.
+
+<Simuladores tema="spark" solo={0} />
+
+### Errores típicos
+
+- **Olvidar `SPARK_DIST_CLASSPATH` con la versión sin Hadoop.** Spark falla al arrancar con errores de clases que no encuentra.
+- **Leer `quijote.txt` esperando el fichero local.** Con `HADOOP_CONF_DIR` definido, las rutas sin esquema se buscan en HDFS.
+- **Lanzar en modo `client` y cerrar la terminal.** El driver muere con ella, y con él la aplicación.
+
+## Los RDD
+
+Un **RDD** (*Resilient Distributed Dataset*) es una colección de elementos repartida en trozos llamados **particiones**, cada uno en un nodo. Sus tres palabras describen sus propiedades:
+
+- ***Distributed***: las particiones están en nodos distintos y se procesan **a la vez**, una **tarea** por partición.
+- ***Resilient***: si se pierde una partición (se cae un nodo), Spark sabe **recalcularla**. Lo verás en la última sección.
+- ***Dataset***: puede contener cualquier cosa: números, textos, tuplas, objetos.
+
+Y hay una cuarta propiedad que no está en el nombre: un RDD es **inmutable**. No se modifica nunca; cada operación crea un RDD nuevo a partir del anterior.
+
+Un RDD se crea de dos formas: a partir de una colección de Python con `sc.parallelize(datos, particiones)`, o leyendo datos externos, como `sc.textFile("/ruta")`, que da un RDD con una línea de texto por elemento y, por defecto, una partición por bloque de HDFS (como mínimo 2, aunque el fichero tenga un solo bloque; se puede pedir más con `sc.textFile(ruta, n)`). `rdd.getNumPartitions()` dice cuántas tiene, y `rdd.glom().collect()` enseña el contenido de cada una.
+
+<Aside type="note" title="Un Spark de juguete para practicar">
+Spark necesita Java, que no existe en el navegador. Para que puedas practicar aquí, los ejercicios usan **`minispark`**, un módulo en Python puro que imita la API de los RDD de PySpark: particiones, pereza, acciones, `reduceByKey` con shuffle y `cache`. El código es el mismo que escribirías en `pyspark`, pero todo se ejecuta en un solo proceso y el reparto está simplificado (por ejemplo, `textFile` recibe el texto, no una ruta). Además cuenta cuántas acciones se lanzan (`sc.trabajos`) y cuántos elementos se leen de la fuente (`sc.leidos`).
+</Aside>
+
+<PythonCell client:visible codigo={`from minispark import SparkContext
+
+sc = SparkContext()
+rdd = sc.parallelize(range(1, 11), 3)
+
+print("particiones:", rdd.getNumPartitions())
+print("contenido de cada una:", rdd.glom().collect())
+print("el doble:", rdd.map(lambda x: 2 * x).collect())`} datasets={['bda/minispark.py']} />
+
+### Errores típicos
+
+- **Intentar modificar un RDD.** No hay forma: `rdd.map(...)` devuelve un RDD nuevo, y hay que guardarlo en una variable.
+- **Usar muy pocas particiones.** Con 2 particiones en un clúster de 50 núcleos, solo trabajan 2. Como orientación, se buscan unas cuantas particiones por núcleo.
+
+<ExerciseBlock tema="bda/10-spark" id="pares-y-suma" />
+
+## Transformaciones y acciones
+
+Las operaciones sobre un RDD son de dos tipos, y distinguirlas es lo más importante de Spark:
+
+- Una **transformación** crea un RDD nuevo a partir de otro: `map`, `flatMap`, `filter`, `reduceByKey`, `groupByKey`, `sortBy`, `distinct`, `join`… Es **perezosa**: no calcula nada. Solo apunta qué habría que hacer.
+- Una **acción** pide un resultado: `collect` (traer todos los elementos al driver), `count`, `take(n)`, `first`, `reduce`, `sum`, `saveAsTextFile`… Es lo que **lanza un trabajo** (*job*): en ese momento Spark mira todas las transformaciones pendientes, planifica y ejecuta.
+
+| Transformación | Qué hace con cada elemento |
+|---|---|
+| `map(f)` | Lo cambia por `f(x)`: uno por uno |
+| `flatMap(f)` | Lo cambia por **todos** los elementos de `f(x)` (que es una lista): de uno, cero o varios. Sirve para partir líneas en palabras |
+| `filter(f)` | Se queda con él solo si `f(x)` es verdadero |
+| `reduceByKey(f)` | Con pares `(clave, valor)`: combina con `f` los valores de cada clave |
+| `groupByKey()` | Con pares: junta todos los valores de cada clave en una lista |
+| `sortBy(f)` | Ordena según `f(x)` |
+
+Hay una excepción conocida a la pereza: `sortBy` (y `sortByKey`) lanza un par de trabajos pequeños **en el momento de llamarlo**, para muestrear los datos y decidir qué rango de valores va a cada partición. En la interfaz web los verás aparecer antes de tu acción.
+
+La pereza tiene una ventaja: como Spark ve la cadena entera antes de empezar, puede **fusionar** pasos (un `map` seguido de un `filter` se hacen en una sola pasada por cada partición) y no calcular lo que nadie va a pedir. Y tiene una trampa: los errores de una transformación no aparecen al escribirla, sino cuando se lanza la primera acción.
+
+El recuento de palabras del tema 3, que en MapReduce necesitaba dos clases de Java, en Spark es una cadena de transformaciones y una acción:
+
+```python
+conteo = (sc.textFile("/practicas/quijote.txt")
+            .flatMap(lambda linea: linea.split())       # líneas -> palabras
+            .map(lambda palabra: (palabra, 1))          # palabra -> (palabra, 1)
+            .reduceByKey(lambda a, b: a + b))           # suma por palabra
+conteo.saveAsTextFile("/salida_spark")                  # la acción: ahora se ejecuta todo
+```
+
+Igual que en MapReduce, la carpeta de salida no puede existir (los programas suelen borrarla antes, con `hdfs dfs -rm -r` o desde el propio programa con la API de ficheros de Hadoop), y el resultado son varios ficheros `part-00000`, `part-00001`…, uno por partición.
+
+### Errores típicos
+
+- **Creer que una transformación ya se ha ejecutado.** Hasta la primera acción no se ha leído ni un dato.
+- **Hacer `collect()` de un RDD enorme.** Trae **todos** los elementos a la memoria del driver, que es una sola máquina: con muchos datos, se queda sin memoria. Para echar un vistazo, `take(10)`.
+- **Usar `split(" ")` para separar palabras.** Con dos espacios seguidos aparecen «palabras» vacías. `split()` sin argumento las evita.
+
+## Dependencias, shuffle y etapas
+
+No todas las transformaciones cuestan lo mismo. La diferencia está en qué particiones del RDD anterior necesita cada partición del nuevo:
+
+- En una **dependencia estrecha** (*narrow*), cada partición nueva sale de **una sola** partición anterior: `map`, `flatMap`, `filter`. Cada nodo trabaja con lo que ya tiene, sin hablar con nadie.
+- En una **dependencia ancha** (*wide*), cada partición nueva necesita datos de **muchas** particiones anteriores: `reduceByKey`, `groupByKey`, `sortBy`, `distinct`, `join`, `repartition`. Para calcularla hay que mover datos entre nodos por la red: es el **shuffle**, el mismo que el de MapReduce, y es la parte cara.
+
+Spark usa esa diferencia para organizar el trabajo. Cada acción lanza un **trabajo**; el trabajo se parte en **etapas** (*stages*) cortando por cada shuffle; y cada etapa se reparte en **tareas**, una por partición. Dentro de una etapa, las transformaciones estrechas se encadenan en memoria; entre una etapa y la siguiente, los datos del shuffle se escriben en el disco local de cada nodo para que la etapa siguiente los recoja. El recuento de palabras tiene, por tanto, **dos etapas**: leer, partir y emparejar (hasta el `reduceByKey`), y sumar.
+
+`reduceByKey` y `groupByKey` parecen hacer casi lo mismo, pero no cuestan igual. `reduceByKey` **combina antes del shuffle**, dentro de cada partición, como el *combiner* de MapReduce: si la palabra «el» aparece mil veces en una partición, viaja por la red un solo par `("el", 1000)`. `groupByKey` envía los mil pares tal cual. Para sumar o contar, siempre `reduceByKey`.
+
+Compara en el simulador qué transformaciones obligan a mover datos:
+
+<Simuladores tema="spark" solo={1} />
+
+### Errores típicos
+
+- **Usar `groupByKey` para sumar.** Funciona, pero mueve por la red muchísimos más datos que `reduceByKey`.
+- **Encadenar shuffles sin necesidad.** Cada `repartition`, `sortBy` o `distinct` añade una etapa con su intercambio de datos. Ordenar solo al final, y solo si hace falta.
+- **Usar `repartition` para reducir particiones.** Para pasar de muchas particiones a pocas (por ejemplo, antes de guardar, para no crear cientos de ficheros), `coalesce(n)` junta particiones vecinas **sin shuffle**. `repartition(n)` baraja todo: solo compensa para aumentar particiones o equilibrarlas.
+
+## Linaje y caché
+
+Cada RDD recuerda **de qué RDD sale y con qué transformación**: es su **linaje** (se ve con `rdd.toDebugString()`). Con él, Spark no necesita copiar los datos para protegerse de fallos, como hace HDFS con sus tres réplicas: si un nodo se cae y se pierde una partición, el driver vuelve a lanzar solo las tareas necesarias para **recalcular esa partición** desde su origen. Con dependencias estrechas basta con rehacer el trozo perdido; tras un shuffle, se aprovechan los ficheros del shuffle que siguen en los nodos vivos.
+
+El linaje tiene una consecuencia que sorprende: como los resultados intermedios no se guardan, **cada acción recalcula la cadena desde el principio**. Si haces `palabras.count()` y después `palabras.distinct().count()`, el fichero se lee dos veces. Para evitarlo está la **caché**: `rdd.cache()` (o `rdd.persist(nivel)`) le pide a Spark que, la primera vez que calcule ese RDD, guarde sus particiones en la memoria de los executors, y que las acciones siguientes las lean de ahí. También es perezoso: no guarda nada hasta la primera acción.
+
+| Nivel de `persist` | Dónde guarda |
+|---|---|
+| `MEMORY_ONLY` (el de `cache()` para RDD) | En memoria; lo que no cabe se recalcula cuando haga falta |
+| `MEMORY_AND_DISK` (el de `cache()` para DataFrames) | En memoria, y lo que no cabe, en el disco local |
+| `DISK_ONLY` | Solo en disco |
+
+Cachear tiene sentido cuando un RDD se usa **varias veces** (varias acciones, o un algoritmo que da muchas pasadas, como los de MLlib). Cachearlo todo, en cambio, llena la memoria que las tareas necesitan para trabajar. Cuando ya no hace falta, `rdd.unpersist()` la libera.
+
+Provoca un fallo y mira qué se recalcula, con caché y sin ella:
+
+<Simuladores tema="spark" solo={2} />
+
+### Errores típicos
+
+- **Usar dos veces un RDD caro sin cachearlo.** Se calcula dos veces desde el principio.
+- **Esperar que `cache()` guarde algo en el momento.** Se guarda al ejecutar la primera acción que lo calcula.
+- **Pensar que la caché es una copia de seguridad.** Si se cae el nodo, se pierde lo que tenía en caché; Spark lo recalcula con el linaje.
+
+<ExerciseBlock tema="bda/10-spark" id="cache-lecturas" />
+
+## Práctica: contar palabras con Spark
+
+Vas a hacer el recuento de palabras con la misma API que en `pyspark`, sobre `TEXTO`, un texto corto de doce líneas repartido en 3 particiones. Contarás las palabras, calcularás las más frecuentes, quitarás las palabras vacías (*el*, *y*, *de*…) y comprobarás qué ahorra la caché. Cada paso empieza con el código de los anteriores ya resuelto.
+
+<ExerciseBlock tema="bda/10-spark" id="p-sp-palabras" />
+
+<ExerciseBlock tema="bda/10-spark" id="p-sp-conteo" />
+
+<ExerciseBlock tema="bda/10-spark" id="p-sp-vacias" />
+
+<ExerciseBlock tema="bda/10-spark" id="p-sp-cache" />
+{/* práctica: fin */}
+
+## Cuestionario
+
+<QuizBlock tema="bda/10-spark" />
+
+<Fuentes />

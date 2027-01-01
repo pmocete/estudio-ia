@@ -1,0 +1,247 @@
+tema: bda/10-spark
+ejercicios:
+  - id: pares-y-suma
+    concepto: los-rdd
+    titulo: "Un RDD de cien números"
+    datasets: [bda/minispark.py]
+    enunciado: |
+      Con el RDD `rdd`, que tiene los números del 1 al 100 en 4 particiones, calcula **con operaciones de Spark**:
+
+      - `suma_pares`: la suma de los números pares (una transformación y una acción).
+      - `tamanos`: cuántos elementos tiene cada partición, como lista (`glom` convierte cada partición en una lista).
+    inicial: |
+      from minispark import SparkContext
+
+      sc = SparkContext()
+      rdd = sc.parallelize(range(1, 101), 4)
+
+      suma_pares = ...
+      tamanos = ...
+    solucion: |
+      from minispark import SparkContext
+
+      sc = SparkContext()
+      rdd = sc.parallelize(range(1, 101), 4)
+
+      suma_pares = rdd.filter(lambda x: x % 2 == 0).sum()
+      tamanos = rdd.glom().map(len).collect()
+      print(suma_pares, tamanos)
+    comprobaciones: |
+      assert suma_pares == 2550, f"Los pares del 1 al 100 suman 2550, y sale {suma_pares}"
+      assert tamanos == [25, 25, 25, 25], f"Cada una de las 4 particiones tiene 25 números, y sale {tamanos}"
+      assert sc.trabajos >= 2, "Calcula los dos resultados con acciones de Spark (sum, collect…), no con Python aparte"
+  - id: cache-lecturas
+    concepto: linaje-y-caché
+    titulo: "Leer los datos una sola vez"
+    datasets: [bda/minispark.py]
+    enunciado: |
+      Este programa lanza dos acciones sobre `cuadrados`, y cada una vuelve a leer los 1000 números desde el principio
+      (`sc.leidos` lo cuenta). Cambia el código para que, con las mismas dos acciones, los datos se lean **una sola vez**.
+    inicial: |
+      from minispark import SparkContext
+
+      sc = SparkContext()
+      cuadrados = sc.parallelize(range(1000), 4).map(lambda x: x * x)
+
+      n = cuadrados.count()
+      total = cuadrados.sum()
+      print(n, total, "leídos:", sc.leidos)
+    solucion: |
+      from minispark import SparkContext
+
+      sc = SparkContext()
+      cuadrados = sc.parallelize(range(1000), 4).map(lambda x: x * x).cache()
+
+      n = cuadrados.count()
+      total = cuadrados.sum()
+      print(n, total, "leídos:", sc.leidos)
+    comprobaciones: |
+      assert n == 1000 and total == 332833500, "Los resultados tienen que seguir siendo los mismos: 1000 elementos que suman 332 833 500"
+      assert sc.trabajos == 2, "Tiene que haber exactamente dos acciones"
+      assert sc.leidos == 1000, f"Se han leído {sc.leidos} elementos: cada acción recalcula la cadena. Guarda cuadrados en caché antes de la primera acción"
+  - id: p-sp-palabras
+    concepto: transformaciones-y-acciones
+    practica: "Contar palabras con Spark"
+    titulo: "Paso 1: de líneas a palabras"
+    datasets: [bda/minispark.py, bda/texto_spark.py]
+    enunciado: |
+      Crea `lineas` con `sc.textFile(TEXTO, 3)` (en `minispark`, `textFile` recibe el texto). Después crea `palabras`,
+      un RDD con cada palabra del texto **en minúsculas** (parte cada línea con `split()`, sin argumento), y guarda en
+      `n_palabras` cuántas hay. En `por_particion`, cuántas líneas tiene cada partición de `lineas` (minispark reparte
+      las líneas en trozos seguidos; Spark real parte el fichero por bytes).
+    inicial: |
+      from operator import add
+      from minispark import SparkContext
+      from texto_spark import TEXTO
+
+      sc = SparkContext()
+
+      lineas = ...
+      palabras = ...
+      n_palabras = ...
+      por_particion = ...
+    solucion: |
+      from operator import add
+      from minispark import SparkContext
+      from texto_spark import TEXTO
+
+      sc = SparkContext()
+      lineas = sc.textFile(TEXTO, 3)
+      palabras = lineas.flatMap(lambda linea: linea.lower().split())
+      n_palabras = palabras.count()
+      por_particion = lineas.glom().map(len).collect()
+      print(n_palabras, por_particion)
+    comprobaciones: |
+      assert hasattr(palabras, "getNumPartitions"), "palabras tiene que ser un RDD (el resultado de una transformación), no una lista"
+      assert n_palabras == 100, f"El texto tiene 100 palabras, y salen {n_palabras}. ¿Has usado flatMap? Con map tendrías una lista por línea"
+      assert por_particion == [4, 4, 4], f"Las 12 líneas se reparten 4 en cada partición: {por_particion}"
+      assert "Spark" not in palabras.collect(), "Pasa las palabras a minúsculas"
+  - id: p-sp-conteo
+    concepto: dependencias-shuffle-y-etapas
+    practica: "Contar palabras con Spark"
+    titulo: "Paso 2: el recuento"
+    datasets: [bda/minispark.py, bda/texto_spark.py]
+    enunciado: |
+      Crea `conteo`, un RDD de pares `(palabra, veces)`: empareja cada palabra con un 1 y suma por palabra con
+      `reduceByKey` (tienes `add` importado). Guarda en `distintas` cuántas palabras distintas hay, y en `top` las 5 más
+      frecuentes como lista de pares, ordenadas por veces de mayor a menor y, en empate, alfabéticamente (usa `sortBy` y
+      `take`).
+    inicial: |
+      from operator import add
+      from minispark import SparkContext
+      from texto_spark import TEXTO
+
+      sc = SparkContext()
+      lineas = sc.textFile(TEXTO, 3)
+      palabras = lineas.flatMap(lambda linea: linea.lower().split())
+      n_palabras = palabras.count()
+      por_particion = lineas.glom().map(len).collect()
+
+      conteo = ...
+      distintas = ...
+      top = ...
+    solucion: |
+      from operator import add
+      from minispark import SparkContext
+      from texto_spark import TEXTO
+
+      sc = SparkContext()
+      lineas = sc.textFile(TEXTO, 3)
+      palabras = lineas.flatMap(lambda linea: linea.lower().split())
+      n_palabras = palabras.count()
+      por_particion = lineas.glom().map(len).collect()
+
+      conteo = palabras.map(lambda p: (p, 1)).reduceByKey(add)
+      distintas = conteo.count()
+      top = conteo.sortBy(lambda kv: (-kv[1], kv[0])).take(5)
+      print(distintas, top)
+    comprobaciones: |
+      assert hasattr(conteo, "getNumPartitions"), "conteo tiene que ser un RDD"
+      assert distintas == 62, f"Hay 62 palabras distintas, y salen {distintas}"
+      assert top == [("el", 8), ("y", 6), ("cada", 5), ("los", 4), ("trozo", 3)], f"El top 5 no cuadra: {top}. Ordena por (-veces, palabra)"
+  - id: p-sp-vacias
+    concepto: transformaciones-y-acciones
+    practica: "Contar palabras con Spark"
+    titulo: "Paso 3: sin palabras vacías"
+    datasets: [bda/minispark.py, bda/texto_spark.py]
+    enunciado: |
+      Las palabras más frecuentes son artículos y conjunciones, que no dicen nada del texto. Con `filter`, quita de
+      `conteo` las que están en `VACIAS` y guarda en `top_util` las 4 más frecuentes de las que quedan, con el mismo orden
+      que antes.
+    inicial: |
+      from operator import add
+      from minispark import SparkContext
+      from texto_spark import TEXTO
+
+      sc = SparkContext()
+      lineas = sc.textFile(TEXTO, 3)
+      palabras = lineas.flatMap(lambda linea: linea.lower().split())
+      n_palabras = palabras.count()
+      por_particion = lineas.glom().map(len).collect()
+
+      conteo = palabras.map(lambda p: (p, 1)).reduceByKey(add)
+      distintas = conteo.count()
+      top = conteo.sortBy(lambda kv: (-kv[1], kv[0])).take(5)
+
+      VACIAS = {"el", "la", "los", "las", "y", "un", "una", "de", "en", "a", "lo", "su", "se", "no", "cada", "si"}
+      top_util = ...
+    solucion: |
+      from operator import add
+      from minispark import SparkContext
+      from texto_spark import TEXTO
+
+      sc = SparkContext()
+      lineas = sc.textFile(TEXTO, 3)
+      palabras = lineas.flatMap(lambda linea: linea.lower().split())
+      n_palabras = palabras.count()
+      por_particion = lineas.glom().map(len).collect()
+
+      conteo = palabras.map(lambda p: (p, 1)).reduceByKey(add)
+      distintas = conteo.count()
+      top = conteo.sortBy(lambda kv: (-kv[1], kv[0])).take(5)
+
+      VACIAS = {"el", "la", "los", "las", "y", "un", "una", "de", "en", "a", "lo", "su", "se", "no", "cada", "si"}
+      top_util = conteo.filter(lambda kv: kv[0] not in VACIAS).sortBy(lambda kv: (-kv[1], kv[0])).take(4)
+      print(top_util)
+    comprobaciones: |
+      assert top_util == [("trozo", 3), ("bloque", 2), ("clúster", 2), ("dato", 2)], f"Sin palabras vacías, las 4 primeras no cuadran: {top_util}"
+  - id: p-sp-cache
+    concepto: linaje-y-caché
+    practica: "Contar palabras con Spark"
+    titulo: "Paso 4: lo que ahorra la caché"
+    datasets: [bda/minispark.py, bda/texto_spark.py]
+    enunciado: |
+      El final del código lanza dos acciones nuevas sobre `palabras` y mide cuántas líneas se leen del texto con ellas
+      (`leidas`). Tal como está, el texto se lee dos veces. Añade **una línea** para que esas dos acciones lean las 12
+      líneas una sola vez. (Si pones la caché antes, en el paso 1, también vale: entonces estas acciones no leen nada.)
+    inicial: |
+      from operator import add
+      from minispark import SparkContext
+      from texto_spark import TEXTO
+
+      sc = SparkContext()
+      lineas = sc.textFile(TEXTO, 3)
+      palabras = lineas.flatMap(lambda linea: linea.lower().split())
+      n_palabras = palabras.count()
+      por_particion = lineas.glom().map(len).collect()
+
+      conteo = palabras.map(lambda p: (p, 1)).reduceByKey(add)
+      distintas = conteo.count()
+      top = conteo.sortBy(lambda kv: (-kv[1], kv[0])).take(5)
+
+      VACIAS = {"el", "la", "los", "las", "y", "un", "una", "de", "en", "a", "lo", "su", "se", "no", "cada", "si"}
+      top_util = conteo.filter(lambda kv: kv[0] not in VACIAS).sortBy(lambda kv: (-kv[1], kv[0])).take(4)
+
+      antes = sc.leidos
+      n1 = palabras.count()
+      n2 = palabras.distinct().count()
+      leidas = sc.leidos - antes
+      print(n1, n2, leidas)
+    solucion: |
+      from operator import add
+      from minispark import SparkContext
+      from texto_spark import TEXTO
+
+      sc = SparkContext()
+      lineas = sc.textFile(TEXTO, 3)
+      palabras = lineas.flatMap(lambda linea: linea.lower().split())
+      n_palabras = palabras.count()
+      por_particion = lineas.glom().map(len).collect()
+
+      conteo = palabras.map(lambda p: (p, 1)).reduceByKey(add)
+      distintas = conteo.count()
+      top = conteo.sortBy(lambda kv: (-kv[1], kv[0])).take(5)
+
+      VACIAS = {"el", "la", "los", "las", "y", "un", "una", "de", "en", "a", "lo", "su", "se", "no", "cada", "si"}
+      top_util = conteo.filter(lambda kv: kv[0] not in VACIAS).sortBy(lambda kv: (-kv[1], kv[0])).take(4)
+
+      antes = sc.leidos
+      palabras.cache()
+      n1 = palabras.count()
+      n2 = palabras.distinct().count()
+      leidas = sc.leidos - antes
+      print(n1, n2, leidas)
+    comprobaciones: |
+      assert n1 == 100 and n2 == 62, "Los resultados tienen que seguir siendo 100 palabras y 62 distintas"
+      assert leidas <= 12, f"Con las dos acciones se han leído {leidas} líneas: cada una vuelve a leer el texto. Pon palabras en caché antes de la primera"
+      assert leidas == 12 or palabras._persistir, "palabras tiene que estar en caché"

@@ -1,0 +1,198 @@
+{
+  "tema": "bda/10-spark",
+  "preguntas": [
+    {
+      "id": "papel-hdfs",
+      "concepto": "qué-es-spark",
+      "tipo": "unica",
+      "enunciado": "En un clúster Hadoop con Spark, ¿qué hace cada pieza?",
+      "opciones": [
+        "Spark guarda los datos y HDFS los procesa",
+        "HDFS guarda los datos, YARN reparte los recursos y Spark hace el cálculo",
+        "Spark sustituye a HDFS y a YARN",
+        "YARN guarda los datos y Spark los reparte"
+      ],
+      "correcta": 1,
+      "explicacion": "Spark es un motor de procesamiento: no almacena datos ni gestiona máquinas. Lee y escribe en HDFS y pide los recursos a YARN, igual que MapReduce."
+    },
+    {
+      "id": "mr-paralelo",
+      "concepto": "qué-es-spark",
+      "tipo": "vf",
+      "enunciado": "La diferencia entre MapReduce y Spark es que MapReduce ejecuta sus tareas una detrás de otra y Spark en paralelo.",
+      "correcta": false,
+      "explicacion": "Los dos lanzan muchas tareas en paralelo. Lo que cambia es que MapReduce escribe en disco el resultado de cada trabajo y el siguiente lo relee, y Spark encadena los pasos en memoria."
+    },
+    {
+      "id": "streaming",
+      "concepto": "qué-es-spark",
+      "tipo": "unica",
+      "enunciado": "¿Cómo procesa Spark los datos que llegan sin parar?",
+      "opciones": [
+        "Evento a evento, al instante",
+        "En micro-lotes: junta lo que llega en intervalos cortos y procesa cada uno como un lote pequeño",
+        "Guardándolo todo y procesándolo una vez al día",
+        "No puede: solo trabaja por lotes"
+      ],
+      "correcta": 1,
+      "explicacion": "Spark Streaming (y hoy Structured Streaming) trabaja en micro-lotes, con retrasos de segundos: casi tiempo real."
+    },
+    {
+      "id": "dist-classpath",
+      "concepto": "instalar-y-lanzar-programas",
+      "tipo": "unica",
+      "enunciado": "Has instalado la versión de Spark «sin Hadoop». ¿Para qué sirve `export SPARK_DIST_CLASSPATH=$(hadoop classpath)`?",
+      "opciones": [
+        "Para que Spark encuentre las librerías del Hadoop que ya tienes instalado",
+        "Para cambiar el puerto de la interfaz web",
+        "Para que pyspark use Python 3",
+        "Para formatear HDFS"
+      ],
+      "correcta": 0,
+      "explicacion": "La versión sin Hadoop no trae sus librerías: con esa variable se las pasa el Hadoop instalado. Sin ella, Spark no arranca."
+    },
+    {
+      "id": "deploy-cluster",
+      "concepto": "instalar-y-lanzar-programas",
+      "tipo": "unica",
+      "enunciado": "Lanzas un programa con `spark-submit --master yarn --deploy-mode cluster`. ¿Dónde ves lo que imprime con `print`?",
+      "opciones": [
+        "En tu terminal",
+        "En los registros de YARN del contenedor del driver",
+        "En HDFS, en /user/spark",
+        "En ningún sitio"
+      ],
+      "correcta": 1,
+      "explicacion": "En modo clúster el driver corre en un nodo, dentro del ApplicationMaster, así que su salida va a los registros de YARN (`yarn logs -applicationId …`). En modo cliente la verías en tu terminal."
+    },
+    {
+      "id": "inmutable",
+      "concepto": "los-rdd",
+      "tipo": "vf",
+      "enunciado": "Después de `rdd.map(lambda x: x * 2)`, los elementos de `rdd` valen el doble.",
+      "correcta": false,
+      "explicacion": "Un RDD es inmutable: `map` devuelve un RDD nuevo, que hay que guardar en una variable. El original no cambia (y, además, no se calcula nada hasta una acción)."
+    },
+    {
+      "id": "tareas",
+      "concepto": "los-rdd",
+      "tipo": "numerica",
+      "enunciado": "Un RDD tiene 8 particiones. ¿Cuántas tareas lanza Spark para aplicarle un `map` seguido de un `count()`?",
+      "correcta": 8,
+      "tolerancia": 0,
+      "explicacion": "Cada etapa lanza una tarea por partición. `map` y `count` van en la misma etapa (no hay shuffle), así que son 8 tareas."
+    },
+    {
+      "id": "acciones",
+      "concepto": "transformaciones-y-acciones",
+      "tipo": "multiple",
+      "enunciado": "¿Cuáles de estas operaciones son **acciones** (lanzan un trabajo)?",
+      "opciones": [
+        "count()",
+        "map(f)",
+        "take(5)",
+        "filter(f)",
+        "saveAsTextFile(ruta)"
+      ],
+      "correcta": [
+        0,
+        2,
+        4
+      ],
+      "explicacion": "Las acciones piden un resultado: contar, traer elementos o guardar. `map` y `filter` son transformaciones: solo apuntan qué hacer."
+    },
+    {
+      "id": "error-lazy",
+      "concepto": "transformaciones-y-acciones",
+      "tipo": "unica",
+      "enunciado": "Escribes `r2 = r1.map(f)` con una `f` que falla con ciertos datos. ¿Cuándo aparece el error?",
+      "opciones": [
+        "Al escribir esa línea",
+        "Cuando se lanza la primera acción que necesita calcular r2",
+        "Nunca: Spark ignora los errores",
+        "Al cerrar el SparkContext"
+      ],
+      "correcta": 1,
+      "explicacion": "Las transformaciones son perezosas: `map` no ejecuta `f`. El error salta cuando una acción obliga a recorrer los datos."
+    },
+    {
+      "id": "flatmap",
+      "concepto": "transformaciones-y-acciones",
+      "tipo": "numerica",
+      "enunciado": "Un RDD tiene 3 líneas de 5 palabras cada una. ¿Qué devuelve `lineas.flatMap(lambda l: l.split()).count()`?",
+      "correcta": 15,
+      "tolerancia": 0,
+      "explicacion": "`flatMap` despliega la lista de cada línea: salen 15 palabras. Con `map` saldrían 3 elementos, cada uno una lista de 5."
+    },
+    {
+      "id": "anchas",
+      "concepto": "dependencias-shuffle-y-etapas",
+      "tipo": "multiple",
+      "enunciado": "¿Cuáles de estas transformaciones provocan un **shuffle**?",
+      "opciones": [
+        "reduceByKey",
+        "filter",
+        "groupByKey",
+        "map",
+        "sortBy"
+      ],
+      "correcta": [
+        0,
+        2,
+        4
+      ],
+      "explicacion": "Las transformaciones anchas necesitan datos de muchas particiones y tienen que moverlos por la red. `map` y `filter` son estrechas: cada partición se transforma sola."
+    },
+    {
+      "id": "etapas",
+      "concepto": "dependencias-shuffle-y-etapas",
+      "tipo": "numerica",
+      "enunciado": "¿Cuántas etapas tiene el trabajo de `sc.textFile(r).flatMap(f).map(g).reduceByKey(add).sortBy(h).collect()`?",
+      "correcta": 3,
+      "tolerancia": 0,
+      "explicacion": "Cada shuffle corta una etapa. Hay dos (`reduceByKey` y `sortBy`), así que el trabajo del `collect` tiene 3 etapas: leer-partir-emparejar, sumar, y ordenar. (En Spark real, `sortBy` lanza además, al llamarlo, dos trabajos pequeños para muestrear los datos; por eso en la interfaz web la primera etapa del `collect` puede aparecer como *skipped*: los ficheros de su shuffle ya estaban escritos.)"
+    },
+    {
+      "id": "reduce-vs-group",
+      "concepto": "dependencias-shuffle-y-etapas",
+      "tipo": "unica",
+      "enunciado": "Para contar palabras, ¿por qué es mejor `reduceByKey(add)` que `groupByKey()` seguido de sumar?",
+      "opciones": [
+        "Porque groupByKey no existe en PySpark",
+        "Porque reduceByKey combina los valores dentro de cada partición antes del shuffle, y viajan muchos menos datos por la red",
+        "Porque reduceByKey no provoca shuffle",
+        "Porque groupByKey da resultados distintos"
+      ],
+      "correcta": 1,
+      "explicacion": "Las dos provocan shuffle y dan el mismo resultado, pero `reduceByKey` suma antes en cada partición (como el combiner de MapReduce): viaja un par por palabra y partición, no uno por aparición."
+    },
+    {
+      "id": "linaje",
+      "concepto": "linaje-y-caché",
+      "tipo": "unica",
+      "enunciado": "Se cae un nodo y se pierde una partición de un RDD (sin caché ni réplicas). ¿Qué hace Spark?",
+      "opciones": [
+        "Aborta el trabajo: los datos se han perdido",
+        "Usa el linaje para volver a calcular solo esa partición desde su origen",
+        "Copia la partición de otro nodo, donde tenía una réplica",
+        "Reinicia el programa entero desde el principio"
+      ],
+      "correcta": 1,
+      "explicacion": "Cada RDD recuerda de qué RDD sale y con qué transformación. Spark relanza solo las tareas necesarias para rehacer lo perdido. No guarda réplicas de los RDD."
+    },
+    {
+      "id": "cache",
+      "concepto": "linaje-y-caché",
+      "tipo": "unica",
+      "enunciado": "Un RDD caro de calcular se usa en tres acciones seguidas, sin `cache()`. ¿Cuántas veces se calcula?",
+      "opciones": [
+        "Una: Spark guarda siempre los resultados",
+        "Tres: cada acción recalcula la cadena desde el principio",
+        "Ninguna hasta que se llame a cache()",
+        "Dos"
+      ],
+      "correcta": 1,
+      "explicacion": "Los resultados intermedios no se guardan. Con `cache()` antes de la primera acción, se calcularía una vez y las otras dos lo leerían de memoria."
+    }
+  ]
+}
