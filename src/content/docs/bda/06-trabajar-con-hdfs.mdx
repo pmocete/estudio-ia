@@ -1,0 +1,204 @@
+---
+title: '6. Trabajar con HDFS y administrarlo'
+description: 'La orden hdfs dfs para crear carpetas, subir, leer, copiar y borrar ficheros; rutas, permisos y papelera; dónde y cómo guarda el DataNode los bloques en su disco; y los informes del administrador: hdfs dfsadmin -report, hdfs fsck, la topología y los ficheros abiertos.'
+tema: bda/06-trabajar-con-hdfs
+sidebar:
+  order: 6
+conceptos:
+  - { id: la-orden-hdfs-dfs, nombre: La orden hdfs dfs }
+  - { id: rutas-permisos-y-papelera, nombre: 'Rutas, permisos y papelera' }
+  - { id: los-bloques-en-el-disco-del-datanode, nombre: Los bloques en el disco del DataNode }
+  - { id: el-informe-del-clúster, nombre: El informe del clúster }
+  - { id: comprobar-la-salud-con-fsck, nombre: Comprobar la salud con fsck }
+fuentes:
+  - 'Prácticas: trabajar con HDFS; administración de HDFS'
+---
+
+import ConceptList from '../../../components/ConceptList.astro';
+import QuizBlock from '../../../components/QuizBlock.astro';
+import ExerciseBlock from '../../../components/ExerciseBlock.astro';
+import PythonCell from '../../../components/PythonCell';
+import Fuentes from '../../../components/Fuentes.astro';
+import Simuladores from '../../../components/Simuladores.astro';
+import { Aside } from '@astrojs/starlight/components';
+
+Con HDFS arrancado (tema 5), toca usarlo. Este tema tiene dos mitades: la del **usuario**, que sube, lee y organiza ficheros con `hdfs dfs`, y la del **administrador**, que vigila la capacidad y la salud del clúster con `hdfs dfsadmin` y `hdfs fsck`. Por el medio, bajarás al disco de un DataNode para ver con tus propios ojos los bloques del tema 4.
+
+<ConceptList />
+
+## La orden hdfs dfs
+
+Casi todo lo que se hace con ficheros en HDFS pasa por `hdfs dfs` seguido de una opción con guion. Las opciones se llaman como las órdenes de Linux, así que la mayoría te sonarán. (`hadoop fs` es equivalente y también lo verás escrito.)
+
+| Orden | Qué hace | Equivalente en Linux |
+|---|---|---|
+| `hdfs dfs -ls /ruta` | Lista una carpeta (`-R`, recursivo; `-h`, tamaños legibles) | `ls -l` |
+| `hdfs dfs -mkdir -p /a/b/c` | Crea carpetas (`-p`, con las intermedias) | `mkdir -p` |
+| `hdfs dfs -put local /ruta` | **Sube** un fichero local a HDFS (`-f` para sobrescribir) | — |
+| `hdfs dfs -get /ruta local` | **Descarga** de HDFS al disco local | — |
+| `hdfs dfs -cat /ruta` | Muestra el contenido | `cat` |
+| `hdfs dfs -tail /ruta` | Muestra el último kilobyte | `tail` |
+| `hdfs dfs -cp` / `-mv` | Copia / mueve **dentro** de HDFS | `cp` / `mv` |
+| `hdfs dfs -rm /ruta` | Borra un fichero (`-r` para carpetas) | `rm` |
+| `hdfs dfs -du -h /ruta` | Cuánto ocupa cada cosa | `du -h` |
+| `hdfs dfs -df -h` | Capacidad y espacio libre del sistema | `df -h` |
+| `hdfs dfs -setrep 2 /ruta` | Cambia el factor de replicación de un fichero (`-w` espera a que termine) | — |
+| `hdfs dfs -getmerge /carpeta local` | Junta todos los ficheros de una carpeta en uno local (útil con los `part-r-…`) | — |
+| `hdfs dfs -appendToFile local /ruta` | Añade al final de un fichero de HDFS | `cat >>` |
+
+`-copyFromLocal` y `-copyToLocal` son casi sinónimos de `-put` y `-get`; `-moveFromLocal` sube y borra el original.
+
+El resultado de `-ls` tiene una columna más que el de Linux: el **factor de replicación** de cada fichero (en las carpetas sale un guion, porque no tienen bloques):
+
+```text
+$ hdfs dfs -ls /ventas
+Found 2 items
+-rw-r--r--   3 hadoop supergroup  314572800 2027-01-11 10:02 /ventas/2026.csv
+drwxr-xr-x   - hadoop supergroup          0 2027-01-11 10:05 /ventas/antiguas
+```
+
+Prueba las órdenes en esta terminal simulada, que lleva la cuenta de los bloques de cada fichero. Los ficheros locales disponibles para subir son `prueba.txt`, `ventas.csv` (300 MB) y `logs.tar` (1,5 GB):
+
+<Simuladores tema="hdfsops" solo={0} />
+
+### Errores típicos
+
+- **`-put` a un fichero que ya existe.** Falla con `File exists`; hace falta `-f` para sobrescribir. HDFS no reemplaza nada sin que se lo pidas.
+- **`-mkdir` de varias carpetas sin `-p`.** Si la carpeta padre no existe, falla con `No such file or directory`.
+- **Confundir `-cp` con `-put`.** `-cp` copia de una ruta de HDFS a otra; para traer algo de tu disco local a HDFS es `-put`.
+- **Esperar que `-setrep` sea instantáneo.** La orden vuelve enseguida y el NameNode va creando o borrando réplicas en segundo plano; con `-w` espera a que acabe.
+
+## Rutas, permisos y papelera
+
+Las **rutas** funcionan como en Linux, con dos particularidades:
+
+- Una ruta que no empieza por `/` es **relativa al directorio de usuario**, que en HDFS es `/user/<usuario>`, no la carpeta en la que estés en la terminal. `hdfs dfs -put notas.txt docs/` deja el fichero en `/user/hadoop/docs/notas.txt`. Ese directorio no existe al principio: se crea con `hdfs dfs -mkdir -p /user/hadoop`.
+- Una ruta se puede escribir completa, con el sistema de ficheros delante: `hdfs://nodo1:9000/ventas/2026.csv`. Sin él, se usa el de `fs.defaultFS`. Así también se puede indicar el disco local, `file:///tmp/prueba.txt`.
+
+Los **permisos** siguen el modelo de Linux: dueño, grupo y otros, cada uno con lectura (`r`), escritura (`w`) y, en las carpetas, acceso (`x`); se cambian con `-chmod`, `-chown` y `-chgrp`. Un fichero nuevo hereda el grupo de la carpeta que lo contiene; por eso en un HDFS recién creado casi todo acaba en el grupo `supergroup`, el de la raíz. El **superusuario** de HDFS es el usuario que arrancó el NameNode (aquí, `hadoop`), y también lo son los miembros del grupo indicado en `dfs.permissions.superusergroup` (por defecto, `supergroup`): para ellos no hay permisos que valgan. Por defecto HDFS se fía del nombre de usuario que dice tener el cliente; la autenticación de verdad requiere Kerberos.
+
+La **papelera** existe pero viene **desactivada**: `fs.trash.interval` vale 0, así que `-rm` borra en el acto. Si se le da un valor en minutos (por ejemplo, 1440 para un día), lo borrado pasa a `/user/<usuario>/.Trash/` y se elimina de verdad cuando vence el plazo; `-rm -skipTrash` se salta la papelera, y `-expunge` borra lo que ya ha caducado (`-expunge -immediate` la vacía en el acto).
+
+<ExerciseBlock tema="bda/06-trabajar-con-hdfs" id="ruta-absoluta" />
+
+### Errores típicos
+
+- **Pensar que la ruta relativa es relativa a tu terminal.** `hdfs dfs -ls` sin ruta lista `/user/<usuario>`, no la carpeta local donde estás. Si ese directorio no existe, falla con `No such file or directory`.
+- **Contar con la papelera sin haberla activado.** Con la configuración por defecto, `hdfs dfs -rm -r /datos` no tiene vuelta atrás. Para protegerte de errores así están los *snapshots* del tema 7.
+
+## Los bloques en el disco del DataNode
+
+Los bloques del tema 4 son ficheros normales en el disco de cada DataNode, dentro de la carpeta `dfs.datanode.data.dir`. La ruta tiene esta forma:
+
+```text
+/datos/datanode/current/BP-<número>-<ip>-<fecha>/current/finalized/subdir0/subdir0/
+```
+
+- **`BP-…`** es el *block pool*: el conjunto de bloques que pertenecen a un mismo espacio de nombres (a un NameNode). Su identificador lo genera HDFS al formatear.
+- **`finalized`** guarda los bloques terminados; los que se están escribiendo van a `rbw` (*replica being written*).
+- **`subdir0/subdir0`**: los bloques se reparten en subcarpetas para que ninguna tenga millones de ficheros.
+
+Por cada bloque hay **dos ficheros**:
+
+- **`blk_<id>`**, con los datos tal cual. Si subes un texto pequeño, puedes hacer `cat` de ese fichero y verás tu texto: HDFS no cambia ni cifra los bytes.
+- **`blk_<id>_<sello>.meta`**, con las **sumas de comprobación** (CRC) del bloque. El número después del id es el *generation stamp*, que aumenta cuando el bloque cambia (por ejemplo, con un *append*).
+
+Las sumas sirven para detectar bloques dañados: cada **512 bytes** de datos tienen una suma de **4 bytes**, y el fichero empieza con una cabecera de **7 bytes**. Con eso se puede calcular cuánto ocupa el `.meta` de cualquier bloque:
+
+<PythonCell client:visible codigo={`import math
+
+def tamano_meta(tamano_bloque, bytes_por_suma=512, cabecera=7):
+    """Bytes del fichero .meta: cabecera + una suma CRC de 4 bytes por cada trozo de 512 bytes."""
+    return cabecera + 4 * math.ceil(tamano_bloque / bytes_por_suma)
+
+for tam in [12, 5000, 128 * 1024 * 1024]:
+    print(f"bloque de {tam:>11,} bytes -> .meta de {tamano_meta(tam):>9,} bytes")
+
+print(f"\\nSobrecoste de las sumas: {4 / 512:.2%} del tamaño de los datos")`} />
+
+Un bloque lleno de 128 MB lleva un `.meta` de algo más de 1 MB: las sumas cuestan menos del 1 % del espacio. Cuando el cliente lee un bloque, recalcula las sumas y, si no coinciden, lee otra réplica y avisa al NameNode, que la da por corrupta y la sustituye por una copia sana.
+
+Para encontrar la carpeta de un fichero concreto, la web del NameNode (*Utilities → Browse the file system*, pulsando en el fichero) o `hdfs fsck /ruta -files -blocks -locations` dan el id de cada bloque y en qué DataNodes está; luego basta con `find /datos/datanode -name 'blk_<id>*'` en uno de esos nodos.
+
+El simulador genera el `ls -l` de la carpeta de bloques para un fichero del tamaño que elijas:
+
+<Simuladores tema="hdfsops" solo={1} />
+
+### Errores típicos
+
+- **Tocar a mano la carpeta del DataNode.** Borrar o mover un `blk_…` no lo borra de HDFS: en cuanto el DataNode lo nota (en su siguiente revisión o informe de bloques), el NameNode da esa réplica por perdida y, si hay otras, la vuelve a copiar. Los ficheros de HDFS se manejan siempre con `hdfs dfs`.
+
+<ExerciseBlock tema="bda/06-trabajar-con-hdfs" id="tamano-meta" />
+
+## El informe del clúster
+
+`hdfs dfsadmin` agrupa las órdenes del administrador. La más usada es **`hdfs dfsadmin -report`**: el estado de la capacidad, resumido para todo el clúster y después nodo a nodo. Lo importante es entender cómo se relacionan sus cifras, porque se parecen mucho entre sí:
+
+| Cifra | Qué es |
+|---|---|
+| **Configured Capacity** | El tamaño de los discos que los DataNodes ponen a disposición de HDFS |
+| **DFS Used** | Lo que ocupan los bloques de HDFS (con sus réplicas y sus `.meta`) |
+| **Non DFS Used** | Lo que ocupan **otras cosas** en esos mismos discos: el sistema, logs, ficheros de otros usuarios… |
+| **DFS Remaining** | Lo que queda libre para HDFS |
+| **Present Capacity** | Lo que HDFS puede usar de verdad: **DFS Used + DFS Remaining** |
+
+Sin espacio reservado, `Configured Capacity = DFS Used + Non DFS Used + DFS Remaining`. Un detalle que confunde: el `DFS Used%` del **resumen** se calcula sobre la *Present Capacity*, y el de **cada nodo**, sobre su *Configured Capacity*.
+
+El tercer simulador desglosa la capacidad de un DataNode:
+
+<Simuladores tema="hdfsops" solo={2} />
+
+En Hadoop 3 el resumen trae además un apartado *Erasure Coded Block Groups*, para los datos guardados con códigos de borrado en lugar de réplicas (una alternativa que ahorra espacio); si no se usan, todo sale a 0. En cada nodo aparecen también `Num of Blocks` y la hora del último informe de bloques (`Last Block Report`).
+
+Debajo del resumen, el informe dice cuántos bloques hay **infrarreplicados**, **con réplicas corruptas** o **perdidos** (*missing*), y lista los DataNodes **vivos** (*live*) y **muertos** (*dead*), con la hora de su último contacto. Otras órdenes útiles:
+
+- `hdfs dfsadmin -printTopology`: en qué rack está cada DataNode. Si no se ha configurado la topología, todos salen en `/default-rack`.
+- `hdfs dfsadmin -listOpenFiles`: los ficheros que algún cliente tiene abiertos para escribir. Si el cliente muere, el fichero se queda abierto (y el último bloque a medias) hasta que el NameNode recupera el permiso de escritura, pasado un tiempo (una hora como máximo) o a mano con `hdfs debug recoverLease`.
+- `hdfs dfsadmin -safemode get`: si el NameNode está en **modo seguro**, de solo lectura (tema 7).
+
+### Errores típicos
+
+- **Confundir DFS Used con el tamaño de los datos.** DFS Used cuenta **todas las réplicas**: 9 TB usados con factor 3 son unos 3 TB de ficheros.
+- **Ignorar el Non DFS Used.** Si los logs o ficheros ajenos llenan el disco de un DataNode, HDFS se queda sin sitio aunque su parte esté medio vacía.
+
+## Comprobar la salud con fsck
+
+`hdfs fsck <ruta>` recorre los metadatos de una carpeta (o de todo HDFS, con `/`) y cuenta cómo están sus bloques. **No** lee los datos ni arregla nada: pregunta al NameNode y resume. Al final dice si el sistema está **HEALTHY** (sano) o **CORRUPT** (hay bloques perdidos o sin ninguna réplica sana).
+
+| Línea | Qué cuenta |
+|---|---|
+| `Total size`, `Total files`, `Total blocks` | El volumen de **datos** (sin réplicas), los ficheros y los bloques |
+| `avg. block size` | `Total size / Total blocks`: si es muy pequeño, hay un problema de ficheros pequeños (tema 4) |
+| `Under-replicated blocks` | Bloques con menos réplicas de las que pide su fichero (normal un rato después de caer un nodo) |
+| `Over-replicated blocks` | Bloques con réplicas de más (por ejemplo, tras bajar el factor con `-setrep` o al volver un nodo) |
+| `Mis-replicated blocks` | Bloques que incumplen la política de racks (todas sus réplicas en el mismo rack) |
+| `Missing replicas` | **Réplicas** que faltan para llegar al factor pedido (suele acompañar a los infrarreplicados); no son datos perdidos |
+| `Missing blocks`, `Corrupt blocks` | **Bloques** sin ninguna réplica disponible o sana: **datos perdidos** |
+| `Minimally replicated blocks` | Bloques con al menos las réplicas mínimas para poder leerse (normalmente, una); debería ser el 100 % |
+| `Average block replication` | Réplicas medias por bloque; con factor 3 y todo sano, 3,0 |
+
+Con opciones muestra el detalle: `hdfs fsck /ventas -files -blocks -locations` lista cada fichero, sus bloques y en qué DataNodes está cada réplica. Y `-list-corruptfileblocks` dice qué ficheros han perdido bloques.
+
+### Errores típicos
+
+- **Pensar que fsck repara.** Solo informa. La reparación la hace el NameNode solo (re-replicando); lo que fsck ofrece, con `-move` o `-delete`, es apartar o borrar los ficheros que ya no tienen arreglo.
+- **Alarmarse por unos pocos bloques infrarreplicados.** Tras caer un DataNode es lo esperado durante un rato; el problema son los **missing** y **corrupt**.
+
+## Práctica: leer los informes de un clúster
+
+Te pasan la salida de `hdfs dfsadmin -report` y de `hdfs fsck /` de un clúster de cinco DataNodes (`REPORT` y `FSCK`, como textos). Uno de ellos cayó hace unos veinte minutos y el NameNode ya ha re-replicado casi todos sus bloques: quedan 212 pendientes. En cuatro pasos sacarás las cifras de cada nodo, comprobarás que cuadran, detectarás los nodos que necesitan atención y resumirás la salud de los bloques. Cada paso empieza con el código de los anteriores ya resuelto.
+
+<ExerciseBlock tema="bda/06-trabajar-con-hdfs" id="p-inf-nodos" />
+
+<ExerciseBlock tema="bda/06-trabajar-con-hdfs" id="p-inf-totales" />
+
+<ExerciseBlock tema="bda/06-trabajar-con-hdfs" id="p-inf-alertas" />
+
+<ExerciseBlock tema="bda/06-trabajar-con-hdfs" id="p-inf-fsck" />
+{/* práctica: fin */}
+
+## Cuestionario
+
+<QuizBlock tema="bda/06-trabajar-con-hdfs" />
+
+<Fuentes />

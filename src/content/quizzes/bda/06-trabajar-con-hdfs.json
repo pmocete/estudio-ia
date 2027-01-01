@@ -1,0 +1,191 @@
+{
+  "tema": "bda/06-trabajar-con-hdfs",
+  "preguntas": [
+    {
+      "id": "put-get",
+      "concepto": "la-orden-hdfs-dfs",
+      "tipo": "unica",
+      "enunciado": "Tienes `informe.csv` en tu carpeta local y quieres dejarlo en la carpeta `/informes` de HDFS. ¿Qué orden usas?",
+      "opciones": [
+        "hdfs dfs -cp informe.csv /informes",
+        "hdfs dfs -put informe.csv /informes",
+        "hdfs dfs -get informe.csv /informes",
+        "hdfs dfs -mv /informes informe.csv"
+      ],
+      "correcta": 1,
+      "explicacion": "`-put` (o `-copyFromLocal`) sube del disco local a HDFS; `-get` hace lo contrario. `-cp` y `-mv` trabajan **dentro** de HDFS."
+    },
+    {
+      "id": "ls-columna",
+      "concepto": "la-orden-hdfs-dfs",
+      "tipo": "unica",
+      "enunciado": "En la salida `-rw-r--r--   2 hadoop supergroup  5242880 2027-01-11 10:02 /datos/a.csv`, ¿qué es el 2?",
+      "opciones": [
+        "El número de enlaces, como en Linux",
+        "El factor de replicación del fichero",
+        "El número de bloques",
+        "La versión del fichero"
+      ],
+      "correcta": 1,
+      "explicacion": "En `hdfs dfs -ls` esa columna es el **factor de replicación**. En las carpetas sale un guion, porque no tienen bloques que replicar."
+    },
+    {
+      "id": "put-existe",
+      "concepto": "la-orden-hdfs-dfs",
+      "tipo": "unica",
+      "enunciado": "Haces `hdfs dfs -put ventas.csv /ventas/` y después, con una versión corregida, lo mismo otra vez. ¿Qué pasa la segunda vez?",
+      "opciones": [
+        "Se sobrescribe el fichero",
+        "Se añade el contenido al final",
+        "Falla con File exists; hay que usar -put -f para sobrescribir",
+        "Se crea ventas(1).csv"
+      ],
+      "correcta": 2,
+      "explicacion": "HDFS no reemplaza un fichero sin que se lo pidas: la opción `-f` fuerza la sobrescritura. Para añadir al final está `-appendToFile`."
+    },
+    {
+      "id": "mkdir-p",
+      "concepto": "la-orden-hdfs-dfs",
+      "tipo": "unica",
+      "enunciado": "En un HDFS recién formateado, `hdfs dfs -mkdir /proyectos/2027/enero` falla. ¿Por qué?",
+      "opciones": [
+        "Porque los nombres no pueden tener números",
+        "Porque /proyectos y /proyectos/2027 no existen, y sin -p no se crean las carpetas intermedias",
+        "Porque solo root puede crear carpetas",
+        "Porque HDFS no admite más de dos niveles de carpetas"
+      ],
+      "correcta": 1,
+      "explicacion": "Igual que en Linux, `-mkdir` solo crea la última carpeta de la ruta. Con `-p` crea también las que falten por el camino."
+    },
+    {
+      "id": "setrep",
+      "concepto": "la-orden-hdfs-dfs",
+      "tipo": "numerica",
+      "enunciado": "Un fichero de 600 MB tiene factor 3. Ejecutas `hdfs dfs -setrep 2` sobre él. Cuando el NameNode termina, ¿cuántos MB de réplicas de datos se han liberado en total (sin contar los .meta)?",
+      "correcta": 600,
+      "tolerancia": 0,
+      "explicacion": "Con factor 3 ocupaba $600 \\cdot 3 = 1800$ MB; con factor 2, $1200$ MB. Se liberan $600$ MB: una réplica de cada bloque."
+    },
+    {
+      "id": "ruta-relativa",
+      "concepto": "rutas-permisos-y-papelera",
+      "tipo": "unica",
+      "enunciado": "El usuario `ana` está en la carpeta local `/home/ana/proyecto` y ejecuta `hdfs dfs -put datos.csv entrada/`. Si todo va bien, ¿dónde queda el fichero en HDFS?",
+      "opciones": [
+        "/home/ana/proyecto/entrada/datos.csv",
+        "/entrada/datos.csv",
+        "/user/ana/entrada/datos.csv",
+        "/tmp/entrada/datos.csv"
+      ],
+      "correcta": 2,
+      "explicacion": "Las rutas relativas de HDFS cuelgan del directorio de usuario, `/user/<usuario>`, no de la carpeta local de la terminal. Tiene que existir antes `/user/ana/entrada`."
+    },
+    {
+      "id": "papelera",
+      "concepto": "rutas-permisos-y-papelera",
+      "tipo": "vf",
+      "enunciado": "Con la configuración por defecto, un fichero borrado con `hdfs dfs -rm` pasa a una papelera de la que se puede recuperar.",
+      "correcta": false,
+      "explicacion": "`fs.trash.interval` vale 0 por defecto: la papelera está desactivada y `-rm` borra en el acto. Si se activa con un número de minutos, lo borrado va a `/user/<usuario>/.Trash/` durante ese tiempo."
+    },
+    {
+      "id": "superusuario",
+      "concepto": "rutas-permisos-y-papelera",
+      "tipo": "unica",
+      "enunciado": "¿Quién es el superusuario de HDFS, para el que no se comprueban permisos?",
+      "opciones": [
+        "Siempre root",
+        "El usuario que arrancó el NameNode (y los miembros del grupo de superusuarios, supergroup por defecto)",
+        "Cualquier usuario del grupo wheel",
+        "Nadie: HDFS no tiene superusuario"
+      ],
+      "correcta": 1,
+      "explicacion": "El superusuario de HDFS es el usuario con el que se arrancó el NameNode (en la instalación del tema 5, `hadoop`), junto con los miembros de `dfs.permissions.superusergroup`. El `root` de Linux no tiene privilegios especiales en HDFS."
+    },
+    {
+      "id": "dos-ficheros",
+      "concepto": "los-bloques-en-el-disco-del-datanode",
+      "tipo": "multiple",
+      "enunciado": "Subes a HDFS un texto de 50 bytes con factor 1. ¿Qué aparece en la carpeta de bloques del DataNode?",
+      "opciones": [
+        "Un fichero blk_… de 50 bytes con el texto tal cual",
+        "Un fichero blk_…_….meta con las sumas de comprobación",
+        "Un fichero blk_… de 128 MB relleno de ceros",
+        "Un fichero con el nombre original del texto"
+      ],
+      "correcta": [
+        0,
+        1
+      ],
+      "explicacion": "Cada bloque son dos ficheros: los datos, del tamaño real (50 bytes), y el `.meta` con las sumas CRC. El DataNode no conoce el nombre del fichero: eso solo lo sabe el NameNode."
+    },
+    {
+      "id": "meta-tam",
+      "concepto": "los-bloques-en-el-disco-del-datanode",
+      "tipo": "numerica",
+      "enunciado": "¿Cuántos bytes ocupa el `.meta` de un bloque de 2048 bytes (7 de cabecera y 4 por cada 512 bytes de datos)?",
+      "correcta": 23,
+      "tolerancia": 0,
+      "explicacion": "$2048 / 512 = 4$ trozos, con 4 bytes de suma cada uno: 16 bytes, más 7 de cabecera: **23**."
+    },
+    {
+      "id": "present",
+      "concepto": "el-informe-del-clúster",
+      "tipo": "unica",
+      "enunciado": "En un `hdfs dfsadmin -report`, ¿qué es la Present Capacity?",
+      "opciones": [
+        "La capacidad total de los discos",
+        "DFS Used + DFS Remaining: lo que HDFS puede usar de verdad",
+        "Lo que ocupan los ficheros que no son de HDFS",
+        "El espacio libre"
+      ],
+      "correcta": 1,
+      "explicacion": "De la capacidad configurada hay que quitar lo que ocupan otras cosas en esos discos (Non DFS Used). Lo que queda, usado o libre, es la Present Capacity."
+    },
+    {
+      "id": "non-dfs",
+      "concepto": "el-informe-del-clúster",
+      "tipo": "numerica",
+      "enunciado": "Un DataNode tiene 2000 GB configurados, 1200 GB de DFS Used y 500 GB de DFS Remaining. ¿Cuántos GB son Non DFS Used?",
+      "correcta": 300,
+      "tolerancia": 0,
+      "explicacion": "Configured = DFS Used + Non DFS Used + DFS Remaining, así que Non DFS Used $= 2000 - 1200 - 500 = 300$ GB: lo que ocupan en ese disco cosas ajenas a HDFS."
+    },
+    {
+      "id": "topologia",
+      "concepto": "el-informe-del-clúster",
+      "tipo": "unica",
+      "enunciado": "`hdfs dfsadmin -printTopology` muestra todos los DataNodes en `/default-rack`. ¿Qué significa?",
+      "opciones": [
+        "Que todos están en el mismo armario físico",
+        "Que no se ha configurado la topología de racks, y HDFS no puede aplicar su política de racks",
+        "Que el clúster está en modo seguro",
+        "Que hay DataNodes muertos"
+      ],
+      "correcta": 1,
+      "explicacion": "`/default-rack` es donde HDFS pone los nodos cuando nadie le ha dicho en qué rack está cada uno. Entonces trata todos los nodos como si estuvieran juntos, y no puede garantizar copias en dos racks."
+    },
+    {
+      "id": "fsck-repara",
+      "concepto": "comprobar-la-salud-con-fsck",
+      "tipo": "vf",
+      "enunciado": "`hdfs fsck /` lee todos los bloques de HDFS, detecta los dañados y los repara.",
+      "correcta": false,
+      "explicacion": "fsck consulta los **metadatos** del NameNode y resume el estado; no lee los datos ni repara. La recuperación la hace el NameNode solo (re-replicando); fsck, como mucho, aparta o borra ficheros sin arreglo con `-move` o `-delete`."
+    },
+    {
+      "id": "fsck-healthy",
+      "concepto": "comprobar-la-salud-con-fsck",
+      "tipo": "unica",
+      "enunciado": "Un `hdfs fsck /` dice `Under-replicated blocks: 35`, `Missing blocks: 0`, `Corrupt blocks: 0`. ¿Cuál será su estado final?",
+      "opciones": [
+        "HEALTHY: los infrarreplicados tienen copias disponibles y el NameNode los está re-replicando",
+        "CORRUPT, porque hay bloques infrarreplicados",
+        "DEGRADED",
+        "No se puede saber"
+      ],
+      "correcta": 0,
+      "explicacion": "Un bloque infrarreplicado sigue teniendo al menos una réplica sana, así que no hay datos perdidos: el estado es **HEALTHY**. Solo los bloques perdidos (*missing*) o corruptos hacen que salga **CORRUPT**."
+    }
+  ]
+}

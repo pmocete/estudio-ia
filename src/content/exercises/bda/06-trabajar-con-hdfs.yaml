@@ -1,0 +1,348 @@
+tema: bda/06-trabajar-con-hdfs
+ejercicios:
+  - id: ruta-absoluta
+    concepto: rutas-permisos-y-papelera
+    titulo: "¿A qué ruta de HDFS se refiere?"
+    enunciado: |
+      Escribe `absoluta(ruta, usuario, defaultfs="hdfs://nodo1:9000")`, que devuelva la ruta absoluta de HDFS (empezando
+      por `/`) a la que se refiere `ruta`:
+
+      - si empieza por `/`, es ya absoluta;
+      - si empieza por el valor de `defaultfs`, se le quita ese prefijo (`hdfs://nodo1:9000/ventas` → `/ventas`);
+      - si no, es relativa al directorio de usuario, `/user/<usuario>`;
+      - una ruta vacía es el propio directorio de usuario.
+
+      No hace falta tratar `.` ni `..`.
+    inicial: |
+      def absoluta(ruta, usuario, defaultfs="hdfs://nodo1:9000"):
+          return ...
+
+      print(absoluta("docs/notas.txt", "hadoop"))
+    solucion: |
+      def absoluta(ruta, usuario, defaultfs="hdfs://nodo1:9000"):
+          if ruta.startswith(defaultfs):
+              ruta = ruta[len(defaultfs):] or "/"
+          if ruta.startswith("/"):
+              return ruta
+          base = f"/user/{usuario}"
+          return base if ruta == "" else f"{base}/{ruta}"
+
+      print(absoluta("docs/notas.txt", "hadoop"))
+    comprobaciones: |
+      assert callable(absoluta), "absoluta tiene que ser una función"
+      assert absoluta("/ventas/2026.csv", "hadoop") == "/ventas/2026.csv", "Una ruta que empieza por / ya es absoluta"
+      assert absoluta("docs/notas.txt", "hadoop") == "/user/hadoop/docs/notas.txt", "Una ruta relativa cuelga de /user/<usuario>, no de la carpeta local"
+      assert absoluta("datos.csv", "ana") == "/user/ana/datos.csv", "Usa el parámetro usuario"
+      assert absoluta("", "hadoop") == "/user/hadoop", "La ruta vacía (hdfs dfs -ls sin argumentos) es el directorio de usuario"
+      assert absoluta("hdfs://nodo1:9000/ventas", "hadoop") == "/ventas", "Quita el prefijo de fs.defaultFS"
+      assert absoluta("hdfs://maestro:8020/x/y", "hadoop", defaultfs="hdfs://maestro:8020") == "/x/y", "Usa el parámetro defaultfs"
+  - id: tamano-meta
+    concepto: los-bloques-en-el-disco-del-datanode
+    titulo: "El ls -l de un fichero subido"
+    enunciado: |
+      Un fichero de `tamano` bytes se sube a un HDFS con bloques de 128 MB. Cada bloque queda en el disco del DataNode
+      como un `blk_…` con los datos y un `.meta` de `7 + 4 · ⌈bloque / 512⌉` bytes.
+
+      Escribe `ficheros_en_disco(tamano)`, que devuelva la lista de tuplas `(bytes_del_blk, bytes_del_meta)`, una por
+      bloque y en orden. Guarda en `total_bytes` el total en bytes de **todos** esos ficheros (datos y `.meta`) para un
+      fichero de 1 000 000 000 de bytes.
+    inicial: |
+      import math
+
+      BLOQUE = 128 * 1024 * 1024
+
+      def ficheros_en_disco(tamano):
+          return ...
+
+      total_bytes = ...
+    solucion: |
+      import math
+
+      BLOQUE = 128 * 1024 * 1024
+
+      def ficheros_en_disco(tamano):
+          llenos, resto = divmod(tamano, BLOQUE)
+          bloques = [BLOQUE] * llenos + ([resto] if resto else [])
+          return [(b, 7 + 4 * math.ceil(b / 512)) for b in bloques]
+
+      total_bytes = sum(d + m for d, m in ficheros_en_disco(1_000_000_000))
+      print(ficheros_en_disco(1_000_000_000))
+      print(total_bytes)
+    comprobaciones: |
+      assert callable(ficheros_en_disco), "ficheros_en_disco tiene que ser una función"
+      assert ficheros_en_disco(12) == [(12, 11)], "Un texto de 12 bytes: un blk de 12 bytes y un .meta de 7 + 4 = 11"
+      assert ficheros_en_disco(512) == [(512, 11)] and ficheros_en_disco(513) == [(513, 15)], "La suma es por cada trozo de 512 bytes empezado: 513 bytes ya son dos trozos (usa math.ceil)"
+      _f = ficheros_en_disco(1_000_000_000)
+      assert len(_f) == 8, f"1 000 000 000 bytes son 7 bloques llenos y un octavo, y salen {len(_f)}"
+      assert _f[0] == (134217728, 1048583), "Un bloque lleno de 128 MB lleva un .meta de 1 048 583 bytes"
+      assert _f[-1][0] == 1_000_000_000 - 7 * 134217728, "El último bloque se queda con lo que sobra"
+      assert total_bytes == 1_000_000_000 + sum(m for _, m in _f) and total_bytes == 1007812556, "El total suma los datos (todo el fichero) y los ocho .meta"
+  - id: p-inf-nodos
+    concepto: el-informe-del-clúster
+    practica: "Leer los informes de un clúster"
+    titulo: "Paso 1: las cifras de cada DataNode"
+    datasets: [bda/informes.py]
+    enunciado: |
+      `REPORT` es el texto de `hdfs dfsadmin -report`. La parte de los nodos vivos está entre `"Live datanodes"` y
+      `"Dead datanodes"`, y dentro de ella cada nodo empieza con una línea `Name: …`.
+
+      1. Escribe `leer_nodo(bloque)`, que reciba el texto de **un** nodo y devuelva un diccionario con `"host"` (lo que
+         sigue a `Hostname: `) y, para cada campo de `CAMPOS`, el número de bytes como `int`. Busca con
+         `re.search(rf"^{campo}: (\d+)", bloque, re.M)`: el `^` con `re.M` ancla al principio de cada línea (para que
+         `DFS Used` no encaje en `Non DFS Used`) y `(\d+)` exige un número justo después (para que no encaje `DFS Used%`).
+      2. Guarda en `nodos` la lista de diccionarios de los nodos **vivos**, en orden.
+    inicial: |
+      import re
+      from informes import REPORT, FSCK
+
+      CAMPOS = ["Configured Capacity", "DFS Used", "Non DFS Used", "DFS Remaining"]
+
+      def leer_nodo(bloque):
+          return ...
+
+      vivos_txt = ...
+      nodos = ...
+    solucion: |
+      import re
+      from informes import REPORT, FSCK
+
+      CAMPOS = ["Configured Capacity", "DFS Used", "Non DFS Used", "DFS Remaining"]
+
+      def leer_nodo(bloque):
+          nodo = {"host": re.search(r"^Hostname: (\S+)", bloque, re.M).group(1)}
+          for campo in CAMPOS:
+              nodo[campo] = int(re.search(rf"^{campo}: (\d+)", bloque, re.M).group(1))
+          return nodo
+
+      vivos_txt = REPORT.split("Live datanodes")[1].split("Dead datanodes")[0]
+      nodos = [leer_nodo(b) for b in vivos_txt.split("Name: ")[1:]]
+      for n in nodos:
+          print(n)
+    comprobaciones: |
+      assert callable(leer_nodo), "leer_nodo tiene que ser una función"
+      _b = "Name: 1.2.3.4:9866 (x)\nHostname: x\nConfigured Capacity: 100 (100 B)\nDFS Used: 40 (40 B)\nNon DFS Used: 10 (10 B)\nDFS Remaining: 50 (50 B)\nDFS Used%: 40.00%\n"
+      assert leer_nodo(_b) == {"host": "x", "Configured Capacity": 100, "DFS Used": 40, "Non DFS Used": 10, "DFS Remaining": 50}, f"leer_nodo no cuadra con un nodo de prueba: {leer_nodo(_b)}"
+      assert isinstance(nodos, list) and len(nodos) == 4, f"Hay 4 DataNodes vivos, y nodos tiene {len(nodos) if isinstance(nodos, list) else '?'}. El muerto (dn5) no entra"
+      assert [n["host"] for n in nodos] == ["dn1", "dn2", "dn3", "dn4"], "Los hosts tienen que ser dn1 a dn4, en orden"
+      assert nodos[1]["DFS Used"] == 3597035110400, "El DFS Used de dn2 no cuadra: ¿has leído el de Non DFS Used o el porcentaje?"
+      assert all(isinstance(n["DFS Remaining"], int) for n in nodos), "Los bytes tienen que ser int"
+  - id: p-inf-totales
+    concepto: el-informe-del-clúster
+    practica: "Leer los informes de un clúster"
+    titulo: "Paso 2: ¿cuadran las cifras?"
+    datasets: [bda/informes.py]
+    enunciado: |
+      El resumen del principio del informe (lo que hay antes de `"Live datanodes"`) da los totales del clúster.
+
+      1. Lee en `total` un diccionario con `Configured Capacity`, `Present Capacity`, `DFS Used` y `DFS Remaining` del
+         resumen.
+      2. Guarda en `cuadra` si se cumplen las tres cosas: la suma de `Configured Capacity` de los nodos vivos es la del
+         resumen, lo mismo con `DFS Used`, y `Present Capacity` es `DFS Used + DFS Remaining`.
+      3. Guarda en `uso_global` el `DFS Used%` del resumen, calculado tú: sobre la **Present Capacity**, en %, redondeado
+         a 2 decimales.
+    inicial: |
+      import re
+      from informes import REPORT, FSCK
+
+      CAMPOS = ["Configured Capacity", "DFS Used", "Non DFS Used", "DFS Remaining"]
+
+      def leer_nodo(bloque):
+          nodo = {"host": re.search(r"^Hostname: (\S+)", bloque, re.M).group(1)}
+          for campo in CAMPOS:
+              nodo[campo] = int(re.search(rf"^{campo}: (\d+)", bloque, re.M).group(1))
+          return nodo
+
+      vivos_txt = REPORT.split("Live datanodes")[1].split("Dead datanodes")[0]
+      nodos = [leer_nodo(b) for b in vivos_txt.split("Name: ")[1:]]
+
+      resumen = REPORT.split("Live datanodes")[0]
+      total = ...
+      cuadra = ...
+      uso_global = ...
+    solucion: |
+      import re
+      from informes import REPORT, FSCK
+
+      CAMPOS = ["Configured Capacity", "DFS Used", "Non DFS Used", "DFS Remaining"]
+
+      def leer_nodo(bloque):
+          nodo = {"host": re.search(r"^Hostname: (\S+)", bloque, re.M).group(1)}
+          for campo in CAMPOS:
+              nodo[campo] = int(re.search(rf"^{campo}: (\d+)", bloque, re.M).group(1))
+          return nodo
+
+      vivos_txt = REPORT.split("Live datanodes")[1].split("Dead datanodes")[0]
+      nodos = [leer_nodo(b) for b in vivos_txt.split("Name: ")[1:]]
+
+      resumen = REPORT.split("Live datanodes")[0]
+      total = {c: int(re.search(rf"^{c}: (\d+)", resumen, re.M).group(1))
+               for c in ["Configured Capacity", "Present Capacity", "DFS Used", "DFS Remaining"]}
+      suma = {c: sum(n[c] for n in nodos) for c in CAMPOS}
+      cuadra = (suma["Configured Capacity"] == total["Configured Capacity"]
+                and suma["DFS Used"] == total["DFS Used"]
+                and total["Present Capacity"] == total["DFS Used"] + total["DFS Remaining"])
+      uso_global = round(100 * total["DFS Used"] / total["Present Capacity"], 2)
+      print(cuadra, uso_global)
+    comprobaciones: |
+      assert isinstance(total, dict) and total.get("Present Capacity") == 14431090114560, "Lee los cuatro totales del resumen (antes de Live datanodes)"
+      assert cuadra is True, "Con este informe las tres comprobaciones se cumplen: cuadra tiene que ser True"
+      assert uso_global != round(100 * total["DFS Used"] / total["Configured Capacity"], 2), "El DFS Used% del resumen se calcula sobre la Present Capacity, no sobre la Configured"
+      assert uso_global == 74.78, f"uso_global tiene que dar 74.78 (el que muestra el informe), y da {uso_global}"
+  - id: p-inf-alertas
+    concepto: el-informe-del-clúster
+    practica: "Leer los informes de un clúster"
+    titulo: "Paso 3: nodos que necesitan atención"
+    datasets: [bda/informes.py]
+    enunciado: |
+      1. Guarda en `alerta` la lista **ordenada** de hosts cuyo uso supera el 80 %. El uso de **un nodo** se calcula
+         sobre **su** `Configured Capacity`.
+      2. Guarda en `muertos` el número de DataNodes muertos, leído de la línea `Dead datanodes (N):`.
+    inicial: |
+      import re
+      from informes import REPORT, FSCK
+
+      CAMPOS = ["Configured Capacity", "DFS Used", "Non DFS Used", "DFS Remaining"]
+
+      def leer_nodo(bloque):
+          nodo = {"host": re.search(r"^Hostname: (\S+)", bloque, re.M).group(1)}
+          for campo in CAMPOS:
+              nodo[campo] = int(re.search(rf"^{campo}: (\d+)", bloque, re.M).group(1))
+          return nodo
+
+      vivos_txt = REPORT.split("Live datanodes")[1].split("Dead datanodes")[0]
+      nodos = [leer_nodo(b) for b in vivos_txt.split("Name: ")[1:]]
+
+      resumen = REPORT.split("Live datanodes")[0]
+      total = {c: int(re.search(rf"^{c}: (\d+)", resumen, re.M).group(1))
+               for c in ["Configured Capacity", "Present Capacity", "DFS Used", "DFS Remaining"]}
+      suma = {c: sum(n[c] for n in nodos) for c in CAMPOS}
+      cuadra = (suma["Configured Capacity"] == total["Configured Capacity"]
+                and suma["DFS Used"] == total["DFS Used"]
+                and total["Present Capacity"] == total["DFS Used"] + total["DFS Remaining"])
+      uso_global = round(100 * total["DFS Used"] / total["Present Capacity"], 2)
+
+      alerta = ...
+      muertos = ...
+    solucion: |
+      import re
+      from informes import REPORT, FSCK
+
+      CAMPOS = ["Configured Capacity", "DFS Used", "Non DFS Used", "DFS Remaining"]
+
+      def leer_nodo(bloque):
+          nodo = {"host": re.search(r"^Hostname: (\S+)", bloque, re.M).group(1)}
+          for campo in CAMPOS:
+              nodo[campo] = int(re.search(rf"^{campo}: (\d+)", bloque, re.M).group(1))
+          return nodo
+
+      vivos_txt = REPORT.split("Live datanodes")[1].split("Dead datanodes")[0]
+      nodos = [leer_nodo(b) for b in vivos_txt.split("Name: ")[1:]]
+
+      resumen = REPORT.split("Live datanodes")[0]
+      total = {c: int(re.search(rf"^{c}: (\d+)", resumen, re.M).group(1))
+               for c in ["Configured Capacity", "Present Capacity", "DFS Used", "DFS Remaining"]}
+      suma = {c: sum(n[c] for n in nodos) for c in CAMPOS}
+      cuadra = (suma["Configured Capacity"] == total["Configured Capacity"]
+                and suma["DFS Used"] == total["DFS Used"]
+                and total["Present Capacity"] == total["DFS Used"] + total["DFS Remaining"])
+      uso_global = round(100 * total["DFS Used"] / total["Present Capacity"], 2)
+
+      alerta = sorted(n["host"] for n in nodos if 100 * n["DFS Used"] / n["Configured Capacity"] > 80)
+      muertos = int(re.search(r"Dead datanodes \((\d+)\)", REPORT).group(1))
+      print(alerta, muertos)
+    comprobaciones: |
+      assert isinstance(alerta, list), "alerta tiene que ser una lista"
+      assert "dn1" not in alerta, "dn1 está al 72,5 %: no pasa del 80 %"
+      assert alerta == ["dn2", "dn4"], f"dn2 (83,75 %) y dn4 (85 %) pasan del 80 %, y sale {alerta}. El de cada nodo es sobre su Configured Capacity"
+      assert muertos == 1, "Hay un DataNode muerto (dn5)"
+  - id: p-inf-fsck
+    concepto: comprobar-la-salud-con-fsck
+    practica: "Leer los informes de un clúster"
+    titulo: "Paso 4: la salud de los bloques"
+    datasets: [bda/informes.py]
+    enunciado: |
+      `FSCK` es la salida de `hdfs fsck /`. Escribe `numero(etiqueta)`, que devuelva el primer entero que sigue a
+      `etiqueta:` y a los espacios o tabuladores que haya (`re.search(rf"{etiqueta}:\s+(\d+)", FSCK)`), y calcula:
+
+      - `media_mb`: el tamaño medio de bloque, `Total size / Total blocks`, en MB (de 2**20 bytes), redondeado a 1 decimal;
+      - `pct_infra`: el % de bloques infrarreplicados sobre el total de bloques, redondeado a 3 decimales;
+      - `estado`: la palabra que sigue a `Status: `.
+
+      Cuidado: los paréntesis de `Total blocks (validated)` son especiales en una expresión regular; escríbelos como `\(`
+      y `\)`.
+    inicial: |
+      import re
+      from informes import REPORT, FSCK
+
+      CAMPOS = ["Configured Capacity", "DFS Used", "Non DFS Used", "DFS Remaining"]
+
+      def leer_nodo(bloque):
+          nodo = {"host": re.search(r"^Hostname: (\S+)", bloque, re.M).group(1)}
+          for campo in CAMPOS:
+              nodo[campo] = int(re.search(rf"^{campo}: (\d+)", bloque, re.M).group(1))
+          return nodo
+
+      vivos_txt = REPORT.split("Live datanodes")[1].split("Dead datanodes")[0]
+      nodos = [leer_nodo(b) for b in vivos_txt.split("Name: ")[1:]]
+
+      resumen = REPORT.split("Live datanodes")[0]
+      total = {c: int(re.search(rf"^{c}: (\d+)", resumen, re.M).group(1))
+               for c in ["Configured Capacity", "Present Capacity", "DFS Used", "DFS Remaining"]}
+      suma = {c: sum(n[c] for n in nodos) for c in CAMPOS}
+      cuadra = (suma["Configured Capacity"] == total["Configured Capacity"]
+                and suma["DFS Used"] == total["DFS Used"]
+                and total["Present Capacity"] == total["DFS Used"] + total["DFS Remaining"])
+      uso_global = round(100 * total["DFS Used"] / total["Present Capacity"], 2)
+
+      alerta = sorted(n["host"] for n in nodos if 100 * n["DFS Used"] / n["Configured Capacity"] > 80)
+      muertos = int(re.search(r"Dead datanodes \((\d+)\)", REPORT).group(1))
+
+      def numero(etiqueta):
+          return ...
+
+      media_mb = ...
+      pct_infra = ...
+      estado = ...
+    solucion: |
+      import re
+      from informes import REPORT, FSCK
+
+      CAMPOS = ["Configured Capacity", "DFS Used", "Non DFS Used", "DFS Remaining"]
+
+      def leer_nodo(bloque):
+          nodo = {"host": re.search(r"^Hostname: (\S+)", bloque, re.M).group(1)}
+          for campo in CAMPOS:
+              nodo[campo] = int(re.search(rf"^{campo}: (\d+)", bloque, re.M).group(1))
+          return nodo
+
+      vivos_txt = REPORT.split("Live datanodes")[1].split("Dead datanodes")[0]
+      nodos = [leer_nodo(b) for b in vivos_txt.split("Name: ")[1:]]
+
+      resumen = REPORT.split("Live datanodes")[0]
+      total = {c: int(re.search(rf"^{c}: (\d+)", resumen, re.M).group(1))
+               for c in ["Configured Capacity", "Present Capacity", "DFS Used", "DFS Remaining"]}
+      suma = {c: sum(n[c] for n in nodos) for c in CAMPOS}
+      cuadra = (suma["Configured Capacity"] == total["Configured Capacity"]
+                and suma["DFS Used"] == total["DFS Used"]
+                and total["Present Capacity"] == total["DFS Used"] + total["DFS Remaining"])
+      uso_global = round(100 * total["DFS Used"] / total["Present Capacity"], 2)
+
+      alerta = sorted(n["host"] for n in nodos if 100 * n["DFS Used"] / n["Configured Capacity"] > 80)
+      muertos = int(re.search(r"Dead datanodes \((\d+)\)", REPORT).group(1))
+
+      def numero(etiqueta):
+          return int(re.search(rf"{etiqueta}:\s+(\d+)", FSCK).group(1))
+
+      tam = numero("Total size")
+      bloques = numero(r"Total blocks \(validated\)")
+      infra = numero("Under-replicated blocks")
+      media_mb = round(tam / bloques / 2**20, 1)
+      pct_infra = round(100 * infra / bloques, 3)
+      estado = re.search(r"^Status: (\w+)", FSCK, re.M).group(1)
+      print(media_mb, pct_infra, estado)
+    comprobaciones: |
+      assert callable(numero), "numero tiene que ser una función"
+      assert numero("Total files") == 18406, "numero('Total files') tiene que dar 18406"
+      assert media_mb == 122.6, f"El tamaño medio de bloque tiene que dar 122.6 MB, y da {media_mb}. ¿Has dividido entre 2**20?"
+      assert pct_infra == 0.775, f"212 de 27341 bloques son el 0.775 %, y da {pct_infra}"
+      assert estado == "HEALTHY", "El estado es HEALTHY: unos pocos bloques infrarreplicados no lo cambian; solo los perdidos o corruptos"
