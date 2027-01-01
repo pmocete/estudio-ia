@@ -1,0 +1,247 @@
+---
+title: '8. Hive: SQL sobre HDFS'
+description: 'Qué es Apache Hive y por qué se lee el esquema al consultar y no al escribir; el metastore y sus tres modos; los tipos básicos y complejos; tablas internas y externas, cómo se cargan y qué pasa al borrarlas; las particiones; y lo que HiveQL tiene de distinto de SQL: SORT BY, DISTRIBUTE BY y CLUSTER BY.'
+tema: bda/08-hive
+sidebar:
+  order: 8
+conceptos:
+  - { id: qué-es-hive, nombre: Qué es Hive }
+  - { id: el-metastore, nombre: El metastore }
+  - { id: tipos-de-datos, nombre: Tipos de datos }
+  - { id: tablas-internas-y-externas, nombre: Tablas internas y externas }
+  - { id: particiones, nombre: Particiones }
+  - { id: consultar-con-hiveql, nombre: Consultar con HiveQL }
+fuentes:
+  - 'Hive (presentación)'
+  - 'Hive: comandos DDL, DML y SELECT'
+---
+
+import ConceptList from '../../../components/ConceptList.astro';
+import QuizBlock from '../../../components/QuizBlock.astro';
+import ExerciseBlock from '../../../components/ExerciseBlock.astro';
+import PythonCell from '../../../components/PythonCell';
+import Fuentes from '../../../components/Fuentes.astro';
+import Simuladores from '../../../components/Simuladores.astro';
+import { Aside } from '@astrojs/starlight/components';
+
+Con HDFS y MapReduce se puede procesar cualquier cosa, pero hay que programar en Java. Para una pregunta tan simple como «¿cuánto se ha vendido por provincia?» es demasiado. **Apache Hive** resuelve eso: deja consultar los ficheros de HDFS **como si fueran tablas**, con un lenguaje casi igual que el SQL del tema 2. Este tema explica qué hay debajo de esas tablas, porque es justo lo que distingue a Hive de una base de datos normal.
+
+<ConceptList />
+
+## Qué es Hive
+
+Hive (`hive.apache.org`) es un **almacén de datos sobre Hadoop**: guarda la descripción de unas tablas (columnas, tipos, dónde están sus ficheros) y, cuando le haces una consulta en **HiveQL**, la traduce a trabajos que se ejecutan en el clúster y leen esos ficheros de HDFS. Lo creó Facebook en 2008 para que sus analistas, que sabían SQL pero no Java, pudieran trabajar con los datos de Hadoop.
+
+La idea clave es el **esquema al leer** (*schema on read*). Una base de datos relacional comprueba cada fila **al guardarla**: si no cumple el tipo o la clave, la rechaza. Hive no comprueba nada al guardar: los ficheros son texto (u otro formato) en una carpeta de HDFS, y el esquema solo se aplica **al leerlos**, en cada consulta. En las tablas de texto, si un valor no encaja con el tipo de su columna, esa celda sale como `NULL`; la consulta no falla. (En un fichero de texto, el `NULL` de verdad se escribe `\N`; un campo vacío en una columna `STRING` es el texto vacío, no `NULL`.)
+
+| | Base de datos relacional (tema 2) | Hive |
+|---|---|---|
+| Cuándo se aplica el esquema | Al escribir (*schema on write*) | Al leer (*schema on read*) |
+| Dónde están los datos | Dentro del gestor, en su formato | Ficheros en HDFS, que otros programas también pueden leer |
+| Cargar datos | Lento: se comprueba cada fila | Rapidísimo: se mueven ficheros |
+| Una consulta | Milisegundos, con índices | Segundos o minutos: lanza trabajos en el clúster |
+| Para qué | Muchas operaciones pequeñas (una venta, un saldo) | Análisis de muchísimos datos por lotes |
+| Actualizar filas sueltas | Lo normal | Posible solo en tablas transaccionales, y caro |
+
+Hive no ejecuta las consultas por sí mismo: las convierte en trabajos para un **motor de ejecución**. Al principio era MapReduce; hoy el motor por defecto es **Tez**, que encadena las etapas sin escribir en disco entre una y otra y es mucho más rápido (en las versiones antiguas también se podía usar Spark). Para conectarse se usa **HiveServer2**, el servidor al que se conectan los clientes por JDBC (puerto 10000), y su cliente de línea de órdenes, **Beeline**: `beeline -u jdbc:hive2://nodo1:10000`. El antiguo cliente `hive` está obsoleto.
+
+### Errores típicos
+
+- **Usar Hive como base de datos de una aplicación.** Cada consulta lanza trabajos en el clúster y tarda segundos como mínimo. Para una web que consulta un cliente por su id, Hive es la herramienta equivocada (mejor HBase o una base relacional).
+- **Esperar que Hive rechace datos incorrectos al cargarlos.** No comprueba nada: los errores aparecen después, como `NULL`, al consultar.
+
+## El metastore
+
+Para tratar unos ficheros como una tabla, Hive necesita saber cómo se llama la tabla, qué columnas tiene, de qué tipo, dónde están sus ficheros y cómo se separan los campos. Todo eso son **metadatos**, y se guardan en el **metastore**, un repositorio central que a su vez usa una **base de datos relacional** normal. Los **datos** siguen estando en HDFS; en el metastore solo está su descripción.
+
+Hay tres formas de montarlo:
+
+| Modo | Cómo es | Para qué |
+|---|---|---|
+| **Embebido** | El servicio del metastore y una base de datos **Derby** van dentro del mismo proceso Java que Hive | Probar. Derby solo deja abrir su base de datos a **un proceso** a la vez: lanzar un segundo cliente `hive` desde la misma carpeta falla |
+| **Local** | El servicio del metastore sigue dentro del proceso de Hive, pero la base de datos es **externa** (MySQL, PostgreSQL…) y se accede por JDBC | Varios usuarios, cada uno con su Hive, comparten la misma base de metadatos |
+| **Remoto** | El metastore es un **servicio aparte** (puerto 9083) al que se conectan HiveServer2 y otros programas; solo él habla con la base de datos | Producción. Spark, Impala o Presto leen también sus tablas desde ese servicio |
+
+El simulador compara los tres modos: qué procesos hay y quién habla con quién.
+
+<Simuladores tema="hive" solo={0} />
+
+### Errores típicos
+
+- **Pensar que los datos de las tablas están en el metastore.** En el metastore hay descripciones de tablas; las filas están en ficheros de HDFS. Perder el metastore no borra los datos, pero sí el conocimiento de cómo leerlos.
+- **Dejar el metastore embebido en un entorno compartido.** Con Derby, en cuanto un segundo usuario abre Hive, uno de los dos recibe un error de bloqueo.
+
+## Tipos de datos
+
+Los **tipos básicos** son los esperables:
+
+| Tipo | Qué guarda |
+|---|---|
+| `TINYINT`, `SMALLINT`, `INT`, `BIGINT` | Enteros con signo de 1, 2, 4 y 8 bytes (`TINYINT` va de −128 a 127) |
+| `FLOAT`, `DOUBLE` | Decimales aproximados de 4 y 8 bytes |
+| `DECIMAL(p, s)` | Decimales exactos (para dinero) |
+| `BOOLEAN` | `true` o `false` |
+| `STRING`, `VARCHAR(n)`, `CHAR(n)` | Texto |
+| `DATE`, `TIMESTAMP` | Fechas, y fechas con hora (hasta nanosegundos) |
+
+Lo que Hive tiene y SQL normalmente no son los **tipos complejos**, que permiten guardar en una sola celda una colección:
+
+| Tipo | Qué es | Se crea con | Se accede con |
+|---|---|---|---|
+| `ARRAY<T>` | Lista ordenada de valores del **mismo** tipo | `array('taladro', 'brocas')` | `productos[0]` |
+| `MAP<K, V>` | Pares clave-valor; claves de tipo básico | `map('envio', 'urgente')` | `extras['envio']` |
+| `STRUCT<a: T, b: U>` | Campos con nombre, de tipos **distintos** | `named_struct('calle', 'Mayor', 'num', 3)` | `direccion.calle` |
+
+Esto encaja con datos semiestructurados (tema 1): un pedido con varios productos cabe en una fila, sin una segunda tabla. Para tratar cada elemento de un `ARRAY` como una fila se usa `explode`, que «despliega» la colección, con `LATERAL VIEW` para unir cada elemento a su fila original:
+
+```sql
+SELECT id, producto
+FROM pedidos LATERAL VIEW explode(productos) t AS producto;
+-- el pedido 3, con [sierra, guantes, gafas], da tres filas: (3, sierra), (3, guantes), (3, gafas)
+```
+
+Un pedido con el array vacío desaparece del resultado; para conservarlo (con `NULL` en `producto`) se escribe `LATERAL VIEW OUTER`. Lo usarás en la práctica.
+
+El esquema al leer y los tipos se ven juntos en esta celda, que imita cómo convierte Hive el texto de cada campo:
+
+<PythonCell client:visible codigo={`RANGOS = {"TINYINT": (-128, 127), "SMALLINT": (-32768, 32767), "INT": (-2**31, 2**31 - 1)}
+
+def leer_campo(texto, tipo):
+    """Lo que devuelve Hive al leer 'texto' en una columna de tipo 'tipo' (None es NULL)."""
+    if tipo in RANGOS:
+        try:
+            n = int(texto)
+        except ValueError:
+            return None
+        minimo, maximo = RANGOS[tipo]
+        return n if minimo <= n <= maximo else None
+    if tipo == "DOUBLE":
+        try:
+            return float(texto)
+        except ValueError:
+            return None
+    return texto                           # STRING: cualquier texto vale
+
+for texto, tipo in [("42", "INT"), ("abc", "INT"), ("200", "TINYINT"), ("", "INT"),
+                    ("3.5", "DOUBLE"), ("3.5", "STRING"), ("", "STRING")]:
+    print(f"{texto!r:>7} como {tipo:<8} -> {leer_campo(texto, tipo)}")`} />
+
+### Errores típicos
+
+- **Guardar dinero en `DOUBLE`.** Los decimales aproximados acumulan errores de redondeo en las sumas. Para importes, `DECIMAL(10, 2)`.
+- **Esperar un error con un valor fuera de rango.** `200` en un `TINYINT` no da error: da `NULL`, igual que un texto en una columna numérica.
+
+<ExerciseBlock tema="bda/08-hive" id="leer-valor" />
+
+## Tablas internas y externas
+
+Una tabla de Hive es, en el fondo, **una carpeta de HDFS** más su descripción en el metastore. Lo que cambia entre los dos tipos de tabla es **quién es el dueño de esa carpeta**:
+
+- Una tabla **interna** o **gestionada** (*managed*), la que se crea con un `CREATE TABLE` normal, es de Hive: sus ficheros están en el **almacén** de Hive (`/user/hive/warehouse/<tabla>` en la base `default`, `/user/hive/warehouse/<base>.db/<tabla>` en las demás) y **al borrar la tabla con `DROP TABLE` se borran también los datos**.
+- Una tabla **externa** (`CREATE EXTERNAL TABLE … LOCATION '/ruta'`) solo describe una carpeta que ya existe y que usan otros programas. **Al borrarla se borra la descripción, y los ficheros se quedan** donde estaban.
+
+```sql
+CREATE EXTERNAL TABLE visitas (
+    fecha   STRING,
+    pagina  STRING,
+    segundos INT
+)
+ROW FORMAT DELIMITED FIELDS TERMINATED BY ','
+STORED AS TEXTFILE
+LOCATION '/datos/visitas';
+```
+
+- `ROW FORMAT DELIMITED FIELDS TERMINATED BY ','` dice cómo partir cada línea en campos. Con tipos complejos se añade cómo separar los elementos de las colecciones (`COLLECTION ITEMS TERMINATED BY '|'`) y las claves de los mapas (`MAP KEYS TERMINATED BY ':'`). Si no se indica, Hive usa caracteres de control invisibles (`\001`, `\002`, `\003`).
+- `STORED AS` elige el formato: `TEXTFILE` (texto, el de por defecto) o formatos binarios por columnas como **ORC** y **Parquet**, que ocupan mucho menos y se leen mucho más rápido porque una consulta solo lee las columnas que usa.
+
+Para meter datos en una tabla:
+
+- `LOAD DATA INPATH '/entrada/visitas.csv' INTO TABLE visitas` **mueve** (no copia) el fichero de HDFS a la carpeta de la tabla. Con `LOCAL INPATH` copia desde el disco local; ojo, con Beeline «local» es el disco de la máquina donde corre **HiveServer2**, no el de tu ordenador. Con `OVERWRITE INTO` sustituye lo que hubiera. En ningún caso se comprueba que las filas encajen con el esquema.
+- `INSERT INTO TABLE t SELECT …` (o `INSERT OVERWRITE`) guarda en la tabla el resultado de una consulta, convirtiéndolo al formato de la tabla.
+- `INSERT INTO t VALUES (…)` existe, pero cada ejecución crea un fichero nuevo y diminuto: no es para cargar datos de verdad.
+- `UPDATE`, `DELETE` y `MERGE` solo funcionan en tablas **transaccionales** (ACID): gestionadas, en formato **ORC** y creadas con `TBLPROPERTIES ('transactional'='true')` (con el gestor de transacciones activado). Se escriben como en SQL: `DELETE FROM alumnos WHERE nota < 1;`, y `MERGE INTO clientes USING nuevos ON … WHEN MATCHED THEN UPDATE … WHEN NOT MATCHED THEN INSERT …` para actualizar las filas que ya existen e insertar las nuevas de una vez.
+
+El resto del DDL también se parece al de SQL: `CREATE DATABASE tienda`, `USE tienda`, `DROP DATABASE tienda CASCADE` (con sus tablas), `TRUNCATE TABLE t` (vacía una tabla gestionada), `ALTER TABLE t ADD COLUMNS (…)` o `ALTER TABLE ventas ADD PARTITION (anio=2027, mes=2)`, y `CREATE VIEW` para guardar una consulta con nombre. Los índices que tenían las versiones antiguas se eliminaron en Hive 3: su papel lo hacen las particiones y los formatos por columnas.
+
+<Aside type="note" title="Internas y externas en Hive 4">
+En las versiones recientes la frontera se ha movido un poco. La propiedad `external.table.purge=true` hace que borrar una tabla **externa** también borre sus ficheros. Y en Hive 4, un `CREATE TABLE` que no sea transaccional puede acabar convertido en una tabla externa con esa propiedad activada: se comporta como interna al borrarla, aunque `DESCRIBE FORMATTED` diga `EXTERNAL`. Antes de un `DROP TABLE`, comprueba qué tipo de tabla es y sus propiedades.
+</Aside>
+
+El segundo simulador lo enseña con una tabla interna y otra externa: crea, carga y borra, y mira qué queda en HDFS.
+
+<Simuladores tema="hive" solo={1} />
+
+### Errores típicos
+
+- **Hacer `DROP TABLE` de una tabla interna creyendo que solo se borra la definición.** Los ficheros se van con ella. Si los datos los comparten otros programas, la tabla tiene que ser externa.
+- **Cargar con `LOAD DATA INPATH` y buscar luego el fichero en su sitio original.** Se ha **movido** a la carpeta de la tabla.
+- **Olvidar el `ROW FORMAT`.** Si el fichero separa los campos con comas y la tabla espera `\001`, cada línea entera cae en la primera columna y el resto sale `NULL`.
+
+## Particiones
+
+Sin más, cada consulta a una tabla lee **todos** sus ficheros. Si la tabla guarda diez años de ventas y solo quieres las de ayer, leer todo es un desperdicio. Las **particiones** lo evitan: `PARTITIONED BY` divide la tabla en **subcarpetas**, una por cada valor de la columna de partición.
+
+```sql
+CREATE TABLE ventas (id INT, producto STRING, importe DECIMAL(10,2))
+PARTITIONED BY (anio INT, mes INT);
+```
+
+```text
+/user/hive/warehouse/ventas/anio=2026/mes=11/000000_0
+/user/hive/warehouse/ventas/anio=2026/mes=12/000000_0
+/user/hive/warehouse/ventas/anio=2027/mes=1/000000_0
+```
+
+- Las columnas de partición **no están dentro de los ficheros**: su valor sale del **nombre de la carpeta**. Aun así, en las consultas se usan como cualquier otra columna.
+- Si una consulta filtra por ellas (`WHERE anio = 2027`), Hive solo lee las carpetas que cumplen el filtro. Es la **poda de particiones** (*partition pruning*), y puede convertir una consulta de horas en una de segundos.
+- Al cargar se indica la partición: `LOAD DATA INPATH … INTO TABLE ventas PARTITION (anio=2027, mes=1)`. Si las carpetas se han creado por fuera, `MSCK REPAIR TABLE ventas` hace que el metastore las descubra.
+
+Se parte por columnas que se usen mucho para filtrar y que tengan **pocos valores distintos**, como la fecha o el país. Particionar por el id de cliente crearía millones de carpetas con ficheros diminutos, el problema de los ficheros pequeños del tema 4. Para repartir por una columna con muchos valores existen los **buckets**: `CLUSTERED BY (cliente) INTO 32 BUCKETS` reparte las filas en 32 ficheros según un *hash* de la columna. No lo confundas con `CLUSTER BY`, que verás enseguida: `CLUSTERED BY` va en el `CREATE TABLE` y decide cómo se **guarda** la tabla; `CLUSTER BY` va en una consulta y decide cómo se reparte **su resultado**.
+
+### Errores típicos
+
+- **Filtrar por una columna normal esperando que se poden particiones.** Solo las columnas del `PARTITIONED BY` se saltan carpetas. Filtrar por `producto` lee todo igualmente.
+- **Particionar por una columna con miles de valores.** Demasiadas particiones saturan el metastore y el NameNode.
+
+<ExerciseBlock tema="bda/08-hive" id="poda-particiones" />
+
+## Consultar con HiveQL
+
+HiveQL se parece tanto al SQL del tema 2 que casi todo lo que sabes funciona igual: `SELECT`, `WHERE`, `GROUP BY`, `HAVING`, `JOIN` (también `LEFT OUTER JOIN`), `LIMIT` y muchísimas funciones (de fechas, de texto, condicionales como `CASE` o `IF`, de colecciones como `size()` o `array_contains()`). Las diferencias importantes aparecen al **ordenar**, porque el resultado lo producen varios reducers a la vez:
+
+| Cláusula | Qué hace | Consecuencia |
+|---|---|---|
+| `ORDER BY col` | Orden **total** de todo el resultado | Todo tiene que pasar por **un único reducer**: con muchos datos, lento |
+| `SORT BY col` | Ordena **dentro de cada reducer** | Cada fichero de salida está ordenado, pero el conjunto no |
+| `DISTRIBUTE BY col` | Decide **a qué reducer** va cada fila (todas las de un mismo valor, al mismo) | No ordena nada |
+| `CLUSTER BY col` | Atajo de `DISTRIBUTE BY col SORT BY col` | Filas del mismo valor juntas y ordenadas en cada reducer |
+
+`DISTRIBUTE BY` y `SORT BY` se usan juntos cuando lo que importa es que cada grupo esté completo y ordenado en un mismo fichero (por ejemplo, todos los pedidos de un cliente, por fecha), sin pagar el precio de un orden total. Ojo: para que las filas de un cliente salgan **seguidas**, el `SORT BY` tiene que empezar por el cliente: `DISTRIBUTE BY cliente SORT BY cliente, fecha`. Con `SORT BY fecha` a secas estarían en el mismo fichero, pero mezcladas con las de otros clientes.
+
+Compara las cuatro cláusulas en el simulador, con uno, dos o tres reducers:
+
+<Simuladores tema="hive" solo={2} />
+
+### Errores típicos
+
+- **Usar `ORDER BY` sin `LIMIT` sobre una tabla enorme.** Un solo reducer tiene que ordenar todo. Si solo quieres los 10 primeros, `ORDER BY … LIMIT 10` es mucho más llevadero.
+- **Esperar que `SORT BY` dé un resultado ordenado.** Con más de un reducer, la salida son varios trozos ordenados por separado.
+
+## Práctica: una tabla Hive a mano
+
+Para entender qué hace Hive al consultar, vas a hacerlo tú en Python con la tabla `pedidos`: cuatro ficheros de texto en carpetas de partición (`FICHEROS`). Como la tabla es externa y sus carpetas se crearon por fuera, en Hive real habría que lanzar antes `MSCK REPAIR TABLE pedidos` para que el metastore conociera las particiones. En cuatro pasos leerás cada línea con su esquema, añadirás las columnas de partición, harás una consulta con poda de particiones y contarás productos como lo haría `LATERAL VIEW explode`. Cada paso empieza con el código de los anteriores ya resuelto.
+
+<ExerciseBlock tema="bda/08-hive" id="p-hive-fila" />
+
+<ExerciseBlock tema="bda/08-hive" id="p-hive-tabla" />
+
+<ExerciseBlock tema="bda/08-hive" id="p-hive-consulta" />
+
+<ExerciseBlock tema="bda/08-hive" id="p-hive-explode" />
+{/* práctica: fin */}
+
+## Cuestionario
+
+<QuizBlock tema="bda/08-hive" />
+
+<Fuentes />

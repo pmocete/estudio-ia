@@ -1,0 +1,207 @@
+{
+  "tema": "bda/08-hive",
+  "preguntas": [
+    {
+      "id": "schema-on-read",
+      "concepto": "qué-es-hive",
+      "tipo": "unica",
+      "enunciado": "Cargas en una tabla Hive con una columna `edad INT` un fichero en el que una fila tiene `edad = treinta`. ¿Qué pasa?",
+      "opciones": [
+        "La carga falla y no se guarda nada",
+        "La carga funciona; al consultar, esa celda sale NULL",
+        "Hive convierte «treinta» en 30",
+        "La fila se descarta en silencio al cargar"
+      ],
+      "correcta": 1,
+      "explicacion": "Hive aplica el esquema al **leer**, no al escribir: la carga solo mueve el fichero. Al consultar, un valor que no encaja con el tipo de su columna sale como `NULL`."
+    },
+    {
+      "id": "para-que-hive",
+      "concepto": "qué-es-hive",
+      "tipo": "unica",
+      "enunciado": "¿Para cuál de estos casos es Hive una buena elección?",
+      "opciones": [
+        "La base de datos de una tienda online, que consulta un pedido por su id miles de veces por segundo",
+        "Un informe nocturno que resume las ventas de cinco años guardadas en HDFS",
+        "Guardar el saldo de las cuentas de un banco con actualizaciones constantes",
+        "Un chat en tiempo real"
+      ],
+      "correcta": 1,
+      "explicacion": "Hive está pensado para análisis por lotes de muchos datos: cada consulta lanza trabajos en el clúster y tarda segundos o minutos. Para operaciones pequeñas y rápidas hacen falta otras herramientas."
+    },
+    {
+      "id": "metastore-que",
+      "concepto": "el-metastore",
+      "tipo": "unica",
+      "enunciado": "¿Qué guarda el metastore de Hive?",
+      "opciones": [
+        "Las filas de todas las tablas",
+        "Los resultados de las últimas consultas",
+        "La descripción de las tablas: columnas, tipos, particiones, formato y la ruta de sus ficheros en HDFS",
+        "Los bloques de HDFS"
+      ],
+      "correcta": 2,
+      "explicacion": "El metastore guarda metadatos, en una base de datos relacional. Los datos están en ficheros de HDFS."
+    },
+    {
+      "id": "derby",
+      "concepto": "el-metastore",
+      "tipo": "unica",
+      "enunciado": "Con el metastore embebido, un compañero lanza un segundo cliente `hive` desde la misma carpeta mientras tú tienes otro abierto. ¿Qué pasa?",
+      "opciones": [
+        "Funcionan las dos sin problemas",
+        "La segunda falla, porque Derby solo deja abrir su base de datos a un proceso",
+        "Las dos sesiones se unen en una",
+        "Hive cambia solo a modo remoto"
+      ],
+      "correcta": 1,
+      "explicacion": "El modo embebido usa Derby dentro del mismo proceso, y Derby bloquea su base de datos para un único proceso. Sirve para probar, no para compartir."
+    },
+    {
+      "id": "remoto",
+      "concepto": "el-metastore",
+      "tipo": "multiple",
+      "enunciado": "¿Qué ventajas tiene el metastore **remoto** frente al embebido y al local?",
+      "opciones": [
+        "Solo el servicio del metastore necesita la contraseña de la base de datos",
+        "Otros programas, como Spark, pueden leer las mismas tablas",
+        "Las consultas no necesitan el clúster",
+        "Las tablas se pueden consultar sin ningún servidor en marcha"
+      ],
+      "correcta": [
+        0,
+        1
+      ],
+      "explicacion": "El metastore pasa a ser un servicio aparte (puerto 9083) al que se conectan HiveServer2 y otros programas; solo él habla con la base de datos y necesita su contraseña. Varios usuarios a la vez también se pueden tener en modo local. Las consultas siguen ejecutándose en el clúster, y hacen falta los servicios en marcha."
+    },
+    {
+      "id": "tinyint",
+      "concepto": "tipos-de-datos",
+      "tipo": "unica",
+      "enunciado": "En una columna `TINYINT`, el fichero tiene el valor `300`. ¿Qué devuelve Hive al consultarla?",
+      "opciones": [
+        "300",
+        "127",
+        "NULL",
+        "Un error"
+      ],
+      "correcta": 2,
+      "explicacion": "`TINYINT` ocupa 1 byte, de −128 a 127. Un valor que no cabe en el tipo se lee como `NULL`, igual que un texto en una columna numérica."
+    },
+    {
+      "id": "drop-interna",
+      "concepto": "tablas-internas-y-externas",
+      "tipo": "unica",
+      "enunciado": "Haces `DROP TABLE` de una tabla **interna** (gestionada). ¿Qué se borra?",
+      "opciones": [
+        "Solo su descripción en el metastore",
+        "Su descripción y también la carpeta con sus datos",
+        "Solo los datos",
+        "Nada, hay que borrar la carpeta a mano"
+      ],
+      "correcta": 1,
+      "explicacion": "Una tabla interna es de Hive: al borrarla se borran la descripción y los ficheros. Una externa solo pierde la descripción."
+    },
+    {
+      "id": "cuando-externa",
+      "concepto": "tablas-internas-y-externas",
+      "tipo": "unica",
+      "enunciado": "Una carpeta de HDFS la escriben otros procesos y la leen varios programas además de Hive. ¿Qué tabla creas sobre ella?",
+      "opciones": [
+        "Una tabla interna, con LOAD DATA",
+        "Una tabla externa con LOCATION apuntando a esa carpeta",
+        "Una tabla particionada interna",
+        "Una vista"
+      ],
+      "correcta": 1,
+      "explicacion": "Con `CREATE EXTERNAL TABLE … LOCATION` Hive solo describe la carpeta. Si alguien borra la tabla, los datos que usan los demás siguen ahí."
+    },
+    {
+      "id": "load-mueve",
+      "concepto": "tablas-internas-y-externas",
+      "tipo": "vf",
+      "enunciado": "`LOAD DATA INPATH '/entrada/datos.csv' INTO TABLE t` copia el fichero a la carpeta de la tabla y deja el original en /entrada.",
+      "correcta": false,
+      "explicacion": "Con un fichero de HDFS, `LOAD DATA INPATH` lo **mueve**: desaparece de `/entrada`. Solo `LOAD DATA LOCAL INPATH`, que lee del disco local, copia."
+    },
+    {
+      "id": "poda",
+      "concepto": "particiones",
+      "tipo": "unica",
+      "enunciado": "La tabla `logs` está particionada por `dia` y tiene 365 particiones del mismo tamaño. ¿Qué parte de los datos lee `SELECT * FROM logs WHERE dia = '2026-12-31'`?",
+      "opciones": [
+        "Toda",
+        "La mitad",
+        "Una partición de 365",
+        "Ninguna: el resultado sale del metastore"
+      ],
+      "correcta": 2,
+      "explicacion": "Al filtrar por la columna de partición, Hive solo abre la carpeta `dia=2026-12-31`: es la poda de particiones."
+    },
+    {
+      "id": "part-columna",
+      "concepto": "particiones",
+      "tipo": "unica",
+      "enunciado": "¿Dónde está el valor de una columna de partición como `anio`?",
+      "opciones": [
+        "Repetido en cada fila de los ficheros",
+        "En el nombre de la carpeta (anio=2026)",
+        "En un fichero aparte de índice",
+        "En la base de datos del metastore, fila por fila"
+      ],
+      "correcta": 1,
+      "explicacion": "Las columnas de partición no se guardan en los ficheros: su valor sale de la ruta. Por eso Hive puede saltarse carpetas enteras sin abrirlas."
+    },
+    {
+      "id": "part-mala",
+      "concepto": "particiones",
+      "tipo": "unica",
+      "enunciado": "¿Cuál de estas columnas es **peor** para particionar una tabla de pedidos con millones de clientes?",
+      "opciones": [
+        "fecha (un valor por día)",
+        "pais",
+        "id_cliente",
+        "anio"
+      ],
+      "correcta": 2,
+      "explicacion": "Particionar por `id_cliente` crearía millones de carpetas con ficheros diminutos, que saturan el metastore y el NameNode. Para repartir por una columna con muchos valores están los *buckets* (`CLUSTERED BY … INTO n BUCKETS`)."
+    },
+    {
+      "id": "sort-by",
+      "concepto": "consultar-con-hiveql",
+      "tipo": "unica",
+      "enunciado": "Una consulta con `SORT BY importe` se ejecuta con 4 reducers. ¿Cómo sale el resultado?",
+      "opciones": [
+        "Ordenado del todo",
+        "Cuatro trozos, cada uno ordenado por separado",
+        "Sin ningún orden",
+        "Ordenado por el reducer que terminó antes"
+      ],
+      "correcta": 1,
+      "explicacion": "`SORT BY` ordena dentro de cada reducer. Para un orden total hace falta `ORDER BY`, que obliga a usar un solo reducer."
+    },
+    {
+      "id": "cluster-by",
+      "concepto": "consultar-con-hiveql",
+      "tipo": "unica",
+      "enunciado": "¿A qué equivale `CLUSTER BY cliente`?",
+      "opciones": [
+        "ORDER BY cliente",
+        "DISTRIBUTE BY cliente SORT BY cliente",
+        "GROUP BY cliente",
+        "PARTITIONED BY (cliente)"
+      ],
+      "correcta": 1,
+      "explicacion": "Manda todas las filas de un mismo cliente al mismo reducer y las ordena por cliente dentro de cada uno. No da un orden total."
+    },
+    {
+      "id": "reducers-order",
+      "concepto": "consultar-con-hiveql",
+      "tipo": "numerica",
+      "enunciado": "Una consulta con `ORDER BY` (sin `LIMIT`) se lanza en un clúster configurado para usar 20 reducers. ¿Cuántos reducers hacen el orden final?",
+      "correcta": 1,
+      "tolerancia": 0,
+      "explicacion": "Para ordenar todo el resultado, todas las filas tienen que pasar por un único reducer. Por eso `ORDER BY` sobre muchos datos es lento."
+    }
+  ]
+}

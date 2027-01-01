@@ -1,0 +1,476 @@
+tema: bda/08-hive
+ejercicios:
+  - id: leer-valor
+    concepto: tipos-de-datos
+    titulo: "Leer una línea con su esquema"
+    enunciado: |
+      Escribe `leer_linea(linea, esquema)`, que imite (de forma simplificada) lo que hace Hive al leer una línea de texto de una tabla con los
+      campos separados por comas. `esquema` es una lista de `(nombre, tipo)`, con tipos `INT`, `DOUBLE`, `BOOLEAN` o
+      `STRING`. Devuelve un diccionario nombre → valor, donde `None` hace de `NULL`:
+
+      - `INT`: el entero, o `None` si el texto no es un entero o se sale del rango de 32 bits (de −2³¹ a 2³¹ − 1).
+      - `DOUBLE`: el número, o `None` si no lo es.
+      - `BOOLEAN`: `True` para `true` y `False` para `false` (sin distinguir mayúsculas); cualquier otra cosa, `None`.
+      - `STRING`: el texto tal cual, aunque esté vacío.
+      - Si la línea tiene **menos** campos que el esquema, las columnas que faltan valen `None`; si tiene **más**, los
+        sobrantes se ignoran.
+    inicial: |
+      def leer_linea(linea, esquema):
+          return ...
+
+      esquema = [("id", "INT"), ("nombre", "STRING"), ("nota", "DOUBLE"), ("aprobado", "BOOLEAN")]
+      print(leer_linea("7,Ana,8.5,TRUE", esquema))
+      print(leer_linea("siete,Luis,,si,extra", esquema))
+      print(leer_linea("9,Marta", esquema))
+    solucion: |
+      def convertir(texto, tipo):
+          if tipo == "INT":
+              try:
+                  n = int(texto)
+              except ValueError:
+                  return None
+              return n if -2**31 <= n <= 2**31 - 1 else None
+          if tipo == "DOUBLE":
+              try:
+                  return float(texto)
+              except ValueError:
+                  return None
+          if tipo == "BOOLEAN":
+              return {"true": True, "false": False}.get(texto.lower())
+          return texto
+
+      def leer_linea(linea, esquema):
+          campos = linea.split(",")
+          return {nombre: convertir(campos[i], tipo) if i < len(campos) else None
+                  for i, (nombre, tipo) in enumerate(esquema)}
+
+      esquema = [("id", "INT"), ("nombre", "STRING"), ("nota", "DOUBLE"), ("aprobado", "BOOLEAN")]
+      print(leer_linea("7,Ana,8.5,TRUE", esquema))
+      print(leer_linea("siete,Luis,,si,extra", esquema))
+      print(leer_linea("9,Marta", esquema))
+    comprobaciones: |
+      assert callable(leer_linea), "leer_linea tiene que ser una función"
+      _e = [("id", "INT"), ("nombre", "STRING"), ("nota", "DOUBLE"), ("aprobado", "BOOLEAN")]
+      assert leer_linea("7,Ana,8.5,TRUE", _e) == {"id": 7, "nombre": "Ana", "nota": 8.5, "aprobado": True}, "Una línea correcta tiene que convertirse a sus tipos"
+      _r = leer_linea("siete,Luis,,si,extra", _e)
+      assert _r["id"] is None and _r["nota"] is None, "Un texto que no es un número, o un campo vacío, en una columna numérica es NULL (None), no un error"
+      assert _r["aprobado"] is None, "En BOOLEAN solo valen true y false: 'si' es NULL"
+      assert set(_r) == {"id", "nombre", "nota", "aprobado"}, "Los campos que sobran se ignoran: el resultado tiene solo las columnas del esquema"
+      assert leer_linea("9,Marta", _e) == {"id": 9, "nombre": "Marta", "nota": None, "aprobado": None}, "Si faltan campos al final, esas columnas valen None"
+      assert leer_linea("3000000000,x,1,false", _e)["id"] is None, "3 000 000 000 no cabe en un INT de 32 bits: NULL"
+      assert leer_linea("-5,,1e3,False", _e) == {"id": -5, "nombre": "", "nota": 1000.0, "aprobado": False}, "Un STRING vacío se queda como texto vacío, no None"
+  - id: poda-particiones
+    concepto: particiones
+    titulo: "¿Cuántos MB lee la consulta?"
+    enunciado: |
+      `tamanos` dice cuántos MB ocupa cada partición de la tabla `ventas`, particionada por `anio` y `mes`. Escribe
+      `mb_leidos(tamanos, columna, valor)`: los MB que lee `SELECT … WHERE columna = valor`.
+
+      - Si `columna` es de partición (aparece como `columna=…` en las rutas), solo se leen las particiones en las que vale
+        `valor` (compáralo como entero).
+      - Si no lo es, no hay poda: se lee la tabla entera.
+    inicial: |
+      tamanos = {
+          "ventas/anio=2025/mes=12": 800,
+          "ventas/anio=2026/mes=1": 750,
+          "ventas/anio=2026/mes=2": 700,
+          "ventas/anio=2026/mes=3": 900,
+      }
+
+      def mb_leidos(tamanos, columna, valor):
+          return ...
+
+      print(mb_leidos(tamanos, "anio", 2026), mb_leidos(tamanos, "producto", "taladro"))
+    solucion: |
+      tamanos = {
+          "ventas/anio=2025/mes=12": 800,
+          "ventas/anio=2026/mes=1": 750,
+          "ventas/anio=2026/mes=2": 700,
+          "ventas/anio=2026/mes=3": 900,
+      }
+
+      def valores(ruta):
+          return dict(trozo.split("=") for trozo in ruta.split("/") if "=" in trozo)
+
+      def mb_leidos(tamanos, columna, valor):
+          if not all(columna in valores(r) for r in tamanos):
+              return sum(tamanos.values())
+          return sum(mb for r, mb in tamanos.items() if int(valores(r)[columna]) == valor)
+
+      print(mb_leidos(tamanos, "anio", 2026), mb_leidos(tamanos, "producto", "taladro"))
+    comprobaciones: |
+      assert callable(mb_leidos), "mb_leidos tiene que ser una función"
+      assert mb_leidos(tamanos, "anio", 2026) == 2350, "WHERE anio = 2026 lee solo las tres particiones de 2026: 750 + 700 + 900"
+      assert mb_leidos(tamanos, "mes", 12) == 800, "WHERE mes = 12 lee solo la partición de diciembre"
+      assert mb_leidos(tamanos, "producto", "taladro") == 3150, "producto no es columna de partición: se lee la tabla entera, 3150 MB"
+      assert mb_leidos(tamanos, "anio", 2030) == 0, "Si ninguna partición cumple el filtro, no se lee nada"
+      assert mb_leidos({"t/pais=1": 5, "t/pais=2": 7}, "pais", 2) == 7, "Tiene que funcionar con cualquier columna de partición, no solo anio y mes"
+  - id: p-hive-fila
+    concepto: tipos-de-datos
+    practica: "Una tabla Hive a mano"
+    titulo: "Paso 1: leer una fila con tipos complejos"
+    datasets: [bda/hive_pedidos.py]
+    enunciado: |
+      Cada línea de los ficheros de `pedidos` tiene cinco campos separados por comas: `id` (INT), `cliente` (STRING),
+      `importe` (DOUBLE), `productos` (`ARRAY<STRING>`, elementos separados por `|`) y `extras` (`MAP<STRING, STRING>`,
+      pares separados por `|` y clave y valor por `:`). Ya tienes `a_int` y `a_double`, que devuelven `None` si el texto
+      no se puede convertir.
+
+      Escribe `leer_fila(linea)`, que devuelva un diccionario con esas cinco claves. Un `productos` vacío es la lista
+      vacía, y un `extras` vacío, el diccionario vacío.
+    inicial: |
+      import re
+      from hive_pedidos import FICHEROS
+
+      def a_int(texto):
+          try:
+              return int(texto)
+          except ValueError:
+              return None
+
+      def a_double(texto):
+          try:
+              return float(texto)
+          except ValueError:
+              return None
+
+      def leer_fila(linea):
+          ...
+
+      print(leer_fila("3,Marta Ruiz,89.90,sierra|guantes|gafas,envio:normal|regalo:si"))
+    solucion: |
+      import re
+      from hive_pedidos import FICHEROS
+
+      def a_int(texto):
+          try:
+              return int(texto)
+          except ValueError:
+              return None
+
+      def a_double(texto):
+          try:
+              return float(texto)
+          except ValueError:
+              return None
+
+      def leer_fila(linea):
+          c = linea.split(",")
+          productos = c[3].split("|") if c[3] else []
+          extras = dict(par.split(":", 1) for par in c[4].split("|")) if c[4] else {}
+          return {"id": a_int(c[0]), "cliente": c[1], "importe": a_double(c[2]),
+                  "productos": productos, "extras": extras}
+
+      print(leer_fila("3,Marta Ruiz,89.90,sierra|guantes|gafas,envio:normal|regalo:si"))
+    comprobaciones: |
+      assert callable(leer_fila), "leer_fila tiene que ser una función"
+      _f = leer_fila("3,Marta Ruiz,89.90,sierra|guantes|gafas,envio:normal|regalo:si")
+      assert _f["id"] == 3 and _f["cliente"] == "Marta Ruiz" and _f["importe"] == 89.9, "id, cliente e importe tienen que salir con su tipo"
+      assert _f["productos"] == ["sierra", "guantes", "gafas"], "productos es un ARRAY: parte el campo por |"
+      assert _f["extras"] == {"envio": "normal", "regalo": "si"}, "extras es un MAP: pares separados por | y clave:valor"
+      _g = leer_fila("2,Luis Gil,12.00,tornillos,")
+      assert _g["extras"] == {} and _g["productos"] == ["tornillos"], "Un extras vacío es un diccionario vacío, y un solo producto, una lista de uno"
+      assert leer_fila("5,Ana Torres,abc,martillo,envio:normal")["importe"] is None, "'abc' no es un DOUBLE: el importe es NULL (None), no un error"
+  - id: p-hive-tabla
+    concepto: particiones
+    practica: "Una tabla Hive a mano"
+    titulo: "Paso 2: añadir las columnas de partición"
+    datasets: [bda/hive_pedidos.py]
+    enunciado: |
+      Las columnas `anio` y `mes` no están en los ficheros: salen de la ruta. Escribe `particion(ruta)`, que devuelva un
+      diccionario con cada `columna=valor` de la ruta (con el valor como entero), por ejemplo
+      `{"anio": 2026, "mes": 11}`. Después, recorre `FICHEROS` y guarda en `filas` todas las filas de todos los
+      ficheros, cada una con sus columnas de partición añadidas.
+    inicial: |
+      import re
+      from hive_pedidos import FICHEROS
+
+      def a_int(texto):
+          try:
+              return int(texto)
+          except ValueError:
+              return None
+
+      def a_double(texto):
+          try:
+              return float(texto)
+          except ValueError:
+              return None
+
+      def leer_fila(linea):
+          c = linea.split(",")
+          productos = c[3].split("|") if c[3] else []
+          extras = dict(par.split(":", 1) for par in c[4].split("|")) if c[4] else {}
+          return {"id": a_int(c[0]), "cliente": c[1], "importe": a_double(c[2]),
+                  "productos": productos, "extras": extras}
+
+      def particion(ruta):
+          ...
+
+      filas = ...
+    solucion: |
+      import re
+      from hive_pedidos import FICHEROS
+
+      def a_int(texto):
+          try:
+              return int(texto)
+          except ValueError:
+              return None
+
+      def a_double(texto):
+          try:
+              return float(texto)
+          except ValueError:
+              return None
+
+      def leer_fila(linea):
+          c = linea.split(",")
+          productos = c[3].split("|") if c[3] else []
+          extras = dict(par.split(":", 1) for par in c[4].split("|")) if c[4] else {}
+          return {"id": a_int(c[0]), "cliente": c[1], "importe": a_double(c[2]),
+                  "productos": productos, "extras": extras}
+
+      def particion(ruta):
+          return {col: int(valor) for col, valor in re.findall(r"(\w+)=(\d+)", ruta)}
+
+      filas = []
+      for ruta, texto in FICHEROS.items():
+          for linea in texto.splitlines():
+              fila = leer_fila(linea)
+              fila.update(particion(ruta))
+              filas.append(fila)
+      print(len(filas), filas[0])
+    comprobaciones: |
+      assert callable(particion), "particion tiene que ser una función"
+      assert particion("/datos/pedidos/anio=2027/mes=1/000001_0") == {"anio": 2027, "mes": 1}, "particion tiene que sacar anio y mes de la ruta, como enteros"
+      assert isinstance(filas, list) and len(filas) == 10, f"Hay 10 líneas entre los cuatro ficheros, y tienes {len(filas) if isinstance(filas, list) else filas}"
+      assert all("anio" in f and "mes" in f for f in filas), "Cada fila tiene que llevar anio y mes"
+      _f = [f for f in filas if f["id"] == 6][0]
+      assert (_f["anio"], _f["mes"]) == (2026, 12), "El pedido 6 está en la partición de diciembre de 2026"
+      assert sum(1 for f in filas if f["id"] is None) == 1, "La línea que empieza por 'diez' tiene id NULL, pero sigue siendo una fila"
+  - id: p-hive-consulta
+    concepto: particiones
+    practica: "Una tabla Hive a mano"
+    titulo: "Paso 3: una consulta con poda de particiones"
+    datasets: [bda/hive_pedidos.py]
+    enunciado: |
+      Haz a mano esta consulta:
+
+      ```sql
+      SELECT SUM(importe) FROM pedidos WHERE anio = 2027 OR (anio = 2026 AND mes = 12);
+      ```
+
+      Primero decide, **solo con la ruta**, qué ficheros hay que leer: guárdalos en `ficheros_leidos`, en el orden de
+      `FICHEROS`. Después suma los importes de las filas de esos ficheros, saltándote los `None` (`SUM` ignora los
+      `NULL`), y guarda el resultado redondeado a 2 decimales en `total`.
+    inicial: |
+      import re
+      from hive_pedidos import FICHEROS
+
+      def a_int(texto):
+          try:
+              return int(texto)
+          except ValueError:
+              return None
+
+      def a_double(texto):
+          try:
+              return float(texto)
+          except ValueError:
+              return None
+
+      def leer_fila(linea):
+          c = linea.split(",")
+          productos = c[3].split("|") if c[3] else []
+          extras = dict(par.split(":", 1) for par in c[4].split("|")) if c[4] else {}
+          return {"id": a_int(c[0]), "cliente": c[1], "importe": a_double(c[2]),
+                  "productos": productos, "extras": extras}
+
+      def particion(ruta):
+          return {col: int(valor) for col, valor in re.findall(r"(\w+)=(\d+)", ruta)}
+
+      filas = []
+      for ruta, texto in FICHEROS.items():
+          for linea in texto.splitlines():
+              fila = leer_fila(linea)
+              fila.update(particion(ruta))
+              filas.append(fila)
+
+      ficheros_leidos = ...
+      total = ...
+    solucion: |
+      import re
+      from hive_pedidos import FICHEROS
+
+      def a_int(texto):
+          try:
+              return int(texto)
+          except ValueError:
+              return None
+
+      def a_double(texto):
+          try:
+              return float(texto)
+          except ValueError:
+              return None
+
+      def leer_fila(linea):
+          c = linea.split(",")
+          productos = c[3].split("|") if c[3] else []
+          extras = dict(par.split(":", 1) for par in c[4].split("|")) if c[4] else {}
+          return {"id": a_int(c[0]), "cliente": c[1], "importe": a_double(c[2]),
+                  "productos": productos, "extras": extras}
+
+      def particion(ruta):
+          return {col: int(valor) for col, valor in re.findall(r"(\w+)=(\d+)", ruta)}
+
+      filas = []
+      for ruta, texto in FICHEROS.items():
+          for linea in texto.splitlines():
+              fila = leer_fila(linea)
+              fila.update(particion(ruta))
+              filas.append(fila)
+
+      def se_lee(ruta):
+          p = particion(ruta)
+          return p["anio"] == 2027 or (p["anio"] == 2026 and p["mes"] == 12)
+
+      ficheros_leidos = [r for r in FICHEROS if se_lee(r)]
+      importes = []
+      for r in ficheros_leidos:
+          for linea in FICHEROS[r].splitlines():
+              importe = leer_fila(linea)["importe"]
+              if importe is not None:
+                  importes.append(importe)
+      total = round(sum(importes), 2)
+      print(ficheros_leidos, total)
+    comprobaciones: |
+      assert isinstance(ficheros_leidos, list) and len(ficheros_leidos) == 3, f"Hay que leer 3 ficheros (diciembre y los dos de enero), y tienes {ficheros_leidos}"
+      assert not any("mes=11" in r for r in ficheros_leidos), "La partición de noviembre no cumple el filtro: se poda sin abrirla"
+      assert abs(total - 253.34) < 1e-6, f"La suma tiene que dar 253.34, y da {total}. ¿Te has saltado el importe NULL?"
+  - id: p-hive-explode
+    concepto: consultar-con-hiveql
+    practica: "Una tabla Hive a mano"
+    titulo: "Paso 4: explode y un MAP"
+    datasets: [bda/hive_pedidos.py]
+    enunciado: |
+      Ahora estas dos consultas:
+
+      ```sql
+      SELECT producto, COUNT(*) AS n
+      FROM pedidos LATERAL VIEW explode(productos) t AS producto
+      GROUP BY producto
+      ORDER BY n DESC, producto;
+
+      SELECT id FROM pedidos WHERE extras['envio'] = 'urgente';
+      ```
+
+      `explode` convierte cada elemento del `ARRAY` en una fila. Guarda el resultado de la primera en `ranking`, una lista
+      de tuplas `(producto, n)` en ese orden, y el de la segunda en `urgentes`, una lista de ids en el orden de `filas`.
+      Si un pedido no tiene la clave `envio`, `extras['envio']` es `NULL` y no cumple el filtro.
+    inicial: |
+      import re
+      from hive_pedidos import FICHEROS
+
+      def a_int(texto):
+          try:
+              return int(texto)
+          except ValueError:
+              return None
+
+      def a_double(texto):
+          try:
+              return float(texto)
+          except ValueError:
+              return None
+
+      def leer_fila(linea):
+          c = linea.split(",")
+          productos = c[3].split("|") if c[3] else []
+          extras = dict(par.split(":", 1) for par in c[4].split("|")) if c[4] else {}
+          return {"id": a_int(c[0]), "cliente": c[1], "importe": a_double(c[2]),
+                  "productos": productos, "extras": extras}
+
+      def particion(ruta):
+          return {col: int(valor) for col, valor in re.findall(r"(\w+)=(\d+)", ruta)}
+
+      filas = []
+      for ruta, texto in FICHEROS.items():
+          for linea in texto.splitlines():
+              fila = leer_fila(linea)
+              fila.update(particion(ruta))
+              filas.append(fila)
+
+      def se_lee(ruta):
+          p = particion(ruta)
+          return p["anio"] == 2027 or (p["anio"] == 2026 and p["mes"] == 12)
+
+      ficheros_leidos = [r for r in FICHEROS if se_lee(r)]
+      importes = []
+      for r in ficheros_leidos:
+          for linea in FICHEROS[r].splitlines():
+              importe = leer_fila(linea)["importe"]
+              if importe is not None:
+                  importes.append(importe)
+      total = round(sum(importes), 2)
+
+      ranking = ...
+      urgentes = ...
+    solucion: |
+      import re
+      from hive_pedidos import FICHEROS
+
+      def a_int(texto):
+          try:
+              return int(texto)
+          except ValueError:
+              return None
+
+      def a_double(texto):
+          try:
+              return float(texto)
+          except ValueError:
+              return None
+
+      def leer_fila(linea):
+          c = linea.split(",")
+          productos = c[3].split("|") if c[3] else []
+          extras = dict(par.split(":", 1) for par in c[4].split("|")) if c[4] else {}
+          return {"id": a_int(c[0]), "cliente": c[1], "importe": a_double(c[2]),
+                  "productos": productos, "extras": extras}
+
+      def particion(ruta):
+          return {col: int(valor) for col, valor in re.findall(r"(\w+)=(\d+)", ruta)}
+
+      filas = []
+      for ruta, texto in FICHEROS.items():
+          for linea in texto.splitlines():
+              fila = leer_fila(linea)
+              fila.update(particion(ruta))
+              filas.append(fila)
+
+      def se_lee(ruta):
+          p = particion(ruta)
+          return p["anio"] == 2027 or (p["anio"] == 2026 and p["mes"] == 12)
+
+      ficheros_leidos = [r for r in FICHEROS if se_lee(r)]
+      importes = []
+      for r in ficheros_leidos:
+          for linea in FICHEROS[r].splitlines():
+              importe = leer_fila(linea)["importe"]
+              if importe is not None:
+                  importes.append(importe)
+      total = round(sum(importes), 2)
+
+      from collections import Counter
+
+      conteo = Counter(p for f in filas for p in f["productos"])
+      ranking = sorted(conteo.items(), key=lambda kv: (-kv[1], kv[0]))
+      urgentes = [f["id"] for f in filas if f["extras"].get("envio") == "urgente"]
+      print(ranking[:3], urgentes)
+    comprobaciones: |
+      assert isinstance(ranking, list) and ranking[0] == ("tornillos", 4), f"El producto que más aparece es tornillos, en 4 pedidos: {ranking[:1]}"
+      assert len(ranking) == 9, f"Hay 9 productos distintos, y salen {len(ranking)}"
+      assert ranking[1:6] == [("brocas", 2), ("gafas", 2), ("guantes", 2), ("martillo", 2), ("tacos", 2)], "Los empates se ordenan por nombre (ORDER BY n DESC, producto)"
+      assert urgentes == [1, 6], f"Los pedidos con envío urgente son el 1 y el 6, y salen {urgentes}"
