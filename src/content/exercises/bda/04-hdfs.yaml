@@ -1,0 +1,487 @@
+tema: bda/04-hdfs
+ejercicios:
+  - id: capacidad-util
+    concepto: réplicas-y-racks
+    titulo: "¿Cuántos datos caben de verdad?"
+    enunciado: |
+      En un clúster HDFS no se puede llenar el disco: se deja una **reserva** libre (para ficheros temporales de los
+      trabajos y para tener margen), y lo que queda se divide entre el factor de replicación.
+
+      1. Escribe `capacidad_util(nodos, tb_por_nodo, replicacion, reserva=0.25)`: los TB de datos que caben. `reserva` es
+         la fracción del disco que se deja libre.
+      2. Escribe `nodos_necesarios(datos_tb, tb_por_nodo, replicacion, reserva=0.25)`: cuántos nodos hacen falta como
+         mínimo para guardar `datos_tb` TB (un número entero; usa `math.ceil`).
+      3. Guarda en `mi_cluster` los nodos necesarios para 100 TB con nodos de 12 TB, factor 3 y la reserva por defecto.
+    inicial: |
+      import math
+
+      def capacidad_util(nodos, tb_por_nodo, replicacion, reserva=0.25):
+          return ...
+
+      def nodos_necesarios(datos_tb, tb_por_nodo, replicacion, reserva=0.25):
+          return ...
+
+      mi_cluster = ...
+    solucion: |
+      import math
+
+      def capacidad_util(nodos, tb_por_nodo, replicacion, reserva=0.25):
+          return nodos * tb_por_nodo * (1 - reserva) / replicacion
+
+      def nodos_necesarios(datos_tb, tb_por_nodo, replicacion, reserva=0.25):
+          return math.ceil(datos_tb * replicacion / (tb_por_nodo * (1 - reserva)))
+
+      mi_cluster = nodos_necesarios(100, 12, 3)
+      print(capacidad_util(10, 12, 3), mi_cluster)
+    comprobaciones: |
+      assert callable(capacidad_util) and callable(nodos_necesarios), "capacidad_util y nodos_necesarios tienen que ser funciones"
+      assert abs(capacidad_util(10, 12, 3, reserva=0) - 40) < 1e-9, "Sin reserva, 10 nodos de 12 TB son 120 TB de disco: con factor 3 caben 40 TB de datos"
+      assert abs(capacidad_util(10, 12, 3) - 30) < 1e-9, "Con un 25 % de reserva quedan 90 TB usables, y entre 3 réplicas caben 30 TB"
+      assert abs(capacidad_util(10, 12, 1, reserva=0.5) - 60) < 1e-9, "Usa los parámetros replicacion y reserva: con factor 1 y la mitad de reserva caben 60 TB"
+      assert nodos_necesarios(30, 12, 3) == 10, "30 TB con factor 3 y un 25 % de reserva necesitan exactamente 10 nodos de 12 TB"
+      assert isinstance(nodos_necesarios(31, 12, 3), int) and nodos_necesarios(31, 12, 3) == 11, "Si no sale exacto, hay que redondear hacia arriba: no se puede comprar un trozo de nodo"
+      assert mi_cluster == 34, "100 TB × 3 réplicas = 300 TB, y cada nodo aporta 12 × 0,75 = 9 TB usables: 33,3, así que 34 nodos"
+  - id: bloques-en-riesgo
+    concepto: namenode-y-datanodes
+    titulo: "¿Qué bloques están en peligro?"
+    enunciado: |
+      `ubic` dice en qué DataNodes está cada bloque. Cuando caen algunos nodos, el NameNode clasifica los bloques: los que
+      tienen **alguna** réplica viva pero menos de `factor` están **infrarreplicados**, y los que no tienen **ninguna**
+      están **perdidos**.
+
+      Escribe `revisar(ubic, caidos, factor=3)`, que devuelva una tupla `(infrarreplicados, perdidos)` con dos listas de
+      ids de bloque **ordenadas**.
+    inicial: |
+      ubic = {
+          "blk_1": ["dn1", "dn4", "dn5"],
+          "blk_2": ["dn2", "dn5", "dn6"],
+          "blk_3": ["dn1", "dn2", "dn3"],
+          "blk_4": ["dn3", "dn4", "dn6"],
+      }
+
+      def revisar(ubic, caidos, factor=3):
+          infrarreplicados = []
+          perdidos = []
+          ...
+          return infrarreplicados, perdidos
+
+      print(revisar(ubic, {"dn5"}))
+    solucion: |
+      ubic = {
+          "blk_1": ["dn1", "dn4", "dn5"],
+          "blk_2": ["dn2", "dn5", "dn6"],
+          "blk_3": ["dn1", "dn2", "dn3"],
+          "blk_4": ["dn3", "dn4", "dn6"],
+      }
+
+      def revisar(ubic, caidos, factor=3):
+          infrarreplicados = []
+          perdidos = []
+          for bid, nodos in ubic.items():
+              vivos = [d for d in nodos if d not in caidos]
+              if not vivos:
+                  perdidos.append(bid)
+              elif len(vivos) < factor:
+                  infrarreplicados.append(bid)
+          return sorted(infrarreplicados), sorted(perdidos)
+
+      print(revisar(ubic, {"dn5"}))
+      print(revisar(ubic, {"dn1", "dn2", "dn3"}))
+    comprobaciones: |
+      assert callable(revisar), "revisar tiene que ser una función"
+      _u = {"b1": ["dn1", "dn4", "dn5"], "b2": ["dn2", "dn5", "dn6"], "b3": ["dn1", "dn2", "dn3"], "b4": ["dn3", "dn4", "dn6"]}
+      _r = revisar(_u, set())
+      assert isinstance(_r, tuple) and len(_r) == 2, "revisar tiene que devolver una tupla (infrarreplicados, perdidos)"
+      assert _r == ([], []), "Sin nodos caídos, ningún bloque está en peligro"
+      assert revisar(_u, {"dn5"}) == (["b1", "b2"], []), "Si cae dn5, b1 y b2 se quedan con 2 réplicas: infrarreplicados, no perdidos"
+      assert revisar(_u, {"dn1", "dn2", "dn3"}) == (["b1", "b2", "b4"], ["b3"]), "Si cae todo el rack de dn1, dn2 y dn3, b3 se pierde (tenía las tres copias en ese rack) y los demás quedan infrarreplicados"
+      assert revisar({"z": ["a", "b"], "y": ["c"]}, set(), factor=2) == (["y"], []), "Usa el parámetro factor: con factor 2, un bloque con una sola réplica viva está infrarreplicado"
+      assert revisar({"z": ["a"], "a1": ["b"]}, {"a", "b"}) == ([], ["a1", "z"]), "Las listas tienen que ir ordenadas"
+  - id: p-nn-partir
+    concepto: bloques
+    practica: "Un mini-NameNode"
+    titulo: "Paso 1: partir los ficheros en bloques"
+    datasets: [bda/minihdfs.py]
+    enunciado: |
+      `FICHEROS` es una lista de tuplas `(ruta, tamaño en bytes, nodo desde el que se sube)`, y `BLOQUE` vale 128 MB en
+      bytes.
+
+      1. Escribe `partir(tamano)`, que devuelva la lista de tamaños de los bloques de un fichero: todos de `BLOQUE` salvo
+         el último, que se queda con lo que sobre (y no existe si la división es exacta). `divmod` te da las dos cosas.
+      2. Recorre `FICHEROS` en orden y da a cada bloque un id `blk_1001`, `blk_1002`… seguidos. Rellena `espacio` (ruta →
+         lista de ids, el árbol de ficheros del NameNode) y `tam` (id → tamaño en bytes).
+    inicial: |
+      import math
+      from minihdfs import NODOS, FICHEROS, BLOQUE, MB
+
+      def partir(tamano):
+          return ...
+
+      espacio = {}          # ruta -> lista de ids de bloque
+      tam = {}              # id de bloque -> tamaño en bytes
+      siguiente = 1001
+      for ruta, tamano, cliente in FICHEROS:
+          ...
+    solucion: |
+      import math
+      from minihdfs import NODOS, FICHEROS, BLOQUE, MB
+
+      def partir(tamano):
+          llenos, resto = divmod(tamano, BLOQUE)
+          return [BLOQUE] * llenos + ([resto] if resto else [])
+
+      espacio = {}          # ruta -> lista de ids de bloque
+      tam = {}              # id de bloque -> tamaño en bytes
+      siguiente = 1001
+      for ruta, tamano, cliente in FICHEROS:
+          ids = []
+          for t in partir(tamano):
+              bid = f"blk_{siguiente}"
+              siguiente += 1
+              ids.append(bid)
+              tam[bid] = t
+          espacio[ruta] = ids
+      for ruta, ids in espacio.items():
+          print(ruta, [tam[b] // MB for b in ids])
+    comprobaciones: |
+      from minihdfs import BLOQUE as _B, MB as _MB, FICHEROS as _F
+      assert callable(partir), "partir tiene que ser una función"
+      assert partir(300 * _MB) == [_B, _B, 44 * _MB], "300 MB son dos bloques de 128 MB y uno de 44 MB"
+      assert partir(256 * _MB) == [_B, _B], "256 MB son exactamente dos bloques: no hay un tercero vacío"
+      assert partir(2 * _MB) == [2 * _MB], "Un fichero más pequeño que un bloque tiene un solo bloque, de su tamaño"
+      assert isinstance(espacio, dict) and set(espacio) == {r for r, _, _ in _F}, "espacio tiene que tener una entrada por cada ruta de FICHEROS"
+      assert sum(len(v) for v in espacio.values()) == 15, f"En total tiene que haber 15 bloques, y hay {sum(len(v) for v in espacio.values())}"
+      assert espacio["/ventas/2026.csv"] == ["blk_1001", "blk_1002", "blk_1003"], "Los ids empiezan en blk_1001 y siguen el orden de FICHEROS"
+      assert espacio["/fotos/portada.jpg"] == ["blk_1015"], "El último fichero tiene el bloque blk_1015"
+      assert tam.get("blk_1013") == 104 * _MB, "El último bloque de /logs/web.log (1000 MB) mide 1000 − 7·128 = 104 MB"
+      assert sum(tam.values()) == sum(t for _, t, _ in _F), "La suma de los bloques tiene que ser el tamaño total de los ficheros"
+  - id: p-nn-colocar
+    concepto: réplicas-y-racks
+    practica: "Un mini-NameNode"
+    titulo: "Paso 2: colocar las réplicas"
+    datasets: [bda/minihdfs.py]
+    enunciado: |
+      `NODOS` dice en qué rack está cada DataNode. Coloca 3 réplicas de cada bloque, fichero a fichero y bloque a bloque en
+      orden, con la regla de HDFS:
+
+      1. la primera, en el nodo desde el que se sube el fichero (`cliente`);
+      2. la segunda, en el nodo **menos cargado de otro rack**;
+      3. la tercera, en el nodo menos cargado del **mismo rack que la segunda**, que no sea la segunda.
+
+      «Menos cargado» es el que guarda menos réplicas en ese momento; en empate, el de nombre menor (`menos_cargado` ya lo
+      hace). Actualiza `carga` **después de elegir cada réplica**, y guarda en `ubic[bid]` la lista de los tres nodos.
+    inicial: |
+      import math
+      from minihdfs import NODOS, FICHEROS, BLOQUE, MB
+
+      def partir(tamano):
+          llenos, resto = divmod(tamano, BLOQUE)
+          return [BLOQUE] * llenos + ([resto] if resto else [])
+
+      espacio = {}          # ruta -> lista de ids de bloque
+      tam = {}              # id de bloque -> tamaño en bytes
+      siguiente = 1001
+      for ruta, tamano, cliente in FICHEROS:
+          ids = []
+          for t in partir(tamano):
+              bid = f"blk_{siguiente}"
+              siguiente += 1
+              ids.append(bid)
+              tam[bid] = t
+          espacio[ruta] = ids
+
+      carga = {d: 0 for d in NODOS}   # réplicas que guarda cada DataNode
+
+      def menos_cargado(candidatos):
+          return min(candidatos, key=lambda d: (carga[d], d))
+
+      ubic = {}             # id de bloque -> [nodo1, nodo2, nodo3]
+      for ruta, tamano, cliente in FICHEROS:
+          for bid in espacio[ruta]:
+              ...
+    solucion: |
+      import math
+      from minihdfs import NODOS, FICHEROS, BLOQUE, MB
+
+      def partir(tamano):
+          llenos, resto = divmod(tamano, BLOQUE)
+          return [BLOQUE] * llenos + ([resto] if resto else [])
+
+      espacio = {}          # ruta -> lista de ids de bloque
+      tam = {}              # id de bloque -> tamaño en bytes
+      siguiente = 1001
+      for ruta, tamano, cliente in FICHEROS:
+          ids = []
+          for t in partir(tamano):
+              bid = f"blk_{siguiente}"
+              siguiente += 1
+              ids.append(bid)
+              tam[bid] = t
+          espacio[ruta] = ids
+
+      carga = {d: 0 for d in NODOS}   # réplicas que guarda cada DataNode
+
+      def menos_cargado(candidatos):
+          return min(candidatos, key=lambda d: (carga[d], d))
+
+      ubic = {}             # id de bloque -> [nodo1, nodo2, nodo3]
+      for ruta, tamano, cliente in FICHEROS:
+          for bid in espacio[ruta]:
+              primero = cliente
+              carga[primero] += 1
+              segundo = menos_cargado([d for d in NODOS if NODOS[d] != NODOS[primero]])
+              carga[segundo] += 1
+              tercero = menos_cargado([d for d in NODOS if NODOS[d] == NODOS[segundo] and d != segundo])
+              carga[tercero] += 1
+              ubic[bid] = [primero, segundo, tercero]
+      print(carga)
+    comprobaciones: |
+      from minihdfs import NODOS as _N
+      assert isinstance(ubic, dict) and len(ubic) == 15, "ubic tiene que tener los 15 bloques"
+      assert all(isinstance(v, list) and len(v) == 3 and len(set(v)) == 3 for v in ubic.values()), "Cada bloque necesita 3 réplicas en 3 nodos distintos"
+      assert all(_N[v[0]] != _N[v[1]] for v in ubic.values()), "La segunda réplica tiene que estar en otro rack que la primera"
+      assert all(_N[v[1]] == _N[v[2]] for v in ubic.values()), "La tercera réplica tiene que estar en el mismo rack que la segunda"
+      assert ubic["blk_1001"][0] == "dn1" and ubic["blk_1004"][0] == "dn4", "La primera réplica va al nodo desde el que se sube el fichero"
+      assert ubic["blk_1001"] == ["dn1", "dn4", "dn5"] and ubic["blk_1002"] == ["dn1", "dn6", "dn4"], "Elige el menos cargado y actualiza la carga tras cada réplica: blk_1002 tiene que ir a dn1, dn6, dn4"
+      assert carga == {"dn1": 8, "dn2": 9, "dn3": 8, "dn4": 6, "dn5": 10, "dn6": 4}, f"La carga final no cuadra: {carga}"
+  - id: p-nn-caida
+    concepto: namenode-y-datanodes
+    practica: "Un mini-NameNode"
+    titulo: "Paso 3: cae dn5"
+    datasets: [bda/minihdfs.py]
+    enunciado: |
+      `dn5` deja de mandar latidos y el NameNode lo da por muerto.
+
+      1. Guarda en `infrarreplicados` los bloques que tenían réplica en `dn5`, en el orden de `ubic`. Quita `dn5` de sus
+         listas y pon su carga a 0.
+      2. Para cada uno, en ese orden, elige el destino de la copia nueva entre los nodos vivos que **no tengan ya** ese
+         bloque. Si las dos réplicas que quedan están en el **mismo rack**, el destino tiene que ser del **otro rack**,
+         para que el bloque siga en dos racks. Entre los candidatos, el **menos cargado**. Añádelo a `ubic[bid]`, súmale 1
+         a su carga y apunta `(bid, destino)` en `nuevas`.
+    inicial: |
+      import math
+      from minihdfs import NODOS, FICHEROS, BLOQUE, MB
+
+      def partir(tamano):
+          llenos, resto = divmod(tamano, BLOQUE)
+          return [BLOQUE] * llenos + ([resto] if resto else [])
+
+      espacio = {}          # ruta -> lista de ids de bloque
+      tam = {}              # id de bloque -> tamaño en bytes
+      siguiente = 1001
+      for ruta, tamano, cliente in FICHEROS:
+          ids = []
+          for t in partir(tamano):
+              bid = f"blk_{siguiente}"
+              siguiente += 1
+              ids.append(bid)
+              tam[bid] = t
+          espacio[ruta] = ids
+
+      carga = {d: 0 for d in NODOS}   # réplicas que guarda cada DataNode
+
+      def menos_cargado(candidatos):
+          return min(candidatos, key=lambda d: (carga[d], d))
+
+      ubic = {}             # id de bloque -> [nodo1, nodo2, nodo3]
+      for ruta, tamano, cliente in FICHEROS:
+          for bid in espacio[ruta]:
+              primero = cliente
+              carga[primero] += 1
+              segundo = menos_cargado([d for d in NODOS if NODOS[d] != NODOS[primero]])
+              carga[segundo] += 1
+              tercero = menos_cargado([d for d in NODOS if NODOS[d] == NODOS[segundo] and d != segundo])
+              carga[tercero] += 1
+              ubic[bid] = [primero, segundo, tercero]
+
+      caido = "dn5"
+      infrarreplicados = ...
+
+      nuevas = []           # (bloque, nodo donde se copia)
+    solucion: |
+      import math
+      from minihdfs import NODOS, FICHEROS, BLOQUE, MB
+
+      def partir(tamano):
+          llenos, resto = divmod(tamano, BLOQUE)
+          return [BLOQUE] * llenos + ([resto] if resto else [])
+
+      espacio = {}          # ruta -> lista de ids de bloque
+      tam = {}              # id de bloque -> tamaño en bytes
+      siguiente = 1001
+      for ruta, tamano, cliente in FICHEROS:
+          ids = []
+          for t in partir(tamano):
+              bid = f"blk_{siguiente}"
+              siguiente += 1
+              ids.append(bid)
+              tam[bid] = t
+          espacio[ruta] = ids
+
+      carga = {d: 0 for d in NODOS}   # réplicas que guarda cada DataNode
+
+      def menos_cargado(candidatos):
+          return min(candidatos, key=lambda d: (carga[d], d))
+
+      ubic = {}             # id de bloque -> [nodo1, nodo2, nodo3]
+      for ruta, tamano, cliente in FICHEROS:
+          for bid in espacio[ruta]:
+              primero = cliente
+              carga[primero] += 1
+              segundo = menos_cargado([d for d in NODOS if NODOS[d] != NODOS[primero]])
+              carga[segundo] += 1
+              tercero = menos_cargado([d for d in NODOS if NODOS[d] == NODOS[segundo] and d != segundo])
+              carga[tercero] += 1
+              ubic[bid] = [primero, segundo, tercero]
+
+      caido = "dn5"
+      infrarreplicados = [bid for bid, nodos in ubic.items() if caido in nodos]
+      for bid in infrarreplicados:
+          ubic[bid].remove(caido)
+      carga[caido] = 0
+
+      nuevas = []           # (bloque, nodo donde se copia)
+      for bid in infrarreplicados:
+          candidatos = [d for d in NODOS if d != caido and d not in ubic[bid]]
+          racks = {NODOS[d] for d in ubic[bid]}
+          if len(racks) == 1:                       # las dos copias que quedan están en el mismo rack
+              candidatos = [d for d in candidatos if NODOS[d] not in racks]
+          destino = menos_cargado(candidatos)
+          ubic[bid].append(destino)
+          carga[destino] += 1
+          nuevas.append((bid, destino))
+      print(len(infrarreplicados), nuevas)
+      print(carga)
+    comprobaciones: |
+      assert isinstance(infrarreplicados, list) and len(infrarreplicados) == 10, f"dn5 tenía réplica de 10 bloques (era el cliente de /logs/web.log), y hay {len(infrarreplicados) if isinstance(infrarreplicados, list) else '?'}"
+      assert all("dn5" not in v for v in ubic.values()), "Quita dn5 de las listas de ubic: ya no tiene nada"
+      assert all(len(v) == 3 and len(set(v)) == 3 for v in ubic.values()), "Al terminar, todos los bloques tienen que volver a tener 3 réplicas en nodos distintos"
+      assert len(nuevas) == 10, "Tiene que haber una copia nueva por cada bloque infrarreplicado"
+      assert nuevas[0] == ("blk_1001", "dn6"), f"blk_1001 estaba en dn1, dn4 y dn5: el vivo menos cargado sin él es dn6, y sale {nuevas[0]}"
+      from minihdfs import NODOS as _N
+      assert all(len({_N[d] for d in v}) == 2 for v in ubic.values()), "Algún bloque ha quedado con sus 3 réplicas en el mismo rack: si las dos que quedan comparten rack, la nueva va al otro"
+      assert carga == {"dn1": 8, "dn2": 9, "dn3": 8, "dn4": 10, "dn5": 0, "dn6": 10}, f"La carga final no cuadra: {carga}"
+  - id: p-nn-espacio
+    concepto: bloques
+    practica: "Un mini-NameNode"
+    titulo: "Paso 4: cuánto disco usa cada DataNode"
+    datasets: [bda/minihdfs.py]
+    enunciado: |
+      dn2 guarda 9 réplicas y dn4, 10, pero eso no dice cuánto disco ocupan: un bloque de 2 MB ocupa 2 MB, no 128.
+      Calcula `uso_mb`: DataNode → MB de disco que ocupan sus réplicas (suma los tamaños de sus bloques y haz la división
+      entera entre `MB`). Incluye `dn5`, con 0.
+    inicial: |
+      import math
+      from minihdfs import NODOS, FICHEROS, BLOQUE, MB
+
+      def partir(tamano):
+          llenos, resto = divmod(tamano, BLOQUE)
+          return [BLOQUE] * llenos + ([resto] if resto else [])
+
+      espacio = {}          # ruta -> lista de ids de bloque
+      tam = {}              # id de bloque -> tamaño en bytes
+      siguiente = 1001
+      for ruta, tamano, cliente in FICHEROS:
+          ids = []
+          for t in partir(tamano):
+              bid = f"blk_{siguiente}"
+              siguiente += 1
+              ids.append(bid)
+              tam[bid] = t
+          espacio[ruta] = ids
+
+      carga = {d: 0 for d in NODOS}   # réplicas que guarda cada DataNode
+
+      def menos_cargado(candidatos):
+          return min(candidatos, key=lambda d: (carga[d], d))
+
+      ubic = {}             # id de bloque -> [nodo1, nodo2, nodo3]
+      for ruta, tamano, cliente in FICHEROS:
+          for bid in espacio[ruta]:
+              primero = cliente
+              carga[primero] += 1
+              segundo = menos_cargado([d for d in NODOS if NODOS[d] != NODOS[primero]])
+              carga[segundo] += 1
+              tercero = menos_cargado([d for d in NODOS if NODOS[d] == NODOS[segundo] and d != segundo])
+              carga[tercero] += 1
+              ubic[bid] = [primero, segundo, tercero]
+
+      caido = "dn5"
+      infrarreplicados = [bid for bid, nodos in ubic.items() if caido in nodos]
+      for bid in infrarreplicados:
+          ubic[bid].remove(caido)
+      carga[caido] = 0
+
+      nuevas = []           # (bloque, nodo donde se copia)
+      for bid in infrarreplicados:
+          candidatos = [d for d in NODOS if d != caido and d not in ubic[bid]]
+          racks = {NODOS[d] for d in ubic[bid]}
+          if len(racks) == 1:                       # las dos copias que quedan están en el mismo rack
+              candidatos = [d for d in candidatos if NODOS[d] not in racks]
+          destino = menos_cargado(candidatos)
+          ubic[bid].append(destino)
+          carga[destino] += 1
+          nuevas.append((bid, destino))
+
+      uso_mb = ...
+    solucion: |
+      import math
+      from minihdfs import NODOS, FICHEROS, BLOQUE, MB
+
+      def partir(tamano):
+          llenos, resto = divmod(tamano, BLOQUE)
+          return [BLOQUE] * llenos + ([resto] if resto else [])
+
+      espacio = {}          # ruta -> lista de ids de bloque
+      tam = {}              # id de bloque -> tamaño en bytes
+      siguiente = 1001
+      for ruta, tamano, cliente in FICHEROS:
+          ids = []
+          for t in partir(tamano):
+              bid = f"blk_{siguiente}"
+              siguiente += 1
+              ids.append(bid)
+              tam[bid] = t
+          espacio[ruta] = ids
+
+      carga = {d: 0 for d in NODOS}   # réplicas que guarda cada DataNode
+
+      def menos_cargado(candidatos):
+          return min(candidatos, key=lambda d: (carga[d], d))
+
+      ubic = {}             # id de bloque -> [nodo1, nodo2, nodo3]
+      for ruta, tamano, cliente in FICHEROS:
+          for bid in espacio[ruta]:
+              primero = cliente
+              carga[primero] += 1
+              segundo = menos_cargado([d for d in NODOS if NODOS[d] != NODOS[primero]])
+              carga[segundo] += 1
+              tercero = menos_cargado([d for d in NODOS if NODOS[d] == NODOS[segundo] and d != segundo])
+              carga[tercero] += 1
+              ubic[bid] = [primero, segundo, tercero]
+
+      caido = "dn5"
+      infrarreplicados = [bid for bid, nodos in ubic.items() if caido in nodos]
+      for bid in infrarreplicados:
+          ubic[bid].remove(caido)
+      carga[caido] = 0
+
+      nuevas = []           # (bloque, nodo donde se copia)
+      for bid in infrarreplicados:
+          candidatos = [d for d in NODOS if d != caido and d not in ubic[bid]]
+          racks = {NODOS[d] for d in ubic[bid]}
+          if len(racks) == 1:                       # las dos copias que quedan están en el mismo rack
+              candidatos = [d for d in candidatos if NODOS[d] not in racks]
+          destino = menos_cargado(candidatos)
+          ubic[bid].append(destino)
+          carga[destino] += 1
+          nuevas.append((bid, destino))
+
+      uso_mb = {d: sum(tam[bid] for bid, nodos in ubic.items() if d in nodos) // MB for d in NODOS}
+      print(uso_mb)
+    comprobaciones: |
+      from minihdfs import FICHEROS as _F, MB as _MB
+      assert isinstance(uso_mb, dict) and set(uso_mb) == {"dn1", "dn2", "dn3", "dn4", "dn5", "dn6"}, "uso_mb tiene que tener los seis DataNodes, dn5 incluido"
+      assert uso_mb["dn5"] == 0, "dn5 está caído y ya no guarda nada"
+      assert sum(uso_mb.values()) == 3 * sum(t for _, t, _ in _F) // _MB, "En total tiene que dar 3 veces el tamaño de los ficheros (4689 MB)"
+      assert uso_mb == {"dn1": 916, "dn2": 1002, "dn3": 901, "dn4": 947, "dn5": 0, "dn6": 923}, f"Algún nodo no cuadra: {uso_mb}. Suma tam[bid] de los bloques en cuya lista de ubic está el nodo"

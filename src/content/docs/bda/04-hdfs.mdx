@@ -1,0 +1,225 @@
+---
+title: '4. HDFS por dentro'
+description: 'Cómo guarda HDFS los ficheros: bloques de 128 MB, réplicas repartidas entre racks, un NameNode que sabe dónde está cada bloque y DataNodes que los guardan. Qué pasa al escribir y al leer un fichero, cómo se recupera el clúster cuando cae un nodo y por qué los ficheros pequeños son un problema.'
+tema: bda/04-hdfs
+sidebar:
+  order: 4
+conceptos:
+  - { id: qué-promete-hdfs, nombre: Qué promete HDFS }
+  - { id: bloques, nombre: Bloques }
+  - { id: réplicas-y-racks, nombre: Réplicas y racks }
+  - { id: namenode-y-datanodes, nombre: NameNode y DataNodes }
+  - { id: escribir-y-leer-un-fichero, nombre: Escribir y leer un fichero }
+  - { id: el-problema-de-los-ficheros-pequeños, nombre: El problema de los ficheros pequeños }
+fuentes:
+  - 'Ecosistema Hadoop (presentación): HDFS, bloques, réplicas, NameNode y DataNode'
+---
+
+import ConceptList from '../../../components/ConceptList.astro';
+import QuizBlock from '../../../components/QuizBlock.astro';
+import ExerciseBlock from '../../../components/ExerciseBlock.astro';
+import PythonCell from '../../../components/PythonCell';
+import Fuentes from '../../../components/Fuentes.astro';
+import Simuladores from '../../../components/Simuladores.astro';
+import { Aside } from '@astrojs/starlight/components';
+
+En el tema anterior viste HDFS desde fuera: el almacenamiento de Hadoop, repartido entre los nodos que calculan. Aquí se abre la caja. Todo lo que hace HDFS sale de tres decisiones: **partir** los ficheros en bloques grandes, **copiar** cada bloque en varios nodos y **separar** quién sabe dónde está cada cosa (el NameNode) de quién la guarda (los DataNodes). Con eso claro, los comandos de los temas 5 y 6 y los metadatos del tema 7 se entienden solos.
+
+<ConceptList />
+
+## Qué promete HDFS
+
+HDFS (*Hadoop Distributed File System*) reparte los ficheros entre los discos de todos los nodos del clúster y guarda varias copias de cada trozo. Desde fuera se usa como un sistema de ficheros normal, con carpetas y rutas (`/ventas/2026.csv`), aunque cada fichero esté repartido entre muchas máquinas.
+
+Está diseñado para un tipo de uso muy concreto, y conviene saber cuál:
+
+- **Crece de forma lineal.** Cada servidor que se suma aporta espacio y, de paso, reparte mejor las copias: el doble de nodos, el doble de capacidad.
+- **Se escribe una vez y se lee muchas** (*WORM*, *Write Once, Read Many*). Un fichero se crea, se escribe y a partir de ahí se lee una y otra vez, normalmente entero y de principio a fin.
+- **Los ficheros no se modifican.** Solo se puede **añadir** al final (*append*), **recortar** el final (*truncate*, desde Hadoop 2.7) o borrar el fichero entero. No hay forma de cambiar la línea 500 de un fichero: si hay que corregirla, se reescribe el fichero.
+- **Prefiere pocos ficheros grandes** a muchos pequeños: el mismo volumen repartido en ficheros de cientos de megas le va mucho mejor que troceado en ficheros de unos pocos kilobytes. La razón está en el último apartado.
+- **Prioriza leer mucho de golpe** (*throughput*) sobre la rapidez de cada acceso (*latencia*). Leer un fichero de 10 GB de principio a fin es su fuerte; leer mil registros sueltos de sitios distintos, no.
+
+Estas restricciones no son defectos sino lo que le permite ser sencillo y rápido a gran escala. Si un fichero nunca cambia, no hay que preocuparse de que dos copias queden distintas.
+
+### Errores típicos
+
+- **Tratar HDFS como el disco de tu ordenador.** No sirve para una base de datos que actualiza registros sueltos, ni para miles de ficheros diminutos, ni para abrir un documento y editarlo. Para actualizar filas sueltas sobre Hadoop está HBase.
+- **Pensar que «inmutable» significa que no se puede borrar.** Sí se puede borrar un fichero entero, y añadir al final. Lo que no se puede es cambiar lo que ya está escrito.
+
+## Bloques
+
+HDFS parte cada fichero en **bloques** del mismo tamaño, **128 MB** por defecto (se cambia con `dfs.blocksize`), salvo el **último**, que se queda con lo que sobre. Un fichero de 300 MB son dos bloques de 128 MB y un tercero de 44 MB.
+
+Dos detalles que suelen confundir:
+
+- **El último bloque ocupa en disco solo lo que tiene.** Un bloque de 128 MB es un tamaño **máximo**, no una reserva. Una imagen de 300 KB tiene su propio bloque, que en disco ocupa 300 KB.
+- **La cuenta se hace con MB de 1024 × 1024 bytes.** `128 MB` son 134 217 728 bytes.
+
+<Aside type="caution" title="Ojo con las cuentas de bloques de los apuntes">
+Es fácil leer que un fichero de 700 MB se parte en «6 bloques de 128 MB» o que uno de 600 MB son «5 bloques de 128 MB». Los bloques salen bien contados (6 y 5), pero no son todos de 128 MB: 700 MB son 5 bloques llenos y un sexto de 60 MB, y 600 MB son 4 llenos y un quinto de 88 MB. Con factor 3, esos 600 MB son 15 réplicas de bloque y ocupan 1800 MB de disco, no $15 \cdot 128 = 1920$.
+</Aside>
+
+<PythonCell client:visible codigo={`MB = 1024 * 1024
+BLOQUE = 128 * MB
+
+def bloques(tamano):
+    """Tamaños de los bloques en que HDFS parte un fichero de 'tamano' bytes."""
+    llenos, resto = divmod(tamano, BLOQUE)
+    return [BLOQUE] * llenos + ([resto] if resto else [])
+
+for nombre, tam in [("300 MB", 300 * MB), ("700 MB", 700 * MB), ("1 MB", 1 * MB),
+                    ("256 MB", 256 * MB), ("1 000 000 000 bytes", 1_000_000_000)]:
+    b = bloques(tam)
+    print(f"{nombre:>20}: {len(b)} bloques, el último de {b[-1] / MB:.2f} MB")`} />
+
+¿Por qué bloques tan grandes, si el sistema de ficheros de tu ordenador usa bloques de 4 KB? Por tres motivos:
+
+1. **Menos metadatos.** El NameNode guarda en memoria la lista de bloques de cada fichero. Con bloques de 4 KB, un fichero de 1 TB tendría 268 millones de bloques; con 128 MB, tiene 8192.
+2. **Menos tiempo buscando.** En un disco duro, colocarse en el sitio cuesta unos milisegundos; leer 128 MB seguidos cuesta alrededor de un segundo. Con bloques grandes, casi todo el tiempo se dedica a leer, no a buscar.
+3. **Tareas del tamaño adecuado.** En MapReduce cada bloque es, por defecto, una tarea map (tema 3). Bloques de 4 KB lanzarían millones de tareas diminutas.
+
+### Errores típicos
+
+- **Pensar que un fichero pequeño desperdicia 128 MB de disco.** No los desperdicia: ocupa lo que mide. Lo que sí gasta es un hueco en la memoria del NameNode, igual que un bloque lleno.
+- **Dividir entre 1000 en lugar de entre 1024.** En HDFS, como en casi todo lo que tiene que ver con bloques, `MB` son potencias de 2.
+
+## Réplicas y racks
+
+Cada bloque se guarda varias veces, en nodos distintos. El **factor de replicación** es 3 por defecto (`dfs.replication`) y se puede cambiar para todo el clúster o para un fichero concreto (`hdfs dfs -setrep 2 /ruta`, tema 6).
+
+Replicar tiene un precio evidente: **con factor 3, cada fichero ocupa tres veces su tamaño**. Un clúster con 300 TB de disco guarda, como mucho, 100 TB de datos. A cambio:
+
+- si un nodo cae, sus bloques siguen disponibles en otros dos;
+- hay más nodos donde ejecutar una tarea con el dato en local (tema 3).
+
+Más réplicas significa más seguridad y más sitios donde calcular en local, pero menos espacio útil. En un clúster de una sola máquina (como el del tema 5) conviene poner el factor a 1: no hay otro nodo donde poner copias, y con 3 todos los bloques aparecerían siempre como infrarreplicados.
+
+¿**Dónde** va cada copia? Los nodos de un centro de datos están montados en armarios llamados **racks**, y cada rack tiene su propio switch de red y, a menudo, su propia alimentación. Si un rack entero se queda sin corriente, caen todos sus nodos a la vez. Por eso HDFS, si sabe en qué rack está cada nodo, usa esta regla para el factor 3:
+
+1. La **primera** copia, en el nodo desde el que se escribe (si es un DataNode), o en uno cualquiera.
+2. La **segunda**, en un nodo de **otro rack**.
+3. La **tercera**, en el **mismo rack que la segunda**, pero en otro nodo.
+
+Así un bloque sobrevive a la caída de un rack entero (hay copias en dos racks), y a la vez solo una de las copias tiene que cruzar entre racks al escribirse, que es la conexión más lenta. Sin información de racks, HDFS trata todos los nodos como si estuvieran en el mismo rack.
+
+El simulador reparte un fichero en bloques y coloca sus réplicas con esta regla. Cambia el tamaño del fichero, el del bloque y el factor de replicación:
+
+<Simuladores tema="hdfs" solo={0} />
+
+### Errores típicos
+
+- **Creer que más réplicas siempre es mejor.** Cada réplica más multiplica el espacio y el trabajo de escribir. El 3 por defecto es un equilibrio: perder las tres copias de un bloque a la vez es muy improbable.
+- **Poner las tres copias en el mismo rack.** Si se va la corriente del rack, se pierde el bloque. Por eso la segunda copia va siempre a otro.
+
+<ExerciseBlock tema="bda/04-hdfs" id="capacidad-util" />
+
+## NameNode y DataNodes
+
+HDFS tiene dos tipos de nodo con papeles completamente distintos:
+
+- El **NameNode** (el maestro; uno activo por clúster) guarda los **metadatos**: el árbol de carpetas y ficheros, sus permisos, la lista de bloques de cada fichero y en qué DataNodes está cada bloque. No guarda ni un byte de los ficheros. Lo tiene todo **en memoria**, para contestar deprisa, y regula quién puede acceder a qué.
+- Los **DataNodes** (uno en cada nodo trabajador) guardan los **bloques** en su disco local, como ficheros normales (`blk_1073741825` y su `.meta` con las sumas de comprobación; los verás en el tema 6). Crean, borran y copian bloques cuando el NameNode se lo pide, y sirven los datos a los clientes.
+
+El NameNode no pregunta: **escucha**. Cada DataNode le manda:
+
+- un **latido** (*heartbeat*) cada **3 segundos**, que dice «sigo vivo» y lleva la respuesta con las órdenes pendientes (copia este bloque, borra aquel);
+- un **informe de bloques** (*block report*) completo, con todos los bloques que tiene, al arrancar y luego cada 6 horas por defecto;
+- un **informe incremental** cada vez que recibe o borra un bloque, para que el NameNode sepa enseguida dónde ha quedado un bloque recién escrito.
+
+De hecho, el NameNode **no guarda en disco** dónde está cada bloque: lo reconstruye con los informes de los DataNodes cada vez que arranca. Lo que sí guarda en disco es el árbol de ficheros y sus bloques (el `fsimage` y los `edits` del tema 7).
+
+**Si un DataNode deja de dar señales** durante unos 10 minutos (10 minutos y medio con la configuración por defecto), el NameNode lo da por muerto. Sus bloques se han quedado con menos copias de las debidas (*infrarreplicados*), así que el NameNode ordena a otros DataNodes que los copien desde las réplicas que quedan hasta volver al factor de replicación. Nadie tiene que hacer nada a mano.
+
+Prueba a tumbar nodos en el simulador. Con un nodo caído, ningún bloque se pierde; el problema llega si caen a la vez todos los que tenían copia de un mismo bloque:
+
+<Simuladores tema="hdfs" solo={1} />
+
+El **NameNode**, en cambio, es delicado: sin él nadie sabe qué bloques forman cada fichero, y el clúster entero deja de funcionar aunque todos los datos estén intactos. Es un **punto único de fallo**. Hay dos cosas distintas que se suelen confundir:
+
+- El **Secondary NameNode** **no** es una copia de reserva: no puede sustituir al NameNode si cae. Se dedica a combinar periódicamente los ficheros de metadatos para que el NameNode arranque rápido (*checkpoint*, tema 7).
+- La **alta disponibilidad** (*HA*) sí resuelve el problema: junto al NameNode activo hay uno o más en espera (*standby*). El activo escribe cada cambio de metadatos en un grupo de **JournalNodes**, los standby los van leyendo para estar al día, y los DataNodes informan a todos. Si el activo cae, un standby toma el relevo; ZooKeeper (con el proceso ZKFC) decide cuándo y cuál, para que el cambio sea automático.
+
+### Errores típicos
+
+- **Pensar que los datos pasan por el NameNode.** El NameNode solo dice **dónde** están; los bytes van directamente entre el cliente y los DataNodes. Si pasaran por él, sería un cuello de botella enorme.
+- **Confundir el Secondary NameNode con un NameNode de reserva.** Su nombre engaña: es un ayudante que hace *checkpoints*. La reserva de verdad es el NameNode *standby* de la alta disponibilidad.
+- **Esperar que un nodo caído se detecte al instante.** El NameNode espera unos minutos antes de re-replicar, para no ponerse a copiar terabytes por un nodo que solo se está reiniciando.
+
+<ExerciseBlock tema="bda/04-hdfs" id="bloques-en-riesgo" />
+
+## Escribir y leer un fichero
+
+Con el reparto de papeles claro, las dos operaciones básicas se entienden paso a paso.
+
+**Escribir** un fichero (`hdfs dfs -put ventas.csv /ventas/`):
+
+1. El cliente pide al NameNode crear el fichero. El NameNode comprueba que no existe y que el cliente tiene permiso, y lo apunta.
+2. Por cada bloque, el cliente pide al NameNode **dónde ponerlo**, y recibe una lista de DataNodes (tres, con la regla de los racks).
+3. El cliente envía los datos **solo al primer DataNode**, en paquetes pequeños (de unos 64 KB). Cada paquete que llega, el DataNode lo guarda y lo reenvía al segundo, que hace lo mismo con el tercero: es una **tubería** (*pipeline*), y las tres copias se van escribiendo a la vez. Así el cliente no tiene que mandar tres copias.
+4. Cada DataNode confirma al anterior que lo tiene, y la confirmación vuelve al cliente. Cuando el último bloque está confirmado, el cliente avisa al NameNode de que ha terminado.
+
+**Leer** un fichero (`hdfs dfs -cat /ventas/ventas.csv`):
+
+1. El cliente pregunta al NameNode qué bloques forman el fichero y dónde está cada uno. El NameNode le da, para cada bloque, los DataNodes que lo tienen, **ordenados por cercanía** al cliente (el mismo nodo, luego el mismo rack, luego otro rack).
+2. El cliente lee cada bloque **directamente del DataNode más cercano**. Si ese DataNode no responde, o el bloque no cuadra con su suma de comprobación, prueba con la siguiente réplica y avisa al NameNode del bloque dañado.
+
+### Errores típicos
+
+- **Pensar que el cliente escribe las tres réplicas.** Solo escribe una vez; los DataNodes se pasan los datos entre ellos.
+- **Pensar que leer un fichero de 1 GB pasa por un solo nodo.** Cada bloque puede venir de un DataNode distinto, y un trabajo MapReduce los lee todos a la vez desde nodos diferentes.
+
+## El problema de los ficheros pequeños
+
+Cada fichero, cada carpeta y cada bloque es un **objeto** en la memoria del NameNode, y cada objeto ocupa del orden de **150 bytes**. Parece poco, pero hay que multiplicarlo:
+
+<PythonCell client:visible codigo={`import math
+
+MB = 1024 * 1024
+BLOQUE = 128 * MB
+BYTES_POR_OBJETO = 150          # aproximado: cada fichero y cada bloque es un objeto en memoria
+
+def memoria_namenode(n_ficheros, tamano):
+    bloques_por_fichero = max(1, math.ceil(tamano / BLOQUE))
+    objetos = n_ficheros * (1 + bloques_por_fichero)
+    return objetos, objetos * BYTES_POR_OBJETO
+
+# Los mismos 10 TB guardados de tres maneras
+TB = 1024 * 1024 * MB
+for n, tam in [(10 * 1024, 1024 * MB), (80 * 1024, 128 * MB), (10 * 1024 * 1024, 1 * MB)]:
+    objetos, mem = memoria_namenode(n, tam)
+    print(f"{n:>10,} ficheros de {tam / MB:>5.0f} MB: {objetos:>11,} objetos, {mem / MB:8.1f} MB de memoria del NameNode")`} />
+
+Los mismos 10 TB en ficheros de 1 MB necesitan más de **100 veces** la memoria que en ficheros de 1 GB. Con cientos de millones de ficheros pequeños, el NameNode se queda sin memoria, aunque los discos estén casi vacíos. Y no es el único problema: cada fichero pequeño lanza su propia tarea map (tema 3), y leer muchos ficheros significa muchas consultas al NameNode y muchos saltos entre DataNodes.
+
+Las soluciones pasan siempre por **juntar**:
+
+- **Agrupar antes de subir**: concatenar los logs de cada hora en un fichero por día, por ejemplo.
+- Usar formatos contenedor que guardan muchos registros en un fichero grande: **SequenceFile** (pares clave-valor de Hadoop), **Avro**, **Parquet** u **ORC**.
+- Empaquetar ficheros ya subidos en un **HAR** (*Hadoop Archive*), que el NameNode ve como unos pocos ficheros.
+
+El tercer simulador reparte el mismo volumen en más o menos ficheros:
+
+<Simuladores tema="hdfs" solo={2} />
+
+### Errores típicos
+
+- **Pensar que el problema es el espacio en disco.** Un fichero de 1 KB ocupa 1 KB de disco (por tres, con las réplicas). El problema es la **memoria del NameNode** y el número de tareas, no el disco.
+
+## Práctica: un mini-NameNode
+
+Vas a programar en Python lo que hace el NameNode con un clúster de juguete: seis DataNodes en dos racks y cinco ficheros. En cuatro pasos partirás los ficheros en bloques, colocarás las réplicas con la regla de los racks, reaccionarás a la caída de un nodo y calcularás cuánto disco usa cada DataNode. Cada paso empieza con el código de los anteriores ya resuelto.
+
+<ExerciseBlock tema="bda/04-hdfs" id="p-nn-partir" />
+
+<ExerciseBlock tema="bda/04-hdfs" id="p-nn-colocar" />
+
+<ExerciseBlock tema="bda/04-hdfs" id="p-nn-caida" />
+
+<ExerciseBlock tema="bda/04-hdfs" id="p-nn-espacio" />
+{/* práctica: fin */}
+
+## Cuestionario
+
+<QuizBlock tema="bda/04-hdfs" />
+
+<Fuentes />

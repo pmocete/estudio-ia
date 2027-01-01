@@ -1,0 +1,206 @@
+{
+  "tema": "bda/04-hdfs",
+  "preguntas": [
+    {
+      "id": "modificar",
+      "concepto": "qué-promete-hdfs",
+      "tipo": "unica",
+      "enunciado": "Hay un error en la línea 2000 de un fichero CSV de 5 GB guardado en HDFS. ¿Cómo se corrige?",
+      "opciones": [
+        "Se edita la línea directamente en HDFS",
+        "Se escribe un fichero nuevo corregido y se sustituye el anterior, porque HDFS no permite cambiar datos en mitad de un fichero",
+        "Se cambia solo el bloque que contiene esa línea",
+        "No se puede: los ficheros de HDFS no se pueden borrar"
+      ],
+      "correcta": 1,
+      "explicacion": "HDFS es *write once, read many*: un fichero solo admite **añadir al final**, **recortar el final** (*truncate*) o **borrarse entero**. Corregir un dato en mitad implica escribir otra vez el fichero. A cambio, como nada cambia por dentro, las réplicas nunca quedan distintas entre sí."
+    },
+    {
+      "id": "bloques-700",
+      "concepto": "bloques",
+      "tipo": "numerica",
+      "enunciado": "¿Cuántos bloques ocupa en HDFS un fichero de 900 MB (MB de 1024 × 1024 bytes) con el tamaño de bloque por defecto?",
+      "correcta": 8,
+      "tolerancia": 0,
+      "explicacion": "$900 / 128 = 7{,}03$: siete bloques llenos ($7 \\cdot 128 = 896$ MB) y un octavo con los 4 MB que sobran. El último bloque ocupa en disco solo esos 4 MB."
+    },
+    {
+      "id": "ultimo-bloque",
+      "concepto": "bloques",
+      "tipo": "numerica",
+      "enunciado": "Un fichero de 130 MB se guarda en HDFS con factor de replicación 2. ¿Cuántos MB de disco ocupa en total?",
+      "explicacion": "Son dos bloques, de 128 MB y 2 MB, y el segundo ocupa solo sus 2 MB. Con dos réplicas: $130 \\cdot 2 = 260$ MB, no $2 \\cdot 128 \\cdot 2 = 512$.",
+      "correcta": 260,
+      "tolerancia": 0
+    },
+    {
+      "id": "bloques-grandes",
+      "concepto": "bloques",
+      "tipo": "multiple",
+      "enunciado": "¿Por qué HDFS usa bloques de 128 MB y no de 4 KB como un disco normal?",
+      "opciones": [
+        "Para que el NameNode tenga muchos menos bloques que recordar",
+        "Para que casi todo el tiempo de acceso se dedique a leer y no a buscar en el disco",
+        "Para que cada tarea map tenga una cantidad razonable de trabajo",
+        "Para que los ficheros pequeños ocupen menos"
+      ],
+      "correcta": [
+        0,
+        1,
+        2
+      ],
+      "explicacion": "Con bloques grandes hay pocos metadatos (un fichero de 1 TB son 8192 bloques, no 268 millones), las lecturas son largas y seguidas, y cada tarea map procesa un trozo de tamaño razonable. A los ficheros pequeños no les ayuda: siguen gastando un bloque en la memoria del NameNode."
+    },
+    {
+      "id": "espacio-rep",
+      "concepto": "réplicas-y-racks",
+      "tipo": "numerica",
+      "enunciado": "Con factor de replicación 3, ¿cuántos TB de disco ocupan en total 40 TB de datos?",
+      "correcta": 120,
+      "tolerancia": 0,
+      "explicacion": "Cada bloque se guarda tres veces: $40 \\cdot 3 = 120$ TB. Por eso la capacidad útil de un clúster es, como mucho, un tercio de su disco con el factor por defecto."
+    },
+    {
+      "id": "rack-regla",
+      "concepto": "réplicas-y-racks",
+      "tipo": "unica",
+      "enunciado": "Un proceso que se ejecuta **fuera** del clúster (en el portátil de un analista) sube un fichero con factor 3 a un clúster con dos racks. ¿Cómo quedan las réplicas de cada bloque?",
+      "opciones": [
+        "Las tres en el portátil y en dos nodos del rack 1",
+        "Una en un nodo cualquiera, otra en un nodo de otro rack y la tercera en otro nodo de ese mismo rack",
+        "Las tres en el mismo rack, el más cercano al portátil",
+        "Una en cada rack y la tercera en el NameNode"
+      ],
+      "correcta": 1,
+      "explicacion": "Como el cliente no es un DataNode, la primera réplica va a un nodo elegido por HDFS; las otras dos siguen la regla de siempre: otro rack, y otro nodo de ese segundo rack. El portátil no guarda réplicas y el NameNode nunca guarda bloques."
+    },
+    {
+      "id": "rack-caido",
+      "concepto": "réplicas-y-racks",
+      "tipo": "vf",
+      "enunciado": "Si HDFS conoce los racks y usa su regla de colocación con factor 3, un corte de corriente que tumba un rack entero no hace perder ningún bloque.",
+      "correcta": true,
+      "explicacion": "Con la regla de racks, cada bloque tiene copias en **dos** racks distintos. Al caer uno, siempre queda al menos una réplica en el otro, desde la que el NameNode vuelve a replicar."
+    },
+    {
+      "id": "nn-guarda",
+      "concepto": "namenode-y-datanodes",
+      "tipo": "multiple",
+      "enunciado": "¿Qué guarda el NameNode?",
+      "opciones": [
+        "El árbol de carpetas y ficheros, con sus permisos",
+        "Qué bloques forman cada fichero",
+        "En qué DataNodes está cada bloque (en memoria)",
+        "El contenido de los bloques"
+      ],
+      "correcta": [
+        0,
+        1,
+        2
+      ],
+      "explicacion": "El NameNode guarda **metadatos**: el espacio de nombres, los bloques de cada fichero y dónde está cada bloque (esto último solo en memoria, lo reconstruye con los informes de los DataNodes). Los bytes de los ficheros están en los DataNodes."
+    },
+    {
+      "id": "latido",
+      "concepto": "namenode-y-datanodes",
+      "tipo": "unica",
+      "enunciado": "Un DataNode se desconecta de la red. ¿Cómo se entera el NameNode?",
+      "opciones": [
+        "El DataNode le manda un mensaje de despedida",
+        "Deja de recibir sus latidos, y tras unos 10 minutos sin ellos lo da por muerto",
+        "Un administrador tiene que avisarle",
+        "El NameNode lo comprueba cuando un cliente intenta leer de él"
+      ],
+      "correcta": 1,
+      "explicacion": "Cada DataNode manda un latido cada 3 segundos. Si deja de llegar durante unos 10 minutos (10 y medio por defecto), el NameNode lo marca como muerto y ordena re-replicar sus bloques. Un nodo que se cae de golpe no puede despedirse."
+    },
+    {
+      "id": "rereplicar",
+      "concepto": "namenode-y-datanodes",
+      "tipo": "unica",
+      "enunciado": "Cae un DataNode que guardaba 2000 bloques, todos con factor 3. ¿Qué pasa con esos bloques?",
+      "opciones": [
+        "Se pierden",
+        "Quedan con 2 réplicas para siempre",
+        "El NameNode ordena copiarlos, desde las réplicas que quedan, a otros DataNodes hasta volver a tener 3",
+        "Se quedan inaccesibles hasta que el nodo vuelve"
+      ],
+      "correcta": 2,
+      "explicacion": "Se quedan **infrarreplicados** pero disponibles, y el NameNode pide a otros DataNodes que los copien hasta recuperar el factor 3. Si el nodo vuelve después, sobran réplicas y el NameNode borra las que sobran."
+    },
+    {
+      "id": "secondary",
+      "concepto": "namenode-y-datanodes",
+      "tipo": "unica",
+      "enunciado": "El NameNode activo se estropea. ¿Qué toma el relevo?",
+      "opciones": [
+        "El Secondary NameNode",
+        "El NameNode standby, si el clúster tiene alta disponibilidad configurada",
+        "El DataNode con más bloques",
+        "Nadie, y se pierden todos los datos"
+      ],
+      "correcta": 1,
+      "explicacion": "El **Secondary NameNode** solo hace *checkpoints* de los metadatos; no puede sustituir al NameNode. Lo que sustituye al activo es un **standby** de alta disponibilidad. Sin HA, el clúster queda parado hasta arreglar el NameNode, aunque los datos sigan intactos en los DataNodes."
+    },
+    {
+      "id": "pipeline",
+      "concepto": "escribir-y-leer-un-fichero",
+      "tipo": "unica",
+      "enunciado": "El cliente escribe un bloque con factor 3 y el segundo DataNode de la tubería se estropea a mitad. ¿Qué es lo más razonable que ocurra?",
+      "opciones": [
+        "Se pierde el fichero entero",
+        "La escritura sigue con los DataNodes que quedan y el NameNode se encarga después de crear la réplica que falta",
+        "El cliente vuelve a empezar desde el primer bloque",
+        "El NameNode escribe él mismo la tercera copia"
+      ],
+      "correcta": 1,
+      "explicacion": "La tubería se reconstruye sin el nodo averiado y el bloque termina de escribirse en los demás; queda **infrarreplicado** y el NameNode ordena otra copia, igual que cuando cae un nodo. El NameNode nunca guarda datos."
+    },
+    {
+      "id": "leer",
+      "concepto": "escribir-y-leer-un-fichero",
+      "tipo": "unica",
+      "enunciado": "Al leer un fichero, ¿de dónde saca el cliente los bytes de cada bloque?",
+      "opciones": [
+        "Del NameNode",
+        "Directamente del DataNode más cercano que tenga ese bloque",
+        "Siempre del DataNode que guardó la primera réplica",
+        "De los tres DataNodes a la vez, y compara"
+      ],
+      "correcta": 1,
+      "explicacion": "El NameNode solo da la lista de DataNodes de cada bloque, ordenada por cercanía; el cliente lee del más cercano. Si falla o el bloque está dañado (no cuadra su suma de comprobación), pasa a la siguiente réplica."
+    },
+    {
+      "id": "pequenos",
+      "concepto": "el-problema-de-los-ficheros-pequeños",
+      "tipo": "unica",
+      "enunciado": "Un equipo sube a HDFS 200 millones de fotos de 50 KB. ¿Cuál es el principal problema?",
+      "opciones": [
+        "Que se llenan los discos, porque cada foto ocupa 128 MB",
+        "La memoria del NameNode: cada foto son al menos dos objetos (fichero y bloque) que tiene que recordar",
+        "Que HDFS no admite ficheros de menos de 1 MB",
+        "Que las fotos se corrompen al replicarse"
+      ],
+      "correcta": 1,
+      "explicacion": "200 millones de ficheros con un bloque cada uno son 400 millones de objetos, del orden de 60 GB de memoria del NameNode, para apenas 10 TB de datos. El disco no es el problema: cada foto ocupa 50 KB por réplica."
+    },
+    {
+      "id": "solucion-pequenos",
+      "concepto": "el-problema-de-los-ficheros-pequeños",
+      "tipo": "multiple",
+      "enunciado": "¿Qué ayuda con el problema de los ficheros pequeños?",
+      "opciones": [
+        "Juntar los ficheros antes de subirlos (por ejemplo, un fichero por día en lugar de uno por minuto)",
+        "Guardar los registros en formatos contenedor como SequenceFile, Avro o Parquet",
+        "Empaquetarlos en un Hadoop Archive (HAR)",
+        "Subir el factor de replicación"
+      ],
+      "correcta": [
+        0,
+        1,
+        2
+      ],
+      "explicacion": "Todas las soluciones consisten en tener **menos ficheros más grandes**. Subir la replicación no reduce los objetos del NameNode (los metadatos de un bloque son los mismos) y además gasta más disco."
+    }
+  ]
+}
