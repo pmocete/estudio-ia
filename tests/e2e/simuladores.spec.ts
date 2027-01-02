@@ -49,6 +49,7 @@ const PAGINAS: Record<string, number> = {
   '/estudio-ia/bda/10-spark/': 3,
   '/estudio-ia/pia-b/01-inferencia-mensajes-y-contratos/': 5,
   '/estudio-ia/pia-b/02-rag-y-embeddings/': 7,
+  '/estudio-ia/pia-b/03-herramientas-y-acciones/': 4,
 };
 
 for (const [url, n] of Object.entries(PAGINAS)) {
@@ -1009,4 +1010,56 @@ test('PIA·B 2: trocear, brecha léxica, HNSW, filtro en origen, citas, umbral y
   p = await sim(6);
   await p.getByRole('combobox', { name: 'Consulta' }).selectOption('sku');
   await expect(p.locator('[data-rrf]')).toHaveText('#1');
+});
+
+test('PIA·B 3: bucle de herramientas, presupuesto exacto, permisos y reintentos idempotentes', async ({ page }) => {
+  const url = '/estudio-ia/pia-b/03-herramientas-y-acciones/';
+  const sim = async (i: number) => { const q = page.locator('[data-sim-tema="herramientas"]').nth(i); await q.scrollIntoViewIfNeeded(); await expect(q).toHaveAttribute('data-sim-listo', ''); return q; };
+  // 0 en la página: el bucle
+  let p = await panel(page, url, 'herramientas', 0);
+  await expect(p.getByRole('combobox', { name: 'Escenario' })).toHaveValue('presupuesto');
+  await expect(p.locator('[data-peticiones]')).toHaveText('0');
+  await p.getByRole('button', { name: 'Todo el turno' }).click();
+  await expect(p.locator('[data-peticiones]')).toHaveText('4');
+  await expect(p.locator('[data-herramientas]')).toHaveText('3');
+  await expect(p).toContainText('1299,66 €');
+  await p.getByRole('combobox', { name: 'Escenario' }).selectOption('bucle');
+  await p.getByRole('button', { name: 'Todo el turno' }).click();
+  await expect(p.locator('[data-fin]')).toContainText('límite');
+  // 1: presupuesto
+  p = await sim(1);
+  await expect(p.locator('[data-cajas]')).toHaveText('27');
+  await expect(p.locator('[data-total]')).toHaveText('1299,66 €');
+  await p.getByRole('button', { name: '38,89 m²' }).click();
+  await expect(p.locator('[data-cajas]')).toHaveText('28');
+  await p.getByRole('button', { name: '4,32 m² de Costa' }).click();
+  await expect(p.locator('[data-cajas]')).toHaveText('3');
+  await expect(p).toContainText('con float: 4');
+  await p.getByRole('combobox', { name: 'Código postal' }).selectOption('08001');
+  await expect(p.locator('[data-total]')).toHaveText('—');
+  // 2: permisos
+  p = await sim(2);
+  await expect(p.locator('[data-decision]')).toHaveText('ejecutada');
+  await p.getByRole('combobox', { name: 'Propuesta del modelo' }).selectOption('inyeccion');
+  await expect(p.locator('[data-ofrecida]')).toHaveText('no');
+  await expect(p.locator('[data-decision]')).toHaveText('rechazada');
+  await p.getByRole('combobox', { name: 'Orden del usuario' }).selectOption('/reservar');
+  await p.getByRole('combobox', { name: 'Propuesta del modelo' }).selectOption('reservar');
+  await expect(p.locator('[data-decision]')).toHaveText('esperando confirmación');
+  await p.getByRole('button', { name: 'Confirmar' }).click();
+  await expect(p.locator('[data-decision]')).toHaveText('ejecutada tras confirmar');
+  await p.getByRole('button', { name: 'El modelo propone otra vez' }).click();
+  await expect(p.locator('[data-decision]')).toHaveText('rechazada');
+  // 3: reintentos
+  p = await sim(3);
+  await p.getByRole('button', { name: 'Cortar la próxima respuesta' }).click();
+  await p.getByRole('button', { name: 'Enviar', exact: true }).click();
+  await expect(p.locator('[data-entregas]')).toHaveText('1');
+  await p.getByRole('button', { name: 'Reintentar con la misma clave' }).click();
+  await expect(p.locator('[data-entregas]')).toHaveText('1');
+  await p.getByRole('button', { name: 'Reintentar con otra clave' }).click();
+  await expect(p.locator('[data-entregas]')).toHaveText('2');
+  await p.getByRole('button', { name: 'Enviar', exact: true }).click();
+  await expect(p.locator('[data-entregas]')).toHaveText('3');
+  await expect(p.locator('[data-clave]')).toHaveText('op-3');
 });
