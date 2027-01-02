@@ -3,6 +3,7 @@ import { test, expect } from '@playwright/test';
 /** Página → número de paneles de simuladores que debe tener. */
 const PAGINAS: Record<string, number> = {
   '/estudio-ia/saa/01-introduccion/': 5,
+  '/estudio-ia/mia/00-ia-responsable/': 2,
   '/estudio-ia/mia/01-introduccion/': 5,
   '/estudio-ia/mia/02-conceptos-previos/': 5,
   '/estudio-ia/saa/02-regresion/': 3,
@@ -334,6 +335,23 @@ test('MIA 1: rutas, reglas, lógica difusa y perceptrón', async ({ page }) => {
   await p.getByRole('button', { name: /Entrenar/ }).click();
   await expect(p.locator('[data-errores]')).not.toHaveText('0 de 4');
   await expect(p.locator('[data-epocas]')).toHaveText('50');
+});
+
+test('MIA 0: el umbral cambia la detección de cada idioma y generalizar sube k', async ({ page }) => {
+  const url = '/estudio-ia/mia/00-ia-responsable/';
+  let p = await panel(page, url, 'iaresponsable', 1);
+  await expect(p.locator('[data-det-cas]')).toHaveText('90 %');
+  await expect(p.locator('[data-det-val]')).toHaveText('60 %');
+  await expect(p.locator('[data-acierto]')).toHaveText('80 %');
+  await p.locator('input[type=range]').fill('0.29');
+  await expect(p.locator('[data-det-val]')).toHaveText('100 %');
+  p = await panel(page, url, 'iaresponsable', 0);
+  await expect(p.locator('[data-k]')).toHaveText('1');
+  await expect(p.locator('[data-solos]')).toHaveText('6 de 10');
+  await p.locator('select').nth(0).selectOption('rango');
+  await p.locator('select').nth(1).selectOption('comarca');
+  await expect(p.locator('[data-k]')).toHaveText('4');
+  await expect(p.locator('[data-solos]')).toHaveText('0 de 10');
 });
 
 test('MIA 1: con movimientos caros, el agente con modelo gana al que va y viene', async ({ page }) => {

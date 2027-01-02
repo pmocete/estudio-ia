@@ -12,8 +12,8 @@ import { readdirSync } from 'node:fs';
 // Cuando empiece la 2ª evaluación, añade aquí su rango: { label: '2ª evaluación', desde: 9 }.
 const EVALUACIONES = {
   saa: [{ label: '1ª evaluación', desde: 1 }],
-  // Reparto de la fuente (https://lawer.github.io/mia/): temas 1-5 en la 1ª, 6-10 en la 2ª.
-  mia: [{ label: '1ª evaluación', desde: 1 }, { label: '2ª evaluación', desde: 6 }],
+  // Reparto de la fuente (https://lawer.github.io/mia/): temas 0-5 en la 1ª, 6-10 en la 2ª.
+  mia: [{ label: '1ª evaluación', desde: 0 }, { label: '2ª evaluación', desde: 6 }],
   'pia-a': [{ label: '1ª evaluación', desde: 1 }],
   sbd: [{ label: '1ª evaluación', desde: 1 }],
   bda: [{ label: '1ª evaluación', desde: 1 }],
