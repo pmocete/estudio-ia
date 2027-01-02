@@ -25,12 +25,12 @@
       "tipo": "unica",
       "enunciado": "Lees con `pd.read_csv(..., sep=\";\")` un CSV cuyos pesos son `12,5`, `3,0`, `8,25`. ¿Qué tipo tiene la columna `peso`?",
       "opciones": [
-        "Número decimal (`float`)",
-        "Número entero",
-        "Da un error al leer",
-        "Texto: la coma no se reconoce como separador decimal"
+        "Número decimal (`float`), porque con `sep=\";\"` la coma queda libre",
+        "Número entero: se queda con la parte anterior a la coma",
+        "Texto: la coma no se reconoce como separador decimal",
+        "Da un error al leer, porque no puede convertir la coma"
       ],
-      "correcta": 3,
+      "correcta": 2,
       "explicacion": "Por defecto pandas espera el punto como separador decimal, así que `12,5` no es un número para él y la columna entera se queda como **texto**, sin ningún aviso. Se arregla con `decimal=\",\"`. Es un ejemplo de por qué hay que validar los tipos después de extraer."
     },
     {
@@ -39,12 +39,12 @@
       "tipo": "unica",
       "enunciado": "Cambiar «Sí»/«No» por `True`/`False`, unificar el formato de las fechas y quitar duplicados, ¿en qué fase de un ETL ocurre?",
       "opciones": [
-        "Transformación",
         "Extracción",
         "Carga",
+        "Transformación",
         "En ninguna: lo hace el analista al final"
       ],
-      "correcta": 0,
+      "correcta": 2,
       "explicacion": "La **transformación** es la fase que deja los datos coherentes: limpiar, normalizar, enriquecer, agregar y validar. La extracción solo los lee de cada fuente; la carga los guarda en el destino."
     },
     {
@@ -53,12 +53,12 @@
       "tipo": "unica",
       "enunciado": "Una tabla de 300 millones de filas recibe un millón nuevas cada día. ¿Qué carga conviene a diario?",
       "opciones": [
-        "Completa, porque es más sencilla",
-        "Incremental, moviendo solo lo nuevo o modificado desde la última carga",
-        "Completa, pero solo de las columnas que cambian",
+        "Incremental: solo lo nuevo o modificado desde la última carga",
+        "Completa, porque es más sencilla y así no se pierde ningún cambio",
+        "Completa, pero solo de las columnas que han cambiado ese día",
         "Ninguna: hay que esperar a final de mes"
       ],
-      "correcta": 1,
+      "correcta": 0,
       "explicacion": "La completa copiaría cada día 300 millones de filas (y más cada día) para traer un millón nuevas. La **incremental** mueve solo ese millón y lo modificado. La completa se reserva para tablas pequeñas o para reconstruir el destino desde cero."
     },
     {
@@ -77,11 +77,11 @@
       "enunciado": "En el origen se borra un pedido. ¿Qué pasa en una carga incremental basada en la fecha de modificación?",
       "opciones": [
         "Se carga dos veces",
-        "La carga da error",
-        "No se entera: la fila ya no existe en el origen y no tiene fecha nueva, así que sigue en el destino",
-        "Se borra también en el destino automáticamente"
+        "No se entera: la fila borrada no tiene fecha nueva y sigue en el destino",
+        "La carga da error porque no encuentra la fila que tenía registrada",
+        "Se borra también en el destino, porque el borrado cuenta como modificación"
       ],
-      "correcta": 2,
+      "correcta": 1,
       "explicacion": "La incremental solo ve lo que **cambia**, y una fila borrada no aparece como cambio. Se resuelve con un **borrado lógico** (marcar la fila como borrada en vez de eliminarla, que sí cambia su fecha) o con una carga completa de vez en cuando."
     },
     {
@@ -90,12 +90,12 @@
       "tipo": "unica",
       "enunciado": "¿Qué distingue un ELT de un ETL?",
       "opciones": [
-        "El ELT solo sirve para datos estructurados",
-        "El ELT no transforma los datos",
-        "El ELT carga los datos dos veces",
-        "En el ELT los datos se cargan en bruto en el destino y se transforman después, dentro de él"
+        "En el ELT se carga en bruto en el destino y se transforma después, dentro de él",
+        "El ELT solo sirve para datos estructurados que ya vienen limpios del origen",
+        "El ELT no transforma los datos: los deja en bruto y cada analista se apaña",
+        "El ELT carga los datos dos veces"
       ],
-      "correcta": 3,
+      "correcta": 0,
       "explicacion": "Las tres fases son las mismas; cambia el **orden**. En el ETL se transforma en un servidor intermedio antes de cargar; en el **ELT** se carga en bruto (normalmente en un data lake) y se transforma con la potencia del destino, como un clúster de Spark."
     },
     {
@@ -112,12 +112,12 @@
       "tipo": "unica",
       "enunciado": "Una red de estaciones meteorológicas manda cada minuto miles de lecturas en JSON, y aún no se sabe qué estudios se harán con ellas. ¿Qué encaja mejor?",
       "opciones": [
-        "ELT: cargarlas en bruto en un data lake y transformarlas después según cada estudio",
         "No guardarlas hasta saber qué estudios se harán",
-        "ETL hacia un data warehouse, transformando cada lectura antes de guardarla",
-        "Guardar solo la media diaria de cada estación"
+        "ETL hacia un data warehouse, transformando y validando cada lectura antes de guardarla",
+        "Guardar solo la media diaria de cada estación",
+        "ELT: cargarlas en bruto en un data lake y transformarlas después según cada estudio"
       ],
-      "correcta": 0,
+      "correcta": 3,
       "explicacion": "Mucho volumen, ritmo alto, formato semiestructurado y usos sin decidir: todo apunta a **ELT** hacia un data lake. Guardar solo la media diaria (o transformar antes con una idea fija) tira información que un estudio futuro podría necesitar."
     },
     {
@@ -126,12 +126,12 @@
       "tipo": "unica",
       "enunciado": "El sistema de control de una prensa industrial tiene que detenerla en menos de 50 ms si un sensor detecta una mano en la zona de corte, siempre, sin perder ninguna lectura. ¿Qué tipo de procesamiento necesita?",
       "opciones": [
-        "Batch",
         "Tiempo real",
+        "Batch",
         "Streaming",
         "Cualquiera, si el clúster es grande"
       ],
-      "correcta": 1,
+      "correcta": 0,
       "explicacion": "Procesar según llegan los datos es streaming, pero aquí hay además un **plazo obligatorio** que se cumple siempre y **no se puede perder ningún dato**: eso es **tiempo real**. Un panel que se actualiza en unos segundos sin garantía sería streaming; un informe nocturno, batch."
     },
     {
@@ -149,7 +149,7 @@
       "enunciado": "¿Cómo hace Spark el procesamiento en streaming?",
       "opciones": [
         "Solo una vez al día",
-        "Dato a dato, con un plazo garantizado de milisegundos",
+        "Dato a dato, en cuanto llega cada evento, con un plazo garantizado de milisegundos",
         "En micro-lotes: lotes muy pequeños y frecuentes, por ejemplo cada segundo",
         "Spark no puede hacer streaming"
       ],
@@ -181,11 +181,11 @@
       "enunciado": "En una arquitectura Kappa se descubre que el código contaba mal desde hace una semana. ¿Cómo se corrige el histórico?",
       "opciones": [
         "No se puede corregir",
-        "Lo corrige solo la capa batch en su siguiente pasada",
-        "Basta con arreglar el código: lo pasado se recalcula solo",
-        "Se arregla el código y se reprocesan (replay) los eventos guardados en el registro de eventos"
+        "Se arregla el código y se reprocesan (replay) los eventos guardados",
+        "Lo corrige solo la capa batch en su siguiente pasada nocturna",
+        "Basta con arreglar el código: lo pasado se recalcula solo"
       ],
-      "correcta": 3,
+      "correcta": 1,
       "explicacion": "Kappa no tiene capa batch: el histórico solo se recalcula **reproduciendo** los eventos guardados (por ejemplo, en Kafka) con el código arreglado. Si no se hace replay, el código nuevo solo cuenta bien lo que llega a partir de ahora. Y si no se guardaron los eventos, no hay forma de recalcular."
     },
     {
@@ -194,12 +194,12 @@
       "tipo": "unica",
       "enunciado": "Un banco quiere bloquear al momento los pagos sospechosos y, además, recalcular cada noche con todo el histórico de años los indicadores de riesgo que exige el regulador, con cuentas pesadas. ¿Qué patrón encaja mejor?",
       "opciones": [
-        "Lambda: una capa rápida para los bloqueos y una capa batch para el recálculo nocturno exacto",
         "Solo una hoja de cálculo",
         "Solo batch",
-        "Kappa: un solo flujo, y el recálculo nocturno con replay de años de eventos"
+        "Kappa: un único flujo para todo, y cada noche un replay de años de eventos para recalcular los indicadores",
+        "Lambda: una capa rápida para los bloqueos y una capa batch para el recálculo nocturno exacto"
       ],
-      "correcta": 0,
+      "correcta": 3,
       "explicacion": "Necesita inmediatez **y** análisis pesados sobre mucho histórico cada noche: es el caso de **Lambda**. Con Kappa, rehacer cada noche años de eventos con replay sería muy costoso; Kappa encaja cuando casi todo es flujo y el histórico se recalcula poco."
     }
   ]

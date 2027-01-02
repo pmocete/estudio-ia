@@ -17,11 +17,11 @@
       "enunciado": "¿Por qué se mide la complejidad de un algoritmo en número de operaciones y no en segundos?",
       "opciones": [
         "Porque así sale un número más pequeño",
-        "Porque los algoritmos de Big Data siempre tardan más de un segundo",
-        "Porque los segundos son difíciles de medir con precisión",
-        "Porque el tiempo depende de la máquina, del lenguaje y del compilador, y el número de operaciones en función de n no"
+        "Porque el tiempo depende de la máquina y del lenguaje; el número de operaciones, no",
+        "Porque los trabajos de Big Data tardan horas y en segundos saldrían cifras enormes",
+        "Porque los segundos son difíciles de medir con precisión en un ordenador con muchos procesos"
       ],
-      "correcta": 3,
+      "correcta": 1,
       "explicacion": "Un mismo algoritmo tarda distinto en un portátil y en un servidor, en Python y en C. Contar operaciones como función del tamaño de los datos, $T(n)$, da una medida **independiente de la máquina**: permite comparar algoritmos y prever cómo crece el trabajo cuando crecen los datos."
     },
     {
@@ -60,12 +60,12 @@
       "tipo": "unica",
       "enunciado": "Un algoritmo es $O(2^n)$. Si pasas de $n = 30$ a $n = 31$, ¿qué le pasa al trabajo?",
       "opciones": [
-        "Se eleva al cuadrado",
         "Se duplica",
+        "Se eleva al cuadrado",
         "Se multiplica por 31",
         "Sube un 3 %"
       ],
-      "correcta": 1,
+      "correcta": 0,
       "explicacion": "Con $2^n$, cada elemento más **duplica** el trabajo: $2^{31} = 2 \\cdot 2^{30}$. Por eso duplicar la potencia de la máquina solo permite resolver **un** elemento más en el mismo tiempo. (Elevarse al cuadrado es lo que pasa al **duplicar** $n$: $2^{2n} = (2^n)^2$.)"
     },
     {
@@ -75,11 +75,11 @@
       "enunciado": "Con el modelo de los apuntes, un Roadrunner factoriza en un año números de hasta 217 cifras. ¿Qué pasa con dos Roadrunner?",
       "opciones": [
         "Llegan a 434 cifras, el doble",
-        "No cambia nada",
         "Llegan a 222 cifras: solo cinco más",
+        "No cambia nada",
         "Llegan a unas 307 cifras (×√2)"
       ],
-      "correcta": 2,
+      "correcta": 1,
       "explicacion": "El coste de factorizar crece más deprisa que cualquier polinomio, así que duplicar las operaciones disponibles apenas mueve el tamaño máximo: **222 cifras**. Ni con un millón de Roadrunner se pasa de 324, y las claves RSA actuales tienen más de 600. Un ordenador más potente no salva un algoritmo complejo."
     },
     {
@@ -152,10 +152,10 @@
       "opciones": [
         "La suma",
         "El número de filas",
-        "El máximo",
-        "La mediana"
+        "La mediana",
+        "El máximo"
       ],
-      "correcta": 3,
+      "correcta": 2,
       "explicacion": "El máximo es el máximo de los máximos; la suma, la suma de las sumas; la cuenta, la suma de las cuentas. La **mediana** no: la mediana de las medianas de cada nodo no es, en general, la mediana de todos los datos. Hace falta otro planteamiento (ordenar o repartir los datos por rangos)."
     },
     {
@@ -164,12 +164,12 @@
       "tipo": "unica",
       "enunciado": "¿Cuál es la definición de sistema distribuido?",
       "opciones": [
-        "Un conjunto de ordenadores independientes que aparecen ante el usuario como un único sistema coherente",
-        "Cualquier aplicación que se ejecuta en la nube",
-        "Un conjunto de copias de seguridad en distintos discos",
-        "Un servidor muy potente con muchos procesadores"
+        "Cualquier aplicación que se ejecuta en la nube en lugar de en un equipo local",
+        "Un conjunto de copias de seguridad de los mismos datos en distintos discos",
+        "Ordenadores independientes que el usuario ve como un único sistema coherente",
+        "Un único servidor muy potente, con muchos procesadores y mucha memoria"
       ],
-      "correcta": 0,
+      "correcta": 2,
       "explicacion": "Lo que lo define es que son **máquinas independientes** (cada una con su CPU, memoria y disco, unidas por la red) coordinadas para que el usuario vea **un solo sistema**. Un servidor con muchos procesadores es escalado vertical; la nube es una forma de alquilar máquinas, distribuidas o no."
     }
   ]

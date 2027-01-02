@@ -15,12 +15,12 @@
       "tipo": "unica",
       "enunciado": "¿Qué diferencia una colección de MongoDB de una tabla relacional?",
       "opciones": [
-        "Los documentos de una colección pueden tener campos distintos",
         "Una colección no tiene clave primaria",
         "Una colección solo guarda texto",
+        "Los documentos de una colección pueden tener campos distintos",
         "Una colección no puede tener más de 16 documentos"
       ],
-      "correcta": 0,
+      "correcta": 2,
       "explicacion": "Una colección **no tiene esquema**: cada documento puede traer sus propios campos. El límite de 16 MB es por documento, y el `_id` hace de clave primaria."
     },
     {
@@ -55,12 +55,12 @@
       "tipo": "unica",
       "enunciado": "¿Qué guardan los 4 primeros bytes de un ObjectId?",
       "opciones": [
-        "Un contador",
-        "La fecha de creación, en segundos desde 1970",
+        "Un contador que empieza en un valor aleatorio",
         "El número de la colección",
-        "Un valor aleatorio del proceso"
+        "Un valor aleatorio que identifica la máquina y el proceso",
+        "La fecha de creación, en segundos desde 1970"
       ],
-      "correcta": 1,
+      "correcta": 3,
       "explicacion": "4 bytes de **fecha**, 5 de un valor aleatorio del proceso y 3 de un contador: 12 bytes, 24 cifras hexadecimales. Por eso se puede saber cuándo se creó un documento a partir de su `_id`."
     },
     {
@@ -87,9 +87,9 @@
       "enunciado": "En un replica set de 3 nodos, ¿qué pide `writeConcern: { w: 2 }`?",
       "opciones": [
         "Que se espere 2 segundos",
-        "Que se escriba en 2 colecciones",
+        "Que se escriba en 2 colecciones a la vez, una de ellas de copia",
         "Que al menos 2 nodos confirmen la escritura antes de darla por buena",
-        "Que la escritura se repita dos veces"
+        "Que la escritura se repita dos veces por si falla la primera"
       ],
       "correcta": 2,
       "explicacion": "`w` es cuántos nodos tienen que **confirmar** la escritura. Con `w: 2`, aunque el primario caiga justo después, otro nodo ya la tiene."
@@ -100,12 +100,12 @@
       "tipo": "unica",
       "enunciado": "¿Qué devuelve `db.pedidos.find({ciudad: \"Valencia\"})`?",
       "opciones": [
-        "Una lista con todos los documentos",
+        "Una lista con todos los documentos que cumplen el filtro",
+        "Un cursor, que va dando los resultados al recorrerlo",
         "El primer documento",
-        "El número de documentos",
-        "Un cursor, que va dando los resultados al recorrerlo"
+        "El número de documentos"
       ],
-      "correcta": 3,
+      "correcta": 1,
       "explicacion": "`find` devuelve un **cursor**, un puntero a los resultados. mongosh enseña los 20 primeros y `it` pide más. Para uno solo, `findOne`; para contar, `countDocuments`."
     },
     {
@@ -114,12 +114,12 @@
       "tipo": "unica",
       "enunciado": "¿Qué filtro encuentra los pedidos de Madrid **o** los que están en ruta?",
       "opciones": [
-        "`{ $or: [ { ciudad: \"Madrid\" }, { estado: \"en ruta\" } ] }`",
         "`{ $and: [ { ciudad: \"Madrid\" }, { estado: \"en ruta\" } ] }`",
         "`{ ciudad: { $in: [\"Madrid\", \"en ruta\"] } }`",
+        "`{ $or: [ { ciudad: \"Madrid\" }, { estado: \"en ruta\" } ] }`",
         "`{ ciudad: \"Madrid\", estado: \"en ruta\" }`"
       ],
-      "correcta": 0,
+      "correcta": 2,
       "explicacion": "El **O** es `$or` con una lista de condiciones. Separar por comas (o `$and`) es un **Y**. El `$in` sobre `ciudad` busca una ciudad llamada «Madrid» o «en ruta»."
     },
     {
@@ -128,12 +128,12 @@
       "tipo": "unica",
       "enunciado": "¿Qué pasa con `db.pedidos.find({ total: { gt: 100 } })`, sin el `$`?",
       "opciones": [
-        "Encuentra los pedidos con total mayor que 100",
-        "No da error, pero busca un total igual al documento {gt: 100} y no encuentra nada",
-        "Da un error de sintaxis",
+        "No encuentra nada: busca un total igual al documento {gt: 100}, sin dar error",
+        "Encuentra los pedidos con total mayor que 100, porque el `$` es opcional",
+        "Da un error de sintaxis porque `gt` no es un operador",
         "Encuentra todos los pedidos"
       ],
-      "correcta": 1,
+      "correcta": 0,
       "explicacion": "Sin `$`, `gt` no es un operador: el filtro pide que `total` sea **igual** al documento `{gt: 100}`. No hay error, simplemente no sale nada, y por eso es fácil no darse cuenta."
     },
     {
@@ -152,10 +152,10 @@
       "opciones": [
         "`{ lineas: 0 }`",
         "`{ cliente: 1, _id: 0 }`",
-        "`{ cliente: 1, total: 0 }`",
-        "`{ cliente: 1, total: 1 }`"
+        "`{ cliente: 1, total: 1 }`",
+        "`{ cliente: 1, total: 0 }`"
       ],
-      "correcta": 2,
+      "correcta": 3,
       "explicacion": "No se pueden mezclar 1 y 0, salvo con `_id: 0`. `{ cliente: 1, total: 0 }` mezcla y da error."
     },
     {

@@ -31,7 +31,7 @@ Este tema va de cómo evitarlo. Primero, qué hace que un dato sea **de calidad*
 
 ## Un dato imposible
 
-Mira estos cinco envíos de FL Logistics. El retraso se calcula como la hora de entrega menos la de salida:
+Mira estos cinco envíos de FL Logistics. En sus tablas, la columna de retraso guarda la hora de entrega menos la de salida:
 
 <PythonCell client:visible codigo={`import pandas as pd
 
@@ -47,6 +47,10 @@ print(f"retraso medio con todo:          {envios.retraso_h.mean():5.1f} h")
 print(f"retraso medio sin el imposible:  {envios[envios.retraso_h >= 0].retraso_h.mean():5.1f} h")`} />
 
 El envío E-3 **se entregó dos días antes de salir**. Es imposible: alguien tecleó mal la fecha, o un escáner tenía el reloj desajustado. Pero pandas no se queja, calcula un retraso de −46 horas, y con él el retraso medio de la flota sale **negativo**: −3,2 horas, como si los camiones llegaran antes de salir. Sin E-3, la media real es de 7,5 horas.
+
+<Aside type="caution" title="¿Retraso o tiempo de viaje?">
+Lo que FL Logistics llama «retraso» en estas tablas es, en rigor, el **tiempo de tránsito**: cuánto tarda el envío desde que sale hasta que se entrega. Lo habitual es llamar retraso a la diferencia con la **hora prevista**, y entonces un valor negativo no sería imposible, sino una entrega adelantada. En este tema se mantiene el nombre de la empresa, y por eso un valor negativo es un error. Es justo el tipo de ambigüedad que resuelven los metadatos, como verás más abajo.
+</Aside>
 
 Un solo dato malo de cinco ha cambiado por completo la conclusión. En una tabla de millones de filas nadie mira cada fila, así que estos errores hay que **buscarlos a propósito**. ¿Dónde? En la fase de **transformación** del ETL, que es donde se valida, antes de que el dato llegue a un informe. Prueba en el simulador cuánto mueven la media unos pocos datos malos:
 

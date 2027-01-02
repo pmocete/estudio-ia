@@ -21,12 +21,12 @@
       "tipo": "unica",
       "enunciado": "FL guarda fotos de albaranes que nadie consulta de momento, por si algún día se analizan. ¿Dónde encajan mejor?",
       "opciones": [
-        "En una base relacional",
-        "En un data warehouse",
-        "En una base clave-valor",
-        "En almacenamiento de objetos (un data lake)"
+        "En una base relacional, con una columna BLOB",
+        "En almacenamiento de objetos (un data lake)",
+        "En un data warehouse, junto a las ventas",
+        "En una base clave-valor, con el id del albarán como clave"
       ],
-      "correcta": 3,
+      "correcta": 1,
       "explicacion": "Ficheros en bruto que **nadie lee todavía**: lo barato y flexible es el **almacenamiento de objetos** (S3, GCS, Azure Blob), la base de un data lake."
     },
     {
@@ -35,12 +35,12 @@
       "tipo": "unica",
       "enunciado": "¿Qué es un lakehouse?",
       "opciones": [
-        "Un data lake con una capa encima que añade tablas, transacciones y versiones",
-        "Un warehouse más barato que no admite SQL",
+        "Un warehouse más barato que guarda los datos en bruto pero no admite SQL",
         "Una base NoSQL documental",
-        "Una copia del data lake en otra región"
+        "Una copia del data lake en otra región, para consultas más rápidas",
+        "Un data lake con una capa que añade tablas, transacciones y versiones"
       ],
-      "correcta": 0,
+      "correcta": 3,
       "explicacion": "Son los **mismos ficheros** del data lake (Parquet, por ejemplo) con una capa, como **Delta Lake**, que les da lo que tenía el warehouse: tablas consultables con SQL, transacciones e historial de versiones."
     },
     {
@@ -49,12 +49,12 @@
       "tipo": "unica",
       "enunciado": "¿Qué significa NoSQL?",
       "opciones": [
-        "Bases sin ningún lenguaje de consulta",
-        "«Not only SQL»: alternativas a las relacionales para lo que a ellas les cuesta",
-        "Bases de datos que prohíben SQL",
+        "«Not only SQL»: alternativas a las relacionales para lo que les cuesta",
+        "Bases sin ningún lenguaje de consulta: se accede a los datos por código",
+        "«No SQL»: bases de datos que prohíben usar SQL",
         "Una versión nueva de SQL"
       ],
-      "correcta": 1,
+      "correcta": 0,
       "explicacion": "«**Not only SQL**», no solo SQL. No vienen a sustituir a las relacionales, sino a cubrir lo que les cuesta: esquemas cambiantes, crecer añadiendo máquinas y leer objetos enteros sin JOINs."
     },
     {
@@ -83,10 +83,10 @@
       "opciones": [
         "Depende de la consistencia eventual",
         "Se suma más tarde, cuando vuelva el sistema",
-        "Se deshace también la resta: o las dos operaciones o ninguna",
-        "El dinero queda restado y se avisa al cliente"
+        "El dinero queda restado y se avisa al cliente para que reclame",
+        "Se deshace también la resta: o las dos operaciones o ninguna"
       ],
-      "correcta": 2,
+      "correcta": 3,
       "explicacion": "Es la **atomicidad**, la A de ACID: la transacción se hace **entera o no se hace**. Si falla el segundo paso, el primero se deshace."
     },
     {
@@ -95,12 +95,12 @@
       "tipo": "unica",
       "enunciado": "¿En cuál de estos casos es aceptable que una lectura devuelva un dato con unos segundos de retraso?",
       "opciones": [
+        "El número de «me gusta» de una publicación",
         "El saldo disponible de una tarjeta",
         "El stock de la última unidad de un producto",
-        "Si una factura está pagada o pendiente de cobro",
-        "El número de «me gusta» de una publicación"
+        "Si una factura está pagada o pendiente de cobro"
       ],
-      "correcta": 3,
+      "correcta": 0,
       "explicacion": "Que un contador de «me gusta» tarde unos segundos en ser igual en todas partes no perjudica a nadie: encaja con **BASE**. En los otros tres, un dato viejo hace daño: gastar dos veces el mismo saldo, vender una unidad que ya no está o reclamar una factura ya pagada."
     },
     {
@@ -124,11 +124,11 @@
       "enunciado": "Se reparten los pedidos por ciudad, y Valencia tiene el 40 % de ellos. ¿Qué problema aparece?",
       "opciones": [
         "Las consultas por ciudad tienen que preguntar a todos los nodos",
-        "El nodo de Valencia guarda y atiende mucho más que los demás",
         "Se pierden pedidos al repartir",
+        "El nodo de Valencia guarda y atiende mucho más que los demás",
         "No se pueden hacer copias"
       ],
-      "correcta": 1,
+      "correcta": 2,
       "explicacion": "Con una clave **desigual**, un nodo queda saturado. Con el hash del id la carga sale casi igual, pero entonces las consultas por ciudad sí tienen que preguntar a todos."
     },
     {
@@ -138,8 +138,8 @@
       "enunciado": "Se corta la red entre dos partes de un clúster CP. ¿Qué hace la parte que se queda en minoría?",
       "opciones": [
         "Borra sus datos",
-        "Sigue respondiendo con su copia",
-        "Deja de atender (o hace esperar) antes que dar un dato que puede estar viejo",
+        "Sigue respondiendo con su copia y sincroniza al volver la red",
+        "Deja de atender (o hace esperar) antes que dar un dato viejo",
         "Se convierte en primaria"
       ],
       "correcta": 2,
@@ -160,11 +160,11 @@
       "enunciado": "Un banco quiere detectar fraude buscando clientes que comparten dirección, teléfono o tarjeta con otros ya marcados como fraudulentos, a dos o tres saltos de distancia. ¿Qué familia NoSQL encaja mejor?",
       "opciones": [
         "Documental",
+        "Grafos",
         "Clave-valor",
-        "Columna ancha",
-        "Grafos"
+        "Columna ancha"
       ],
-      "correcta": 3,
+      "correcta": 1,
       "explicacion": "Lo importante son las **relaciones** entre clientes y los caminos de varios saltos: un **grafo** (Neo4j) recorre conexiones muy deprisa, mientras que en las demás familias habría que cruzar datos una y otra vez."
     },
     {

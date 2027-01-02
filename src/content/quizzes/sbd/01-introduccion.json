@@ -15,12 +15,12 @@
       "tipo": "unica",
       "enunciado": "¿Qué convierte un problema de datos en un problema de Big Data?",
       "opciones": [
-        "Que se usen técnicas de machine learning",
-        "Que los datos ocupen más de 1 TB",
-        "Que los datos estén en la nube",
-        "Que los datos no se puedan guardar y procesar en un tiempo útil con las herramientas tradicionales, por su volumen, su velocidad o su variedad"
+        "Que se usen técnicas de machine learning para analizar los datos",
+        "Que los datos ocupen más de 1 TB, el tamaño a partir del que se habla de Big Data",
+        "Que no se puedan guardar y procesar a tiempo con las herramientas tradicionales",
+        "Que los datos estén en la nube y no en un servidor propio de la empresa"
       ],
-      "correcta": 3,
+      "correcta": 2,
       "explicacion": "No hay un umbral en gigas: lo que define Big Data es que alguna característica de los datos (cuántos son, a qué ritmo llegan, en cuántos formatos) **rompe la forma clásica de trabajar** con un servidor y una base relacional. La nube y el machine learning se usan mucho con Big Data, pero no lo definen."
     },
     {
@@ -46,12 +46,12 @@
       "tipo": "unica",
       "enunciado": "Una conexión de **1 Gbit/s**, ¿cuántos megabytes por segundo puede descargar como mucho?",
       "opciones": [
-        "125 MB/s",
         "1000 MB/s",
+        "125 MB/s",
         "1024 MB/s",
         "8 MB/s"
       ],
-      "correcta": 0,
+      "correcta": 1,
       "explicacion": "Las velocidades de red van en **bits** por segundo y los tamaños en **bytes**, y un byte son 8 bits: $10^{9} / 8 = 1{,}25 \\cdot 10^{8}$ bytes/s, es decir, **125 MB/s**. Confundir bits y bytes da un error de ocho veces."
     },
     {
@@ -68,12 +68,12 @@
       "tipo": "unica",
       "enunciado": "Un sensor de temperatura de una oficina averiado empieza a mandar lecturas de 300 °C. ¿Con qué V tiene que ver este problema?",
       "opciones": [
-        "Variedad",
         "Veracidad",
+        "Variedad",
         "Volumen",
         "Velocidad"
       ],
-      "correcta": 1,
+      "correcta": 0,
       "explicacion": "La **veracidad** es cuánto te puedes fiar de los datos: valores imposibles, incompletos, duplicados o ruidosos. Un sistema Big Data tiene que detectarlos (en la capa de procesamiento; la calidad del dato se trata en el tema 6) antes de que estropeen los análisis: una media con lecturas de 300 °C no dice nada de la oficina."
     },
     {
@@ -84,10 +84,10 @@
       "opciones": [
         "Velocidad",
         "Volumen",
-        "Variedad",
-        "Valor"
+        "Valor",
+        "Variedad"
       ],
-      "correcta": 2,
+      "correcta": 3,
       "explicacion": "La **variedad** es la mezcla de formatos: estructurados (la tabla de ventas), no estructurados (texto, imágenes). El reto no es la cantidad, sino **combinar** datos que necesitan procesos distintos para poder analizarse juntos."
     },
     {
@@ -130,9 +130,9 @@
       "tipo": "unica",
       "enunciado": "¿Qué tipo de fuente genera más **registros** (mensajes, eventos) y es la que más crece?",
       "opciones": [
-        "Los formularios que rellenan los clientes",
+        "Los formularios web que rellenan los clientes al hacer un pedido",
         "Las personas, con lo que escriben en redes sociales",
-        "Las bases de datos de facturación",
+        "Las bases de datos de facturación, con una fila por cada venta",
         "Las máquinas: sensores, logs de servidores y eventos de aplicaciones"
       ],
       "correcta": 3,
@@ -144,12 +144,12 @@
       "tipo": "unica",
       "enunciado": "La app de una tienda reenvía a veces el mismo pedido si la red falla, y llegan duplicados. ¿En qué capa de un sistema Big Data se eliminan?",
       "opciones": [
-        "Procesamiento",
         "Análisis y visualización",
+        "Procesamiento",
         "Ingesta",
         "Almacenamiento"
       ],
-      "correcta": 0,
+      "correcta": 1,
       "explicacion": "La capa de **procesamiento** limpia, transforma e integra los datos: quita duplicados, descarta valores imposibles, unifica formatos, y después agrega. La ingesta solo los recibe tal cual, y si se saltara el procesamiento, el cuadro de mando contaría más ventas de las que hubo."
     },
     {

@@ -186,7 +186,7 @@ pedidos = pd.DataFrame({
 })
 NODOS = 3
 
-# Reparto 1, por rangos de ciudad: cada nodo se queda con unas ciudades
+# Reparto 1, por lista de ciudades: cada nodo se queda con unas ciudades concretas
 por_ciudad = {"Alicante": 0, "Castellón": 0, "Valencia": 1, "Madrid": 2, "Murcia": 2, "Sevilla": 2}
 pedidos["nodo_ciudad"] = pedidos.ciudad.map(por_ciudad)
 
@@ -200,7 +200,7 @@ for col in ["nodo_ciudad", "nodo_hash"]:
 val = pedidos[pedidos.ciudad == "Valencia"]
 print("pedidos de Valencia → nodos con ciudad:", val.nodo_ciudad.nunique(), "· con hash:", val.nodo_hash.nunique())`} />
 
-Repartiendo **por ciudad** (por rangos de un valor), los pedidos de Valencia están todos en un nodo y una consulta por ciudad pregunta solo a ese. Pero Valencia tiene el 40 % de los pedidos, así que su nodo guarda 40 021 y los otros 28 046 y 31 933: la carga queda **desigual**. Repartiendo **por hash** del identificador (el mismo truco que el Shuffle del tema 4), los tres nodos quedan casi iguales (unos 33 000 cada uno), pero cualquier consulta por ciudad tiene que **preguntar a todos** y juntar las respuestas. La clave de reparto se elige pensando en qué consultas serán las más frecuentes. Y el `% NODOS` de la celda tiene una trampa: si se añade un cuarto nodo, casi todos los pedidos cambian de nodo. Los sistemas reales reparten en muchos trozos pequeños (MongoDB los llama *chunks*) o en un anillo (*hash consistente*), de modo que añadir un nodo solo mueve una parte.
+Repartiendo **por ciudad** (cada nodo recibe una lista de valores), los pedidos de Valencia están todos en un nodo y una consulta por ciudad pregunta solo a ese. Pero Valencia tiene el 40 % de los pedidos, así que su nodo guarda 40 021 y los otros 28 046 y 31 933: la carga queda **desigual**. Repartiendo **por hash** del identificador (el mismo truco que el Shuffle del tema 4), los tres nodos quedan casi iguales (unos 33 000 cada uno), pero cualquier consulta por ciudad tiene que **preguntar a todos** y juntar las respuestas. La clave de reparto se elige pensando en qué consultas serán las más frecuentes. Y el `% NODOS` de la celda tiene una trampa: si se añade un cuarto nodo, casi todos los pedidos cambian de nodo. Los sistemas reales reparten en muchos trozos pequeños (MongoDB los llama *chunks*) o en un anillo (*hash consistente*), de modo que añadir un nodo solo mueve una parte.
 
 Las copias se organizan de dos maneras:
 

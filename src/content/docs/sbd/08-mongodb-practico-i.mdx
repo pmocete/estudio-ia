@@ -221,6 +221,8 @@ for d in pedidos.find({"ciudad": "Valencia"}, {"cliente": 1, "estado": 1}):
     print(d)
 print("Pedidos de Valencia:", pedidos.count_documents({"ciudad": "Valencia"}))`} />
 
+Las fechas salen con `tzinfo=datetime.timezone.utc`. Con pymongo y un servidor de verdad vuelven **sin** zona horaria (en UTC) salvo que se cree el cliente con `MongoClient(..., tz_aware=True)`. Tenlo en cuenta antes de comparar en Python una fecha leída con otra que sí lleve zona: con `<` o `>`, mezclar las dos da un `TypeError`.
+
 ### Errores típicos
 
 - **Imprimir el cursor y esperar los documentos.** `print(pedidos.find(...))` muestra el cursor, no lo que hay dentro. Hay que recorrerlo.
@@ -286,7 +288,7 @@ En el simulador puedes escribir tus propios filtros sobre esos 12 pedidos. Empie
 
 ## Proyección, orden y límite
 
-El segundo argumento de `find` es la **proyección**, el equivalente a escribir las columnas en un `SELECT`. Funciona en uno de dos modos: o enumeras con `1` lo que quieres ver, o enumeras con `0` lo que no quieres ver, pero no los dos a la vez. El `_id` es especial: viene aunque no lo pidas, y quitarlo con `_id: 0` es lo único que se permite añadir a una lista de unos. Además de ordenar la salida, ahorra tiempo: si la pantalla solo necesita el cliente y el total, no tiene sentido traer las líneas de cada pedido.
+El segundo argumento de `find` es la **proyección**, el equivalente a escribir las columnas en un `SELECT`. Funciona en uno de dos modos: o enumeras con `1` lo que quieres ver, o enumeras con `0` lo que no quieres ver, pero no los dos a la vez. El `_id` es especial: viene aunque no lo pidas, y quitarlo con `_id: 0` es lo único que se permite añadir a una lista de unos. Además de dejar la salida más limpia, ahorra tiempo: si la pantalla solo necesita el cliente y el total, no tiene sentido traer las líneas de cada pedido.
 
 Después se encadenan, en el cursor:
 

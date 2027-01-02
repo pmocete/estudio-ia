@@ -7,12 +7,12 @@
       "tipo": "unica",
       "enunciado": "¿Cuál es el orden de las capas de la arquitectura de referencia de un sistema Big Data?",
       "opciones": [
-        "Almacenamiento → ingesta → análisis → procesamiento",
-        "Procesamiento → ingesta → almacenamiento → análisis",
-        "Ingesta → almacenamiento → procesamiento → análisis y visualización",
-        "Análisis → ingesta → procesamiento → almacenamiento"
+        "Almacenamiento → ingesta → análisis y visualización → procesamiento",
+        "Procesamiento → ingesta → almacenamiento → análisis y visualización",
+        "Análisis y visualización → ingesta → procesamiento → almacenamiento",
+        "Ingesta → almacenamiento → procesamiento → análisis y visualización"
       ],
-      "correcta": 2,
+      "correcta": 3,
       "explicacion": "El dato **llega** (ingesta), **se guarda** repartido y con copias (almacenamiento), **se limpia y se calcula** (procesamiento) y por último **sirve para decidir** (análisis y visualización). Cada capa contesta una pregunta: ¿cómo llega?, ¿dónde se guarda?, ¿cómo se calcula?, ¿qué decisión permite? (Con el enfoque ELT del tema 5 se guarda el dato en bruto y se transforma después, que es justo este orden; con ETL se transforma antes de guardarlo en el almacén final.)"
     },
     {
@@ -39,11 +39,11 @@
       "enunciado": "En un clúster, ¿qué hace el nodo maestro (*driver*)?",
       "opciones": [
         "Muestra los resultados al usuario final",
+        "Coordina: hace el plan de trabajo y reparte las tareas entre los trabajadores",
         "Ejecuta los cálculos más pesados, porque es la máquina más potente",
-        "Guarda una copia de todos los datos del clúster",
-        "Coordina: hace el plan de trabajo y reparte las tareas entre los trabajadores"
+        "Guarda una copia completa de todos los datos del clúster para que no se pierdan"
       ],
-      "correcta": 3,
+      "correcta": 1,
       "explicacion": "El maestro **coordina**: decide el plan, reparte tareas y sabe qué tiene cada trabajador. Los **trabajadores** (*workers*, *executors*) hacen los cálculos en paralelo y guardan los fragmentos de datos. Si todo pasara por el maestro, sería un cuello de botella."
     },
     {
@@ -60,12 +60,12 @@
       "tipo": "unica",
       "enunciado": "Los mensajes JSON que mandan los escáneres de un almacén (con campos que cambian de un mensaje a otro) son datos…",
       "opciones": [
-        "Semiestructurados",
         "No estructurados",
         "Binarios",
+        "Semiestructurados",
         "Estructurados"
       ],
-      "correcta": 0,
+      "correcta": 2,
       "explicacion": "Tienen estructura (claves con nombre, anidamiento), pero **no un esquema rígido** común a todos los registros: uno trae temperatura y otro no. Eso es **semiestructurado**, como XML o los logs. Estructurado sería una tabla con columnas fijas; no estructurado, una foto o un audio."
     },
     {
@@ -100,9 +100,9 @@
       "enunciado": "Hay que calcular el retraso medio de 2000 millones de envíos guardados con 40 columnas. ¿Por qué es mucho más rápido con Parquet que con CSV?",
       "opciones": [
         "Porque el CSV no admite números",
-        "Porque Parquet guarda juntos los valores de cada columna, comprimidos, y solo hay que leer la columna del retraso",
-        "Porque Parquet guarda menos filas",
-        "Porque Parquet calcula la media automáticamente al guardar"
+        "Porque Parquet guarda cada columna junta y comprimida, y solo lee la del retraso",
+        "Porque Parquet guarda menos filas: descarta las repetidas al escribir el fichero",
+        "Porque Parquet calcula la media de cada columna al guardar y solo tiene que leerla"
       ],
       "correcta": 1,
       "explicacion": "En un formato por filas, los valores de una columna están desperdigados entre todas las filas y hay que leer el fichero **entero**. Parquet es **columnar**: guarda cada columna junta, con su tipo y comprimida, así que se lee **una** de 40 columnas, y además ocupa menos."
@@ -113,12 +113,12 @@
       "tipo": "unica",
       "enunciado": "Una app necesita leer y actualizar a menudo **un envío concreto completo**, entre 2000 millones. ¿Qué encaja **mejor**?",
       "opciones": [
-        "Un fichero Parquet",
-        "Un fichero CSV",
         "Una base de datos con un índice por id de envío",
-        "Un Data Lake con los ficheros en bruto"
+        "Un fichero Parquet ordenado por id de envío",
+        "Un fichero CSV",
+        "Un Data Lake con los ficheros en bruto, particionados por fecha"
       ],
-      "correcta": 2,
+      "correcta": 0,
       "explicacion": "Para ir a un registro concreto y cambiarlo, lo que funciona es una **base de datos** con un **índice**: salta directa al envío sin recorrer nada. Un fichero, sea CSV o Parquet, hay que recorrerlo para encontrarlo y reescribirlo para modificarlo (y en Parquet los campos del envío están repartidos por columnas). Los ficheros columnares brillan en **analítica**: pocas columnas, muchísimas filas."
     },
     {
@@ -135,12 +135,12 @@
       "tipo": "unica",
       "enunciado": "En un Data Lake, ¿cuándo se define la estructura de los datos?",
       "opciones": [
+        "Al leerlos para procesarlos (*schema-on-read*)",
         "Lo define el sistema operativo",
         "Antes de guardarlos (*schema-on-write*)",
-        "Nunca: un Data Lake no tiene esquema",
-        "Al leerlos para procesarlos (*schema-on-read*)"
+        "Nunca: un Data Lake no tiene esquema, guarda los datos tal cual y así se quedan"
       ],
-      "correcta": 3,
+      "correcta": 0,
       "explicacion": "El Data Lake guarda todo **en bruto**, en su formato original, y la estructura se aplica **al leerlo**: *schema-on-read*. El Data Warehouse hace lo contrario: transforma y valida antes de guardar (*schema-on-write*). Esquema hay en los dos; cambia el momento."
     },
     {
@@ -149,12 +149,12 @@
       "tipo": "unica",
       "enunciado": "¿Qué es un *data swamp* (pantano de datos)?",
       "opciones": [
-        "Un Data Lake al que se tira todo sin documentar, en el que ya nadie sabe qué hay ni si puede fiarse",
-        "Un Data Warehouse demasiado lleno",
-        "Un subconjunto del almacén para un departamento",
-        "Un tipo de base NoSQL para datos no estructurados"
+        "Un Data Warehouse tan lleno que sus consultas se vuelven lentísimas",
+        "Un subconjunto del almacén preparado para un solo departamento",
+        "Un tipo de base NoSQL pensada para guardar datos no estructurados",
+        "Un Data Lake sin documentar en el que ya nadie sabe qué hay ni si puede fiarse"
       ],
-      "correcta": 0,
+      "correcta": 3,
       "explicacion": "Es el riesgo del Data Lake: sin metadatos, responsables ni control, se llena de ficheros duplicados y sin significado claro. Los datos siguen ahí, pero han perdido su valor. Se evita con **gobernanza** (tema 6). El subconjunto para un departamento es un **Data Mart**."
     },
     {

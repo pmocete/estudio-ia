@@ -195,7 +195,7 @@ A esa operación de «sustituir si existe, añadir si no» se le llama **upsert*
 ### Errores típicos
 
 - **Hacer una carga incremental que solo añade.** Si no sustituyes las filas modificadas, el pedido P-2 aparece dos veces, una «pendiente» y otra «entregado».
-- **Olvidar los borrados.** Una fila que se borra en el origen no tiene fecha de modificación nueva: la incremental no se entera. Se resuelve marcando las filas como borradas en vez de eliminarlas (**borrado lógico**) leyendo el **registro de cambios** de la base de datos de origen (lo que se llama *CDC*, *change data capture*), o con una carga completa de vez en cuando.
+- **Olvidar los borrados.** Una fila que se borra en el origen no tiene fecha de modificación nueva: la incremental no se entera. Hay tres salidas: marcar las filas como borradas en vez de eliminarlas (**borrado lógico**), leer el **registro de cambios** de la base de datos de origen (lo que se llama *CDC*, *change data capture*) o hacer una carga completa de vez en cuando.
 - **Usar la hora del reloj como marca de agua.** La marca tiene que salir **de los datos ya cargados**. Si usas la hora a la que acaba la carga, una fila que se modificó mientras se cargaba se pierde. Por la misma razón, muchos procesos piden las filas con fecha **mayor o igual** que la marca: alguna llegará repetida, pero el upsert la sustituye sin duplicarla.
 
 ## ETL frente a ELT
