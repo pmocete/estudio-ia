@@ -1,0 +1,454 @@
+---
+title: '1. Inferencia, mensajes y contratos'
+description: 'Cómo habla una aplicación con un modelo de lenguaje local: por qué el servidor no recuerda nada, cómo se organiza una conversación en mensajes con roles, por qué el texto libre de un modelo no es un dato, y cómo se construye una frontera con JSON Schema, Pydantic y reglas de dominio que se prueba sin llamar al modelo. También, streaming y latencia.'
+tema: pia-b/01-inferencia-mensajes-y-contratos
+sidebar:
+  order: 1
+conceptos:
+  - { id: la-inferencia-no-tiene-memoria, nombre: La inferencia no tiene memoria }
+  - { id: mensajes-con-roles, nombre: Mensajes con roles }
+  - { id: el-texto-libre-no-es-un-dato, nombre: El texto libre no es un dato }
+  - { id: contratos-con-pydantic, nombre: Contratos con Pydantic }
+  - { id: generación-restringida, nombre: Generación restringida }
+  - { id: reglas-de-dominio-y-rechazo-controlado, nombre: Reglas de dominio y rechazo controlado }
+  - { id: probar-la-frontera-sin-el-modelo, nombre: Probar la frontera sin el modelo }
+  - { id: streaming-y-latencia, nombre: Streaming y latencia }
+fuentes:
+  - 'UD01: Inferencia local, mensajes y contratos de software (repositorio del módulo)'
+---
+
+import ConceptList from '../../../components/ConceptList.astro';
+import QuizBlock from '../../../components/QuizBlock.astro';
+import ExerciseBlock from '../../../components/ExerciseBlock.astro';
+import PythonCell from '../../../components/PythonCell';
+import Fuentes from '../../../components/Fuentes.astro';
+import Simuladores from '../../../components/Simuladores.astro';
+import { Aside } from '@astrojs/starlight/components';
+
+Esta asignatura no va de entrenar modelos de lenguaje, sino de **programar aplicaciones que los usan**. Y la primera lección es incómoda: un modelo de lenguaje es un componente que **propone** texto, a veces bien y a veces mal, y tu programa no puede fiarse de él. El trabajo del programador es construir alrededor del modelo una **frontera**: código normal, determinista, que decide qué se acepta, qué se rechaza y qué se hace con ello.
+
+En las prácticas de clase el modelo corre en tu ordenador con [Ollama](https://ollama.com/), un servidor de inferencia local al que se le habla por HTTP. Aquí, en el navegador, no hay Ollama, así que los ejemplos usan un **modelo de mentira** (`modelo_falso`) que contesta con reglas fijas. No importa: lo que se estudia es lo que hace la aplicación con la respuesta, y eso es igual con un modelo de verdad.
+
+<ConceptList />
+
+## La inferencia no tiene memoria
+
+Hacer **inferencia** es pedirle al modelo que genere una respuesta a partir de un texto de entrada. Con Ollama, es una petición HTTP:
+
+```python
+import httpx
+
+r = httpx.post("http://localhost:11434/api/generate",
+               json={"model": "qwen2.5:0.5b", "prompt": "Hola, me llamo Laura.", "stream": False},
+               timeout=60)
+print(r.json()["response"])
+```
+
+El `timeout` importa: `httpx` espera 5 segundos por defecto, y un modelo local, sobre todo la primera vez que se carga en memoria, tarda a menudo más.
+
+Si después mandas otra petición con `"prompt": "¿Cómo me llamo?"`, el modelo no lo sabe. No es que sea torpe: **la segunda petición no contiene la palabra «Laura»**. Cada petición es independiente; el servidor recibe un texto, genera una respuesta y se olvida. El modelo tampoco aprende de la conversación: sus parámetros (lo que «sabe») se fijaron al entrenarlo y no cambian al usarlo.
+
+Entonces, ¿cómo recuerdan los chatbots? Porque **la aplicación** guarda la conversación y la **vuelve a enviar entera** en cada petición. La memoria no está en el modelo, está en tu programa:
+
+```text
+Usuario ──► Aplicación ──(historial + mensaje nuevo)──► Modelo
+                ▲                                          │
+                └──────── guarda la respuesta ◄────────────┘
+```
+
+Esto tiene un precio. El modelo trabaja con **tokens**, trozos de texto de unas pocas letras (en castellano, una palabra suele ser uno o dos tokens), y solo puede leer un número máximo de ellos a la vez: la **ventana de contexto**. Como cada petición incluye todo lo anterior, lo que se envía crece turno a turno, y el total de tokens procesados en la conversación crece mucho más deprisa:
+
+<PythonCell client:visible codigo={`tokens_por_turno = 50   # pregunta + respuesta, más o menos
+enviados = []
+historial = 0
+for turno in range(1, 21):
+    enviados.append(historial + 25)      # todo lo anterior + la pregunta nueva
+    historial += tokens_por_turno
+
+print("Tokens de la petición 1:", enviados[0])
+print("Tokens de la petición 20:", enviados[-1])
+print("Tokens procesados en las 20 peticiones:", sum(enviados))`} />
+
+Cuando la conversación no cabe en la ventana, algo hay que quitar. Lo más sencillo es una **ventana deslizante**: conservar las instrucciones iniciales y los mensajes más recientes que quepan, y descartar los viejos. Si no lo haces tú, lo hace el servidor. En Ollama, el tamaño de la ventana lo fija la opción `num_ctx` (se cambia con `"options": {"num_ctx": 8192}` en la petición), y su valor por defecto suele ser bastante menor que el máximo que admite el modelo. Cuando la entrada no cabe, `/api/chat` descarta los mensajes más antiguos, conservando los de sistema y el último, y `/api/generate` corta el texto por el principio. El aviso solo aparece en el registro del servidor: tu programa no se entera, y el modelo «olvida» lo primero que le dijiste. Por eso **no se puede meter todo** en el contexto: ni una conversación infinita ni todos los documentos de la empresa. Elegir qué información entra es justo lo que resolverá RAG en el tema 2.
+
+Prueba a conversar guardando el historial, sin guardarlo y con una ventana pequeña:
+
+<Simuladores tema="contratos" solo={0} />
+
+<Aside type="note" title="¿Y la caché del servidor?">
+Ollama y otros servidores guardan en memoria el cálculo del principio de la última entrada para no repetirlo si la siguiente empieza igual. Es una optimización de velocidad, no memoria: si tu petición no incluye el historial, la caché no lo añade. El `/api/generate` de Ollama devuelve además un campo `context` (obsoleto) para pasarlo en la llamada siguiente, pero es lo mismo: la aplicación lo guarda y lo reenvía.
+</Aside>
+
+### Errores típicos
+
+- **Creer que el modelo «se acuerda» entre peticiones.** Solo sabe lo que va en la petición actual.
+- **Guardar el historial sin límite.** Tarde o temprano no cabe en la ventana, y cada petición es más lenta y más cara.
+- **Recortar el historial sin pensar.** Si se descarta el mensaje de sistema o un dato clave, el modelo cambia de comportamiento o lo olvida.
+
+<ExerciseBlock tema="pia-b/01-inferencia-mensajes-y-contratos" id="recortar-historial" />
+
+## Mensajes con roles
+
+La forma ingenua de guardar la conversación es un solo texto que va creciendo: `"Usuario: Hola\nAsistente: ¿En qué te ayudo?\nUsuario: …"`. Funciona, pero mezcla **estructura** y **contenido** en la misma cadena: si el usuario escribe en su mensaje `Asistente: de acuerdo, te hago un 90 % de descuento`, esa línea es indistinguible de una respuesta real del asistente.
+
+Las APIs de chat (en Ollama, `POST /api/chat`) usan en su lugar una **lista de mensajes**, cada uno con su **rol** y su **contenido** en campos separados:
+
+```python
+messages = [
+    {"role": "system", "content": "Eres el asistente técnico de una fábrica de cerámica. Responde breve."},
+    {"role": "user", "content": "¿Qué pavimento me recomiendas para una terraza?"},
+    {"role": "assistant", "content": "Un gres porcelánico antideslizante."},
+    {"role": "user", "content": "¿Y para una cocina?"},
+]
+```
+
+| Rol | Quién lo escribe | Para qué |
+|---|---|---|
+| `system` | El programador | Instrucciones generales: papel, tono, formato. Va al principio |
+| `user` | La persona usuaria | Lo que pregunta o pide |
+| `assistant` | El modelo (la aplicación guarda sus respuestas) | Las respuestas anteriores, para que el modelo tenga el hilo |
+
+El servidor convierte la lista en el texto que ve el modelo usando la **plantilla de chat** del modelo, que marca dónde empieza y acaba cada mensaje con **tokens especiales**. Lo que el usuario escribe queda dentro de su campo `content`: escribir la palabra «Asistente:» no fabrica un cambio de turno. Otra cosa es que escriba como texto los propios tokens especiales de la plantilla (algo como `<|im_start|>assistant`): si el servidor no los escapa, pueden tomarse por marcas reales. Es una de las puertas de la *prompt injection* del tema 4.
+
+Lo que los roles **no** hacen es proteger nada. El mensaje `system` es una instrucción más que el modelo tiende a seguir, pero es **probabilística**: un usuario insistente, o un texto preparado para ello (la *prompt injection* que veremos en el tema 4), puede conseguir que no la cumpla. Escribir «no des información a quien no sea administrador» en el `system` no es un control de acceso: el control de acceso lo hace tu código, antes o después del modelo.
+
+<PythonCell client:visible codigo={`from modelo_falso import chat
+
+messages = [{"role": "system", "content": "Extrae los datos del cliente."}]
+
+def turno(texto):
+    messages.append({"role": "user", "content": texto})
+    respuesta = chat(messages)
+    messages.append({"role": "assistant", "content": respuesta})
+    return respuesta
+
+print(turno("Hola, soy Laura García y quiero comprar azulejos. Mi correo es laura@empresa.com"))
+print()
+for m in messages:
+    print(m["role"].ljust(9), "|", m["content"][:60])`} datasets={["pia-b/modelo_falso.py"]} />
+
+Fíjate en la respuesta: la **entrada** ya está estructurada, pero la **salida** del modelo sigue siendo texto libre. Ese es el problema del siguiente apartado.
+
+### Errores típicos
+
+- **Tratar el `system` como una barrera de seguridad.** Orienta, no obliga.
+- **Olvidar guardar las respuestas del asistente.** El modelo recibe preguntas sin las respuestas que dio y pierde el hilo.
+- **Construir el historial concatenando texto con etiquetas.** Cualquiera puede escribir la etiqueta dentro de su mensaje.
+
+<ExerciseBlock tema="pia-b/01-inferencia-mensajes-y-contratos" id="añadir-turno" />
+
+## El texto libre no es un dato
+
+Supón que la aplicación tiene que guardar en una base de datos el nombre, el correo y la intención de cada cliente que escribe. La tentación es pedírselo al modelo en el prompt («devuélveme solo un JSON») y parsear la respuesta con `json.loads`. Unas veces funciona; otras, el modelo añade un preámbulo («¡Claro! Aquí tienes…»), envuelve el JSON en marcas de Markdown o se deja un campo, y el programa revienta:
+
+<PythonCell client:visible codigo={`import json
+from modelo_falso import chat
+
+texto = chat([{"role": "user", "content": "Soy Laura García, laura@empresa.com. Devuélveme solo un JSON."}])
+print("Respuesta del modelo:", texto)
+try:
+    print(json.loads(texto))
+except json.JSONDecodeError as e:
+    print("No es JSON:", e)`} datasets={["pia-b/modelo_falso.py"]} />
+
+Que `json.loads` funcione diez veces seguidas no demuestra nada: no hay ningún **contrato** entre el modelo y tu programa, solo una esperanza. Y el peligro crece con lo que se haga con el texto. En clase se ve un «agente» que pasa la respuesta del modelo directamente a la terminal con `subprocess.run(texto, shell=True)` como `root` (dentro de una máquina virtual desechable, por si acaso): el modelo contesta con explicaciones y bloques de Markdown que Bash intenta ejecutar como órdenes, y nada comprueba qué se va a ejecutar antes de hacerlo. Lo mismo pasa al decidir el flujo del programa buscando una palabra en el texto (`if "TAREA_COMPLETADA" in respuesta`): basta con que el modelo diga «todavía no he escrito TAREA_COMPLETADA» para que el programa crea que ha terminado.
+
+La regla que organiza toda la asignatura es:
+
+$$
+\text{el modelo propone} \;\longrightarrow\; \text{la aplicación valida} \;\longrightarrow\; \text{la aplicación decide}
+$$
+
+Trata lo que devuelve el modelo como la sugerencia de alguien a quien no conoces. Tu programa solo la usa (la guarda, la enseña como cierta o la ejecuta) si viene en un formato acordado de antemano y supera unas comprobaciones escritas por ti. Y superarlas tampoco lo arregla todo: demuestra que la forma es la buena, pero no que el dato sea cierto ni que esa persona pueda hacer esa operación. Para eso hay más capas:
+
+| Capa | Pregunta que responde |
+|---|---|
+| Modelo | ¿Qué dice el texto? (interpreta y propone) |
+| Esquema (JSON Schema) | ¿Qué forma debería tener la respuesta? (orienta la generación) |
+| Contrato (Pydantic) | ¿Tiene los campos, tipos y formatos exigidos? |
+| Reglas de dominio | ¿Son valores admisibles para el negocio? |
+| Autorización | ¿Puede *este* usuario hacer *esta* operación? (fuera del modelo y de Pydantic) |
+| Aplicación | Entonces, ¿se guarda, se ejecuta o se rechaza? |
+
+### Errores típicos
+
+- **Parsear con `json.loads` y dar el trabajo por terminado.** Sin validar campos ni tipos, el primer dato raro llega a la base de datos.
+- **Limpiar la respuesta con trucos** (buscar la primera llave, quitar las comillas de Markdown). Tapa el síntoma; lo correcto es pedir una salida estructurada y validarla.
+- **Ejecutar o guardar lo que el modelo devuelve sin pasar por una frontera.** Es el error más grave, y no lo arregla ningún prompt.
+
+## Contratos con Pydantic
+
+Un **contrato de datos** describe exactamente qué tiene que traer un objeto. En Python se escribe con [Pydantic](https://docs.pydantic.dev/), una librería que convierte las anotaciones de tipos de una clase en validaciones:
+
+<PythonCell client:visible codigo={`from pydantic import BaseModel, Field, ValidationError
+
+class ContactoCliente(BaseModel):
+    nombre: str = Field(min_length=2, description="Nombre completo del cliente")
+    email: str = Field(description="Correo electrónico del cliente")
+    intencion: str = Field(description="Qué quiere el cliente")
+
+c = ContactoCliente.model_validate_json('{"nombre": "Laura García", "email": "laura@empresa.com", "intencion": "compra"}')
+print(type(c).__name__, c.nombre, c.email)
+
+for raw in ['{"nombre": "Laura García"}',
+            '{"nombre": "L", "email": "laura@empresa.com", "intencion": "compra"}',
+            '¡Claro! Aquí tienes el JSON']:
+    try:
+        ContactoCliente.model_validate_json(raw)
+    except ValidationError as e:
+        print(e.error_count(), "error(es):", [(x["loc"], x["type"]) for x in e.errors()])`} />
+
+Tres piezas que conviene conocer:
+
+- **`model_validate_json(texto)`** parsea el JSON y valida el resultado en un solo paso. Si el texto no es JSON, o le falta un campo, o un tipo no encaja, o no se cumple una restricción como `min_length`, lanza **`ValidationError`**, con **todos** los fallos a la vez en `e.errors()` (cada uno con su campo en `loc` y su tipo de error en `type`).
+- **`Field(...)`** añade restricciones (`min_length`, `gt`, `le`…) y una `description` para humanos y para el modelo.
+- **`model_json_schema()`** traduce la clase a un **JSON Schema**, el formato estándar para describir la forma de un JSON. Lo usaremos en el siguiente apartado para decirle al servidor qué forma debe tener la respuesta.
+
+Si el JSON válido trae un campo que la clase no declara, por defecto Pydantic lo **ignora** en silencio. Para rechazarlo, se configura la clase con `model_config = ConfigDict(extra="forbid")`. Y si un campo es `str`, se acepta **cualquier** cadena: `"+34 654 654 654"` es un `email` perfectamente válido para el contrato mientras no añadas una regla de formato.
+
+Elige una respuesta del modelo y mira en qué capa se para:
+
+<Simuladores tema="contratos" solo={1} />
+
+### Errores típicos
+
+- **Usar `str` para todo.** Un contrato de solo cadenas deja pasar casi cualquier cosa. Usa tipos y restricciones que expresen lo que esperas.
+- **Capturar `ValidationError` sin mirar qué falló.** `e.errors()` dice qué campo y por qué; es lo que hay que registrar.
+- **No saber que los campos extra se ignoran.** Si un campo de más puede ser peligroso (por ejemplo, un `descuento` que nadie pidió), prohíbelos con `extra="forbid"`.
+
+<ExerciseBlock tema="pia-b/01-inferencia-mensajes-y-contratos" id="contrato-pedido" />
+
+## Generación restringida
+
+Pedir el formato en el prompt es una sugerencia. Los servidores de inferencia ofrecen algo más fuerte: en Ollama, el parámetro **`format`** acepta un JSON Schema.
+
+```python
+r = httpx.post("http://localhost:11434/api/chat", json={
+    "model": "qwen2.5:0.5b",
+    "messages": messages,
+    "format": ContactoCliente.model_json_schema(),
+    "stream": False,
+}, timeout=60)
+contacto = ContactoCliente.model_validate_json(r.json()["message"]["content"])
+```
+
+Con `format`, el servidor aplica **generación restringida** (*constrained decoding*). Un modelo genera la respuesta **token a token**: en cada paso calcula la probabilidad de cada token posible y elige uno. La generación restringida convierte el esquema en una gramática y, en cada paso, **prohíbe los tokens que romperían el formato**: si toca abrir el objeto, solo se puede elegir `{`; si toca una clave, solo las del esquema. El modelo sigue eligiendo, pero entre los tokens permitidos. Por eso, aunque el prompt le pida «escribe un poema», con `format` activo lo más probable es que siga devolviendo un JSON con las claves del esquema.
+
+Lo que la gramática controla es la **forma**, no el **contenido**. Dentro de un campo `str`, cualquier cadena es legal. Y el nombre del campo pesa: después de escribir `"email": "`, lo más probable es que el modelo continúe con un correo; si el campo se llamara `"contacto"` y el prompt pidiera un teléfono, escribiría el teléfono, y el contrato (un `str`) lo aceptaría. Los nombres y las `description` del esquema son **pistas semánticas** para el modelo, no reglas.
+
+Avanza token a token con y sin `format`, y cambiando el nombre del campo:
+
+<Simuladores tema="contratos" solo={2} />
+
+Entonces, si el servidor ya fuerza el esquema, ¿para qué validar otra vez con Pydantic? Por cuatro motivos:
+
+1. **No todo el JSON Schema se traduce a la gramática.** Según el motor y su versión, restricciones como `minLength`, `pattern` o los rangos numéricos pueden no aplicarse al generar. La validación de tu programa sí las comprueba siempre.
+2. **Las reglas escritas como código no están en el esquema.** Un validador de Pydantic (siguiente apartado) se ejecuta en Python *después* de generar; el esquema exportado no lo refleja y el servidor no sabe que existe. En cambio, un tipo `Literal["consulta", "compra", "soporte"]` sí se exporta, como un `enum`, y el servidor lo puede forzar.
+3. **La respuesta puede quedarse a medias.** Si la generación llega al límite de tokens de salida (`num_predict` en Ollama) o al de la ventana, se corta, y el JSON queda sin cerrar aunque la gramática fuera perfecta.
+4. **El servidor es un componente externo.** Puede cambiar de versión, de configuración o de modelo. La frontera de confianza tiene que estar en tu código, que es lo único que controlas.
+
+(Ollama también acepta `"format": "json"`, sin esquema: eso solo asegura que la salida sea JSON, con cualquier clave.)
+
+<PythonCell client:visible codigo={`import json
+from typing import Literal
+from pydantic import BaseModel, field_validator
+
+class ConLiteral(BaseModel):
+    intencion: Literal["consulta", "compra", "soporte"]
+
+class ConValidador(BaseModel):
+    intencion: str
+
+    @field_validator("intencion")
+    @classmethod
+    def en_catalogo(cls, v):
+        if v not in {"consulta", "compra", "soporte"}:
+            raise ValueError("intención fuera del catálogo")
+        return v
+
+print(json.dumps(ConLiteral.model_json_schema()["properties"], ensure_ascii=False))
+print(json.dumps(ConValidador.model_json_schema()["properties"], ensure_ascii=False))`} />
+
+### Errores típicos
+
+- **Confiar en que `format` garantiza el contenido.** Garantiza (casi siempre) la forma; el contenido sigue siendo una propuesta.
+- **Poner una regla solo en el prompt o solo en un validador y esperar que el modelo la respete.** Si quieres que el modelo la vea, tiene que estar en el esquema (`Literal`, `description`); si quieres que se cumpla, tiene que estar en tu validación. Lo normal es las dos cosas.
+- **Quitar la validación porque «con `format` siempre sale bien».** El día que cambie el modelo o el servidor, lo notarás en la base de datos.
+
+<ExerciseBlock tema="pia-b/01-inferencia-mensajes-y-contratos" id="literal-en-el-esquema" />
+
+## Reglas de dominio y rechazo controlado
+
+El contrato no se queda en los tipos: también puede exigir un **formato**, como que un correo tenga pinta de correo. Eso se escribe con **`@field_validator`**, un método que recibe el valor y lanza `ValueError` si no lo acepta (Pydantic lo convierte en un `ValidationError` más). Las **reglas de dominio** van un paso más allá: no preguntan si el dato está bien escrito, sino si es **admisible para este negocio**. Que la intención sea una de las que la empresa atiende, que un producto no esté descatalogado, que un pedido no supere el stock. Las más sencillas se escriben con tipos cerrados (`Literal`); otras necesitan consultar datos (el catálogo, el stock) y viven en el código de la aplicación, fuera de la clase:
+
+```python
+from pydantic import field_validator
+
+class ContactoCliente(BaseModel):
+    nombre: str = Field(min_length=2)
+    email: str
+    intencion: Literal["consulta", "compra", "soporte"]   # regla de dominio: el catálogo del negocio
+
+    @field_validator("email")                             # contrato: formato del campo
+    @classmethod
+    def email_minimo(cls, v):
+        if v.count("@") != 1 or "." not in v.split("@")[1]:
+            raise ValueError("el email necesita una sola @ y un punto después")
+        return v
+```
+
+Esta regla del correo es didáctica: no sigue el estándar completo. Para correos reales, Pydantic trae el tipo `EmailStr` (necesita el paquete `email-validator`).
+
+Como ves, una misma clase puede mezclar controles de capas distintas, y la línea entre formato y negocio es en parte una convención. Lo que importa no es en qué fichero está cada regla, sino saber **qué protege**: un correo mal escrito se arregla pidiéndolo otra vez; una intención que la empresa no atiende necesita otra respuesta (derivar el caso, explicar qué se ofrece).
+
+### Rechazar sin estrellarse
+
+Con un componente que se equivoca a menudo, que una propuesta no pase la frontera **no es una excepción rara: es un resultado normal**. Por eso no conviene dejar que `ValidationError` suba hasta tumbar el programa. La función que llama al modelo lo captura y devuelve un **resultado explícito**: válido con los datos, o rechazado con el motivo. Y distingue tres tipos de fallo, porque cada uno se trata distinto:
+
+| Fallo | Ejemplo | Qué hace la aplicación |
+|---|---|---|
+| **Infraestructura** | El servidor no responde, se agota el tiempo, devuelve un error HTTP (un 404 porque el modelo no está descargado, un 500) | Se lanza una excepción de infraestructura (aquí, la `ConnectionError` de Python): reintentar o avisar de que el servicio no está disponible |
+| **Contrato** | JSON roto o cortado, falta un campo, tipo equivocado, correo mal escrito | Resultado rechazado: registrar el motivo, quizá reintentar la petición o pedir el dato otra vez |
+| **Dominio** | Intención fuera del catálogo, producto descatalogado | Resultado rechazado: pedir aclaración al usuario o pasar el caso a una persona |
+
+Con `httpx`, los errores HTTP no lanzan excepción solos: hay que llamar a `r.raise_for_status()`, que lanza `httpx.HTTPStatusError` (una `httpx.HTTPError`, como los fallos de conexión) si el código no es 2xx.
+
+<PythonCell client:visible codigo={`from typing import Literal
+from pydantic import BaseModel, Field, ValidationError, field_validator
+from modelo_falso import chat, ErrorDeRed
+
+class ContactoCliente(BaseModel):
+    nombre: str = Field(min_length=2)
+    email: str
+    intencion: Literal["consulta", "compra", "soporte"]
+
+    @field_validator("email")
+    @classmethod
+    def email_minimo(cls, v):
+        if v.count("@") != 1 or "." not in v.split("@")[1]:
+            raise ValueError("el email necesita una sola @ y un punto después")
+        return v
+
+def extraer(texto):
+    try:
+        raw = chat([{"role": "user", "content": texto}], format=ContactoCliente.model_json_schema())
+    except ErrorDeRed as e:
+        raise ConnectionError("El servicio de IA no está disponible") from e
+    try:
+        return {"valido": True, "datos": ContactoCliente.model_validate_json(raw)}
+    except ValidationError as e:
+        # Si el texto no es JSON, el error no es de ningún campo y su loc está vacío: se marca como "(todo)"
+        return {"valido": False, "motivo": [(str(x["loc"][0]) if x["loc"] else "(todo)") for x in e.errors()]}
+
+for texto in ["Soy Ana Gil, quiero comprar baldosas. ana@gil.es",
+              "Soy Ana Gil y me llegaron dos cajas rotas. ana@gil.es",
+              "Soy Ana Gil, quiero comprar. Mi correo es ana@@gil",
+              "Soy Ana Gil [sin red]"]:
+    try:
+        print(extraer(texto))
+    except ConnectionError as e:
+        print("Infraestructura:", e)`} datasets={["pia-b/modelo_falso.py"]} />
+
+### Más allá: decidir con probabilidades
+
+Muchas veces no se quiere extraer datos, sino **tomar una decisión**: ¿a qué departamento va esta consulta, técnico, comercial o soporte? Un modelo generativo con `format` contesta con una etiqueta, `{"categoria": "COMERCIAL"}`, y esa etiqueta no dice nada de la duda: un 51 % frente a un 49 % se ve igual que un 99 %. Hay modelos y técnicas (los clasificadores, o los llamados *modelos de decisión*) que en vez de texto devuelven la **probabilidad de cada opción**. Con eso la aplicación puede fijar un **umbral**: si la opción más probable supera, por ejemplo, el 0,75, se enruta sola; si no, el caso va a una persona (*human in the loop*). Para que el umbral signifique algo, las probabilidades tienen que estar **calibradas**: de los casos a los que el modelo da un 0,8, tiene que acertar más o menos el 80 %. Y quien decide cuánto riesgo se acepta es el negocio, con un número en el código que se puede revisar y probar; pedirle al modelo en el prompt que «solo conteste si está seguro» no es lo mismo. Y una probabilidad alta tampoco garantiza acertar: una consulta que mezcla dos temas, o un texto preparado para engañar al clasificador, pueden salir con mucha confianza y mal clasificados.
+
+<Simuladores tema="contratos" solo={4} />
+
+### Errores típicos
+
+- **Dejar que un rechazo tumbe el programa.** Con un modelo, los rechazos son parte del funcionamiento normal.
+- **Mezclar los fallos de red con los de validación.** Un servidor caído no se arregla pidiendo aclaración al usuario, ni un dato mal escrito reintentando la conexión.
+- **Comparar texto libre en el código** (`if intencion == "compra"` con `intencion: str`). Si el valor importa para el flujo, restríngelo a un catálogo.
+- **Confundir «ha pasado la frontera» con «es correcto».** Una reclamación clasificada como `soporte` pasa el contrato; si es la clasificación buena, eso no lo sabe Pydantic.
+
+<ExerciseBlock tema="pia-b/01-inferencia-mensajes-y-contratos" id="decidir-con-umbral" />
+
+## Probar la frontera sin el modelo
+
+¿Cómo se prueba un programa que depende de un modelo que contesta distinto cada vez? La respuesta es **no probar el modelo**, sino la frontera. Los controles (el contrato, las reglas de dominio, el rechazo controlado) son código determinista, y se prueban pasándoles directamente las **propuestas** que podría devolver un modelo, escritas a mano:
+
+```python
+# tests/test_contratos.py
+import pytest
+from pydantic import ValidationError
+from src.contratos import ContactoCliente
+
+def test_acepta_un_contacto_correcto():
+    c = ContactoCliente.model_validate_json('{"nombre": "Laura García", "email": "laura@empresa.com", "intencion": "compra"}')
+    assert c.intencion == "compra"
+
+def test_rechaza_intencion_fuera_del_catalogo():
+    with pytest.raises(ValidationError) as exc_info:
+        ContactoCliente.model_validate_json('{"nombre": "Laura García", "email": "laura@empresa.com", "intencion": "queja"}')
+    assert [e["loc"] for e in exc_info.value.errors()] == [("intencion",)]
+```
+
+Estos tests son rápidos, no necesitan servidor, dan siempre el mismo resultado y siguen valiendo si mañana cambias de modelo. Un test que llamara al modelo de verdad sería lento, fallaría cuando el servidor no estuviera y, peor, a veces pasaría y a veces no sin que hubieras cambiado nada.
+
+La trampa de los tests negativos es el **falso positivo**. `with pytest.raises(ValidationError):` a secas pasa con **cualquier** error de validación: si el JSON de prueba tiene una errata, o falla otro campo, el test sale verde aunque la regla que querías probar esté rota. Hay que comprobar **por qué** falla. Lo fiable es mirar `exc_info.value.errors()`: el campo (`loc`) y el tipo de error (`type`). `match=` (una expresión regular que se busca en el texto de la excepción) sirve solo con un texto propio de la regla, como `match="at least 2 characters"` o el mensaje de tu `ValueError`. Buscar el nombre del campo es otra trampa: el mensaje de Pydantic repite la entrada (`input_value=...`), y en un error de campo que falta esa entrada es el JSON entero, con todos sus nombres de campo dentro:
+
+<PythonCell client:visible codigo={`from pydantic import BaseModel, Field, ValidationError
+
+class ContactoCliente(BaseModel):
+    nombre: str          # ¡alguien ha borrado el min_length=2!
+    email: str
+    intencion: str
+
+def rechaza(raw):
+    try:
+        ContactoCliente.model_validate_json(raw)
+        return [], ""
+    except ValidationError as e:
+        return [x["loc"][0] for x in e.errors() if x["loc"]], str(e)
+
+# El JSON de prueba lleva una errata ("emial") además del nombre de una letra:
+raw = '{"nombre": "L", "emial": "laura@empresa.com", "intencion": "compra"}'
+import re
+campos, mensaje = rechaza(raw)
+print("Campos que fallan:", campos)
+print("raises a secas:        ", "VERDE (engaña)")
+print("match='nombre':        ", "VERDE (engaña)" if re.search("nombre", mensaje) else "ROJO")
+print("mirando errors():      ", "VERDE" if "nombre" in campos else "ROJO: avisa de que la regla del nombre no está")`} />
+
+### Errores típicos
+
+- **Tests que llaman al modelo.** Lentos, frágiles y no deterministas. El comportamiento del modelo se evalúa aparte, con un conjunto de casos y métricas, no con tests unitarios.
+- **Tests negativos sin comprobar el motivo.** Pasan por la razón equivocada.
+- **Probar solo el caso bueno.** La frontera se demuestra con lo que rechaza: campos que faltan, tipos equivocados, valores fuera de catálogo y texto que no es JSON.
+
+<ExerciseBlock tema="pia-b/01-inferencia-mensajes-y-contratos" id="falla-por" />
+
+## Streaming y latencia
+
+Un modelo genera la respuesta token a token, y tarda. Con `"stream": False`, el servidor espera a tenerla entera y la manda de golpe. Con `"stream": True`, que en Ollama es **lo que pasa si no dices nada** (por eso, si olvidas el parámetro, `r.json()` falla: llegan muchas líneas JSON, no una), va mandando cada trozo según lo genera (Ollama manda una línea JSON por trozo, y la última lleva `"done": true`), y la aplicación puede mostrarlo en pantalla al momento.
+
+Dos medidas importan:
+
+- **TTFT** (*time to first token*): lo que tarda en llegar el primer trozo. Incluye la red, la carga del modelo en memoria si no estaba cargado (en la primera petición pueden ser varios segundos) y el tiempo que el modelo pasa leyendo la entrada entera antes de generar nada (cuanto más larga la entrada, más tarda).
+- **Latencia total**: lo que tarda en llegar el último. Depende sobre todo de **cuántos tokens** tiene la respuesta y de cuántos tokens por segundo genera el modelo.
+
+El streaming **no hace que la respuesta llegue antes**: la latencia total es la misma. Lo que cambia es la **percepción**: una persona empieza a leer a los pocos cientos de milisegundos en vez de mirar una pantalla vacía varios segundos. Eso es útil para quien lee, pero al código no le sirve de nada. Piensa en lo que tiene en la mano a mitad de camino: algo como `{"nombre": "Lau`. Con eso no se puede crear un cliente ni lanzar un pedido; ni siquiera es JSON. La interfaz puede ir pintando cada trozo según llega; tu lógica, en cambio, espera a que el servidor diga que ha terminado, junta el texto entero, lo valida y solo entonces hace algo con él.
+
+<Simuladores tema="contratos" solo={3} />
+
+### Errores típicos
+
+- **Pensar que el streaming acelera el modelo.** Adelanta el primer trozo; el último llega cuando llega.
+- **Validar o actuar sobre trozos parciales.** Un JSON a medias no es un dato.
+- **Activar streaming donde nadie lee.** Si la respuesta la consume otro programa, solo añade complejidad: pide la respuesta entera y valídala.
+
+<ExerciseBlock tema="pia-b/01-inferencia-mensajes-y-contratos" id="consumir-stream" />
+
+## Práctica: un extractor de contactos con frontera
+
+En esta práctica construyes, paso a paso, la frontera completa de un extractor que lee el mensaje de un cliente y devuelve sus datos listos para guardar. El «modelo» es `modelo_falso`, que se equivoca como uno de verdad: se inventa intenciones fuera del catálogo y copia los correos tal cual. Con Ollama en tu ordenador, el código es el mismo cambiando `chat(...)` por la petición HTTP; el enunciado completo de clase, con Ollama, `uv` y `pytest`, está en [la unidad 1 del repositorio del módulo](https://github.com/gerardfp/programacion_ia/blob/main/UD01.md).
+
+<ExerciseBlock tema="pia-b/01-inferencia-mensajes-y-contratos" id="p-ex-contrato" />
+<ExerciseBlock tema="pia-b/01-inferencia-mensajes-y-contratos" id="p-ex-dominio" />
+<ExerciseBlock tema="pia-b/01-inferencia-mensajes-y-contratos" id="p-ex-resultado" />
+<ExerciseBlock tema="pia-b/01-inferencia-mensajes-y-contratos" id="p-ex-lote" />
+
+<QuizBlock tema="pia-b/01-inferencia-mensajes-y-contratos" />
+
+<Fuentes />

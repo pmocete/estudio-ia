@@ -47,6 +47,7 @@ const PAGINAS: Record<string, number> = {
   '/estudio-ia/bda/08-hive/': 3,
   '/estudio-ia/bda/09-sqoop/': 3,
   '/estudio-ia/bda/10-spark/': 3,
+  '/estudio-ia/pia-b/01-inferencia-mensajes-y-contratos/': 5,
 };
 
 for (const [url, n] of Object.entries(PAGINAS)) {
@@ -916,4 +917,52 @@ test('PIA·A 10: del mapa al grafo, búsqueda en anchura y pasos frente a coste'
   await expect(p.locator('[data-dijkstra]')).toHaveText('16 pasos, coste 16');
   await p.getByRole('combobox', { name: 'Mapa' }).selectOption({ label: 'Sin barro' });
   await expect(p.locator('[data-dijkstra]')).toHaveText('10 pasos, coste 10');
+});
+
+test('PIA·B 1: memoria, frontera, generación restringida, streaming y umbral', async ({ page }) => {
+  const url = '/estudio-ia/pia-b/01-inferencia-mensajes-y-contratos/';
+  const sim = async (i: number) => { const q = page.locator('[data-sim-tema="contratos"]').nth(i); await q.scrollIntoViewIfNeeded(); await expect(q).toHaveAttribute('data-sim-listo', ''); return q; };
+  // 0: memoria
+  let p = await panel(page, url, 'contratos', 0);
+  for (let k = 0; k < 3; k++) await p.getByRole('button', { name: 'Siguiente turno' }).click();
+  await expect(p.locator('[data-respuesta]')).toHaveText('Asistente: Sí: te llamas Laura García.');
+  await expect(p.locator('[data-tokens]')).toHaveText('95');
+  await p.getByRole('combobox', { name: 'La aplicación guarda' }).selectOption('ventana');
+  await expect(p.locator('[data-respuesta]')).toContainText('no aparece tu nombre');
+  await p.getByRole('combobox', { name: 'La aplicación guarda' }).selectOption('nada');
+  await expect(p.locator('[data-mensajes]')).toHaveText('2');
+  // 1: la frontera
+  p = await sim(1);
+  await expect(p.locator('[data-decision]')).toHaveText('aceptada');
+  await p.getByRole('combobox', { name: 'Respuesta del modelo' }).selectOption('telefono');
+  await expect(p.locator('[data-decision]')).toHaveText('rechazada en «Contrato»');
+  await p.getByRole('combobox', { name: 'Respuesta del modelo' }).selectOption('queja');
+  await expect(p.locator('[data-decision]')).toHaveText('rechazada en «Reglas de dominio»');
+  await p.getByRole('combobox', { name: 'Respuesta del modelo' }).selectOption('extra');
+  await expect(p.locator('[data-decision]')).toHaveText('aceptada');
+  await p.getByRole('combobox', { name: 'Campos de más' }).selectOption('forbid');
+  await expect(p.locator('[data-decision]')).toHaveText('rechazada en «Contrato»');
+  // 2: generación restringida
+  p = await sim(2);
+  await p.getByRole('button', { name: 'Generar todo' }).click();
+  await expect(p.locator('[data-json]')).toHaveText('JSON válido');
+  await p.getByRole('combobox', { name: 'Parámetro format' }).selectOption('no');
+  await p.getByRole('button', { name: 'Siguiente token' }).click();
+  await expect(p.locator('[data-elegido]')).toHaveText('¡Claro!');
+  await p.getByRole('button', { name: 'Generar todo' }).click();
+  await expect(p.locator('[data-json]')).toHaveText('no es JSON');
+  // 4 (en la página, el último): streaming
+  p = await sim(4);
+  await expect(p.locator('[data-total]')).toHaveText('2600 ms');
+  await p.getByRole('slider', { name: 'Instante (ms)' }).fill('1000');
+  await expect(p.locator('[data-completo]')).toHaveText('no');
+  await p.getByRole('slider', { name: 'Instante (ms)' }).fill('2600');
+  await expect(p.locator('[data-guardar]')).toHaveText('sí');
+  // 3 (en la página va antes que el streaming): umbral
+  p = await sim(3);
+  await expect(p.locator('[data-auto]')).toHaveText('8');
+  await expect(p.locator('[data-errores]')).toHaveText('1');
+  await p.getByRole('slider', { name: 'Umbral de confianza' }).fill('0.6');
+  await expect(p.locator('[data-auto]')).toHaveText('10');
+  await expect(p.locator('[data-errores]')).toHaveText('2');
 });

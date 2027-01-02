@@ -1,0 +1,646 @@
+tema: pia-b/01-inferencia-mensajes-y-contratos
+ejercicios:
+  - id: recortar-historial
+    concepto: la-inferencia-no-tiene-memoria
+    titulo: "Una ventana deslizante"
+    enunciado: |
+      Escribe `recortar(messages, max_tokens)`, que devuelva una lista **nueva** con los mensajes que caben en la ventana.
+      Para contar, cada mensaje ocupa tantos "tokens" como palabras tiene su contenido (`len(m["content"].split())`).
+
+      - Si el primer mensaje es de rol `system`, se conserva **siempre** y cuenta para el límite.
+      - Del resto se conservan los **más recientes** que quepan, recorriendo desde el final y parando en el primero que ya
+        no cabe (no se salta un mensaje para meter otro más antiguo).
+      - El resultado mantiene el **orden original** y no modifica `messages`.
+    inicial: |
+      def recortar(messages, max_tokens):
+          return ...
+
+      conversacion = [
+          {"role": "system", "content": "Responde breve"},
+          {"role": "user", "content": "Hola me llamo Laura"},
+          {"role": "assistant", "content": "Hola Laura"},
+          {"role": "user", "content": "Quiero azulejos para la cocina"},
+          {"role": "assistant", "content": "Te recomiendo gres esmaltado"},
+          {"role": "user", "content": "Cómo me llamo"},
+      ]
+      print(recortar(conversacion, 12))
+    solucion: |
+      def recortar(messages, max_tokens):
+          tok = lambda m: len(m["content"].split())
+          fijos = [messages[0]] if messages and messages[0]["role"] == "system" else []
+          resto = messages[len(fijos):]
+          usados = sum(tok(m) for m in fijos)
+          elegidos = []
+          for m in reversed(resto):
+              if usados + tok(m) > max_tokens:
+                  break
+              elegidos.append(m)
+              usados += tok(m)
+          return fijos + elegidos[::-1]
+
+      conversacion = [
+          {"role": "system", "content": "Responde breve"},
+          {"role": "user", "content": "Hola me llamo Laura"},
+          {"role": "assistant", "content": "Hola Laura"},
+          {"role": "user", "content": "Quiero azulejos para la cocina"},
+          {"role": "assistant", "content": "Te recomiendo gres esmaltado"},
+          {"role": "user", "content": "Cómo me llamo"},
+      ]
+      for m in recortar(conversacion, 12):
+          print(m["role"], "|", m["content"])
+    comprobaciones: |
+      assert callable(recortar), "recortar tiene que ser una función"
+      _c = [
+          {"role": "system", "content": "Responde breve"},
+          {"role": "user", "content": "Hola me llamo Laura"},
+          {"role": "assistant", "content": "Hola Laura"},
+          {"role": "user", "content": "Quiero azulejos para la cocina"},
+          {"role": "assistant", "content": "Te recomiendo gres esmaltado"},
+          {"role": "user", "content": "Cómo me llamo"},
+      ]
+      _copia = [dict(m) for m in _c]
+      _r = recortar(_c, 12)
+      assert isinstance(_r, list), "Tiene que devolver una lista"
+      assert _c == _copia and len(_c) == 6, "No modifiques la lista original: devuelve una nueva"
+      assert [m["content"] for m in _r] == ["Responde breve", "Te recomiendo gres esmaltado", "Cómo me llamo"], f"Con 12 tokens caben el system (2), y desde el final 3 + 4 = 7; el siguiente (5) ya no cabe. Sale: {[m['content'] for m in _r]}"
+      assert [m["content"] for m in recortar(_c, 100)] == [m["content"] for m in _c], "Si cabe todo, se conserva todo y en el mismo orden"
+      assert [m["content"] for m in recortar(_c, 4)] == ["Responde breve"], "Con 4 tokens solo cabe el system: el último mensaje (3) ya no entra porque 2 + 3 > 4"
+      assert [m["content"] for m in recortar(_c[1:], 5)] == ["Cómo me llamo"], "Sin mensaje de sistema, se recorta todo por el principio"
+  - id: añadir-turno
+    concepto: mensajes-con-roles
+    titulo: "Un turno de chat"
+    enunciado: |
+      Escribe `turno(messages, pregunta, modelo)`, que haga lo que hace una aplicación de chat en cada turno:
+
+      1. Añade a `messages` el mensaje del usuario, con rol `user`.
+      2. Llama a `modelo(messages)`, que devuelve el texto de la respuesta.
+      3. Añade esa respuesta a `messages` con rol `assistant`.
+      4. Devuelve el texto de la respuesta.
+
+      Aquí `messages` sí se modifica: es el historial que guarda la aplicación.
+    inicial: |
+      def turno(messages, pregunta, modelo):
+          ...
+
+      def eco(msgs):
+          return f"He recibido {len(msgs)} mensajes"
+
+      historial = [{"role": "system", "content": "Eres breve"}]
+      print(turno(historial, "Hola", eco))
+    solucion: |
+      def turno(messages, pregunta, modelo):
+          messages.append({"role": "user", "content": pregunta})
+          respuesta = modelo(messages)
+          messages.append({"role": "assistant", "content": respuesta})
+          return respuesta
+
+      def eco(msgs):
+          return f"He recibido {len(msgs)} mensajes"
+
+      historial = [{"role": "system", "content": "Eres breve"}]
+      print(turno(historial, "Hola", eco))
+      print(turno(historial, "¿Qué tal?", eco))
+      print(historial)
+    comprobaciones: |
+      assert callable(turno), "turno tiene que ser una función"
+      _vistos = []
+      def _modelo(msgs):
+          _vistos.append([dict(m) for m in msgs])
+          return "respuesta " + str(len(msgs))
+      _h = [{"role": "system", "content": "S"}]
+      _r = turno(_h, "Hola", _modelo)
+      assert _vistos, "Tienes que llamar al modelo con la lista de mensajes"
+      assert _vistos[0][-1] == {"role": "user", "content": "Hola"}, "Cuando se llama al modelo, el último mensaje tiene que ser el del usuario, con rol user"
+      assert _r == "respuesta 2", f"Tiene que devolver el texto del modelo, y devuelve {_r!r}"
+      assert _h == [{"role": "system", "content": "S"}, {"role": "user", "content": "Hola"}, {"role": "assistant", "content": "respuesta 2"}], f"El historial tiene que acabar con el mensaje del usuario y la respuesta del asistente: {_h}"
+      turno(_h, "Otra", _modelo)
+      assert len(_vistos[1]) == 4 and _vistos[1][0]["role"] == "system", "En el segundo turno el modelo tiene que recibir todo el historial: system, user, assistant y la pregunta nueva"
+  - id: contrato-pedido
+    concepto: contratos-con-pydantic
+    titulo: "El contrato de un pedido"
+    enunciado: |
+      Define la clase `Pedido` con Pydantic para validar lo que un modelo extrae de un mensaje de compra:
+
+      - `producto`: texto de al menos 3 caracteres.
+      - `metros`: número real (`float`) **mayor que 0** (`Field(gt=0)`).
+      - `urgente`: booleano, `False` si no viene.
+      - Los campos que no estén declarados se **rechazan** (`model_config = ConfigDict(extra="forbid")`).
+    inicial: |
+      from pydantic import BaseModel, Field, ConfigDict, ValidationError
+
+      class Pedido(BaseModel):
+          ...
+
+      print(Pedido.model_validate_json('{"producto": "gres porcelánico", "metros": 44}'))
+    solucion: |
+      from pydantic import BaseModel, Field, ConfigDict, ValidationError
+
+      class Pedido(BaseModel):
+          model_config = ConfigDict(extra="forbid")
+          producto: str = Field(min_length=3)
+          metros: float = Field(gt=0)
+          urgente: bool = False
+
+      print(Pedido.model_validate_json('{"producto": "gres porcelánico", "metros": 44}'))
+      try:
+          Pedido.model_validate_json('{"producto": "gr", "metros": -5, "descuento": 50}')
+      except ValidationError as e:
+          print([x["loc"][0] for x in e.errors()])
+    comprobaciones: |
+      from pydantic import ValidationError as _VE
+      def _campos(raw):
+          try:
+              Pedido.model_validate_json(raw)
+              return []
+          except _VE as e:
+              return sorted(str(x["loc"][0]) for x in e.errors())
+      _p = Pedido.model_validate_json('{"producto": "gres porcelánico", "metros": 44}')
+      assert _p.metros == 44 and _p.urgente is False, "urgente tiene que valer False cuando no viene"
+      assert isinstance(_p.metros, float), "metros tiene que ser float"
+      assert _campos('{"producto": "gres", "metros": 0}') == ["metros"], "metros tiene que ser mayor que 0 (0 no vale): usa Field(gt=0)"
+      assert _campos('{"producto": "gr", "metros": 10}') == ["producto"], "producto necesita al menos 3 caracteres"
+      assert _campos('{"producto": "gres", "metros": 10, "descuento": 50}') == ["descuento"], "Un campo no declarado (descuento) tiene que rechazarse: extra=\"forbid\""
+      assert _campos('{"producto": "gres"}') == ["metros"], "metros es obligatorio"
+  - id: literal-en-el-esquema
+    concepto: generación-restringida
+    titulo: "Que el servidor vea el catálogo"
+    enunciado: |
+      La clase `Consulta` valida la categoría con un `@field_validator`, así que el servidor de inferencia no sabe qué
+      valores se admiten: en el esquema solo ve un `string`. Reescríbela para que la categoría sea un
+      `Literal["TECNICA", "COMERCIAL", "SOPORTE"]`, de modo que el esquema que se envía en `format` lleve un `enum` con
+      esos tres valores (en ese orden), y quita el validador, que ya no hace falta. Guarda en `esquema` el resultado de
+      `Consulta.model_json_schema()`.
+    inicial: |
+      from typing import Literal
+      from pydantic import BaseModel, field_validator
+
+      class Consulta(BaseModel):
+          categoria: str
+
+          @field_validator("categoria")
+          @classmethod
+          def en_catalogo(cls, v):
+              if v not in ("TECNICA", "COMERCIAL", "SOPORTE"):
+                  raise ValueError("categoría desconocida")
+              return v
+
+      esquema = Consulta.model_json_schema()
+      print(esquema["properties"])
+    solucion: |
+      from typing import Literal
+      from pydantic import BaseModel
+
+      class Consulta(BaseModel):
+          categoria: Literal["TECNICA", "COMERCIAL", "SOPORTE"]
+
+      esquema = Consulta.model_json_schema()
+      print(esquema["properties"])
+    comprobaciones: |
+      from pydantic import ValidationError as _VE
+      _cat = esquema["properties"]["categoria"]
+      assert _cat.get("enum") == ["TECNICA", "COMERCIAL", "SOPORTE"], f"El esquema de categoria tiene que llevar enum con los tres valores; ahora es {_cat}"
+      assert Consulta.model_validate_json('{"categoria": "SOPORTE"}').categoria == "SOPORTE", "SOPORTE tiene que aceptarse"
+      try:
+          Consulta.model_validate_json('{"categoria": "QUEJA"}')
+          _ok = False
+      except _VE:
+          _ok = True
+      assert _ok, "Una categoría fuera del catálogo tiene que dar ValidationError"
+  - id: decidir-con-umbral
+    concepto: reglas-de-dominio-y-rechazo-controlado
+    titulo: "Enrutar o preguntar a una persona"
+    enunciado: |
+      Un clasificador devuelve la probabilidad de cada categoría en un diccionario, por ejemplo
+      `{"TECNICA": 0.1, "COMERCIAL": 0.8, "SOPORTE": 0.1}`. Escribe `decidir(probs, umbral, margen)`:
+
+      - Devuelve la categoría más probable si su probabilidad es **mayor o igual** que `umbral` **y** le saca a la
+        segunda más probable **al menos** `margen`.
+      - Si no, devuelve `"REVISION_HUMANA"`.
+
+      Para evitar sorpresas con los decimales, compara la diferencia redondeada: `round(p1 - p2, 9) >= margen`.
+    inicial: |
+      def decidir(probs, umbral, margen):
+          return ...
+
+      print(decidir({"TECNICA": 0.1, "COMERCIAL": 0.8, "SOPORTE": 0.1}, 0.75, 0.2))
+      print(decidir({"TECNICA": 0.41, "COMERCIAL": 0.38, "SOPORTE": 0.21}, 0.75, 0.2))
+    solucion: |
+      def decidir(probs, umbral, margen):
+          orden = sorted(probs.items(), key=lambda kv: kv[1], reverse=True)
+          (mejor, p1), (_, p2) = orden[0], orden[1]
+          if p1 >= umbral and round(p1 - p2, 9) >= margen:
+              return mejor
+          return "REVISION_HUMANA"
+
+      print(decidir({"TECNICA": 0.1, "COMERCIAL": 0.8, "SOPORTE": 0.1}, 0.75, 0.2))
+      print(decidir({"TECNICA": 0.41, "COMERCIAL": 0.38, "SOPORTE": 0.21}, 0.75, 0.2))
+    comprobaciones: |
+      assert decidir({"TECNICA": 0.1, "COMERCIAL": 0.8, "SOPORTE": 0.1}, 0.75, 0.2) == "COMERCIAL", "0,8 supera el umbral y le saca 0,7 a la segunda: COMERCIAL"
+      assert decidir({"TECNICA": 0.41, "COMERCIAL": 0.38, "SOPORTE": 0.21}, 0.75, 0.2) == "REVISION_HUMANA", "0,41 no llega al umbral: revisión humana"
+      assert decidir({"TECNICA": 0.75, "COMERCIAL": 0.2, "SOPORTE": 0.05}, 0.75, 0.2) == "TECNICA", "Justo en el umbral (0,75) y con margen 0,55: se acepta (mayor o igual)"
+      assert decidir({"TECNICA": 0.5, "COMERCIAL": 0.45, "SOPORTE": 0.05}, 0.4, 0.1) == "REVISION_HUMANA", "Supera el umbral, pero solo le saca 0,05 a la segunda: demasiado ajustado"
+      assert decidir({"TECNICA": 0.3, "COMERCIAL": 0.1, "SOPORTE": 0.6}, 0.5, 0.3) == "SOPORTE", "La mejor no tiene por qué ser la primera del diccionario"
+  - id: falla-por
+    concepto: probar-la-frontera-sin-el-modelo
+    titulo: "Un test que comprueba el motivo"
+    enunciado: |
+      Escribe `falla_por(modelo, raw, campo)`, que devuelva `True` solo si `modelo.model_validate_json(raw)` lanza
+      `ValidationError` **y** entre sus errores hay uno del campo `campo` (el primer elemento de su `loc`). Si no lanza
+      error, o falla por otros campos, devuelve `False`. Es la comprobación que debería hacer un buen test negativo.
+      Ojo: si el texto ni siquiera es JSON, el error no es de ningún campo y su `loc` es una tupla **vacía**.
+    inicial: |
+      from pydantic import BaseModel, Field, ValidationError
+
+      class ContactoCliente(BaseModel):
+          nombre: str = Field(min_length=2)
+          email: str
+
+      def falla_por(modelo, raw, campo):
+          return ...
+
+      print(falla_por(ContactoCliente, '{"nombre": "L", "email": "a@b.es"}', "nombre"))
+    solucion: |
+      from pydantic import BaseModel, Field, ValidationError
+
+      class ContactoCliente(BaseModel):
+          nombre: str = Field(min_length=2)
+          email: str
+
+      def falla_por(modelo, raw, campo):
+          try:
+              modelo.model_validate_json(raw)
+          except ValidationError as e:
+              return any(err["loc"] and err["loc"][0] == campo for err in e.errors())
+          return False
+
+      print(falla_por(ContactoCliente, '{"nombre": "L", "email": "a@b.es"}', "nombre"))
+      print(falla_por(ContactoCliente, '{"nombre": "L", "emial": "a@b.es"}', "email"))
+    comprobaciones: |
+      from pydantic import BaseModel as _BM, Field as _F
+      class _C(_BM):
+          nombre: str = _F(min_length=2)
+          email: str
+      class _SinMin(_BM):
+          nombre: str
+          email: str
+      assert falla_por(_C, '{"nombre": "L", "email": "a@b.es"}', "nombre") is True, "Un nombre de una letra falla por nombre"
+      assert falla_por(_C, '{"nombre": "Laura", "email": "a@b.es"}', "nombre") is False, "Si no hay error, devuelve False"
+      assert falla_por(_SinMin, '{"nombre": "L", "emial": "a@b.es"}', "nombre") is False, "Aquí falla por email (la errata), no por nombre: un test con raises a secas saldría verde por error"
+      assert falla_por(_SinMin, '{"nombre": "L", "emial": "a@b.es"}', "email") is True, "La errata hace que falte email"
+      assert falla_por(_C, 'no es json', "nombre") is False, "Si el texto no es JSON, el error no es de ningún campo concreto"
+  - id: consumir-stream
+    concepto: streaming-y-latencia
+    titulo: "Consumir una respuesta en streaming"
+    enunciado: |
+      `trozos` es la lista de lo que llega de un servidor en streaming: tuplas `(ms, fragmento)` con los milisegundos
+      desde que se envió la petición. Algunos fragmentos pueden venir vacíos. Escribe `consumir(trozos, modelo)`, que
+      devuelva una tupla `(ttft, total, objeto)`:
+
+      - `ttft`: los ms del primer fragmento **no vacío**.
+      - `total`: los ms del último trozo.
+      - `objeto`: el resultado de validar con `modelo.model_validate_json` el texto **completo** (todos los fragmentos
+        unidos), una sola vez, al final.
+    inicial: |
+      from pydantic import BaseModel
+
+      class Contacto(BaseModel):
+          nombre: str
+          email: str
+
+      trozos = [(350, ""), (420, '{"nombre": '), (470, '"Laura", '), (530, '"email": '), (590, '"l@e.es"}')]
+
+      def consumir(trozos, modelo):
+          return ...
+
+      print(consumir(trozos, Contacto))
+    solucion: |
+      from pydantic import BaseModel
+
+      class Contacto(BaseModel):
+          nombre: str
+          email: str
+
+      trozos = [(350, ""), (420, '{"nombre": '), (470, '"Laura", '), (530, '"email": '), (590, '"l@e.es"}')]
+
+      def consumir(trozos, modelo):
+          ttft = next(ms for ms, f in trozos if f)
+          total = trozos[-1][0]
+          texto = "".join(f for _, f in trozos)
+          return ttft, total, modelo.model_validate_json(texto)
+
+      print(consumir(trozos, Contacto))
+    comprobaciones: |
+      from pydantic import BaseModel as _BM
+      class _K(_BM):
+          nombre: str
+          email: str
+      _t = [(350, ""), (420, '{"nombre": '), (470, '"Laura", '), (530, '"email": '), (590, '"l@e.es"}')]
+      _r = consumir(_t, _K)
+      assert isinstance(_r, tuple) and len(_r) == 3, "Tiene que devolver una tupla de tres elementos"
+      assert _r[0] == 420, f"El TTFT es el primer fragmento NO vacío (420 ms), y sale {_r[0]}"
+      assert _r[1] == 590, f"La latencia total es la del último trozo (590 ms), y sale {_r[1]}"
+      assert isinstance(_r[2], _K) and _r[2].nombre == "Laura" and _r[2].email == "l@e.es", "El tercer elemento es el objeto validado con el texto completo"
+      _r2 = consumir([(100, '{"nombre": "A"'), (900, ', "email": "a@b.es"}')], _K)
+      assert _r2[0] == 100 and _r2[1] == 900, "Prueba con otros tiempos"
+  - id: p-ex-contrato
+    concepto: contratos-con-pydantic
+    practica: "Un extractor de contactos con frontera"
+    titulo: "Paso 1: el contrato"
+    datasets: [pia-b/modelo_falso.py]
+    enunciado: |
+      Define `ContactoCliente` con tres campos de texto: `nombre` (al menos 2 caracteres), `email` e `intencion`. Después
+      pide al modelo los datos del mensaje de Laura, pasándole el esquema en `format`, y valida su respuesta `raw` con el
+      contrato. Guarda el objeto en `contacto`.
+    inicial: |
+      from pydantic import BaseModel, Field
+      from modelo_falso import chat
+
+      class ContactoCliente(BaseModel):
+          ...
+
+      mensaje = "Hola, soy Laura García y quiero comprar pavimento para exterior. Mi correo es laura@empresa.com."
+      raw = chat([{"role": "system", "content": "Extrae los datos del cliente."},
+                  {"role": "user", "content": mensaje}], format=...)
+      print(raw)
+      contacto = ...
+    solucion: |
+      from pydantic import BaseModel, Field
+      from modelo_falso import chat
+
+      class ContactoCliente(BaseModel):
+          nombre: str = Field(min_length=2)
+          email: str
+          intencion: str
+
+      mensaje = "Hola, soy Laura García y quiero comprar pavimento para exterior. Mi correo es laura@empresa.com."
+      raw = chat([{"role": "system", "content": "Extrae los datos del cliente."},
+                  {"role": "user", "content": mensaje}], format=ContactoCliente.model_json_schema())
+      print(raw)
+      contacto = ContactoCliente.model_validate_json(raw)
+      print(contacto)
+    comprobaciones: |
+      assert raw.startswith("{"), "Sin format el modelo contesta con prosa. Pásale ContactoCliente.model_json_schema()"
+      assert isinstance(contacto, ContactoCliente), "contacto tiene que ser el objeto que devuelve ContactoCliente.model_validate_json(raw)"
+      assert (contacto.nombre, contacto.email, contacto.intencion) == ("Laura García", "laura@empresa.com", "compra"), f"Los datos no son los esperados: {contacto}"
+      _s = ContactoCliente.model_json_schema()
+      assert _s["properties"]["nombre"].get("minLength") == 2, "nombre necesita min_length=2"
+      assert sorted(_s.get("required", [])) == ["email", "intencion", "nombre"], "Los tres campos son obligatorios"
+  - id: p-ex-dominio
+    concepto: reglas-de-dominio-y-rechazo-controlado
+    practica: "Un extractor de contactos con frontera"
+    titulo: "Paso 2: el formato y el catálogo"
+    datasets: [pia-b/modelo_falso.py]
+    enunciado: |
+      Añade dos reglas a la clase:
+
+      - Una regla de dominio: `intencion` solo puede ser `"consulta"`, `"compra"` o `"soporte"` (usa `Literal`, así el
+        servidor ve el catálogo).
+      - Una regla de formato del contrato: un `@field_validator("email")` que lance `ValueError` si el email no tiene
+        **exactamente una** `@` o si la parte de después de la `@` no contiene un punto.
+
+      Comprueba que la reclamación de Pedro se rechaza y guarda el `ValidationError` en `error`.
+    inicial: |
+      from typing import Literal
+      from pydantic import BaseModel, Field, ValidationError, field_validator
+      from modelo_falso import chat
+
+      class ContactoCliente(BaseModel):
+          nombre: str = Field(min_length=2)
+          email: str
+          intencion: str
+          # añade aquí el validador del email
+
+      mensaje = "Soy Pedro Sanz y me han llegado dos cajas rotas. Escribidme a pedro@sanz.es"
+      raw = chat([{"role": "user", "content": mensaje}], format=ContactoCliente.model_json_schema())
+      print(raw)
+      error = None
+      try:
+          ContactoCliente.model_validate_json(raw)
+      except ValidationError as e:
+          error = e
+      print(error)
+    solucion: |
+      from typing import Literal
+      from pydantic import BaseModel, Field, ValidationError, field_validator
+      from modelo_falso import chat
+
+      class ContactoCliente(BaseModel):
+          nombre: str = Field(min_length=2)
+          email: str
+          intencion: Literal["consulta", "compra", "soporte"]
+
+          @field_validator("email")
+          @classmethod
+          def email_minimo(cls, v):
+              if v.count("@") != 1 or "." not in v.split("@")[1]:
+                  raise ValueError("el email necesita una sola @ y un punto después")
+              return v
+
+      mensaje = "Soy Pedro Sanz y me han llegado dos cajas rotas. Escribidme a pedro@sanz.es"
+      raw = chat([{"role": "user", "content": mensaje}], format=ContactoCliente.model_json_schema())
+      print(raw)
+      error = None
+      try:
+          ContactoCliente.model_validate_json(raw)
+      except ValidationError as e:
+          error = e
+      print(error)
+    comprobaciones: |
+      from pydantic import ValidationError as _VE
+      def _locs(raw):
+          try:
+              ContactoCliente.model_validate_json(raw)
+              return []
+          except _VE as e:
+              return sorted(str(x["loc"][0]) for x in e.errors())
+      assert error is not None and [str(x["loc"][0]) for x in error.errors()] == ["intencion"], "La reclamación de Pedro tiene que rechazarse solo por la intención ('queja' no está en el catálogo)"
+      assert ContactoCliente.model_json_schema()["properties"]["intencion"].get("enum") == ["consulta", "compra", "soporte"], "Usa Literal[\"consulta\", \"compra\", \"soporte\"] para que el catálogo salga en el esquema"
+      assert _locs('{"nombre": "Ana Gil", "email": "ana@gil.es", "intencion": "compra"}') == [], "Un contacto correcto tiene que pasar"
+      assert _locs('{"nombre": "Ana Gil", "email": "ana@@gil.es", "intencion": "compra"}') == ["email"], "Dos @ no son un email válido"
+      assert _locs('{"nombre": "Ana Gil", "email": "ana@gil", "intencion": "compra"}') == ["email"], "Después de la @ tiene que haber un punto"
+      assert _locs('{"nombre": "Ana Gil", "email": "+34 654 654 654", "intencion": "compra"}') == ["email"], "Un teléfono no es un email"
+      assert _locs('{"nombre": "A", "email": "ana@@gil", "intencion": "queja"}') == ["email", "intencion", "nombre"], "Con tres defectos, Pydantic tiene que informar de los tres a la vez"
+  - id: p-ex-resultado
+    concepto: reglas-de-dominio-y-rechazo-controlado
+    practica: "Un extractor de contactos con frontera"
+    titulo: "Paso 3: rechazo controlado"
+    datasets: [pia-b/modelo_falso.py]
+    enunciado: |
+      Escribe `extraer(mensaje)`, que llame al modelo (con el esquema en `format`) y devuelva un diccionario:
+
+      - Si la propuesta pasa el contrato: `{"valido": True, "datos": <ContactoCliente>}`.
+      - Si no: `{"valido": False, "motivo": [...]}`, con la lista de **campos** que han fallado (el primer elemento del
+        `loc` de cada error, como texto; por ejemplo `["email", "intencion"]`). Si el `loc` está vacío (el texto no
+        era JSON), pon `"(todo)"`.
+      - Si el modelo lanza `ErrorDeRed`, `extraer` lanza `ConnectionError` (es un fallo de infraestructura, no un rechazo).
+    inicial: |
+      from typing import Literal
+      from pydantic import BaseModel, Field, ValidationError, field_validator
+      from modelo_falso import chat, ErrorDeRed
+
+      class ContactoCliente(BaseModel):
+          nombre: str = Field(min_length=2)
+          email: str
+          intencion: Literal["consulta", "compra", "soporte"]
+
+          @field_validator("email")
+          @classmethod
+          def email_minimo(cls, v):
+              if v.count("@") != 1 or "." not in v.split("@")[1]:
+                  raise ValueError("el email necesita una sola @ y un punto después")
+              return v
+
+      def extraer(mensaje):
+          ...
+
+      print(extraer("Soy Ana Gil, quiero comprar baldosas. ana@gil.es"))
+    solucion: |
+      from typing import Literal
+      from pydantic import BaseModel, Field, ValidationError, field_validator
+      from modelo_falso import chat, ErrorDeRed
+
+      class ContactoCliente(BaseModel):
+          nombre: str = Field(min_length=2)
+          email: str
+          intencion: Literal["consulta", "compra", "soporte"]
+
+          @field_validator("email")
+          @classmethod
+          def email_minimo(cls, v):
+              if v.count("@") != 1 or "." not in v.split("@")[1]:
+                  raise ValueError("el email necesita una sola @ y un punto después")
+              return v
+
+      def extraer(mensaje):
+          try:
+              raw = chat([{"role": "system", "content": "Extrae los datos del cliente."},
+                          {"role": "user", "content": mensaje}], format=ContactoCliente.model_json_schema())
+          except ErrorDeRed as e:
+              raise ConnectionError("El servicio de IA no está disponible") from e
+          try:
+              return {"valido": True, "datos": ContactoCliente.model_validate_json(raw)}
+          except ValidationError as e:
+              return {"valido": False, "motivo": [str(x["loc"][0]) if x["loc"] else "(todo)" for x in e.errors()]}
+
+      print(extraer("Soy Ana Gil, quiero comprar baldosas. ana@gil.es"))
+      print(extraer("Soy Ana Gil y tengo una queja. ana@@gil.es"))
+    comprobaciones: |
+      _ok = extraer("Soy Ana Gil, quiero comprar baldosas. ana@gil.es")
+      assert isinstance(_ok, dict) and _ok.get("valido") is True, f"Un mensaje correcto tiene que dar valido=True, y da {_ok}"
+      assert isinstance(_ok["datos"], ContactoCliente) and _ok["datos"].email == "ana@gil.es", "En datos va el objeto ContactoCliente validado"
+      _mal = extraer("Soy Ana Gil y tengo una queja. ana@@gil.es")
+      assert _mal.get("valido") is False, "Una propuesta que no pasa el contrato tiene que dar valido=False, sin lanzar la excepción"
+      assert sorted(_mal.get("motivo", [])) == ["email", "intencion"], f"El motivo tiene que listar los campos que fallan (email e intencion), y es {_mal.get('motivo')}"
+      try:
+          extraer("Soy Ana Gil [sin red]")
+          _lanza = None
+      except ConnectionError:
+          _lanza = "ConnectionError"
+      except Exception as e:
+          _lanza = type(e).__name__
+      assert _lanza == "ConnectionError", f"Un fallo de red tiene que convertirse en ConnectionError, y sale {_lanza}"
+  - id: p-ex-lote
+    concepto: reglas-de-dominio-y-rechazo-controlado
+    practica: "Un extractor de contactos con frontera"
+    titulo: "Paso 4: un lote de mensajes"
+    datasets: [pia-b/modelo_falso.py]
+    enunciado: |
+      Pasa todos los mensajes de `bandeja` por `extraer` y cuenta en el diccionario `resumen` cuántos son `"validos"`,
+      cuántos `"rechazados"` y cuántos fallan por `"infraestructura"` (los que lanzan `ConnectionError`). El programa no
+      puede pararse por ninguno. Guarda además en `a_guardar` la lista de los emails de los contactos válidos, en orden.
+    inicial: |
+      from typing import Literal
+      from pydantic import BaseModel, Field, ValidationError, field_validator
+      from modelo_falso import chat, ErrorDeRed
+
+      class ContactoCliente(BaseModel):
+          nombre: str = Field(min_length=2)
+          email: str
+          intencion: Literal["consulta", "compra", "soporte"]
+
+          @field_validator("email")
+          @classmethod
+          def email_minimo(cls, v):
+              if v.count("@") != 1 or "." not in v.split("@")[1]:
+                  raise ValueError("el email necesita una sola @ y un punto después")
+              return v
+
+      def extraer(mensaje):
+          try:
+              raw = chat([{"role": "system", "content": "Extrae los datos del cliente."},
+                          {"role": "user", "content": mensaje}], format=ContactoCliente.model_json_schema())
+          except ErrorDeRed as e:
+              raise ConnectionError("El servicio de IA no está disponible") from e
+          try:
+              return {"valido": True, "datos": ContactoCliente.model_validate_json(raw)}
+          except ValidationError as e:
+              return {"valido": False, "motivo": [str(x["loc"][0]) if x["loc"] else "(todo)" for x in e.errors()]}
+
+      bandeja = [
+          "Hola, soy Laura García y quiero comprar pavimento. laura@empresa.com",
+          "Me llamo Iván Ortega, quiero información de precios. ivan@ortega.es",
+          "Soy Marta Ruiz, me llegó un palé con piezas rotas. marta@ruiz.es",
+          "Soy Luis Gil, no funciona el configurador web. luis@gil",
+          "Soy Sara Molina [sin red]",
+          "Soy Elena Vidal, necesito ayuda para instalar el porcelánico. elena@vidal.es",
+      ]
+
+      resumen = {"validos": 0, "rechazados": 0, "infraestructura": 0}
+      a_guardar = []
+      ...
+      print(resumen, a_guardar)
+    solucion: |
+      from typing import Literal
+      from pydantic import BaseModel, Field, ValidationError, field_validator
+      from modelo_falso import chat, ErrorDeRed
+
+      class ContactoCliente(BaseModel):
+          nombre: str = Field(min_length=2)
+          email: str
+          intencion: Literal["consulta", "compra", "soporte"]
+
+          @field_validator("email")
+          @classmethod
+          def email_minimo(cls, v):
+              if v.count("@") != 1 or "." not in v.split("@")[1]:
+                  raise ValueError("el email necesita una sola @ y un punto después")
+              return v
+
+      def extraer(mensaje):
+          try:
+              raw = chat([{"role": "system", "content": "Extrae los datos del cliente."},
+                          {"role": "user", "content": mensaje}], format=ContactoCliente.model_json_schema())
+          except ErrorDeRed as e:
+              raise ConnectionError("El servicio de IA no está disponible") from e
+          try:
+              return {"valido": True, "datos": ContactoCliente.model_validate_json(raw)}
+          except ValidationError as e:
+              return {"valido": False, "motivo": [str(x["loc"][0]) if x["loc"] else "(todo)" for x in e.errors()]}
+
+      bandeja = [
+          "Hola, soy Laura García y quiero comprar pavimento. laura@empresa.com",
+          "Me llamo Iván Ortega, quiero información de precios. ivan@ortega.es",
+          "Soy Marta Ruiz, me llegó un palé con piezas rotas. marta@ruiz.es",
+          "Soy Luis Gil, no funciona el configurador web. luis@gil",
+          "Soy Sara Molina [sin red]",
+          "Soy Elena Vidal, necesito ayuda para instalar el porcelánico. elena@vidal.es",
+      ]
+
+      resumen = {"validos": 0, "rechazados": 0, "infraestructura": 0}
+      a_guardar = []
+      for m in bandeja:
+          try:
+              r = extraer(m)
+          except ConnectionError:
+              resumen["infraestructura"] += 1
+              continue
+          if r["valido"]:
+              resumen["validos"] += 1
+              a_guardar.append(r["datos"].email)
+          else:
+              resumen["rechazados"] += 1
+              print("Rechazado:", m[:40], r["motivo"])
+      print(resumen, a_guardar)
+    comprobaciones: |
+      assert resumen == {"validos": 3, "rechazados": 2, "infraestructura": 1}, f"El resumen no cuadra: {resumen}. La reclamación (queja) y el email sin punto se rechazan; el [sin red] es de infraestructura"
+      assert a_guardar == ["laura@empresa.com", "ivan@ortega.es", "elena@vidal.es"], f"Solo se guardan los emails de los válidos, en orden: {a_guardar}"

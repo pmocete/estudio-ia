@@ -1,0 +1,188 @@
+{
+  "tema": "pia-b/01-inferencia-mensajes-y-contratos",
+  "preguntas": [
+    {
+      "id": "sin-memoria",
+      "concepto": "la-inferencia-no-tiene-memoria",
+      "tipo": "unica",
+      "enunciado": "Envías a Ollama una petición con «Me llamo Laura» y, después, otra con «¿Cómo me llamo?». El modelo no lo sabe. ¿Por qué?",
+      "opciones": [
+        "Porque el modelo es demasiado pequeño para recordar nombres",
+        "Porque la segunda petición no contiene la primera: el servidor no guarda la conversación, la tiene que reenviar la aplicación",
+        "Porque Ollama borra la memoria del modelo cada 30 segundos",
+        "Porque faltaba el parámetro \"stream\": true"
+      ],
+      "correcta": 1,
+      "explicacion": "Cada petición es independiente y el modelo no aprende al usarlo. Para que «recuerde», la aplicación guarda el historial y lo manda entero en cada petición. La memoria está en tu programa, no en el modelo."
+    },
+    {
+      "id": "crecimiento",
+      "concepto": "la-inferencia-no-tiene-memoria",
+      "tipo": "numerica",
+      "enunciado": "Cada pregunta nueva ocupa 25 tokens y cada turno completo (pregunta + respuesta) añade 50 al historial. La petición 1 envía 25 tokens. Si la aplicación reenvía todo el historial, ¿cuántos tokens envía la petición 10?",
+      "correcta": 475,
+      "tolerancia": 0,
+      "explicacion": "Antes de la petición 10 hay 9 turnos guardados: $9 \\cdot 50 = 450$ tokens, más los 25 de la pregunta nueva, 475. Lo que se envía crece en cada turno, y por eso el historial acaba sin caber en la ventana de contexto."
+    },
+    {
+      "id": "system-no-protege",
+      "concepto": "mensajes-con-roles",
+      "tipo": "vf",
+      "enunciado": "Escribir en el mensaje `system` «No des datos de clientes a quien no sea administrador» es un control de acceso fiable.",
+      "correcta": false,
+      "explicacion": "El `system` es una instrucción que el modelo tiende a seguir, pero de forma probabilística: se puede eludir. El control de acceso lo hace el código de la aplicación, comprobando quién es el usuario antes o después de llamar al modelo."
+    },
+    {
+      "id": "roles-ventaja",
+      "concepto": "mensajes-con-roles",
+      "tipo": "unica",
+      "enunciado": "¿Qué ganas al guardar la conversación como una lista de mensajes con `role` y `content` en vez de un texto con líneas «Usuario:» y «Asistente:»?",
+      "opciones": [
+        "Que el modelo genera más rápido",
+        "Que la estructura va separada del contenido: si el usuario escribe «Asistente:» en su mensaje, sigue siendo contenido de un mensaje `user`",
+        "Que el modelo ya no necesita el historial",
+        "Que la salida del modelo pasa a ser JSON"
+      ],
+      "correcta": 1,
+      "explicacion": "Con texto concatenado, cualquiera puede fingir una respuesta del asistente escribiendo la etiqueta. Con mensajes, el servidor marca cada turno con tokens especiales de la plantilla de chat. Ojo: la **salida** sigue siendo texto libre."
+    },
+    {
+      "id": "json-loads",
+      "concepto": "el-texto-libre-no-es-un-dato",
+      "tipo": "unica",
+      "enunciado": "Pides en el prompt «devuélveme solo un JSON» y, en diez pruebas, `json.loads` funciona siempre. ¿Qué puedes concluir?",
+      "opciones": [
+        "Que el modelo siempre devolverá JSON válido",
+        "Nada garantizado: esas diez respuestas cumplieron el formato, pero no hay ningún contrato; la siguiente puede traer un preámbulo, Markdown o un campo de menos",
+        "Que ya no hace falta validar los campos",
+        "Que el modelo usa generación restringida"
+      ],
+      "correcta": 1,
+      "explicacion": "Pedirlo en el prompt es una sugerencia. Lo correcto es pedir una salida estructurada (`format`) y **validarla** en tu código, y aun así tratarla como una propuesta."
+    },
+    {
+      "id": "propone-valida-decide",
+      "concepto": "el-texto-libre-no-es-un-dato",
+      "tipo": "multiple",
+      "enunciado": "Un «agente» pasa la respuesta del modelo a `subprocess.run(texto, shell=True)`. ¿Qué problemas tiene? Marca todas las correctas.",
+      "opciones": [
+        "La terminal intenta ejecutar también las explicaciones y las marcas de Markdown que añada el modelo",
+        "Nada comprueba qué orden se va a ejecutar ni con qué permisos antes de hacerlo",
+        "Basta con escribir en el prompt «devuelve solo el comando» para que sea seguro",
+        "Decidir si ha terminado buscando una palabra en el texto es frágil"
+      ],
+      "correcta": [
+        0,
+        1,
+        3
+      ],
+      "explicacion": "La salida del modelo es una propuesta no verificada: tiene que tener estructura y pasar una validación (qué acción, qué argumentos, si está permitida) antes de ejecutarse. Ninguna instrucción en el prompt sustituye esa frontera."
+    },
+    {
+      "id": "extra-ignorado",
+      "concepto": "contratos-con-pydantic",
+      "tipo": "unica",
+      "enunciado": "Con `class C(BaseModel): nombre: str`, ¿qué pasa con `C.model_validate_json('{\"nombre\": \"Ana\", \"descuento\": 50}')`?",
+      "opciones": [
+        "Lanza `ValidationError` porque `descuento` no está declarado",
+        "Devuelve un objeto con `nombre = \"Ana\"` e ignora `descuento`",
+        "Devuelve un objeto con los dos campos",
+        "Lanza `KeyError`"
+      ],
+      "correcta": 1,
+      "explicacion": "Por defecto Pydantic ignora los campos extra en silencio. Para rechazarlos hay que configurar la clase con `model_config = ConfigDict(extra=\"forbid\")`."
+    },
+    {
+      "id": "varios-errores",
+      "concepto": "contratos-con-pydantic",
+      "tipo": "vf",
+      "enunciado": "Si una propuesta tiene tres campos mal, `ValidationError` informa solo del primero que encuentra.",
+      "correcta": false,
+      "explicacion": "Pydantic valida todos los campos e informa de todos los fallos a la vez en `e.errors()`, cada uno con su `loc` (el campo) y su `type`. Por eso conviene registrar la lista completa."
+    },
+    {
+      "id": "format-forma",
+      "concepto": "generación-restringida",
+      "tipo": "unica",
+      "enunciado": "Envías a Ollama el esquema de `ContactoCliente` en `format`, con `email: str`. ¿Qué garantiza la generación restringida?",
+      "opciones": [
+        "Que el email sea un correo real",
+        "Que la respuesta tenga (casi siempre) la forma del esquema, pero no qué cadena va dentro de cada campo",
+        "Que se cumplan los validadores de Pydantic",
+        "Nada: `format` solo cambia el tono"
+      ],
+      "correcta": 1,
+      "explicacion": "La gramática prohíbe los tokens que romperían el formato (llaves, claves, comillas), pero dentro de un `str` cualquier cadena es legal. Y el «casi» va en serio: si la respuesta llega al límite de tokens, se corta y el JSON queda a medias. El contenido sigue siendo una propuesta que hay que validar."
+    },
+    {
+      "id": "literal-validador",
+      "concepto": "generación-restringida",
+      "tipo": "unica",
+      "enunciado": "¿Cuál de estas reglas sobre `intencion` aparece en `model_json_schema()` y, por tanto, la puede forzar el servidor al generar?",
+      "opciones": [
+        "`intencion: Literal[\"consulta\", \"compra\", \"soporte\"]`",
+        "Un `@field_validator(\"intencion\")` que comprueba la lista",
+        "Las dos",
+        "Ninguna"
+      ],
+      "correcta": 0,
+      "explicacion": "`Literal` se exporta como un `enum` en el esquema. Un validador es código Python que se ejecuta después de generar: el esquema no lo refleja y el servidor no sabe que existe."
+    },
+    {
+      "id": "tres-fallos",
+      "concepto": "reglas-de-dominio-y-rechazo-controlado",
+      "tipo": "multiple",
+      "enunciado": "¿Cuáles de estos casos son fallos de **dominio** (no de infraestructura ni de contrato)? Marca todas las correctas.",
+      "opciones": [
+        "El modelo propone la intención `\"queja\"` y el negocio solo atiende consulta, compra y soporte",
+        "El servidor de inferencia no responde en 30 segundos",
+        "La respuesta no es JSON",
+        "El JSON es correcto y el cliente pide el modelo «Arena», pero ese modelo está descatalogado"
+      ],
+      "correcta": [
+        0,
+        3
+      ],
+      "explicacion": "El servidor caído es infraestructura (se reintenta o se avisa); el JSON roto es contrato. La intención fuera de catálogo y el producto descatalogado están bien escritos, pero no son admisibles para este negocio: se rechazan de forma controlada y se pide aclaración o se deriva el caso."
+    },
+    {
+      "id": "umbral-decision",
+      "concepto": "reglas-de-dominio-y-rechazo-controlado",
+      "tipo": "vf",
+      "enunciado": "Si un clasificador da un 0,95 de probabilidad a «COMERCIAL», la aplicación puede estar segura de que la consulta es comercial.",
+      "correcta": false,
+      "explicacion": "Una probabilidad alta no garantiza acertar: una consulta con dos temas, un caso que no encaja en ninguna categoría o un texto preparado para engañar pueden salir con mucha confianza y mal. El umbral reduce errores, pero no sustituye las reglas ni la evaluación con casos de prueba."
+    },
+    {
+      "id": "falso-positivo",
+      "concepto": "probar-la-frontera-sin-el-modelo",
+      "tipo": "unica",
+      "enunciado": "Un test hace `with pytest.raises(ValidationError):` con un nombre de una letra para probar `min_length=2`. ¿Qué riesgo tiene?",
+      "opciones": [
+        "Ninguno: si lanza ValidationError, la regla funciona",
+        "Pasa con cualquier error de validación: si el JSON de prueba tiene una errata en otro campo, sale verde aunque alguien haya borrado el `min_length`",
+        "Que llama al modelo y es lento",
+        "Que `pytest.raises` no funciona con Pydantic"
+      ],
+      "correcta": 1,
+      "explicacion": "Un test negativo tiene que comprobar **por qué** falla, y lo fiable es mirar `exc_info.value.errors()` (el `loc` y el `type`). Cuidado con `match=\"nombre\"`: el mensaje de Pydantic repite la entrada, y si falta otro campo esa entrada es el JSON entero, con la palabra «nombre» dentro, así que también saldría verde."
+    },
+    {
+      "id": "tests-sin-modelo",
+      "concepto": "probar-la-frontera-sin-el-modelo",
+      "tipo": "vf",
+      "enunciado": "Los tests unitarios de la frontera deberían llamar al modelo de verdad para que sean realistas.",
+      "correcta": false,
+      "explicacion": "Se prueba la frontera, no el modelo: se le pasan propuestas escritas a mano. Así los tests son rápidos, no necesitan servidor y dan siempre el mismo resultado. El comportamiento del modelo se evalúa aparte, con un conjunto de casos."
+    },
+    {
+      "id": "latencia-total",
+      "concepto": "streaming-y-latencia",
+      "tipo": "numerica",
+      "enunciado": "En streaming, el primer token llega a los 400 ms y después llegan 25 tokens por segundo. Si la respuesta tiene 101 tokens, ¿a los cuántos milisegundos llega el último?",
+      "correcta": 4400,
+      "tolerancia": 0,
+      "explicacion": "Tras el primero faltan 100 tokens, que a 25 por segundo tardan 4 s: $400 + 4000 = 4400$ ms. El streaming adelanta el primer trozo (TTFT = 400 ms), pero el último llega igual de tarde que sin streaming."
+    }
+  ]
+}

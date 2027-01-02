@@ -49,7 +49,7 @@ export const asignaturas: Asignatura[] = [
     nombre: 'Programación de IA (B)',
     sigla: 'PIA·B',
     descripcion: 'Aplicaciones con LLMs: inferencia local, contratos con Pydantic, RAG, tool calling y APIs seguras.',
-    disponible: false,
+    disponible: true,
     fuenteAbierta: { nombre: 'Repositorio del módulo', url: 'https://github.com/gerardfp/programacion_ia' },
   },
 ];

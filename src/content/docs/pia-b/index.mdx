@@ -1,0 +1,21 @@
+---
+title: Programación de IA (B)
+description: Cómo programar aplicaciones que usan modelos de lenguaje sin fiarse de ellos, con código que se ejecuta en el navegador.
+sidebar:
+  label: Inicio de la asignatura
+  order: 0
+---
+
+import TemaList from '../../../components/TemaList.astro';
+import { LinkCard } from '@astrojs/starlight/components';
+import { url as aUrl } from '../../../lib/url';
+
+Esta asignatura no enseña a entrenar modelos de lenguaje, sino a **programar aplicaciones que los integran**: hablar con un modelo local, exigir que sus respuestas tengan una estructura, validarlas, buscar en documentos propios (RAG), dejar que el modelo proponga acciones y decidir cuáles se ejecutan, y publicar todo ello como una API segura. La idea que atraviesa los temas es que **el modelo propone y la aplicación decide**. Cada tema tiene explicaciones, código Python que puedes ejecutar aquí mismo, simuladores y un cuestionario que te dice qué repasar.
+
+El material de clase está en el [repositorio del módulo](https://github.com/gerardfp/programacion_ia). Lo que hay aquí está escrito de nuevo para esta web.
+
+<LinkCard title="Mi progreso" description="Qué conceptos dominas y cuáles tienes flojos." href={aUrl('/pia-b/progreso/')} />
+
+## Temas
+
+<TemaList asignatura="pia-b" />
