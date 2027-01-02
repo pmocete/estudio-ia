@@ -50,7 +50,7 @@ El modelo nunca ejecuta nada. Ni siquiera «llama» a la función: escribe un JS
 Con Ollama, las definiciones van en el campo `tools` de `/api/chat` y la propuesta llega dentro de `message`:
 
 ```python
-respuesta = httpx.post(URL_OLLAMA + "/api/chat", json={
+respuesta = httpx.post(OLLAMA_URL + "/api/chat", json={
     "model": "qwen3:4b",
     "messages": historial,
     "tools": definiciones,          # la lista de herramientas que se ofrecen en esta petición
@@ -290,7 +290,7 @@ No todas las herramientas son igual de peligrosas. La pregunta que las ordena es
 
 Las dos últimas son **escrituras**: tienen consecuencias fuera del sistema y no se deshacen con un `Ctrl+Z`. Con ellas hace falta todo lo que viene en los apartados siguientes. La tercera está en medio: crea un objeto en el proveedor, pero no compromete a nada (por eso en clase se trata como una lectura que se puede ofrecer siempre).
 
-Hay otra diferencia que conviene tener clara. El resultado de una lectura es una **foto del momento**: si el transportista registra la recogida, el seguimiento que el modelo leyó hace cinco minutos ya no vale. Si alguien vuelve a preguntar, el asistente tiene que **volver a llamar** a la herramienta, no repetir lo que hay en el historial.
+Hay otra diferencia que conviene tener clara. El resultado de una lectura es una **foto del momento**: si el transportista apunta que ha cargado el camión, el seguimiento que el modelo leyó hace cinco minutos ya no vale. Si alguien vuelve a preguntar, el asistente tiene que **volver a llamar** a la herramienta, no repetir lo que hay en el historial.
 
 <PythonCell client:visible codigo={`from agente import Proveedor
 
@@ -595,16 +595,20 @@ Los dos primeros pasos solo informan; el tercero es el único que puede tener ef
 # Servidor: el esquema sale de las anotaciones de tipo y la descripción, del docstring
 from mcp.server.fastmcp import FastMCP
 mcp = FastMCP("Proveedor de transporte")
-for funcion in (cotizar_envio, leer_conversacion, seguimiento, enviar_mensaje, reservar_envio):
-    mcp.tool()(funcion)
+
+@mcp.tool()
+def cotizar_envio(cp: str, kg: int) -> dict:
+    """Precio y plazo del transporte de una carga (kg) hasta un código postal de Castellón o Valencia."""
+    ...
+# (y lo mismo con leer_conversacion, seguimiento, enviar_mensaje y reservar_envio)
 
 # Cliente
 import json
 from mcp import ClientSession
 from mcp.client.streamable_http import streamablehttp_client
 
-async with streamablehttp_client("http://127.0.0.1:8033/mcp") as (leer, escribir, _):
-    async with ClientSession(leer, escribir) as sesion:
+async with streamablehttp_client("http://127.0.0.1:8033/mcp") as (entrada, salida, _):
+    async with ClientSession(entrada, salida) as sesion:
         await sesion.initialize()
         herramientas = (await sesion.list_tools()).tools
         resultado = await sesion.call_tool("cotizar_envio", {"cp": "46002", "kg": 810})

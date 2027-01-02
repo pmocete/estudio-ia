@@ -1350,10 +1350,9 @@ ejercicios:
           LECTURAS.update({k: REMOTAS[k] for k in ("cotizar_envio", "seguimiento", "leer_conversacion")})
           return proveedor
       _serie = []
-      class _Fija:
-          def __init__(self):
-              _serie.append(1)
-              self.hex = "clave-" + str(len(_serie))
+      def _Fija():
+          _serie.append(1)
+          return _uuid.UUID(int=len(_serie))
       _vistas = []
       def _si(n, a):
           _vistas.append((n, dict(a)))
@@ -1371,7 +1370,7 @@ ejercicios:
               globals()["uuid4"] = _antes[1]
       assert [(m["contacto"], m["texto"]) for m in _p.mensajes] == [("joan", "Hola, Joan: tu pedido sale mañana.")], f"Con /enviar, rol comercial y confirmación, el mensaje llega a Joan una vez. Chat: {_p.mensajes}"
       assert _vistas == [("enviar_mensaje", {"contacto": "joan", "texto": "Hola, Joan: tu pedido sale mañana."})], f"confirmar recibe la acción exacta, sin la clave. Recibió: {_vistas}"
-      assert list(_p.operaciones) == ["clave-1"], f"La escritura tiene que ir con la clave del turno: la de estado, creada una sola vez con uuid.uuid4() al empezar el turno. Claves usadas: {list(_p.operaciones)}"
+      assert list(_p.operaciones) in (["00000000000000000000000000000001"], ["00000000-0000-0000-0000-000000000001"]), f"La escritura tiene que ir con la clave del turno: la de estado, creada una sola vez con uuid.uuid4() al empezar el turno. Claves usadas: {list(_p.operaciones)}"
       _p = _nuevo()
       turno("/enviar a Joan: Hola.", confirmar=lambda n, a: False)
       assert _p.mensajes == [], "Si la persona cancela, no se envía nada"
