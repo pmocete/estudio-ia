@@ -16,10 +16,10 @@
       "tipo": "unica",
       "enunciado": "Una enfermedad afecta al 3 % de los pacientes. Tu modelo acierta el 97 % de los casos de test. ¿Qué puedes concluir?",
       "opciones": [
-        "Que tiene sobreajuste, porque la exactitud es demasiado alta",
-        "Nada todavía: un modelo que diga siempre «sano» también acierta el 97 %. Hay que mirar cuántos enfermos detecta",
-        "Que es un buen modelo: acierta casi siempre",
-        "Que su sensibilidad también es del 97 %"
+        "Que tiene sobreajuste, porque una exactitud tan alta es sospechosa",
+        "Nada todavía: decir siempre «sano» también da un 97 % de aciertos",
+        "Que es un buen modelo, porque acierta casi todos los casos de test",
+        "Que su sensibilidad también es del 97 %, porque detecta a casi todos"
       ],
       "correcta": 1,
       "explicacion": "Con clases desequilibradas, la exactitud la decide casi solo la clase grande. Diciendo siempre «sano» se acierta el 97 % y no se detecta ningún enfermo. Antes de opinar hay que ver la **matriz de confusión** o la **sensibilidad** para los enfermos, y compararlo con un `DummyClassifier`. La exactitud no dice nada de la sensibilidad, ni de si hay sobreajuste (eso se ve comparando con el entrenamiento)."
@@ -32,10 +32,10 @@
       "opciones": [
         "10",
         "35",
-        "5",
-        "50"
+        "50",
+        "5"
       ],
-      "correcta": 2,
+      "correcta": 3,
       "explicacion": "En scikit-learn las **filas son la clase real** y las **columnas la predicha**, con la clase 0 primero: `[[VN, FP], [FN, VP]]`. Un falso negativo es un positivo real (fila 1) que el modelo da por negativo (columna 0): **5**. El 10 son falsos positivos (negativos reales predichos como positivos). Por eso `.ravel()` devuelve `tn, fp, fn, tp` = 50, 10, 5, 35."
     },
     {
@@ -101,12 +101,12 @@
       "tipo": "unica",
       "enunciado": "Un clasificador de 3 clases tiene F1 de 0,95, 0,93 y 0,20. La tercera clase solo tiene el 4 % de los casos. ¿Qué promedio del F1 deja ver mejor que esa clase va mal?",
       "opciones": [
-        "`average='macro'`",
         "`average='micro'`",
         "Los tres dan lo mismo",
+        "`average='macro'`",
         "`average='weighted'`"
       ],
-      "correcta": 0,
+      "correcta": 2,
       "explicacion": "El **macro** hace la media simple de las tres clases: la clase pequeña pesa un tercio y lo baja mucho, a $(0{,}95 + 0{,}93 + 0{,}20)/3 \\approx 0{,}69$. El **weighted** la pondera por su 4 % y el **micro** suma los recuentos de todos los casos (en multiclase con una etiqueta por caso, coincide con la exactitud): los dos quedan cerca de los valores de las clases grandes y esconden a la minoría."
     },
     {
@@ -115,12 +115,12 @@
       "tipo": "unica",
       "enunciado": "Un modelo tiene un ROC-AUC de 0,8. ¿Qué significa?",
       "opciones": [
-        "Que con el umbral 0,5 su sensibilidad es 0,8",
-        "Que si eliges al azar un positivo y un negativo, en el 80 % de los casos el positivo recibe más puntuación",
-        "Que el 80 % de sus alarmas son ciertas",
-        "Que acierta el 80 % de las predicciones"
+        "Que un positivo al azar puntúa más que un negativo al azar en el 80 % de los pares",
+        "Que con el umbral por defecto de 0,5 su sensibilidad es del 80 %",
+        "Que el 80 % de las alarmas que da el modelo corresponden a positivos de verdad",
+        "Que acierta el 80 % de sus predicciones, sumando positivos y negativos"
       ],
-      "correcta": 1,
+      "correcta": 0,
       "explicacion": "El AUC resume **todos los umbrales a la vez** y es la probabilidad de que el modelo **ordene bien** un par (positivo, negativo) elegido al azar, contando los empates como medio acierto. No es la exactitud, ni la sensibilidad de un umbral concreto, ni la precisión. Un 0,5 es lo que hace un modelo que puntúa al azar."
     },
     {
@@ -171,10 +171,10 @@
       "tipo": "unica",
       "enunciado": "Hay 9 puntos de 3 clases, **3 de cada clase**, y un algoritmo pone **cada punto en su propio grupo** (9 grupos). ¿Qué pasa con las métricas?",
       "opciones": [
-        "Las dos valen 1: no hay ningún punto mal agrupado",
-        "Las dos valen 0",
-        "Homogeneidad 1 y completitud baja: cada grupo tiene una sola clase, pero cada clase está repartida en 3 grupos",
-        "Homogeneidad baja y completitud 1"
+        "Las dos valen 1, porque ningún punto comparte grupo con otro de otra clase",
+        "Las dos valen 0, porque los grupos no se parecen en nada a las clases",
+        "Homogeneidad 1 y completitud baja: cada clase queda repartida en 3 grupos",
+        "Homogeneidad baja y completitud 1: cada grupo tiene un solo punto"
       ],
       "correcta": 2,
       "explicacion": "La **homogeneidad** pregunta si cada grupo contiene una sola clase: con un punto por grupo, siempre sí (vale 1). La **completitud** pregunta si cada clase está en un solo grupo: aquí cada clase está partida en 3 (vale 0,5). Por eso la homogeneidad sola engaña, y se mira junto a la completitud, en la V-measure (su media armónica) o con el ARI."

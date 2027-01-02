@@ -428,7 +428,7 @@ ejercicios:
 
       Compara con el R² de las 10 variables (sale arriba). ¿Se pierde mucho por quedarse con tan pocas?
 
-      Ojo: una correlación **negativa** fuerte informa igual que una positiva (`s3` está en −0,40, tan lejos de 0 como `bp`).
+      Ojo: una correlación **negativa** fuerte informa igual que una positiva (`s3` está en −0,40, casi tan lejos de 0 como `bp`, 0,44).
       Lo que cuenta es el valor absoluto; aquí, con el umbral 0,5, salen las mismas dos variables de una forma o de otra.
     inicial: |
       import numpy as np

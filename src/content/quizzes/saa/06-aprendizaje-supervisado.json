@@ -7,12 +7,12 @@
       "tipo": "unica",
       "enunciado": "Un modelo acierta el 99 % de los datos de entrenamiento y el 71 % de los de test. ¿Qué le pasa?",
       "opciones": [
-        "Sobreajuste: se ha aprendido detalles y ruido del entrenamiento que no se repiten en datos nuevos",
         "Nada: el 99 % demuestra que es un modelo excelente",
-        "Subajuste: es demasiado simple",
-        "Que el test está mal hecho: si acierta en entrenamiento, tiene que acertar en test"
+        "Sobreajuste: se ha aprendido el ruido del entrenamiento, que no se repite en datos nuevos",
+        "Subajuste: es demasiado simple para captar lo que hay en los datos",
+        "Que el test está mal hecho: si un modelo acierta en entrenamiento, tiene que acertar también en test"
       ],
-      "correcta": 0,
+      "correcta": 1,
       "explicacion": "Lo que delata el **sobreajuste** es la **diferencia** entre los dos: muy bien en los datos que ya ha visto y bastante peor en los nuevos. En el subajuste, los dos errores son altos y parecidos. La nota de entrenamiento, por sí sola, no dice nada de cómo generaliza."
     },
     {
@@ -48,11 +48,11 @@
       "enunciado": "Entrenas el mismo tipo de modelo con muchos conjuntos de entrenamiento distintos. Sus predicciones para un caso salen siempre muy parecidas entre sí, pero todas lejos del valor real. En la analogía de la diana, ¿qué tiene ese modelo?",
       "opciones": [
         "Sesgo alto y varianza alta",
-        "Sesgo alto y varianza baja",
         "Sesgo bajo y varianza alta",
-        "Sesgo bajo y varianza baja"
+        "Sesgo bajo y varianza baja",
+        "Sesgo alto y varianza baja"
       ],
-      "correcta": 1,
+      "correcta": 3,
       "explicacion": "Dardos **juntos** = varianza baja: el modelo apenas cambia al cambiar los datos. Pero **desplazados** del centro = sesgo alto: se equivoca siempre de la misma manera. Es el perfil de un modelo demasiado simple, es decir, de **subajuste**."
     },
     {
@@ -88,13 +88,13 @@
       "tipo": "unica",
       "enunciado": "¿Qué diferencia hay entre el efecto de Ridge y el de Lasso sobre los coeficientes?",
       "opciones": [
-        "Los dos dejan a 0 los mismos coeficientes, pero Lasso es más rápido",
+        "Los dos dejan a 0 los mismos coeficientes, pero Lasso tarda menos en entrenar",
         "Ninguno cambia los coeficientes: solo cambian el término independiente",
-        "Ridge los encoge sin llegar a 0; Lasso puede dejar algunos exactamente a 0 y eliminar esas variables",
-        "Ridge los deja exactamente a 0 y Lasso solo los encoge"
+        "Ridge los encoge sin llegar a 0; Lasso puede dejar algunos exactamente a 0",
+        "Ridge deja algunos exactamente a 0 y Lasso los encoge todos un poco"
       ],
       "correcta": 2,
-      "explicacion": "La penalización L2 ($w^2$) casi no empuja cuando el coeficiente ya es pequeño, así que **Ridge** encoge sin llegar a 0. La L1 ($\\lvert w \\rvert$) empuja con la misma fuerza hasta el final, y **Lasso** deja a 0 las variables que aportan poco: por eso sirve para seleccionarlas. El término independiente no se penaliza en ninguno de los dos."
+      "explicacion": "La penalización L2 ($w^2$) casi no empuja cuando el coeficiente ya es pequeño, así que **Ridge** encoge sin llegar a 0. La L1 ($\\lvert w \\rvert$) empuja con la misma fuerza hasta el final, y **Lasso** deja a 0 las variables que aportan poco: esas variables quedan eliminadas del modelo, y por eso Lasso sirve para seleccionarlas. El término independiente no se penaliza en ninguno de los dos."
     },
     {
       "id": "penalizacion-l2",
@@ -120,11 +120,11 @@
       "enunciado": "En una SVM con margen blando, ¿qué pasa al subir mucho `C`?",
       "opciones": [
         "La calle se ensancha y se toleran más puntos dentro de ella: el modelo se vuelve más simple",
-        "Nada: `C` solo afecta a la velocidad de entrenamiento",
-        "Cambia el kernel de RBF a lineal",
-        "Cada violación del margen sale más cara: la calle se estrecha, la frontera se ajusta más al entrenamiento y aumenta el riesgo de sobreajuste"
+        "Cada violación sale más cara: la calle se estrecha y aumenta el riesgo de sobreajuste",
+        "Nada: `C` solo afecta a la velocidad con la que converge el entrenamiento",
+        "El kernel pasa de RBF a lineal, porque `C` controla la curvatura"
       ],
-      "correcta": 3,
+      "correcta": 1,
       "explicacion": "`C` es el **precio de cada violación**. Con `C` grande, violar sale caro y la SVM prefiere una calle estrecha que deje fuera a casi todos los puntos: menos sesgo, más varianza. Con `C` pequeño, la calle es ancha y la frontera más suave. Como en la regresión logística, `C` es el inverso de la fuerza de la regularización."
     },
     {
@@ -160,9 +160,9 @@
       "enunciado": "En un problema con **dos** clases, ¿por qué se suele elegir una `k` impar para KNN?",
       "opciones": [
         "Para que la votación entre los vecinos no pueda acabar en empate",
-        "Porque con k impar el algoritmo es más rápido",
-        "Para que la frontera sea siempre recta",
-        "Porque scikit-learn no admite k par"
+        "Porque con k impar el algoritmo calcula menos distancias y es más rápido",
+        "Para que la frontera entre las dos clases salga más recta y suave",
+        "Porque `KNeighborsClassifier` da un error si le pasas un k par"
       ],
       "correcta": 0,
       "explicacion": "Con dos clases y k impar, una clase siempre tiene más votos. Con k par puede haber empate (2 contra 2), y scikit-learn lo resolvería eligiendo la clase de etiqueta menor, algo que no tiene nada que ver con los datos. Con tres o más clases, un k impar ya no lo garantiza (5 vecinos pueden votar 2, 2 y 1)."
@@ -182,12 +182,12 @@
       "tipo": "unica",
       "enunciado": "Entrenas un árbol de decisión (`DecisionTreeClassifier`, con `random_state=0`) con los datos originales y otro igual con los datos estandarizados. ¿Qué ocurre?",
       "opciones": [
-        "El original no se puede entrenar con columnas en escalas distintas",
-        "Los dos árboles hacen las mismas divisiones de los datos y aciertan lo mismo: solo cambian los umbrales",
-        "El estandarizado tiene menos profundidad",
-        "El estandarizado acierta mucho más, como pasa con KNN"
+        "Los dos hacen las mismas divisiones y aciertan lo mismo; solo cambian los umbrales",
+        "El original no se puede entrenar bien con columnas en escalas tan distintas",
+        "El estandarizado sale con menos profundidad, porque sus umbrales quedan más cerca de 0",
+        "El estandarizado acierta bastante más, igual que pasa con KNN o con la SVM"
       ],
-      "correcta": 1,
+      "correcta": 0,
       "explicacion": "Cada pregunta del árbol mira **una sola variable** y la compara con un umbral. Estandarizar mueve el umbral (de «≤ 30 000» a «≤ 0,4», por ejemplo) pero separa exactamente los mismos datos. Por eso los árboles **no necesitan escalar**."
     }
   ]

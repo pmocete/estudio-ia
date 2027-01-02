@@ -15,12 +15,12 @@
       "tipo": "unica",
       "enunciado": "Un hospital quiere un modelo que necesite **pedir menos análisis** a cada paciente nuevo. ¿Qué tipo de reducción le sirve?",
       "opciones": [
-        "Cualquiera de las tres: todas reducen el número de columnas",
-        "Selección de variables (por ejemplo, con Lasso o RFE), porque el modelo final solo usa algunas de las columnas originales",
-        "LDA, porque es supervisado",
-        "PCA, porque reduce mucho más el número de columnas"
+        "Selección de variables (con Lasso o RFE, por ejemplo)",
+        "Cualquiera de las tres: todas reducen el número de columnas del modelo",
+        "LDA, porque es supervisado y se guía por el diagnóstico",
+        "PCA, porque reduce mucho más el número de columnas que las demás"
       ],
-      "correcta": 1,
+      "correcta": 0,
       "explicacion": "Solo la **selección** se queda con un subconjunto de las columnas originales: los análisis descartados ya no hacen falta. PCA y LDA son **extracción**: cada componente nueva combina **todas** las columnas originales, así que para calcularla hay que seguir midiéndolas todas. Reducen las columnas con las que trabaja el modelo, no lo que hay que medir."
     },
     {
@@ -52,10 +52,10 @@
       "tipo": "unica",
       "enunciado": "En una regresión de statsmodels, el coeficiente de `bmi` tiene un p-valor de 0,001. ¿Qué significa?",
       "opciones": [
-        "`bmi` explica el 0,1 % de la variabilidad del objetivo",
-        "Hay un 0,1 % de probabilidad de que `bmi` no influya en el objetivo",
-        "El coeficiente de `bmi` tiene un error de ±0,001",
-        "Si `bmi` no influyera nada en el objetivo, sería muy raro obtener por puro azar un coeficiente tan alejado de 0 como el que ha salido"
+        "`bmi` explica el 0,1 % de la variabilidad del objetivo, como un R² de 0,001",
+        "Hay solo un 0,1 % de probabilidad de que `bmi` no influya en absoluto en la progresión de la diabetes",
+        "El coeficiente de `bmi` tiene un error estándar de ±0,001 alrededor de su valor",
+        "Si `bmi` no influyera, sería muy raro obtener por azar un coeficiente tan lejos de 0"
       ],
       "correcta": 3,
       "explicacion": "El p-valor se calcula **suponiendo** que el coeficiente verdadero es 0 y mide lo sorprendente que sería, en ese caso, el coeficiente obtenido. Un p-valor pequeño indica que los datos encajan mal con «`bmi` no influye». Pero no es la probabilidad de que la variable sea inútil: esa interpretación, muy extendida, es incorrecta. Tampoco mide cuánto explica la variable (eso se parece más a R²) ni el tamaño del error del coeficiente."
@@ -93,12 +93,12 @@
       "tipo": "unica",
       "enunciado": "Con los datos de diabetes **sin estandarizar**, `Lasso(alpha=5)` anula el coeficiente de `s5`, una de las variables más útiles (va de 3,3 a 6,1). Estandarizando antes, la conserva. ¿Por qué?",
       "opciones": [
-        "Como `s5` se mide en números pequeños, necesita un coeficiente grande para influir, y la penalización castiga los coeficientes grandes",
-        "Porque `StandardScaler` aumenta la correlación de `s5` con el objetivo",
-        "Porque Lasso sin estandarizar elimina siempre las variables con más varianza",
-        "Porque sin estandarizar Lasso no converge y devuelve coeficientes al azar"
+        "Porque `StandardScaler` aumenta la correlación de `s5` con el objetivo y la hace más útil",
+        "Con valores tan pequeños, `s5` necesita un coeficiente grande, y Lasso lo penaliza mucho",
+        "Porque Lasso sin estandarizar elimina antes las variables con más varianza, como `s5`",
+        "Porque sin estandarizar el algoritmo de Lasso no llega a converger y devuelve coeficientes poco fiables"
       ],
-      "correcta": 0,
+      "correcta": 1,
       "explicacion": "La penalización suma α·|w| para todos los coeficientes por igual, pero el tamaño de un coeficiente depende de las unidades. `s5` varía poco (de 3,3 a 6,1), así que para que sus cambios se noten en la predicción necesita un coeficiente grande, y ese coeficiente grande «cuesta» mucho en la penalización. Al estandarizar, todas las variables quedan en la misma escala y compiten por su utilidad, no por sus unidades. Escalar no cambia ninguna correlación: es solo un cambio de unidades."
     },
     {
@@ -124,12 +124,12 @@
       "tipo": "unica",
       "enunciado": "Has reducido los vinos de 13 a 2 componentes con PCA. En `components_`, la PC1 tiene sus pesos más grandes en `flavanoids` y `total_phenols`. ¿Qué afirmación es correcta?",
       "opciones": [
-        "PCA ha seleccionado `flavanoids` y `total_phenols` y ha descartado las demás variables",
-        "La PC1 es una combinación de las 13 variables, en la que los fenoles pesan más; para calcularla en un vino nuevo hacen falta sus 13 análisis",
-        "La PC1 es la variable que mejor separa las tres variedades de vino",
-        "Si cambiamos el signo de todos los pesos de la PC1, obtenemos una dirección distinta y peor"
+        "La PC1 combina las 13 variables, con más peso en los fenoles: en un vino nuevo hay que medirlas todas",
+        "PCA ha seleccionado `flavanoids` y `total_phenols` y ha descartado las otras 11 variables",
+        "La PC1 es la dirección que mejor separa las tres variedades de vino en el espacio original",
+        "Si cambiamos el signo de todos los pesos de la PC1, obtenemos una dirección distinta, que explica menos varianza"
       ],
-      "correcta": 1,
+      "correcta": 0,
       "explicacion": "Cada componente es una **combinación lineal** de todas las variables (estandarizadas), y los pesos de `components_` dicen cuánto contribuye cada una. Unos pesos grandes ayudan a interpretarla («la PC1 mide los fenoles»), pero PCA no descarta ninguna variable. Tampoco busca separar las variedades: no mira la `y`, busca máxima varianza (separar clases es lo que hace LDA). Y el signo es arbitrario: la PC1 con todos los signos cambiados es la misma recta."
     },
     {
@@ -167,11 +167,11 @@
       "enunciado": "Tienes datos de clientes **sin ninguna etiqueta** y quieres reducir 40 columnas numéricas a unas pocas para agruparlos después con K-means. ¿Qué técnica encaja?",
       "opciones": [
         "LDA, porque es la que mejor separa los grupos",
-        "Ninguna: la reducción de dimensionalidad solo se puede hacer antes de un modelo supervisado",
         "PCA, porque no necesita etiquetas y tiene `transform` para aplicarlo a clientes nuevos",
+        "Ninguna: la reducción de dimensionalidad solo se puede hacer antes de un modelo supervisado",
         "t-SNE, porque las distancias de su dibujo representan fielmente las del espacio original"
       ],
-      "correcta": 2,
+      "correcta": 1,
       "explicacion": "Sin etiquetas, LDA no se puede usar: necesita la clase de cada fila para saber qué separar. PCA no las necesita y, como tiene `transform`, se puede ajustar una vez y aplicar después a clientes nuevos. t-SNE da dibujos muy vistosos, pero las distancias entre grupos y sus tamaños no significan nada, y no tiene `transform`: sirve para mirar los datos, no para prepararlos para otro algoritmo."
     },
     {

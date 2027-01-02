@@ -378,8 +378,43 @@ print("alumno con la mejor nota del examen 0:", notas[:, 0].argmax())`} />
 
 Cambia la semilla y vuelve a ejecutar: salen otras notas, pero si repites con la misma semilla, salen siempre las mismas.
 
+### Unir y ordenar arrays
+
+A menudo tienes los datos repartidos en varios trozos (dos lotes de medidas, una columna nueva calculada aparte) y quieres juntarlos en un solo array. La función general es `np.concatenate([a, b], axis=...)`, y el `axis` dice **por dónde se pega**:
+
+- `axis=0`: uno **debajo** del otro (se añaden filas). Atajo: `np.vstack([a, b])`.
+- `axis=1`: uno **al lado** del otro (se añaden columnas). Atajo: `np.hstack([a, b])`.
+
+La condición es que encajen: para apilar filas, los trozos tienen que tener **el mismo número de columnas**; para añadir columnas, **el mismo número de filas**. Aquí no hay broadcasting que valga: si no encajan, error.
+
+Para **ordenar**, `np.sort(x)` devuelve una copia ordenada de menor a mayor (para el orden inverso, `np.sort(x)[::-1]`). Más útil todavía es `np.argsort(x)`: no devuelve los valores, sino **las posiciones** que habría que tomar para ordenarlos. Sirve para ordenar *otro* array con el mismo criterio, por ejemplo los nombres de los alumnos según su nota.
+
+<PythonCell client:visible codigo={`import numpy as np
+
+a = np.array([[1, 2],
+              [3, 4]])                  # forma (2, 2)
+b = np.array([[5, 6]])                  # forma (1, 2): una fila más
+c = np.array([[7], [8]])                # forma (2, 1): una columna más
+
+print(np.concatenate([a, b], axis=0))   # debajo → (3, 2)
+print(np.hstack([a, c]))                # al lado → (2, 3)
+
+try:
+    np.hstack([a, b])                   # al lado, pero b solo tiene 1 fila
+except ValueError as e:
+    print("Error:", e)
+
+nombres = np.array(["Ana", "Luis", "Marta", "Pablo"])
+notas = np.array([6.5, 9.0, 4.0, 7.5])
+print(np.sort(notas))                   # [4.  6.5 7.5 9. ]
+orden = np.argsort(notas)               # posiciones: [2 0 3 1]
+print(orden)
+print(nombres[orden])                   # los nombres, de peor a mejor nota
+print(nombres[orden[::-1]])             # de mejor a peor`} />
+
 ### Errores típicos
 
+- **Concatenar trozos que no encajan.** Con `axis=0` tienen que coincidir las columnas; con `axis=1`, las filas. El mensaje de error dice qué dimensión falla: mira las formas con `.shape` antes de pegar.
 - **Usar `*` para multiplicar matrices.** `A * B` multiplica casilla a casilla; el producto de matrices es `A @ B`.
 - **Confundir `axis=0` y `axis=1`.** Si quieres la media *de cada columna*, es `axis=0` (recorre las filas). Comprueba la forma del resultado: debe tener tantos valores como columnas.
 - **Fiarse de un broadcasting que "funciona".** Si las formas encajan por casualidad, NumPy no avisa aunque no fuera lo que querías. Con `X` de forma `(3, 3)` y `v` de forma `(3,)`, `X - v` resta `v[j]` a toda la **columna** `j`. Si lo que querías era restar `v[i]` a toda la **fila** `i`, necesitas `X - v.reshape(-1, 1)`. Mira las formas antes de operar.
@@ -484,6 +519,25 @@ print(ordenado, end="\\n\\n")
 # Tras ordenar, cada fila conserva su etiqueta:
 print("loc[0] :", ordenado.loc[0, "ciudad"])      # la fila con etiqueta 0
 print("iloc[0]:", ordenado.iloc[0]["ciudad"])     # la que ahora está la primera`} />
+
+### Unir tablas: `pd.concat`
+
+El equivalente de `np.concatenate` en Pandas es `pd.concat([df1, df2])`. Por defecto pega las tablas **una debajo de otra** y empareja las columnas **por su nombre**, no por su posición: si una columna solo existe en una de las tablas, en las filas de la otra queda vacía (`NaN`). Con `axis=1` las pone una al lado de otra, emparejando las filas por su índice.
+
+Ojo con el índice: cada fila conserva su etiqueta, así que al unir dos tablas numeradas desde 0 acabas con etiquetas repetidas (dos filas 0, dos filas 1…), y `loc[0]` te devuelve las dos. Si el índice no significa nada, pasa `ignore_index=True` para renumerar.
+
+<PythonCell client:visible codigo={`import pandas as pd
+
+enero = pd.DataFrame({"ciudad": ["Alcoy", "Burgos"], "lluvia_mm": [40, 55]})
+febrero = pd.DataFrame({"ciudad": ["Alcoy", "Burgos"], "lluvia_mm": [35, 48],
+                        "nieve": [False, True]})   # esta columna solo está aquí
+
+juntas = pd.concat([enero, febrero])
+print(juntas, end="\\n\\n")                 # etiquetas 0, 1, 0, 1 y NaN en 'nieve'
+print(juntas.loc[0], end="\\n\\n")          # ¡dos filas con etiqueta 0!
+
+renumeradas = pd.concat([enero, febrero], ignore_index=True)
+print(renumeradas.sort_values("lluvia_mm"))`} />
 
 ### Agrupar: `groupby`
 
@@ -616,7 +670,7 @@ Mira el scatter: las *setosa* forman una nube separada de las otras dos, mientra
 
 - **Usar `hist` con categorías.** Un histograma es para variables **numéricas**: agrupa los valores en intervalos. Para contar cuántas veces aparece cada categoría (cuántos alumnos de cada grupo), usa un gráfico de barras: `df["grupo"].value_counts().plot.bar()` o `plt.bar(...)`.
 - **Confundir `plot` y `scatter`.** Si los puntos no tienen un orden natural, `plot` los une con líneas que no significan nada.
-- **Llamar a `plt.legend()` sin haber puesto `label=`** en las series: sale un aviso ("No artists with labels found…") y la leyenda queda vacía.
+- **Llamar a `plt.legend()` sin haber puesto `label=`** en las series: sale un aviso ("No artists with labels found…") y no aparece ninguna leyenda.
 - **Mezclar las dos formas:** con `subplots`, `plt.title(...)` solo cambia la gráfica "actual", que es la última de la rejilla, no la que acabas de dibujar. Usa `ejes[i, j].set_title(...)`.
 - **Olvidar los rótulos de los ejes.** Una gráfica sin unidades no se puede interpretar.
 

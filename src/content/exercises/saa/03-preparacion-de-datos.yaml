@@ -988,6 +988,11 @@ ejercicios:
       assert isinstance(X, pd.DataFrame) and "Sobrevive" not in X.columns, "X tiene que ser df sin la columna Sobrevive"
       assert all(pd.api.types.is_numeric_dtype(t) for t in X.dtypes), "Todas las columnas de X tienen que ser numéricas: pasa Titulo y Tramo con get_dummies"
       assert len(X_test) == 90, "El test tiene que tener el 30 % de los 300 pasajeros (test_size=0.3)"
+      from sklearn.model_selection import train_test_split as _tts
+      _ref = _tts(X, y, test_size=0.3, stratify=y, random_state=0)[1]
+      _sin_estratificar = _tts(X, y, test_size=0.3, random_state=0)[1]
+      assert not list(X_test.index) == list(_sin_estratificar.index), "Falta stratify=y: así el test mantiene la misma proporción de supervivientes"
+      assert list(X_test.index) == list(_ref.index), "Usa stratify=y y random_state=0 para que salgan las mismas filas de test"
       from sklearn.preprocessing import StandardScaler as _SS
       assert isinstance(escalador, _SS), "escalador tiene que ser un StandardScaler ajustado"
       _orig = X.loc[X_train.index, ["Edad", "Tarifa"]]

@@ -157,7 +157,7 @@ La recta de mínimos cuadrados tiene el MSE más bajo de todas las rectas posibl
 El precio de elevar al cuadrado es que el MSE es **sensible a los valores atípicos**: un punto muy alejado pesa tanto que puede inclinar la recta hacia él. Y sus unidades son las de $y$ al cuadrado (euros²), así que para interpretarlo se usa a menudo su raíz, el **RMSE** $= \sqrt{\text{MSE}}$, que vuelve a estar en euros.
 
 <Aside type="caution" title="¿1/m, 1/(2m) o nada? Da igual para el mínimo">
-Según la fuente verás el coste escrito de varias formas: con $\frac{1}{m}$ (el MSE, que es lo que calcula `mean_squared_error` de scikit-learn), con $\frac{1}{2m}$ o sin dividir (la suma de residuos al cuadrado, **RSS**). Multiplicar una función por una constante positiva **no cambia dónde está su mínimo**, así que las tres llevan a la misma recta. El $\frac{1}{2}$ se pone por comodidad: al derivar, el 2 del cuadrado lo cancela. Lo único que cambia es el tamaño del gradiente, y con él la tasa de aprendizaje adecuada (con $\frac{1}{2m}$ el gradiente es la mitad que con $\frac{1}{m}$). En esta página usamos (el simulador usa el MSE, con $\frac{1}{m}$, así que sus tasas de aprendizaje no coinciden exactamente con las de las tablas)
+Según la fuente verás el coste escrito de varias formas: con $\frac{1}{m}$ (el MSE, que es lo que calcula `mean_squared_error` de scikit-learn), con $\frac{1}{2m}$ o sin dividir (la suma de residuos al cuadrado, **RSS**). Multiplicar una función por una constante positiva **no cambia dónde está su mínimo**, así que las tres llevan a la misma recta. El $\frac{1}{2}$ se pone por comodidad: al derivar, el 2 del cuadrado lo cancela. Lo único que cambia es el tamaño del gradiente, y con él la tasa de aprendizaje adecuada (con $\frac{1}{2m}$ el gradiente es la mitad que con $\frac{1}{m}$). En esta página usamos $\frac{1}{2m}$ (el simulador usa el MSE, con $\frac{1}{m}$, así que sus tasas de aprendizaje no coinciden exactamente con las de las tablas):
 
 $$
 J(w, b) = \frac{1}{2m}\sum_{i=1}^{m} (\hat y_i - y_i)^2
@@ -508,11 +508,11 @@ plt.xlabel("x"); plt.ylabel("y"); plt.legend(); plt.show()`} />
 
 El $R^2$ de entrenamiento **siempre sube** (o se queda igual) al aumentar el grado, porque un polinomio de grado 10 puede imitar a cualquiera de grado menor. El de test, no: llega un momento en que el modelo empieza a aprenderse el **ruido** de los datos de entrenamiento, que no se repite en datos nuevos. Ese fenómeno, el **sobreajuste** (*overfitting*), es uno de los grandes problemas del aprendizaje automático, y lo estudiarás a fondo en el [tema 6, *Aprendizaje supervisado*](/estudio-ia/saa/06-aprendizaje-supervisado/#sobreajuste-y-subajuste).
 
-Ahora busca tú el mejor grado para otros datos:
-
 Juega con el grado en el simulador: con grado 1 la curva se queda corta (subajuste) y con grados altos se retuerce para pasar por cada punto (sobreajuste).
 
 <Simuladores tema="regresion" solo={1} />
+
+Ahora busca tú el mejor grado para otros datos:
 
 <ExerciseBlock tema="saa/02-regresion" id="polinomica-grado" />
 

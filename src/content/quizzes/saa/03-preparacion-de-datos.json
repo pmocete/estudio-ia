@@ -7,10 +7,10 @@
       "tipo": "unica",
       "enunciado": "Las edades del CSV son números enteros, pero `df.dtypes` dice que `edad` es `float64`. ¿Cuál es la causa más probable?",
       "opciones": [
-        "Alguna edad está escrita con coma decimal",
-        "La columna tiene algún hueco (`NaN`), y `NaN` solo se puede guardar en una columna decimal",
-        "Pandas lee siempre los números como decimales",
-        "La columna se ha leído como texto"
+        "Alguna edad está escrita con coma decimal y Pandas ha convertido toda la columna",
+        "La columna tiene algún hueco (`NaN`), y `NaN` es un valor decimal",
+        "Pandas lee siempre como decimales los números de un CSV, por si acaso",
+        "La columna se ha leído como texto porque alguna edad trae espacios"
       ],
       "correcta": 1,
       "explicacion": "`NaN` es un valor decimal, y una columna de enteros de NumPy no puede contenerlo. En cuanto hay un hueco, Pandas lee la columna entera como `float64` (las edades conocidas salen como `34.0`). Pandas no convierte siempre a decimal: `id` y `compra`, sin huecos, salen como `int64`. Y si la columna se hubiera leído como texto, el tipo sería `str` (u `object` en versiones antiguas), no `float64`."
@@ -84,13 +84,13 @@
       "tipo": "unica",
       "enunciado": "En Pandas 3 ejecutas `df[\"ingresos\"].fillna(0, inplace=True)`. ¿Qué pasa?",
       "opciones": [
-        "Se rellenan con 0 los huecos de todas las columnas de `df`",
-        "Da un error y el programa se detiene",
-        "`df` no cambia: se rellena una copia de la columna, que se pierde (y sale un aviso `ChainedAssignmentError`)",
-        "Los huecos de `ingresos` en `df` pasan a valer 0"
+        "`df` no cambia: se rellena una copia de la columna, que se pierde",
+        "Se rellenan con 0 los huecos de todas las columnas de `df`, no solo los de `ingresos`",
+        "Da un error `SettingWithCopyError` y el programa se detiene en esa línea",
+        "Los huecos de `ingresos` pasan a valer 0 directamente en `df`"
       ],
-      "correcta": 2,
-      "explicacion": "En Pandas 3, `df[\"ingresos\"]` se comporta siempre como una copia (*copy-on-write*). `inplace=True` rellena esa copia, que nadie guarda, así que `df` sigue con sus huecos. No es un error: solo sale un aviso. La forma correcta es asignar el resultado: `df[\"ingresos\"] = df[\"ingresos\"].fillna(...)`. Además, rellenar ingresos con 0 casi nunca tiene sentido: un 0 no significa «no lo sé»."
+      "correcta": 0,
+      "explicacion": "En Pandas 3, `df[\"ingresos\"]` se comporta siempre como una copia (*copy-on-write*). `inplace=True` rellena esa copia, que nadie guarda, así que `df` sigue con sus huecos. No es un error: solo sale un aviso (`ChainedAssignmentError`). La forma correcta es asignar el resultado: `df[\"ingresos\"] = df[\"ingresos\"].fillna(...)`. Además, rellenar ingresos con 0 casi nunca tiene sentido: un 0 no significa «no lo sé»."
     },
     {
       "id": "imputar-con-modelo",
@@ -100,10 +100,10 @@
       "opciones": [
         "Con las filas de test, para no tocar el entrenamiento",
         "Con todas las filas, después de rellenar la edad con la media",
-        "Con las filas a las que les falta la edad",
-        "Con las filas que **sí** tienen la edad (y los ingresos y estudios)"
+        "Con las filas que **sí** tienen la edad (y los ingresos y estudios)",
+        "Con las filas a las que les falta la edad, que son las que hay que rellenar"
       ],
-      "correcta": 3,
+      "correcta": 2,
       "explicacion": "Para aprender a predecir la edad, el modelo necesita ejemplos en los que la edad se conoce: esas filas son su entrenamiento (`X` = ingresos y estudios, `y` = edad). Después se usa para predecir las filas sin edad. Las filas sin edad no pueden servir para entrenar, porque no tienen la respuesta, y rellenarlas antes con la media enseñaría al modelo valores inventados. Si además hay un test, el modelo de imputación se entrena solo con las filas del entrenamiento."
     },
     {
@@ -112,12 +112,12 @@
       "tipo": "unica",
       "enunciado": "Ejecutas `pd.cut(pd.Series([18, 25, 30, 45]), bins=[18, 30, 45])`. ¿Qué le pasa al 18?",
       "opciones": [
-        "Queda como `NaN`, porque el primer intervalo es `(18, 30]` y no incluye el 18",
-        "Cae en el intervalo `(18, 30]`",
-        "Cae en un intervalo nuevo, `(−∞, 18]`",
-        "Da un error porque 18 coincide con un corte"
+        "Cae en el intervalo `(18, 30]`, porque es el corte donde empieza",
+        "Cae en un intervalo nuevo, `(−∞, 18]`, que Pandas añade por debajo",
+        "Queda como `NaN`: el primer intervalo, `(18, 30]`, no incluye el 18",
+        "Da un error (`ValueError`) porque el 18 coincide exactamente con un corte"
       ],
-      "correcta": 0,
+      "correcta": 2,
       "explicacion": "Por defecto, `pd.cut` crea intervalos **cerrados por la derecha**: `(18, 30]` y `(30, 45]`. El 30 cae en el primero y el 45 en el segundo, pero el 18 no está en ninguno, y lo que no cae en ningún intervalo se convierte en `NaN`, sin avisar. Se arregla con `include_lowest=True` o con `right=False` (intervalos `[18, 30)` y `[30, 45)`; con estos cortes, el 45 quedaría entonces fuera)."
     },
     {
@@ -162,12 +162,12 @@
       "tipo": "unica",
       "enunciado": "¿Cuál es la forma correcta de estandarizar los datos de entrenamiento y de test?",
       "opciones": [
-        "`sc.fit_transform(X_train)` y después `sc.fit_transform(X_test)`",
         "`sc.fit_transform(X_train)` y después `sc.transform(X_test)`",
+        "`sc.fit_transform(X_train)` y después `sc.fit_transform(X_test)`",
         "`sc.fit_transform(X)` con todos los datos y después separar en entrenamiento y test",
         "`sc.fit(X_test)` y después `sc.transform(X_train)` y `sc.transform(X_test)`"
       ],
-      "correcta": 1,
+      "correcta": 0,
       "explicacion": "El escalador aprende la media y la desviación típica **solo del entrenamiento**, y el test se transforma con esos mismos números. Ajustarlo con todos los datos es fuga de datos: la media del test se cuela en el entrenamiento. Volver a ajustarlo con el test hace que cada parte use una escala distinta, y con un cliente nuevo no tendrías «su» media. Y ajustarlo solo con el test es justo lo contrario de lo que se busca."
     },
     {

@@ -29,12 +29,12 @@
       "tipo": "unica",
       "enunciado": "Tienes dos programas de tres en raya. El primero sigue una lista de prioridades (ganar si puede, si no bloquear, si no ocupar el centro…). El segundo se ha entrenado con miles de partidas jugadas. ¿Qué los diferencia?",
       "opciones": [
-        "En el primero las reglas las escribe una persona; en el segundo, un algoritmo las extrae de los datos de las partidas",
-        "El primero siempre juega peor que el segundo",
-        "El segundo no necesita que nadie lo programe",
-        "El primero no es un programa de IA y el segundo sí"
+        "El primero siempre juega peor, porque unas reglas fijas no pueden ganar a un modelo entrenado",
+        "En el primero las reglas las escribe una persona; el segundo las saca de los datos",
+        "El segundo no necesita que nadie lo programe: aprende solo a partir de las partidas",
+        "El primero no es un programa de IA, porque sus reglas están escritas a mano, y el segundo sí"
       ],
-      "correcta": 0,
+      "correcta": 1,
       "explicacion": "Esa es la idea central del ML: **no se programan las reglas del problema, se aprenden de ejemplos**. Los dos son IA (también lo son los sistemas de reglas escritas a mano). El segundo sí se programa: alguien escribe el algoritmo de aprendizaje y elige los datos. Y no tiene por qué jugar mejor: depende de la calidad de las reglas y de los datos."
     },
     {
@@ -62,12 +62,12 @@
       "tipo": "unica",
       "enunciado": "En un dataset de flores la etiqueta es la especie, guardada como un número: 0 = setosa, 1 = versicolor, 2 = virginica. ¿Qué tipo de problema es predecirla?",
       "opciones": [
-        "Aprendizaje por refuerzo",
-        "Clasificación, porque la etiqueta es una categoría aunque esté escrita con números",
-        "No supervisado, porque los números no son etiquetas",
-        "Regresión, porque la etiqueta es un número"
+        "Aprendizaje por refuerzo, porque el modelo recibe la especie correcta como recompensa",
+        "No supervisado, porque esos números son códigos y no etiquetas de verdad",
+        "Clasificación: la etiqueta es una categoría, aunque esté escrita con números",
+        "Regresión, porque la etiqueta es un número y el modelo tiene que predecir un número"
       ],
-      "correcta": 1,
+      "correcta": 2,
       "explicacion": "Lo que cuenta es **qué significa** la etiqueta, no cómo está guardada. El 0, el 1 y el 2 son solo nombres de especies: predecir 1.5 no tiene sentido y no hay especies \"más cerca\" unas de otras. Es **clasificación** (supervisada, porque tenemos la etiqueta de cada flor)."
     },
     {
@@ -95,12 +95,12 @@
       "tipo": "unica",
       "enunciado": "Con `v = np.array([10, 20, 30, 40, 50])`, ¿qué da `v[1:3]`?",
       "opciones": [
+        "`[20 30]`",
         "`[10 20]`",
         "`[10 20 30]`",
-        "`[20 30]`",
         "`[20 30 40]`"
       ],
-      "correcta": 2,
+      "correcta": 0,
       "explicacion": "Los índices empiezan en 0 (así que la posición 1 es el 20) y el final del rango **no se incluye**: `1:3` son las posiciones 1 y 2, es decir, `[20 30]`. Si `a` y `b` caen dentro del array, un rango `a:b` tiene `b - a` elementos (si `b` se pasa del final, NumPy se para en el último sin dar error: `v[3:9]` solo tiene 2)."
     },
     {
@@ -149,12 +149,12 @@
       "tipo": "unica",
       "enunciado": "`df` tiene tres filas con índice 0, 1, 2: pan (1.2 €), leche (0.9 €) y huevos (2.5 €). Haces `o = df.sort_values(\"precio\", ascending=False)`. ¿Qué dan `o.loc[0, \"producto\"]` y `o.iloc[0][\"producto\"]`?",
       "opciones": [
-        "`loc` da \"pan\" e `iloc` da \"huevos\"",
         "`loc` da \"huevos\" e `iloc` da \"pan\"",
         "Los dos dan \"huevos\"",
+        "`loc` da \"pan\" e `iloc` da \"huevos\"",
         "Los dos dan \"pan\""
       ],
-      "correcta": 0,
+      "correcta": 2,
       "explicacion": "Al ordenar, cada fila **conserva su etiqueta**: pan sigue siendo la fila 0, aunque ahora esté en segunda posición. `loc` busca por **etiqueta** (la fila 0 → pan) e `iloc` por **posición** (la primera tras ordenar → huevos, la más cara). Si quieres que las etiquetas vuelvan a ser 0, 1, 2 en el nuevo orden, usa `reset_index(drop=True)`."
     },
     {
@@ -172,12 +172,12 @@
       "tipo": "unica",
       "enunciado": "Tienes las notas (de 0 a 10, con decimales) de 200 alumnos y quieres ver si la mayoría aprueba por poco o hay notas de todo tipo. ¿Qué gráfico usas?",
       "opciones": [
-        "`plt.scatter(notas, notas)`",
         "`plt.hist(notas, bins=10)`",
+        "`plt.scatter(notas, notas)`",
         "`plt.pie(notas)`",
         "`plt.plot(notas)`"
       ],
-      "correcta": 1,
+      "correcta": 0,
       "explicacion": "La pregunta es **cómo se distribuye** una variable numérica, y para eso está el **histograma**: agrupa las notas en intervalos y cuenta cuántas caen en cada uno. `plot` uniría las notas con líneas en el orden de la lista, que no significa nada; `pie` trataría cada nota como una porción; un scatter de una variable contra sí misma es una diagonal."
     },
     {
@@ -188,10 +188,10 @@
       "opciones": [
         "Encima de la figura entera, centrado sobre las dos gráficas",
         "En ninguna: da error",
-        "En la gráfica de la derecha, `ejes[1]`",
-        "En la gráfica de la izquierda, `ejes[0]`, donde está el scatter"
+        "En la gráfica de la izquierda, `ejes[0]`, donde está el scatter",
+        "En la gráfica de la derecha, `ejes[1]`"
       ],
-      "correcta": 2,
+      "correcta": 3,
       "explicacion": "`plt.title` actúa sobre la gráfica \"actual\", que después de `subplots` es la **última creada** (`ejes[1]`), no la que acabas de usar. Dibujar con `ejes[0].scatter` no la convierte en la actual. Con `subplots`, usa siempre los métodos del objeto: `ejes[0].set_title(\"Mi título\")`. Para un título sobre toda la figura existe `fig.suptitle`."
     }
   ]

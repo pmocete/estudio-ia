@@ -336,7 +336,7 @@ a.set_xlabel("α"); b.set_xlabel("α"); a.set_ylabel("coeficiente")
 b.legend(X.columns, fontsize=7, ncol=2)
 plt.show()`} />
 
-En la tabla, con $\alpha = 5$, Lasso deja a 0 cinco coeficientes (`age`, `s1`, `s2`, `s4` y `s6`) y se queda con cinco variables. Ridge no anula ninguno: el de `s1`, por ejemplo, baja de −37,68 a −17,00, pero sigue ahí. En las gráficas se ve el recorrido completo: al subir $\alpha$, las líneas de Lasso van tocando el 0 una tras otra y se quedan en él; a partir de $\alpha \approx 50$ no queda ninguna. Las de Ridge se van acercando al 0 a medida que $\alpha$ crece (fíjate en que su eje llega hasta 10 000), pero ninguna se queda en él. Alguna lo cruza de camino, como `s2`, que pasa de positivo a negativo, pero eso no la elimina del modelo.
+En la tabla, con $\alpha = 5$, Lasso deja a 0 cinco coeficientes (`age`, `s1`, `s2`, `s4` y `s6`) y se queda con cinco variables. Ridge no anula ninguno: el de `s1`, por ejemplo, baja de −37,68 a −17,00, pero sigue ahí. En las gráficas se ve el recorrido completo: al subir $\alpha$, las líneas de Lasso van tocando el 0 una tras otra y se quedan en él; hacia $\alpha \approx 45$ no queda ninguna. Las de Ridge se van acercando al 0 a medida que $\alpha$ crece (fíjate en que su eje llega hasta 10 000), pero ninguna se queda en él. Alguna lo cruza de camino, como `s2`, que pasa de positivo a negativo, pero eso no la elimina del modelo.
 
 ### Escalar antes, siempre
 
