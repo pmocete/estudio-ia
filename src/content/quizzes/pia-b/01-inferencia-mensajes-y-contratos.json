@@ -7,12 +7,12 @@
       "tipo": "unica",
       "enunciado": "Envías a Ollama una petición con «Me llamo Laura» y, después, otra con «¿Cómo me llamo?». El modelo no lo sabe. ¿Por qué?",
       "opciones": [
-        "Porque el modelo es demasiado pequeño para recordar nombres",
-        "Porque Ollama borra la memoria del modelo cada 30 segundos",
-        "Porque la segunda petición no contiene la primera: el servidor no guarda la conversación, la tiene que reenviar la aplicación",
-        "Porque faltaba el parámetro \"stream\": true"
+        "Porque un modelo tan pequeño no tiene capacidad para retener datos personales como un nombre",
+        "Porque Ollama descarga el modelo entre petición y petición, y con él se pierde lo que le contaste",
+        "Porque faltaba \"stream\": true, y sin streaming Ollama no encadena las respuestas de una sesión",
+        "Porque el servidor no guarda la conversación: la aplicación tiene que reenviarla en cada petición"
       ],
-      "correcta": 2,
+      "correcta": 3,
       "explicacion": "Cada petición es independiente y el modelo no aprende al usarlo. Para que «recuerde», la aplicación guarda el historial y lo manda entero en cada petición. La memoria está en tu programa, no en el modelo."
     },
     {
@@ -38,12 +38,12 @@
       "tipo": "unica",
       "enunciado": "¿Qué ganas al guardar la conversación como una lista de mensajes con `role` y `content` en vez de un texto con líneas «Usuario:» y «Asistente:»?",
       "opciones": [
-        "Que el modelo genera más rápido",
-        "Que el modelo ya no necesita el historial",
-        "Que la salida del modelo pasa a ser JSON",
-        "Que la estructura va separada del contenido: si el usuario escribe «Asistente:» en su mensaje, sigue siendo contenido de un mensaje `user`"
+        "Que el modelo genera más rápido, porque no tiene que volver a tokenizar las etiquetas de cada turno",
+        "Que el servidor guarda la lista y ya no hace falta reenviar el historial en cada petición",
+        "Que la estructura va separada del contenido: escribir «Asistente:» no crea un turno del asistente",
+        "Que la salida del modelo pasa a ser JSON, con los mismos campos `role` y `content` que la entrada"
       ],
-      "correcta": 3,
+      "correcta": 2,
       "explicacion": "Con texto concatenado, cualquiera puede fingir una respuesta del asistente escribiendo la etiqueta. Con mensajes, el servidor marca cada turno con tokens especiales de la plantilla de chat. Ojo: la **salida** sigue siendo texto libre."
     },
     {
@@ -52,12 +52,12 @@
       "tipo": "unica",
       "enunciado": "Pides en el prompt «devuélveme solo un JSON» y, en diez pruebas, `json.loads` funciona siempre. ¿Qué puedes concluir?",
       "opciones": [
-        "Nada garantizado: esas diez respuestas cumplieron el formato, pero no hay ningún contrato; la siguiente puede traer un preámbulo, Markdown o un campo de menos",
-        "Que el modelo siempre devolverá JSON válido",
-        "Que el modelo usa generación restringida",
-        "Que ya no hace falta validar los campos"
+        "Que el modelo devolverá JSON válido mientras no cambies el prompt ni la temperatura",
+        "Que Ollama ha activado la generación restringida al ver la palabra «JSON» en el prompt",
+        "Que el formato está asegurado y solo queda validar los valores de cada campo en tu código",
+        "Nada garantizado: no hay contrato, y la siguiente puede traer un preámbulo, Markdown o un campo de menos"
       ],
-      "correcta": 0,
+      "correcta": 3,
       "explicacion": "Pedirlo en el prompt es una sugerencia. Lo correcto es pedir una salida estructurada (`format`) y **validarla** en tu código, y aun así tratarla como una propuesta."
     },
     {
@@ -106,12 +106,12 @@
       "tipo": "unica",
       "enunciado": "Envías a Ollama el esquema de `ContactoCliente` en `format`, con `email: str`. ¿Qué garantiza la generación restringida?",
       "opciones": [
-        "Nada: `format` solo cambia el tono",
-        "Que el email sea un correo real",
-        "Que la respuesta tenga (casi siempre) la forma del esquema, pero no qué cadena va dentro de cada campo",
-        "Que se cumplan los validadores de Pydantic"
+        "La forma del esquema (casi siempre), pero no qué cadena va dentro de cada campo",
+        "Nada útil: `format` solo indica el tono y el estilo con que tiene que responder",
+        "Que el email tenga forma de correo, porque el campo del esquema se llama `email`",
+        "Que se cumplan también los validadores de Pydantic que tenga la clase"
       ],
-      "correcta": 2,
+      "correcta": 0,
       "explicacion": "La gramática prohíbe los tokens que romperían el formato (llaves, claves, comillas), pero dentro de un `str` cualquier cadena es legal. Y el «casi» va en serio: si la respuesta llega al límite de tokens, se corta y el JSON queda a medias. El contenido sigue siendo una propuesta que hay que validar."
     },
     {
@@ -121,11 +121,11 @@
       "enunciado": "¿Cuál de estas reglas sobre `intencion` aparece en `model_json_schema()` y, por tanto, la puede forzar el servidor al generar?",
       "opciones": [
         "Las dos",
+        "`intencion: Literal[\"consulta\", \"compra\", \"soporte\"]`",
         "Un `@field_validator(\"intencion\")` que comprueba la lista",
-        "Ninguna",
-        "`intencion: Literal[\"consulta\", \"compra\", \"soporte\"]`"
+        "Ninguna"
       ],
-      "correcta": 3,
+      "correcta": 1,
       "explicacion": "`Literal` se exporta como un `enum` en el esquema. Un validador es código Python que se ejecuta después de generar: el esquema no lo refleja y el servidor no sabe que existe."
     },
     {
@@ -159,13 +159,13 @@
       "tipo": "unica",
       "enunciado": "Un test hace `with pytest.raises(ValidationError):` con un nombre de una letra para probar `min_length=2`. ¿Qué riesgo tiene?",
       "opciones": [
-        "Pasa con cualquier error de validación: si el JSON de prueba tiene una errata en otro campo, sale verde aunque alguien haya borrado el `min_length`",
-        "Que `pytest.raises` no funciona con Pydantic",
-        "Que llama al modelo y es lento",
-        "Ninguno: si lanza ValidationError, la regla funciona"
+        "Pasa con cualquier error de validación, aunque alguien haya borrado el `min_length`",
+        "Que `pytest.raises` no captura `ValidationError` porque Pydantic la lanza desde Rust",
+        "Que el test llama al modelo de lenguaje y tarda varios segundos en cada ejecución",
+        "Ninguno: si salta `ValidationError` con ese nombre, es que la regla funciona"
       ],
       "correcta": 0,
-      "explicacion": "Un test negativo tiene que comprobar **por qué** falla, y lo fiable es mirar `exc_info.value.errors()` (el `loc` y el `type`). Cuidado con `match=\"nombre\"`: el mensaje de Pydantic repite la entrada, y si falta otro campo esa entrada es el JSON entero, con la palabra «nombre» dentro, así que también saldría verde."
+      "explicacion": "Basta con que el JSON de prueba tenga una errata en otro campo para que salga verde aunque nadie compruebe la longitud. Un test negativo tiene que comprobar **por qué** falla, y lo fiable es mirar `exc_info.value.errors()` (el `loc` y el `type`). Cuidado con `match=\"nombre\"`: el mensaje de Pydantic repite la entrada, y si falta otro campo esa entrada es el JSON entero, con la palabra «nombre» dentro, así que también saldría verde."
     },
     {
       "id": "tests-sin-modelo",

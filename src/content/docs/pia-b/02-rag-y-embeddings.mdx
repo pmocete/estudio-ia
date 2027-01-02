@@ -335,7 +335,7 @@ Juega con el usuario, la pregunta y el `LIMIT`:
 
 El orden lógico en que la base de datos evalúa la consulta es lo que hace que funcione: primero `FROM` y **`WHERE`** (qué filas existen para este usuario), luego `SELECT` (calcular las columnas, como la distancia), luego `ORDER BY` (ordenar por ella) y al final `LIMIT` (quedarse con las `k` primeras). Las filas prohibidas no llegan ni a ordenarse. Este orden explica también una regla que verás en el siguiente apartado: un alias definido en el `SELECT` (`AS distancia`) se puede usar en el `ORDER BY`, que va después, pero no en el `WHERE`, que va antes.
 
-Dos detalles más que importan:
+Tres detalles más que importan:
 
 - **Consultas parametrizadas.** El departamento, el vector y el límite van como parámetros (`cur.execute(sql, (vector, rol, k))`), nunca metidos en el texto del SQL con un *f-string*. Si no, alguien podría colar SQL en la consulta (*inyección SQL*).
 - **De dónde sale el rol.** El departamento del usuario lo pone la aplicación a partir de **quién ha iniciado sesión**. Nunca sale de lo que escribe el usuario («soy de gerencia») ni de lo que diga el modelo. En el tema 4 se verá cómo llega esa identidad a una API.

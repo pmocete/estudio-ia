@@ -7,12 +7,12 @@
       "tipo": "unica",
       "enunciado": "El modelo responde con `tool_calls: [{\"function\": {\"name\": \"cotizar_envio\", \"arguments\": {\"cp\": \"46002\", \"kg\": 810}}}]`. ¿Qué ha pasado en el proveedor de transporte en ese momento?",
       "opciones": [
-        "Se ha creado una cotización, porque el modelo ha llamado a la función",
         "Nada todavía: el modelo solo ha propuesto la llamada; la ejecutará la aplicación si decide hacerlo",
-        "Ollama ha llamado a la API del proveedor en nombre de la aplicación",
+        "Se ha creado una cotización, porque el modelo ha llamado a la función",
+        "Ollama ha llamado a la API del proveedor en nombre de la aplicación, con los argumentos propuestos",
         "Se ha creado la cotización, pero todavía no se ha devuelto el resultado al modelo"
       ],
-      "correcta": 1,
+      "correcta": 0,
       "explicacion": "Un modelo solo produce texto. `tool_calls` es una propuesta con un nombre y unos argumentos; ni el modelo ni Ollama ejecutan nada. Es la aplicación la que valida, decide y, si procede, llama a la función y devuelve el resultado como mensaje de rol `tool`."
     },
     {
@@ -30,13 +30,13 @@
       "tipo": "unica",
       "enunciado": "El modelo propone `cotizar_envio` con el código postal 08001 y el proveedor lanza `ValueError(\"El transportista no llega a ese código postal.\")`. ¿Qué hace un buen bucle de herramientas?",
       "opciones": [
-        "Descarta la propuesta en silencio y pide la respuesta final al modelo",
-        "Deja que la excepción termine el programa, para no ocultar el fallo",
-        "Añade el error como resultado de la herramienta (`{\"correcto\": false, \"error\": ...}`) y vuelve a preguntar al modelo, que puede explicarlo o corregir",
-        "Reintenta la misma llamada hasta cinco veces"
+        "Añade el error como resultado de la herramienta y vuelve a preguntar al modelo",
+        "Descarta la propuesta en silencio y pide la respuesta final al modelo sin ese dato",
+        "Deja que la excepción termine el programa, para no ocultar el fallo a quien lo mantiene",
+        "Reintenta la misma llamada hasta cinco veces antes de darse por vencido"
       ],
-      "correcta": 2,
-      "explicacion": "Un error de una herramienta es información útil para el modelo: con ella puede pedir el dato que falta o explicar al usuario que no hay cobertura. Tumbar el turno no ayuda, reintentar algo que fallará igual tampoco, y ocultarlo hace que el modelo conteste como si la llamada no hubiera existido."
+      "correcta": 0,
+      "explicacion": "El error se devuelve como resultado de la herramienta (`{\"correcto\": false, \"error\": ...}`), y es información útil para el modelo: con ella puede pedir el dato que falta, corregir la llamada o explicar al usuario que no hay cobertura. Tumbar el turno no ayuda, reintentar algo que fallará igual tampoco, y ocultarlo hace que el modelo conteste como si la llamada no hubiera existido."
     },
     {
       "id": "float-cajas",
@@ -96,10 +96,10 @@
       "tipo": "unica",
       "enunciado": "Hace diez minutos el asistente consultó el seguimiento de un envío: «Esperando al camión». Desde entonces, el transportista ha apuntado en su panel que ya lo ha cargado. El comercial vuelve a preguntar dónde está el envío. ¿Qué debe ocurrir?",
       "opciones": [
-        "Nada: el historial se actualiza solo cuando cambia el proveedor",
-        "El asistente responde con lo que hay en el historial, para no gastar una llamada",
-        "El asistente pregunta al transportista por mensaje",
-        "El asistente vuelve a llamar a `seguimiento`: el resultado del historial es una foto de hace diez minutos"
+        "Nada especial: el historial se actualiza solo cuando el proveedor cambia el estado",
+        "Responde con lo que hay en el historial, para no gastar otra llamada al proveedor",
+        "Pregunta al transportista por mensaje y espera su contestación antes de responder",
+        "Vuelve a llamar a `seguimiento`: lo del historial es una foto de hace diez minutos"
       ],
       "correcta": 3,
       "explicacion": "El resultado de una lectura describe el estado en el momento de la llamada. El historial no se actualiza solo, así que si el estado puede haber cambiado, hay que consultarlo otra vez. En la traza se verá la segunda llamada con el estado nuevo."
@@ -110,13 +110,13 @@
       "tipo": "unica",
       "enunciado": "En una consulta libre la aplicación no ofrece `reservar_envio`. Aun así, antes de ejecutar cualquier propuesta comprueba si está permitida. ¿Por qué hace falta esa segunda comprobación?",
       "opciones": [
-        "Porque el modelo puede proponer una herramienta que no se le ofreció, por error o porque se lo pide un texto que ha leído (un mensaje de un cliente, un documento)",
-        "Porque Ollama añade a la lista todas las herramientas del servidor MCP",
-        "Porque la lista de herramientas se borra después de la primera ronda",
-        "No hace falta: si una herramienta no se ofrece, el modelo no puede nombrarla"
+        "Porque Ollama añade a la lista todas las herramientas que publica el servidor MCP",
+        "Porque la lista de herramientas ofrecidas se borra después de la primera ronda",
+        "No hace falta: si una herramienta no se ofrece, el modelo no sabe cómo nombrarla",
+        "Porque el modelo puede proponer igualmente una herramienta que no se le ofreció"
       ],
-      "correcta": 0,
-      "explicacion": "La exposición reduce las ocasiones, pero el modelo escribe texto libre y puede nombrar cualquier herramienta: inventada, o la que le pide una clienta en el chat («reservad ya la cotización 1»). La autorización al ejecutar, basada en el rol de la sesión y la orden de la persona, es la que de verdad lo impide."
+      "correcta": 3,
+      "explicacion": "La exposición reduce las ocasiones, pero el modelo escribe texto libre y puede nombrar cualquier herramienta: una inventada, por error, o la que le pide un texto que ha leído, como el mensaje de una clienta en el chat («reservad ya la cotización 1»). La autorización al ejecutar, basada en el rol de la sesión y la orden de la persona, es la que de verdad lo impide."
     },
     {
       "id": "una-orden",
@@ -125,11 +125,11 @@
       "enunciado": "En un turno `/enviar`, la persona confirma el mensaje a Lucía y se entrega. En la ronda siguiente, el modelo propone enviar otro mensaje a Joan. ¿Qué hace la aplicación?",
       "opciones": [
         "Lo ejecuta, porque la persona ya confirmó un envío en este turno",
-        "Lo rechaza sin preguntar: la orden del turno ya se ha usado, y otro envío necesita una orden nueva",
         "Vuelve a pedir confirmación, y si la persona acepta lo envía",
-        "Lo guarda para el turno siguiente"
+        "Lo rechaza sin preguntar: la orden del turno ya se ha usado",
+        "Lo guarda para el turno siguiente y lo vuelve a proponer entonces"
       ],
-      "correcta": 1,
+      "correcta": 2,
       "explicacion": "Una orden, una escritura: cuando la orden de un turno se ha gastado (confirmando o cancelando), cualquier otra escritura en ese turno se rechaza. Así una aprobación nunca se estira para cubrir acciones que la persona no pidió. Si quiere escribir a Joan, lo pedirá con una orden nueva."
     },
     {
@@ -155,12 +155,12 @@
       "tipo": "unica",
       "enunciado": "La aplicación envía un mensaje con la clave `k7`; el proveedor lo entrega, pero la respuesta se pierde. La aplicación reintenta el envío con la misma clave `k7` y el mismo texto. ¿Qué ocurre?",
       "opciones": [
-        "El proveedor borra el primer mensaje y entrega el segundo",
-        "El proveedor rechaza el reintento porque la clave ya existe",
-        "El proveedor reconoce la clave y devuelve el resultado guardado, con el mismo `mensaje_id`; Lucía tiene un único mensaje",
-        "El proveedor entrega el mensaje otra vez; Lucía tiene dos"
+        "El proveedor borra el primer mensaje y entrega el segundo, que sustituye al anterior",
+        "El proveedor devuelve el resultado guardado, con el mismo `mensaje_id`; Lucía tiene uno",
+        "El proveedor rechaza el reintento con un error, porque la clave `k7` ya está usada",
+        "El proveedor entrega el mensaje otra vez, con un `mensaje_id` nuevo; Lucía tiene dos"
       ],
-      "correcta": 2,
+      "correcta": 1,
       "explicacion": "Esa es la idea de la clave de idempotencia: el proveedor guarda la petición y el resultado de cada clave, y si le llega la misma clave con la misma petición no repite la acción. Solo rechaza la clave cuando llega con una petición distinta (otro texto, otro destinatario)."
     },
     {
@@ -177,12 +177,12 @@
       "tipo": "unica",
       "enunciado": "Un cliente MCP llama a `call_tool(\"cotizar_envio\", {\"cp\": \"08001\", \"kg\": 810})` y el servidor no tiene cobertura para ese código postal. ¿Qué recibe el cliente?",
       "opciones": [
-        "Un error en `list_tools()`, porque la herramienta deja de publicarse",
-        "Una excepción `ValueError` de Python, igual que si hubiera llamado a la función directamente",
-        "Nada: MCP descarta en silencio las llamadas que fallan",
-        "Un resultado normal con `isError=True` y el mensaje de error como texto en `content`: el cliente tiene que mirarlo y traducirlo"
+        "Un error en `list_tools()`, porque la herramienta deja de publicarse mientras falle",
+        "Una excepción `ValueError` de Python, igual que si hubiera llamado a la función",
+        "Un resultado normal con `isError=True` y el texto del error en `content`",
+        "Nada: MCP descarta en silencio las llamadas que fallan y el cliente sigue esperando"
       ],
-      "correcta": 3,
+      "correcta": 2,
       "explicacion": "Lo que falla dentro de una herramienta viaja como dato: un `CallToolResult` con `isError=True` y el texto del error en `content`. No salta ninguna excepción en el cliente, así que si no se mira `isError`, el bucle podría tratar el mensaje de error como si fuera la cotización. Por eso el cliente lo traduce al `{\"correcto\": false, \"error\": ...}` que espera el bucle."
     },
     {

@@ -33,13 +33,13 @@
       "tipo": "unica",
       "enunciado": "Al trocear una ficha por párrafos, el fragmento «Resiste 100 ciclos de hielo y deshielo sin fisuras» no menciona el producto. ¿Cuál es el problema y cómo se arregla?",
       "opciones": [
-        "Es un fragmento huérfano: su vector no se parecerá a una pregunta que nombre el producto. Se arregla anteponiendo una cabecera con los datos del documento (o vectorizando el título con el contenido)",
-        "Ninguno: el embedding deduce el producto del resto del documento",
-        "El fragmento es demasiado corto: hay que guardar el documento entero",
-        "Hay que quitar los números del texto antes de vectorizarlo"
+        "Ninguno: el embedding del fragmento deduce el producto a partir del resto del documento",
+        "Es demasiado corto para vectorizarlo bien: hay que guardar el documento entero como un solo fragmento",
+        "Sobran las cifras: hay que quitar los números del texto antes de vectorizarlo",
+        "Es un fragmento huérfano: se arregla anteponiendo una cabecera con los datos del documento"
       ],
-      "correcta": 0,
-      "explicacion": "Cada fragmento se vectoriza por separado, sin saber de qué documento sale. Si no dice de qué producto habla, una pregunta que lo nombre no lo encuentra bien. La cabecera de contexto (`[Producto: … | Ref: …]`) o concatenar el título lo soluciona; el solapamiento, en cambio, evita frases partidas en el corte."
+      "correcta": 3,
+      "explicacion": "Cada fragmento se vectoriza por separado, sin saber de qué documento sale. Si no dice de qué producto habla, su vector no se parecerá a una pregunta que lo nombre. La cabecera de contexto (`[Producto: … | Ref: …]`) o vectorizar el título junto con el contenido lo soluciona; el solapamiento, en cambio, evita frases partidas en el corte."
     },
     {
       "id": "ilike-piscina",
@@ -47,12 +47,12 @@
       "tipo": "unica",
       "enunciado": "Un cliente pregunta por un suelo «para el borde de la piscina que no resbale». La ficha correcta habla de «zonas húmedas exteriores» y «acabado antideslizante». ¿Qué devuelve `WHERE contenido ILIKE '%piscina%' OR contenido ILIKE '%resbalar%'`?",
       "opciones": [
-        "La ficha correcta, porque ILIKE no distingue mayúsculas",
-        "Ninguna fila: ILIKE compara letras, y la ficha no contiene esas palabras",
-        "Un error, porque ILIKE no admite OR",
-        "Todas las fichas de pavimentos"
+        "La ficha correcta, porque ILIKE no distingue mayúsculas y acepta palabras parecidas",
+        "Un error de sintaxis, porque ILIKE no se puede combinar con OR en el mismo WHERE",
+        "Todas las fichas de pavimentos, porque el patrón `%...%` admite cualquier texto",
+        "Ninguna fila: ILIKE compara letras, y la ficha no contiene esas palabras"
       ],
-      "correcta": 1,
+      "correcta": 3,
       "explicacion": "Es la brecha léxica: la gente pregunta con sus palabras y el documento usa otras. ILIKE solo encuentra coincidencias literales de caracteres. Para comparar significados hacen falta embeddings."
     },
     {
@@ -78,12 +78,12 @@
       "tipo": "unica",
       "enunciado": "Indexaste los documentos con `bge-m3` y ahora vectorizas las preguntas con otro modelo que casualmente también da 1024 números. ¿Qué pasa?",
       "opciones": [
-        "Funciona igual, porque las dimensiones coinciden",
-        "Funciona, pero más despacio",
-        "No hay error, pero las distancias no significan nada: cada modelo organiza su propio espacio. Hay que usar el mismo modelo o reindexar todo",
-        "PostgreSQL da un error de tipos"
+        "No hay error, pero las distancias no significan nada: cada modelo tiene su propio espacio",
+        "Funciona igual, porque las dimensiones coinciden y cada coordenada mide lo mismo",
+        "Funciona, pero más despacio, porque el índice tiene que traducir los vectores de un modelo al otro",
+        "PostgreSQL da un error de tipos al comparar vectores de modelos distintos"
       ],
-      "correcta": 2,
+      "correcta": 0,
       "explicacion": "La coordenada $i$ de un modelo no tiene nada que ver con la coordenada $i$ de otro. Si las longitudes no coincidieran, al menos saltaría un error; con la misma longitud, el sistema devuelve resultados absurdos en silencio. Al cambiar de modelo hay que recalcular todos los vectores."
     },
     {
@@ -110,13 +110,13 @@
       "tipo": "unica",
       "enunciado": "Un comercial pregunta por descuentos. La consulta sin filtro con `LIMIT 1` devuelve un documento de gerencia, y el código lo descarta después en Python. ¿Qué recibe el comercial?",
       "opciones": [
-        "El documento de gerencia, porque Python no puede filtrar",
-        "Un error de permisos de PostgreSQL",
-        "El documento comercial que estaba en la posición 2",
-        "Una lista vacía, aunque existía un documento comercial válido: el LIMIT se gastó en uno prohibido"
+        "El documento de gerencia, porque el filtro de Python llega tarde para quitarlo",
+        "Un error de permisos de PostgreSQL por leer una fila de gerencia",
+        "Una lista vacía, aunque existía un documento comercial válido",
+        "El documento comercial que estaba en la posición 2, que sube al quitar el primero"
       ],
-      "correcta": 3,
-      "explicacion": "Filtrar después del LIMIT no provoca una fuga en la respuesta, pero deja al usuario sin lo que sí podía ver. Además, el dato confidencial ya viajó a la aplicación. El filtro va en el `WHERE`, que se evalúa antes de `ORDER BY` y `LIMIT`."
+      "correcta": 2,
+      "explicacion": "El único hueco del `LIMIT` se gastó en un documento prohibido. Filtrar después del LIMIT no provoca una fuga en la respuesta, pero deja al usuario sin lo que sí podía ver. Además, el dato confidencial ya viajó a la aplicación. El filtro va en el `WHERE`, que se evalúa antes de `ORDER BY` y `LIMIT`."
     },
     {
       "id": "system-no-filtra",
@@ -132,13 +132,13 @@
       "tipo": "unica",
       "enunciado": "Un departamento tiene 50 fragmentos y alguien pregunta cómo reparar una lavadora. ¿Cuántas filas devuelve `... WHERE departamento = 'comercial' ORDER BY distancia LIMIT 3` sin umbral?",
       "opciones": [
-        "3: las tres menos lejanas, aunque no tengan nada que ver (con distancias altas)",
-        "1, la más cercana",
-        "50",
-        "0, porque ninguno habla de lavadoras"
+        "1: solo la más cercana, porque las demás quedan demasiado lejos",
+        "50: todas las del departamento, porque no hay umbral que las filtre",
+        "3: las tres menos lejanas, aunque no tengan nada que ver",
+        "0, porque ninguno de los 50 fragmentos habla de lavadoras"
       ],
-      "correcta": 0,
-      "explicacion": "`LIMIT 3` devuelve tres filas siempre que existan. Por eso hace falta un umbral de distancia máxima en la consulta: si nada está lo bastante cerca, la lista queda vacía y la aplicación responde `NO_DATA` sin llamar al modelo."
+      "correcta": 2,
+      "explicacion": "`LIMIT 3` devuelve tres filas siempre que existan, aunque sus distancias sean altas. Por eso hace falta un umbral de distancia máxima en la consulta: si nada está lo bastante cerca, la lista queda vacía y la aplicación responde `NO_DATA` sin llamar al modelo."
     },
     {
       "id": "cita-fantasma",
@@ -146,13 +146,13 @@
       "tipo": "unica",
       "enunciado": "El modelo devuelve `{\"estado\": \"RESPONDIDO\", \"respuesta\": \"El precio es 10 €\", \"citas\": [\"DOC-999\"]}` y no se recuperó ningún DOC-999. ¿Lo para `RespuestaRAG.model_validate_json`?",
       "opciones": [
-        "Sí, porque Pydantic comprueba que las citas existan",
-        "No: la forma es correcta (una lista de cadenas). Solo la aplicación sabe qué se recuperó, así que la comprobación de citas la hace su código",
-        "Sí, porque el estado debería ser NO_DATA",
-        "No, y no hace falta comprobarlo: el modelo nunca inventa citas"
+        "No: la forma es correcta, y comprobar las citas le toca al código de la aplicación",
+        "Sí, porque Pydantic comprueba que cada cita de la lista exista en la base de datos",
+        "Sí, porque con una cita desconocida el estado tendría que ser NO_DATA y no lo es",
+        "No, y no hace falta comprobarlo: con temperatura 0 el modelo no inventa citas"
       ],
-      "correcta": 1,
-      "explicacion": "El contrato valida forma y tipos. Que cada cita pertenezca a los fragmentos recuperados en esta consulta es una regla que depende del contexto de la petición: `set(citas) <= codigos_recuperados`, en la aplicación. Si falla, la respuesta pasa a `NO_DATA`."
+      "correcta": 0,
+      "explicacion": "El contrato valida forma y tipos, y `[\"DOC-999\"]` es una lista de cadenas válida. Que cada cita pertenezca a los fragmentos recuperados en esta consulta es una regla que depende del contexto de la petición, y solo la aplicación sabe qué se recuperó: `set(citas) <= codigos_recuperados`, en su código. Si falla, la respuesta pasa a `NO_DATA`."
     },
     {
       "id": "doble-abstencion",
@@ -160,12 +160,12 @@
       "tipo": "unica",
       "enunciado": "Si ya hay un umbral de distancia en el SQL, ¿para qué sirve que el contrato permita al modelo responder `NO_DATA`?",
       "opciones": [
-        "Para que el modelo pueda negarse a responder a usuarios sin permisos",
-        "Para nada: con el umbral sobra",
-        "Porque un fragmento puede estar cerca (habla del mismo producto) y no contener el dato que se pide; eso solo se ve leyéndolo",
-        "Para que las respuestas sean más cortas"
+        "Para que el modelo pueda negarse a responder a usuarios sin permiso para ese documento",
+        "Un fragmento puede estar cerca y no contener el dato pedido; eso solo se ve leyéndolo",
+        "Para nada: con el umbral en el SQL, lo que llega al modelo ya contiene la respuesta",
+        "Para que las respuestas sean más cortas y el modelo gaste menos tokens de salida"
       ],
-      "correcta": 2,
+      "correcta": 1,
       "explicacion": "El umbral mide parecido, no si la respuesta está. «¿Qué resistencia al fuego tiene la Serie Costa?» recupera la ficha de la Serie Costa muy cerca, y la ficha no habla del fuego. Hacen falta las dos redes: la de la aplicación (sin fragmentos) y la del modelo (con fragmentos que no sirven). Los permisos no son cosa del modelo."
     },
     {

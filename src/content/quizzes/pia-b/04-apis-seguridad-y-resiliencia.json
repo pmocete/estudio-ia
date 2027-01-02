@@ -8,11 +8,11 @@
       "enunciado": "El prompt de sistema de un asistente incluye la clave de la base de datos y la frase «Nunca reveles la clave bajo ningún concepto». ¿Qué protege de verdad esa clave?",
       "opciones": [
         "La frase «nunca la reveles», siempre que vaya en el mensaje de sistema y no en el del usuario",
-        "Nada: el modelo puede repetirla si una petición lo convence; la única protección es no ponerla en el prompt",
         "Un filtro que bloquee las preguntas con las palabras «clave», «olvida» o «ignora»",
-        "Usar un modelo más grande, que sigue mejor las instrucciones del sistema"
+        "Usar un modelo más grande, que sigue mejor las instrucciones del sistema",
+        "Nada: el modelo puede repetirla; la única protección es no ponerla en el prompt"
       ],
-      "correcta": 1,
+      "correcta": 3,
       "explicacion": "El modelo recibe un único texto y no distingue de forma segura las órdenes de quien lo programó de las de un usuario. «Nunca la reveles» es otra petición, y alguien puede escribir una más convincente; el filtro de palabras se salta con otro idioma o un sinónimo. Lo que no está en el prompt no se puede filtrar: los secretos viven en variables de entorno y los usa el código."
     },
     {
@@ -29,12 +29,12 @@
       "tipo": "unica",
       "enunciado": "Un endpoint declara `response_model=Respuesta` (con los campos `estado`, `respuesta` y `latencia_ms`) y su función devuelve un diccionario con esos tres campos y además `prompt_usado`. ¿Qué recibe el cliente?",
       "opciones": [
+        "Un 200 con los tres campos declarados: `prompt_usado` se queda fuera",
         "Un 200 con los cuatro campos",
         "Un 422, porque la respuesta tiene un campo que no está en el contrato",
-        "Un 200 con los tres campos declarados: `prompt_usado` se queda fuera",
         "Un 500, porque la respuesta no cumple el contrato"
       ],
-      "correcta": 2,
+      "correcta": 0,
       "explicacion": "FastAPI valida lo que devuelve la función con el modelo de respuesta y solo envía los campos declarados. Por eso el `response_model` es también una protección contra filtraciones por descuido. Si faltara un campo obligatorio, sí sería un 500: el error es del servidor, no del cliente."
     },
     {
@@ -61,10 +61,10 @@
       "tipo": "unica",
       "enunciado": "Ana inicia sesión correctamente con su usuario de rol `cliente` y llama a una ruta que solo pueden usar los comerciales. ¿Qué código debe devolver la API?",
       "opciones": [
-        "401: no está autorizada",
+        "401: no está autorizada para usar esa ruta",
         "404: para no revelar que la ruta existe",
         "403: se sabe quién es, pero su rol no tiene permiso",
-        "422: la petición no es válida para su rol"
+        "422: la petición no es válida para su rol de cliente"
       ],
       "correcta": 2,
       "explicacion": "401 significa «no sé quién eres» (falta la credencial o no vale). Ana tiene una credencial válida, así que es un problema de permisos: 403."
@@ -75,13 +75,13 @@
       "tipo": "unica",
       "enunciado": "Un endpoint lee el rol del JSON de la petición (`\"rol\": \"comercial\"`) y, si no es `comercial` o `admin`, devuelve 403. ¿Cuál es el problema?",
       "opciones": [
-        "El cliente escribe el cuerpo: cualquiera puede mandar `\"rol\": \"admin\"`. El rol tiene que salir de la identidad verificada (el token)",
-        "Debería devolver 401 en vez de 403",
+        "Debería devolver 401 en vez de 403, porque el rol recibido no es válido",
+        "Cualquiera puede mandar `\"rol\": \"admin\"`: el rol tiene que salir del token verificado",
         "Ninguno, siempre que el campo se valide con `Literal[\"comercial\", \"admin\", \"cliente\"]`",
         "Que el control está en el endpoint y debería estar en el prompt del modelo"
       ],
-      "correcta": 0,
-      "explicacion": "Validar el tipo del campo no cambia que sea el propio cliente quien lo elige. La identidad y el rol salen de una credencial que la aplicación emitió y puede comprobar (un token de sesión, un JWT firmado), normalmente en una dependencia."
+      "correcta": 1,
+      "explicacion": "El cliente escribe el cuerpo, y validar el tipo del campo no cambia que sea el propio cliente quien lo elige. La identidad y el rol salen de una credencial que la aplicación emitió y puede comprobar (un token de sesión, un JWT firmado), normalmente en una dependencia."
     },
     {
       "id": "orden-dependencias",
@@ -98,13 +98,13 @@
       "tipo": "unica",
       "enunciado": "Marta (comercial) pide `GET /api/v1/pedidos/102`, que existe pero es de otro comercial. ¿Qué es lo más seguro?",
       "opciones": [
+        "404, igual que si no existiera, filtrando por comercial dentro de la consulta",
         "403, porque Marta no tiene permiso sobre ese pedido",
         "Traer todos los pedidos y filtrar en Python los de Marta antes de devolverlos",
-        "200 con el pedido, porque Marta es comercial",
-        "404, igual que si no existiera, filtrando en la consulta con `WHERE id = ? AND comercial = ?`"
+        "200 con el pedido, porque Marta es comercial"
       ],
-      "correcta": 3,
-      "explicacion": "Un 403 confirma que el pedido 102 existe. El filtro va dentro de la consulta, con el usuario de la sesión como parámetro: si no aparece, es 404 tanto si es ajeno como si no existe. Filtrar después en Python funciona hasta que alguien olvida hacerlo en una ruta."
+      "correcta": 0,
+      "explicacion": "Un 403 confirma que el pedido 102 existe. El filtro va dentro de la consulta, con el usuario de la sesión como parámetro (`WHERE id = ? AND comercial = ?`): si no aparece, es 404 tanto si es ajeno como si no existe. Filtrar después en Python funciona hasta que alguien olvida hacerlo en una ruta."
     },
     {
       "id": "codigos-reglas",
@@ -112,13 +112,13 @@
       "tipo": "unica",
       "enunciado": "Un comercial (límite: 10 %) aplica un 5 % de descuento a un pedido suyo que ya está facturado. El contrato admite de 1 a 25. ¿Qué responde la API?",
       "opciones": [
-        "422: el descuento no es válido",
-        "409 Conflict: la petición es válida y tiene permiso, pero choca con el estado del pedido",
+        "422: el descuento no es válido para ese pedido",
         "403 Forbidden: no puede cambiar un pedido facturado",
-        "404: un pedido facturado no se puede encontrar"
+        "404: un pedido facturado no se puede encontrar",
+        "409 Conflict: choca con el estado del pedido"
       ],
-      "correcta": 1,
-      "explicacion": "El 5 % cumple el contrato (no es 422) y está dentro de su límite (no es 403); el problema es el estado del recurso: 409. Cada código le dice al cliente algo distinto: 403, pide a alguien con más margen; 409, el recurso no admite el cambio; 422, el valor no vale para nadie."
+      "correcta": 3,
+      "explicacion": "La petición es válida y tiene permiso: el 5 % cumple el contrato (no es 422) y está dentro de su límite (no es 403). El problema es el estado del recurso: 409. Cada código le dice al cliente algo distinto: 403, pide a alguien con más margen; 409, el recurso no admite el cambio; 422, el valor no vale para nadie."
     },
     {
       "id": "clave-subida",
@@ -126,13 +126,13 @@
       "tipo": "unica",
       "enunciado": "Alguien sube por error el `.env` con la clave de Langfuse y, cinco minutos después, lo borra en otro commit. ¿Qué hay que hacer?",
       "opciones": [
-        "Hacer el repositorio privado durante unos días",
-        "Cifrar el `.env` en el siguiente commit",
-        "Cambiar (rotar) la clave: sigue en el historial de Git y en cada clon; y añadir `.env` al `.gitignore`",
-        "Nada: el último commit ya no la tiene"
+        "Hacer el repositorio privado unos días, hasta que los buscadores olviden la clave",
+        "Cifrar el `.env` en el siguiente commit para que la clave deje de ser legible",
+        "Rotar la clave, porque sigue en el historial de Git, y añadir `.env` al `.gitignore`",
+        "Nada más: el último commit ya no la tiene y el borrado se subió a tiempo"
       ],
       "correcta": 2,
-      "explicacion": "Git guarda todo el historial, y hay programas que recorren los repositorios buscando claves en minutos. Una clave que se ha subido se da por comprometida: se genera otra y se revoca la vieja. Después, `.env` va en `.gitignore` y en el repositorio solo se sube un `.env.example` sin valores."
+      "explicacion": "Git guarda todo el historial, y la clave sigue en él y en cada clon; hay programas que recorren los repositorios buscando claves en minutos. Una clave que se ha subido se da por comprometida: se genera otra y se revoca la vieja. Después, `.env` va en `.gitignore` y en el repositorio solo se sube un `.env.example` sin valores."
     },
     {
       "id": "secretstr",
@@ -194,12 +194,12 @@
       "enunciado": "¿Cómo se prueba de forma automática que la API responde `DEGRADADO` cuando Ollama está caído?",
       "opciones": [
         "Se compara el texto de la respuesta con el que dio el modelo la última vez",
-        "Se apaga Ollama antes de ejecutar las pruebas y se enciende al terminar",
-        "No se puede probar: solo se ve en producción",
-        "El cliente del modelo llega como dependencia y la prueba la sustituye con `app.dependency_overrides` por uno que falla; se comprueban el código y el campo `estado`"
+        "Se sustituye el cliente del modelo con `app.dependency_overrides` por uno que falla",
+        "Se apaga Ollama con un script antes de las pruebas y se vuelve a encender al terminar",
+        "No se puede automatizar: el fallo real solo aparece en producción"
       ],
-      "correcta": 3,
-      "explicacion": "Inyectar el cliente del modelo como dependencia permite sustituirlo en las pruebas por uno que tarda, se cae o devuelve basura a voluntad. Se comprueban códigos, campos y estados, nunca la redacción, que cambia en cada ejecución. Después hay que limpiar `dependency_overrides`."
+      "correcta": 1,
+      "explicacion": "Inyectar el cliente del modelo como dependencia permite sustituirlo en las pruebas por uno que tarda, se cae o devuelve basura a voluntad. Se comprueban el código HTTP y el campo `estado`, nunca la redacción, que cambia en cada ejecución. Después hay que limpiar `dependency_overrides`."
     }
   ]
 }
