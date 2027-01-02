@@ -18,10 +18,10 @@
       "opciones": [
         "Da error",
         "20",
-        "0",
-        "10"
+        "10",
+        "0"
       ],
-      "correcta": 3,
+      "correcta": 2,
       "explicacion": "`total = 0` está dentro del bucle, así que se reinicia en cada vuelta: al final solo tiene el último elemento, 10. El acumulador tiene que inicializarse **antes** del `for`."
     },
     {
@@ -30,12 +30,12 @@
       "tipo": "unica",
       "enunciado": "¿Qué números genera `range(3, 8)`?",
       "opciones": [
-        "3, 4, 5, 6, 7",
         "4, 5, 6, 7, 8",
         "0, 1, …, 7",
+        "3, 4, 5, 6, 7",
         "3, 4, 5, 6, 7, 8"
       ],
-      "correcta": 0,
+      "correcta": 2,
       "explicacion": "Empieza en el inicio (3) y el fin (8) nunca se incluye."
     },
     {
@@ -44,12 +44,12 @@
       "tipo": "unica",
       "enunciado": "¿Qué da `list(range(20, 5, -5))`?",
       "opciones": [
-        "[20, 15, 10, 5]",
         "[20, 15, 10]",
+        "[20, 15, 10, 5]",
         "[5, 10, 15, 20]",
         "[]"
       ],
-      "correcta": 1,
+      "correcta": 0,
       "explicacion": "Con paso −5 cuenta hacia atrás desde 20 mientras no se alcance el 5: 20, 15, 10. El 5 es el fin y no se incluye."
     },
     {
@@ -75,12 +75,12 @@
       "tipo": "unica",
       "enunciado": "¿Cuándo es más natural un `while` que un `for`?",
       "opciones": [
-        "Nunca: while está obsoleto",
-        "Para recorrer los elementos de una lista",
-        "Cuando no se sabe de antemano cuántas vueltas hacen falta, solo la condición para seguir",
-        "Para contar de 1 a 100"
+        "Cuando no se sabe cuántas vueltas hacen falta, solo cuándo parar",
+        "Cuando el bucle es largo, porque `while` es más rápido que `for`",
+        "Cuando hay que recorrer los elementos de una lista uno a uno",
+        "Cuando se cuenta de 1 a 100 y se conoce el final"
       ],
-      "correcta": 2,
+      "correcta": 0,
       "explicacion": "`for` recorre una secuencia conocida. `while` repite mientras se cumpla una condición: entrenar hasta que el error baje, pedir un dato hasta que sea válido, buscar hasta encontrar."
     },
     {
@@ -111,12 +111,12 @@
       "tipo": "unica",
       "enunciado": "¿Qué imprime esto?\n\n```python\nfor n in range(1, 6):\n    if n % 2 == 0:\n        continue\n    print(n, end=\" \")\n```",
       "opciones": [
-        "1 3 5",
         "1",
         "1 2 3 4 5",
-        "2 4"
+        "2 4",
+        "1 3 5"
       ],
-      "correcta": 0,
+      "correcta": 3,
       "explicacion": "Con los pares, `continue` salta el resto de la vuelta (el `print`) y pasa al siguiente número. Solo se imprimen los impares: 1 3 5."
     },
     {
@@ -170,13 +170,13 @@
       "tipo": "unica",
       "enunciado": "¿Qué da en cada vuelta `for i, v in enumerate([\"a\", \"b\"]):`?",
       "opciones": [
-        "Solo las posiciones",
-        "Solo los valores",
-        "El valor en i y la posición en v",
-        "La posición en i y el valor en v: (0, 'a') y luego (1, 'b')"
+        "Solo las posiciones: 0 y luego 1",
+        "Solo los valores: 'a' y luego 'b'",
+        "El valor en `i` y la posición en `v`",
+        "La posición en `i` y el valor en `v`"
       ],
       "correcta": 3,
-      "explicacion": "`enumerate` da parejas (posición, valor), empezando en 0. Es la forma clara de recorrer una lista cuando además necesitas saber en qué posición estás."
+      "explicacion": "`enumerate` da parejas (posición, valor), empezando en 0: aquí `(0, 'a')` y luego `(1, 'b')`. Es la forma clara de recorrer una lista cuando además necesitas saber en qué posición estás."
     }
   ]
 }

@@ -21,13 +21,13 @@
       "tipo": "unica",
       "enunciado": "Acabas de instalar Python en Windows con el instalador clásico, pero `python --version` dice que el comando no existe (o abre la Microsoft Store). ¿Qué es lo más probable?",
       "opciones": [
-        "Que hay que escribir el comando en mayúsculas",
-        "Que Python solo funciona dentro de VS Code",
-        "Que la instalación ha fallado y hay que formatear",
-        "Que no se marcó la casilla para añadir Python al PATH, la lista de carpetas donde Windows busca los programas"
+        "Que en Windows el comando hay que escribirlo en mayúsculas",
+        "Que no se marcó la casilla para añadir Python al PATH",
+        "Que el instalador clásico solo deja usar Python desde VS Code",
+        "Que la instalación ha fallado y hay que borrarlo todo y reinstalar"
       ],
-      "correcta": 3,
-      "explicacion": "Python está instalado, pero la terminal no lo encuentra. En Windows 10 y 11, en lugar del error puede abrirse la Microsoft Store, por un acceso directo del sistema. Se arregla volviendo a ejecutar el instalador (opción *Modify*) y marcando *Add python.exe to PATH*, o añadiendo la carpeta a la variable `Path`. El lanzador `py` funciona aunque Python no esté en el PATH."
+      "correcta": 1,
+      "explicacion": "Python está instalado, pero la terminal no lo encuentra: el PATH es la lista de carpetas donde Windows busca los programas, y la de Python no está. En Windows 10 y 11, en lugar del error puede abrirse la Microsoft Store, por un acceso directo del sistema. Se arregla volviendo a ejecutar el instalador (opción *Modify*) y marcando *Add python.exe to PATH*, o añadiendo la carpeta a la variable `Path`. El lanzador `py` funciona aunque Python no esté en el PATH."
     },
     {
       "id": "identificador-valido",
@@ -63,12 +63,12 @@
       "tipo": "unica",
       "enunciado": "¿Qué tipo tiene el resultado de `10 / 2`?",
       "opciones": [
-        "float",
         "str",
+        "float",
         "Depende del ordenador",
         "int"
       ],
-      "correcta": 0,
+      "correcta": 1,
       "explicacion": "El operador `/` siempre devuelve un `float`, aunque la división sea exacta: `10 / 2` da `5.0`. Para una división entera está `//` (`10 // 2` da `5`)."
     },
     {
@@ -78,12 +78,12 @@
       "enunciado": "`0.1 + 0.2 == 0.3` da `False`. ¿Por qué?",
       "opciones": [
         "Es un fallo de Python que se arreglará en una versión futura",
-        "0.1 y 0.2 no tienen representación binaria exacta y se guardan redondeados; la suma queda un poco por encima de 0.3",
-        "Porque `==` no sirve para números",
-        "Porque hay que escribir 0.10 + 0.20"
+        "Porque `==` compara también el tipo, y la suma da otro tipo",
+        "0.1 y 0.2 no son exactos en binario y se guardan redondeados",
+        "Porque hay que escribir 0.10 + 0.20 para fijar dos decimales"
       ],
-      "correcta": 1,
-      "explicacion": "Un float guarda el número en binario con precisión fija. 0.1 en binario tiene infinitas cifras, como 1/3 en decimal, y se redondea. Pasa en casi todos los lenguajes (estándar IEEE 754). Por eso los decimales se comparan con `math.isclose`."
+      "correcta": 2,
+      "explicacion": "Un float guarda el número en binario con precisión fija. 0.1 en binario tiene infinitas cifras, como 1/3 en decimal, y se redondea; al sumar, los redondeos se acumulan y el resultado queda un poco por encima de 0.3. Pasa en casi todos los lenguajes (estándar IEEE 754). Por eso los decimales se comparan con `math.isclose`."
     },
     {
       "id": "true-mas-true",
@@ -102,10 +102,10 @@
       "opciones": [
         "Da error",
         "[1, 2]",
-        "[1, 2, 3]",
-        "[3]"
+        "[3]",
+        "[1, 2, 3]"
       ],
-      "correcta": 2,
+      "correcta": 3,
       "explicacion": "`b = a` no copia la lista: pega otra etiqueta al **mismo** objeto. Como las listas son mutables, `append` la cambia en su sitio y el cambio se ve desde los dos nombres. Para copiar: `b = a.copy()`."
     },
     {
@@ -115,11 +115,11 @@
       "enunciado": "Tras `a = 1000`, `b = a` y `a = a + 1`, ¿qué vale `b`?",
       "opciones": [
         "None",
+        "1000",
         "Da error",
-        "1001",
-        "1000"
+        "1001"
       ],
-      "correcta": 3,
+      "correcta": 1,
       "explicacion": "Los enteros son inmutables: `a + 1` crea un objeto nuevo (1001) y la etiqueta `a` pasa a él. `b` sigue pegada al 1000 de antes."
     },
     {
@@ -128,12 +128,12 @@
       "tipo": "unica",
       "enunciado": "Con `x = [1, 2]` e `y = [1, 2]`, ¿qué dan `x == y` y `x is y`?",
       "opciones": [
-        "True y False",
         "False y False",
         "True y True",
+        "True y False",
         "False y True"
       ],
-      "correcta": 0,
+      "correcta": 2,
       "explicacion": "`==` compara valores, y las dos listas contienen lo mismo. `is` compara identidad, y son dos listas distintas creadas por separado. `is` se reserva casi solo para `is None`."
     },
     {
@@ -142,12 +142,12 @@
       "tipo": "unica",
       "enunciado": "¿Qué dan `int(-7.9)` y `round(2.5)`?",
       "opciones": [
-        "-7 y 3",
         "-7 y 2",
+        "-7 y 3",
         "-8 y 3",
         "-8 y 2"
       ],
-      "correcta": 1,
+      "correcta": 0,
       "explicacion": "`int()` corta los decimales hacia el cero, así que -7.9 da **-7**. `round()` redondea, y los .5 exactos van al número par más cercano, así que 2.5 da **2** (y 3.5 daría 4)."
     },
     {
@@ -156,13 +156,13 @@
       "tipo": "unica",
       "enunciado": "¿Qué pasa con `int(\"12.8\")`?",
       "opciones": [
-        "Devuelve 12",
-        "Devuelve 13",
-        "Da ValueError: `int()` solo acepta textos que sean enteros",
+        "Da `ValueError`",
+        "Devuelve 12 (trunca)",
+        "Devuelve 13 (redondea)",
         "Devuelve 12.8"
       ],
-      "correcta": 2,
-      "explicacion": "Desde un texto, `int()` solo acepta un entero escrito con cifras (y espacios a los lados). Para llegar a 12 hacen falta dos pasos: `int(float(\"12.8\"))`."
+      "correcta": 0,
+      "explicacion": "Desde un texto, `int()` solo acepta un entero escrito con cifras (y espacios a los lados), así que `\"12.8\"` da `ValueError`. Truncar solo lo hace con números: `int(12.8)` da 12. Para llegar a 12 desde el texto hacen falta dos pasos: `int(float(\"12.8\"))`."
     },
     {
       "id": "bool-false",
@@ -198,7 +198,7 @@
         "1234.5"
       ],
       "correcta": 0,
-      "explicacion": "`,` añade separador de miles y `.2f` fija dos decimales. Python usa el estilo inglés: coma para los miles y punto para los decimales. Para el formato español hay que cambiar los separadores a mano o usar el módulo `locale`."
+      "explicacion": "`,` añade separador de miles y `.2f` fija dos decimales. Python usa el estilo inglés: coma para los miles y punto para los decimales, y este especificador no cambia aunque configures el idioma con el módulo `locale`. Para el formato español hay que cambiar los separadores a mano (por ejemplo, con tres `.replace()` encadenados) o usar `locale.format_string`, que depende de que el sistema tenga instalada la configuración española."
     }
   ]
 }

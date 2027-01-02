@@ -450,7 +450,7 @@ En los apuntes aparece la forma `(, 3)` como resultado de `sum(axis=0)`: esa for
 </Aside>
 
 <Aside type="caution" title="axis=0 no es «las filas»">
-Es habitual leer «axis=0 son las filas» y concluir que `notas.mean(axis=0)` da la media de cada alumno (cada fila). Es justo al revés: da la media de cada **columna** (cada asignatura), porque lo que desaparece son las filas. No pienses en qué eje *miras*, sino en qué eje **se aplasta**. La forma te lo confirma: si `notas` es `(4, 3)`, `axis=0` deja `(3,)`.
+Es habitual leer «axis=0 son las filas» y concluir que `notas.mean(axis=0)` da la media de cada alumno (cada fila). Es justo al revés: da la media de cada **columna** (cada asignatura), porque lo que desaparece son las filas. La pregunta útil no es qué eje recorres, sino **cuál desaparece** del resultado. La forma te lo confirma: si `notas` es `(4, 3)`, `axis=0` deja `(3,)`.
 </Aside>
 
 <PythonCell client:visible codigo={`import numpy as np
@@ -542,9 +542,9 @@ print(np.stack([lote1, lote2], axis=2).shape)         # (2, 3, 2): eje nuevo al 
 
 ## Números aleatorios
 
-El azar está por todas partes en la IA: los pesos de una red neuronal empiezan con valores aleatorios (si todos empezaran en 0, todas las neuronas aprenderían lo mismo), los datos se reparten al azar entre entrenamiento y prueba, los lotes se barajan en cada época y algunos algoritmos, como los genéticos o el recocido simulado (MIA), exploran soluciones al azar.
+En IA se recurre al azar constantemente: al barajar los lotes de datos en cada época, al apagar neuronas al azar durante el entrenamiento (*dropout*), al repartir los ejemplos entre entrenamiento y prueba, al dar valores de partida a los pesos de una red (si todos empezaran en 0, todas las neuronas aprenderían lo mismo) o en búsquedas como el recocido simulado de MIA, que prueban soluciones al azar.
 
-Un ordenador no puede generar azar de verdad: es una máquina que siempre hace lo mismo. Lo que hace es calcular números **pseudoaleatorios**, una secuencia que *parece* aleatoria pero que sale de una fórmula a partir de un valor inicial, la **semilla** (*seed*). Misma semilla, misma secuencia. Eso es una ventaja: si fijas la semilla, tu experimento da **exactamente el mismo resultado** cada vez que lo ejecutas, y cualquiera puede reproducirlo.
+Los números «al azar» de un ordenador salen de una cuenta. Se parte de un número inicial, la **semilla** (*seed*), y una fórmula va produciendo una secuencia que pasa por aleatoria en las pruebas estadísticas habituales, pero que es totalmente predecible si conoces la semilla: por eso se llaman **pseudoaleatorios**. Misma semilla, misma secuencia. Eso es una ventaja: si fijas la semilla, tu experimento da **exactamente el mismo resultado** cada vez que lo ejecutas, y cualquiera puede reproducirlo.
 
 <PythonCell client:visible codigo={`import numpy as np
 

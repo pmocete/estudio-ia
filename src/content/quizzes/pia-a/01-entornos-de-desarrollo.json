@@ -7,10 +7,10 @@
       "tipo": "unica",
       "enunciado": "¿Qué distingue al **aprendizaje automático**, la rama que domina hoy la IA, de un programa con reglas escritas a mano?",
       "opciones": [
-        "Que nunca se equivoca",
-        "Que siempre usa un modelo de lenguaje como ChatGPT",
-        "Que su comportamiento se aprende a partir de ejemplos (datos) en lugar de programarse regla a regla",
-        "Que está escrito en Python"
+        "Que comete menos errores que un programa de reglas en cualquier tarea",
+        "Que por debajo funciona con un modelo de lenguaje como ChatGPT",
+        "Que aprende de ejemplos (datos) en vez de seguir reglas escritas",
+        "Que se programa en Python con librerías como NumPy o TensorFlow"
       ],
       "correcta": 2,
       "explicacion": "El aprendizaje automático **aprende** de datos: nadie escribe la regla «si estos píxeles, es un gato». Ojo: la IA es más amplia. Un sistema experto o el rival de un videojuego siguen reglas escritas a mano y también son IA. El lenguaje da igual, no todo usa LLMs y los modelos se equivocan, sobre todo con datos distintos de los de entrenamiento."
@@ -22,11 +22,11 @@
       "enunciado": "Ordena las fases del pipeline de un proyecto de IA. ¿Cuál es el orden correcto?",
       "opciones": [
         "Evaluación → datos → modelo → uso",
+        "Datos → modelo → evaluación → uso",
         "Uso → modelo → datos → evaluación",
-        "Modelo → datos → uso → evaluación",
-        "Datos → modelo → evaluación → uso"
+        "Modelo → datos → uso → evaluación"
       ],
-      "correcta": 3,
+      "correcta": 1,
       "explicacion": "Primero se consiguen y preparan los **datos**, luego se entrena el **modelo**, se **evalúa** con datos que no ha visto y, si funciona, se pone en **uso** para predecir con datos nuevos. En la práctica se vuelve atrás muchas veces, pero el orden lógico es ese."
     },
     {
@@ -35,7 +35,7 @@
       "tipo": "vf",
       "enunciado": "En la celda del tema (media de 20 repeticiones), con un 20 % de etiquetas mal puestas el modelo de vecinos se hunde por debajo del 50 % de exactitud.",
       "correcta": false,
-      "explicacion": "No. Con un 20 % de errores la exactitud media apenas baja (de 1,00 a 0,93): cada flor se decide por votación entre sus 5 vecinas, y las bien etiquetadas suelen ganar. Con un 40 % baja a 0,76, porque en algunas zonas las malas ganan la votación por azar, y con un 60 % cae a 0,40."
+      "explicacion": "No. Con un 20 % de errores la exactitud media baja poco (de 1,00 a 0,93, aunque en la peor repetición cae a 0,84): cada flor se decide por votación entre sus 5 vecinas, y las bien etiquetadas suelen ganar. Con un 40 % baja a 0,76, porque en algunas zonas las malas ganan la votación por azar, y con un 60 % cae a 0,40."
     },
     {
       "id": "no-representativo",
@@ -43,12 +43,12 @@
       "tipo": "unica",
       "enunciado": "Entrenas un clasificador de especies de flores solo con flores de pétalo corto, entre las que no hay ninguna de la tercera especie. ¿Qué hará con las flores de esa especie?",
       "opciones": [
-        "Las clasificará como alguna de las especies que sí ha visto, aunque sean de otra",
-        "Dirá que no sabe qué especie es",
-        "Nada: el algoritmo generaliza a cualquier flor",
-        "Aprenderá la especie nueva al verla"
+        "Avisará de que no la reconoce, porque no se parece a las flores del entrenamiento",
+        "Acertará igual: el algoritmo generaliza también a flores que no ha visto",
+        "Aprenderá la especie nueva a medida que le vayan llegando flores de ella",
+        "Las clasificará como alguna de las especies que sí ha visto, aunque sean de otra"
       ],
-      "correcta": 0,
+      "correcta": 3,
       "explicacion": "Un clasificador solo puede responder con las clases que vio al entrenar, y lo hace con la misma seguridad aunque se equivoque. No avisa de que «no sabe» ni aprende solo al predecir. Es el problema de los datos **no representativos**."
     },
     {
@@ -111,12 +111,12 @@
       "tipo": "unica",
       "enunciado": "Instalas TensorFlow con `pip install tensorflow`, pero tu proyecto dice que no lo encuentra. ¿Cuál es la causa más probable?",
       "opciones": [
-        "El proyecto necesita conexión a internet para usar TensorFlow",
-        "Hay que reiniciar el ordenador después de instalar",
-        "TensorFlow no se puede instalar con pip",
-        "Lo instalaste sin activar el entorno del proyecto, así que fue a parar a otro Python"
+        "Lo instalaste sin activar el entorno del proyecto y fue a otro Python",
+        "El proyecto necesita conexión a internet para cargar TensorFlow",
+        "Hay que reiniciar el ordenador para que el sistema registre la librería",
+        "TensorFlow no se instala con pip, sino con conda o desde su web"
       ],
-      "correcta": 3,
+      "correcta": 0,
       "explicacion": "pip instala en el Python que está activo. Si no activaste el entorno (`conda activate pia` o `source .venv/bin/activate`), la librería se instaló en otro sitio. Antes de instalar, comprueba que el nombre del entorno aparece en la línea de la terminal."
     },
     {
@@ -125,13 +125,13 @@
       "tipo": "unica",
       "enunciado": "¿Para qué sirve `pip freeze > requirements.txt`?",
       "opciones": [
-        "Para guardar la lista exacta de librerías y versiones, y que otra persona reproduzca el entorno con `pip install -r requirements.txt`",
-        "Para congelar el entorno y que no se pueda instalar nada más",
-        "Para borrar las librerías que no se usan",
-        "Para actualizar todas las librerías a su última versión"
+        "Para congelar el entorno y que ya no se pueda instalar nada más en él",
+        "Para guardar las librerías y sus versiones exactas, y que otros repitan el entorno",
+        "Para borrar del entorno las librerías instaladas que el proyecto no usa",
+        "Para actualizar todas las librerías a su última versión compatible"
       ],
-      "correcta": 0,
-      "explicacion": "`pip freeze` escribe una línea `paquete==versión` por cada librería instalada con pip. Ese fichero es la receta del entorno: con él se instalan las mismas versiones en otro ordenador. No bloquea ni actualiza nada, y no guarda la versión de Python. En conda, la receta equivalente es `conda env export > environment.yml`."
+      "correcta": 1,
+      "explicacion": "`pip freeze` escribe una línea `paquete==versión` por cada librería instalada con pip. Ese fichero es la receta del entorno: con `pip install -r requirements.txt` se instalan las mismas versiones en otro ordenador. No bloquea ni actualiza nada, y no guarda la versión de Python. En conda, la receta equivalente es `conda env export > environment.yml`."
     },
     {
       "id": "estado-oculto",
@@ -166,12 +166,12 @@
       "tipo": "unica",
       "enunciado": "¿Por qué una GPU acelera el entrenamiento de una red neuronal y no tanto un programa pequeño?",
       "opciones": [
-        "Porque sus núcleos son más rápidos que los de la CPU",
-        "Porque tiene miles de núcleos sencillos que hacen la misma operación sobre muchos datos a la vez; lanzar el cálculo y copiar los datos a su memoria cuesta tiempo, y solo compensa cuando se hace mucho cálculo con cada dato",
-        "Porque la GPU ejecuta Python más rápido",
-        "Porque la CPU no sabe multiplicar números decimales"
+        "Porque sus núcleos son más rápidos que los de la CPU y además tiene más memoria",
+        "Porque la GPU ejecuta el código Python ya compilado, sin pasar por el intérprete",
+        "Porque la CPU tiene que convertir los decimales a enteros antes de multiplicarlos",
+        "Porque hace la misma operación sobre muchos datos a la vez, y eso compensa con mucho cálculo"
       ],
-      "correcta": 1,
+      "correcta": 3,
       "explicacion": "Cada núcleo de una GPU es más lento que uno de CPU, pero hay miles. Antes de calcular hay que lanzar el trabajo y copiar los datos, y la copia crece con la cantidad de datos. Una red neuronal hace muchas operaciones con cada número (productos de matrices) y mantiene los datos en la GPU durante el entrenamiento, así que gana. Con poco cálculo por dato, la copia se come la ventaja."
     },
     {
@@ -180,12 +180,12 @@
       "tipo": "unica",
       "enunciado": "Una columna de enteros (256, 512, 1024) con un valor vacío aparece en `df.info()` como `float64`. ¿Por qué?",
       "opciones": [
-        "Porque el CSV está mal escrito",
-        "Porque pandas siempre lee los números como decimales",
-        "Porque el valor que falta se marca como `NaN`, que es un número decimal, y obliga a toda la columna a ser decimal",
-        "Porque `info()` redondea los tipos"
+        "Porque el CSV guarda los números con punto decimal, como `256.0`, aunque no se vea",
+        "Porque pandas lee como decimales todas las columnas numéricas por defecto",
+        "Porque `info()` redondea los tipos y muestra el más general de cada columna",
+        "Porque el hueco se guarda como `NaN`, que es un decimal, y arrastra a toda la columna"
       ],
-      "correcta": 2,
+      "correcta": 3,
       "explicacion": "`NaN` (*Not a Number*) es un valor especial de los números decimales. Para guardar un hueco en una columna numérica, pandas pasa la columna entera a `float64`. Las columnas sin huecos, como `ram_gb`, se quedan en `int64`."
     },
     {
@@ -195,11 +195,11 @@
       "enunciado": "Quieres leer con `pd.read_csv` un CSV que está en GitHub. ¿Qué URL usas?",
       "opciones": [
         "La de la página del fichero en github.com, la que se ve al navegar",
-        "Cualquiera de las dos, pandas las distingue",
-        "Ninguna: pandas no puede leer de internet",
-        "La que da el botón *Raw*, en raw.githubusercontent.com, que devuelve el texto del fichero tal cual"
+        "Cualquiera de las dos: pandas detecta el HTML y extrae la tabla",
+        "La del botón *Raw*, en raw.githubusercontent.com",
+        "Ninguna: `read_csv` solo lee ficheros guardados en tu disco"
       ],
-      "correcta": 3,
+      "correcta": 2,
       "explicacion": "La página normal de GitHub es una web en HTML con el fichero dentro; `read_csv` descargaría ese HTML y fallaría o daría una tabla absurda. El botón *Raw* lleva al texto del CSV sin nada más. pandas sí lee URLs (en Colab funciona; en las celdas de esta web no, porque no descargan de internet)."
     }
   ]

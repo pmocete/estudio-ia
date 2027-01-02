@@ -105,7 +105,7 @@ print("   especies que ha visto:", sorted(set(y_tr[cortos].tolist())), "de [0, 1
 
 Como el resultado depende de qué etiquetas se estropean, cada porcentaje se repite 20 veces con errores distintos y se da la media. Fíjate en tres cosas:
 
-- Con un 20 % de etiquetas mal puestas, el modelo **apenas lo nota**. Cada flor se decide por votación entre sus 5 vecinas, y las bien etiquetadas suelen ganar.
+- Con un 20 % de etiquetas mal puestas, el modelo **aguanta bastante bien**: la exactitud media baja de 1,00 a 0,93, aunque en la peor repetición cae a 0,84. Cada flor se decide por votación entre sus 5 vecinas, y las bien etiquetadas suelen ganar.
 - Con un 40 %, la exactitud **baja claramente**. En algunas zonas, por azar, las etiquetas malas suman más votos que las buenas. Y le afecta más a las dos especies que se parecen entre sí.
 - Si entrenas solo con flores de pétalo corto, el modelo **nunca ha visto** la tercera especie y no puede predecirla: falla en todas las de esa especie.
 

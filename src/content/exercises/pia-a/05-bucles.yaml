@@ -88,7 +88,7 @@ ejercicios:
       assert meses != 0, "meses sigue en 0: el bucle tiene que repetirse mientras ahorro < 980, sumando 1 a meses en cada vuelta"
       assert meses != 9, "Con los intereses bastan 8 meses: ¿has olvidado multiplicar por 1.01 antes de sumar los 120?"
       assert meses == 8, "Hacen falta 8 meses: repite mientras ahorro < 980"
-      assert math.isclose(ahorro, 994.2829, abs_tol=0.01), "Al salir, ahorro tendría que valer unos 994.28 €: primero los intereses (ahorro * 1.01) y luego el ingreso (+ 120)"
+      assert math.isclose(ahorro, 994.2805, abs_tol=0.01), "Al salir, ahorro tendría que valer unos 994.28 €: primero los intereses (ahorro * 1.01) y luego el ingreso (+ 120)"
 
   - id: primer-fallo
     concepto: break-continue-y-else

@@ -8,9 +8,9 @@
       "enunciado": "En Python, ¿qué indica qué líneas forman parte del bloque de un `if`?",
       "opciones": [
         "El sangrado de las líneas que siguen a los dos puntos",
-        "La palabra `end`",
-        "Un punto y coma al final",
-        "Las llaves `{ }`"
+        "La palabra `end` al final del bloque, como en Ruby o Lua",
+        "Un punto y coma al final de la última línea del bloque",
+        "Las llaves `{ }` alrededor de las líneas, como en C o Java"
       ],
       "correcta": 0,
       "explicacion": "El bloque es todo lo que está sangrado tras los `:`. La primera línea que vuelve al margen anterior ya está fuera. Cambiar el sangrado cambia lo que hace el programa."
@@ -21,12 +21,12 @@
       "tipo": "unica",
       "enunciado": "Con `x = 3`, ¿qué imprime esto?\n\n```python\nif x > 5:\n    print(\"A\")\nprint(\"B\")\n```",
       "opciones": [
-        "A y B",
         "Solo B",
+        "A y B",
         "Solo A",
         "Nada"
       ],
-      "correcta": 1,
+      "correcta": 0,
       "explicacion": "`x > 5` es falso, así que no se ejecuta `print(\"A\")`. `print(\"B\")` no está sangrado: está fuera del `if` y se ejecuta siempre."
     },
     {
@@ -45,10 +45,10 @@
       "opciones": [
         "calor",
         "frío",
-        "templado",
-        "templado y calor"
+        "templado y calor",
+        "templado"
       ],
-      "correcta": 2,
+      "correcta": 3,
       "explicacion": "Python entra en la **primera** rama que se cumple: `35 > 10` ya es verdadero, así que imprime «templado» y no mira las demás. Para que funcione, la condición más restrictiva (`t > 30`) tiene que ir antes."
     },
     {
@@ -58,11 +58,11 @@
       "enunciado": "Con `nota = 9`, ¿qué vale `c` al final?\n\n```python\nif nota >= 5:\n    c = \"aprobado\"\nif nota >= 7:\n    c = \"notable\"\nif nota >= 9:\n    c = \"sobresaliente\"\n```",
       "opciones": [
         "\"notable\"",
+        "\"sobresaliente\"",
         "Da error",
-        "\"aprobado\"",
-        "\"sobresaliente\""
+        "\"aprobado\""
       ],
-      "correcta": 3,
+      "correcta": 1,
       "explicacion": "Son `if` sueltos: se evalúan los tres y los tres se cumplen, así que cada uno sobrescribe al anterior y queda el último. Aquí funciona por casualidad, porque el más restrictivo va al final. Con el orden contrario fallaría. Con `elif`, solo se ejecuta una rama."
     },
     {
@@ -71,12 +71,12 @@
       "tipo": "unica",
       "enunciado": "Con `mes = 5`, ¿qué da la condición `mes == 12 or 1 or 2`?",
       "opciones": [
+        "`None`, porque no se cumple ninguna de las partes",
+        "Error de sintaxis: `or` necesita una comparación a cada lado",
         "Un valor verdadero (1), así que el if entraría",
-        "None",
-        "Da error de sintaxis",
         "False, porque 5 no es 12, 1 ni 2"
       ],
-      "correcta": 0,
+      "correcta": 2,
       "explicacion": "Python lo lee como `(mes == 12) or 1 or 2`. `mes == 12` es False, así que `or` pasa a `1`, que es verdadero y es lo que devuelve. Lo correcto es `mes in (12, 1, 2)`, o repetir `mes ==` en cada parte."
     },
     {
@@ -86,11 +86,11 @@
       "enunciado": "¿Qué condición equivale a este anidamiento?\n\n```python\nif llueve:\n    if tengo_paraguas:\n        print(\"salgo\")\n```",
       "opciones": [
         "`if llueve and not tengo_paraguas:`",
-        "`if llueve and tengo_paraguas:`",
         "`if llueve or tengo_paraguas:`",
-        "`if not llueve and tengo_paraguas:`"
+        "`if not llueve and tengo_paraguas:`",
+        "`if llueve and tengo_paraguas:`"
       ],
-      "correcta": 1,
+      "correcta": 3,
       "explicacion": "Solo se llega al `print` si se cumplen las dos condiciones a la vez: un `if` dentro de otro, sin `else`, equivale a unirlas con `and`."
     },
     {
@@ -100,11 +100,11 @@
       "enunciado": "¿Cuál es la sintaxis correcta del operador ternario en Python?",
       "opciones": [
         "`estado = if edad >= 18 \"adulto\" else \"menor\"`",
-        "`estado = (edad >= 18, \"adulto\", \"menor\")`",
         "`estado = \"adulto\" if edad >= 18 else \"menor\"`",
+        "`estado = (edad >= 18, \"adulto\", \"menor\")`",
         "`estado = edad >= 18 ? \"adulto\" : \"menor\"`"
       ],
-      "correcta": 2,
+      "correcta": 1,
       "explicacion": "En Python va primero el valor si se cumple, luego `if condición`, y luego `else` con el otro valor. La forma `? :` es de C, Java o JavaScript."
     },
     {
@@ -153,13 +153,13 @@
       "tipo": "unica",
       "enunciado": "Con `LIMITE = 100` definido antes, ¿qué hace `case LIMITE:` dentro de un `match`?",
       "opciones": [
-        "Encaja con cualquier valor y lo guarda en LIMITE (y si no es el último caso, da SyntaxError)",
-        "Compara el valor con 100",
-        "Solo encaja si el valor es el texto \"LIMITE\"",
-        "Da NameError"
+        "Encaja con cualquier valor y lo guarda en `LIMITE`",
+        "Compara el valor con 100, el contenido de `LIMITE`",
+        "Solo encaja si el valor es el texto `\"LIMITE\"`",
+        "Da `NameError`: en un patrón no se pueden usar variables"
       ],
       "correcta": 0,
-      "explicacion": "Un nombre suelto en un patrón es una **captura**, no una comparación: encaja con todo y sobrescribe la variable. Para comparar con una constante se usa un nombre con punto (`Config.LIMITE`), un literal o una guarda: `case x if x == LIMITE:`."
+      "explicacion": "Un nombre suelto en un patrón es una **captura**, no una comparación: encaja con todo y sobrescribe la variable. Como encaja siempre, si no es el último caso Python da `SyntaxError` (los casos de detrás serían inalcanzables). Para comparar con una constante se usa un nombre con punto (`Config.LIMITE`), un literal o una guarda: `case x if x == LIMITE:`."
     },
     {
       "id": "try-except",
@@ -168,11 +168,11 @@
       "enunciado": "Con `texto = \"doce\"`, ¿qué imprime esto?\n\n```python\ntry:\n    n = int(texto)\n    print(\"leído\", n)\nexcept ValueError:\n    print(\"no es un número\")\n```",
       "opciones": [
         "Se para con ValueError",
-        "no es un número",
         "leído doce",
+        "no es un número",
         "leído y no es un número"
       ],
-      "correcta": 1,
+      "correcta": 2,
       "explicacion": "`int(\"doce\")` lanza `ValueError`. En lugar de parar el programa, Python salta al bloque `except` y se salta el resto del `try` (el `print(\"leído\", n)` no llega a ejecutarse)."
     },
     {

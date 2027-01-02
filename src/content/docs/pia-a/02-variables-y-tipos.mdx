@@ -91,7 +91,7 @@ Los nombres de variables, funciones y clases se llaman **identificadores**. Sus 
 - No pueden llevar espacios ni símbolos como `-`, `$`, `.`, `@` o `%`.
 - No pueden ser una **palabra reservada** del lenguaje: `if`, `for`, `class`, `True`, `None`, `def`, `return`…
 - Distinguen mayúsculas: `edad`, `Edad` y `EDAD` son tres nombres distintos.
-- Se admiten letras con tilde, la ñ y otros caracteres que Unicode considera letras, incluso `º` (`año`, `Árbol`, `nº`). Aun así, es mejor evitarlos, porque dan problemas con algunos teclados y herramientas.
+- Se admiten letras con tilde, la ñ y otros caracteres que Unicode considera letras, incluso `º` (`año`, `Árbol`, `nº`). Aun así, es mejor evitarlos, porque dan problemas con algunos teclados y herramientas. Y hay sorpresas: Python normaliza algunos de estos caracteres al leer el código, y `nº` resulta ser la misma variable que `no` (`nº = 3` y luego `print(no)` imprime 3).
 
 | Válidos | No válidos | Por qué |
 |---|---|---|

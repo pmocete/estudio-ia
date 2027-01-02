@@ -518,6 +518,11 @@ ejercicios:
       1. Baraja los índices de 0 a 199 con `np.random.permutation(n)` y guárdalos en `indices`.
       2. `Z_train`: las filas de `Z` de los 160 primeros índices barajados; `Z_test`: las de los 40 restantes. (Indexar con
          un array de índices coge esas filas.)
+
+      Un aviso sobre el orden: aquí se ha estandarizado antes de repartir para que cada paso sea corto, pero en un
+      proyecto real se hace al revés. Primero se reparte, luego se calculan la media y la desviación **solo con el
+      entrenamiento**, y esas mismas se aplican a la prueba. Si se calculan con todos los datos, la prueba influye en el
+      preprocesado y la evaluación sale algo optimista: es la **fuga de datos** (*data leakage*), que verás en SAA.
     inicial: |
       import numpy as np
       np.random.seed(0)

@@ -16,12 +16,12 @@
       "tipo": "unica",
       "enunciado": "¿Qué dan `13 / 2` y `13 // 2`?",
       "opciones": [
+        "6.5 y 6",
         "6.5 y 6.5",
         "6 y 6",
-        "6.5 y 7",
-        "6.5 y 6"
+        "6.5 y 7"
       ],
-      "correcta": 3,
+      "correcta": 0,
       "explicacion": "`/` es la división normal y siempre da un float (6.5). `//` da el cociente entero, redondeando hacia abajo (6)."
     },
     {
@@ -30,12 +30,12 @@
       "tipo": "unica",
       "enunciado": "¿Qué devuelve `-7 // 2` en Python?",
       "opciones": [
-        "-4",
         "3",
         "-3",
+        "-4",
         "-3.5"
       ],
-      "correcta": 0,
+      "correcta": 2,
       "explicacion": "`//` redondea hacia abajo (hacia menos infinito), no hacia el cero: −3,5 baja a **−4**. Por eso `-7 % 2` es 1, para que siga cumpliéndose `2 * (-4) + 1 == -7`. En C o Java el resultado sería −3."
     },
     {
@@ -61,12 +61,12 @@
       "tipo": "unica",
       "enunciado": "¿Qué diferencia hay entre `vidas = 0` y `vidas == 0`?",
       "opciones": [
-        "Ninguna, las dos comparan",
-        "La primera guarda 0 en vidas; la segunda pregunta si vidas vale 0 y da True o False",
-        "La primera compara y la segunda asigna",
-        "`==` solo sirve para textos"
+        "Ninguna: las dos comparan vidas con 0 y dan True o False",
+        "La primera compara con 0 y la segunda guarda 0 en vidas",
+        "`==` solo sirve para comparar textos, no números",
+        "La primera guarda 0 en vidas; la segunda pregunta si vale 0"
       ],
-      "correcta": 1,
+      "correcta": 3,
       "explicacion": "`=` es una asignación: guarda un valor. `==` es una comparación: no cambia nada y devuelve un booleano. Confundirlos dentro de una condición es uno de los errores más comunes."
     },
     {
@@ -85,10 +85,10 @@
       "opciones": [
         "`0 < x or x <= 10`",
         "`(0 < x) <= 10`",
-        "`0 < x and x <= 10`",
-        "Da error de sintaxis"
+        "Da error de sintaxis",
+        "`0 < x and x <= 10`"
       ],
-      "correcta": 2,
+      "correcta": 3,
       "explicacion": "Python encadena las comparaciones como en matemáticas: cada tramo se une con `and`, y `x` se evalúa una sola vez. No es `(0 < x) <= 10`, que compararía un booleano con 10."
     },
     {
@@ -99,11 +99,11 @@
       "opciones": [
         "Devuelve None",
         "Devuelve True",
-        "ZeroDivisionError",
-        "Devuelve False sin llegar a dividir"
+        "Devuelve False",
+        "ZeroDivisionError"
       ],
-      "correcta": 3,
-      "explicacion": "Cortocircuito: `d != 0` es False, así que el `and` ya es falso y Python no evalúa la parte derecha. Por eso se pone primero la comprobación que protege a la segunda."
+      "correcta": 2,
+      "explicacion": "Cortocircuito: `d != 0` es False, así que el `and` ya es falso y Python no evalúa la parte derecha: devuelve False sin llegar a dividir. Por eso se pone primero la comprobación que protege a la segunda."
     },
     {
       "id": "or-devuelve",
@@ -157,12 +157,12 @@
       "tipo": "unica",
       "enunciado": "¿Qué da `True or True and False`?",
       "opciones": [
+        "True",
         "None",
         "Da error",
-        "True",
         "False"
       ],
-      "correcta": 2,
+      "correcta": 0,
       "explicacion": "`and` tiene más prioridad que `or`, así que es `True or (True and False)`. Además, por cortocircuito, el primer `True` ya decide el `or` y la parte derecha ni se evalúa."
     },
     {

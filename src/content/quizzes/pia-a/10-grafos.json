@@ -7,12 +7,12 @@
       "tipo": "unica",
       "enunciado": "`mapa` tiene forma `(4, 6)`. ¿Qué casilla es `mapa[3, 0]`?",
       "opciones": [
+        "La de abajo a la izquierda",
         "La de arriba a la derecha",
         "Da `IndexError`: el mapa solo tiene 3 columnas",
-        "La de arriba a la izquierda",
-        "La de abajo a la izquierda"
+        "La de arriba a la izquierda"
       ],
-      "correcta": 3,
+      "correcta": 0,
       "explicacion": "El primer índice es la **fila** y el segundo la **columna**, contando desde la esquina superior izquierda. La fila 3 es la última (hay 4: de la 0 a la 3) y la columna 0 es la primera: abajo a la izquierda. Si lo leíste como `(x, y)` habrías ido a la derecha."
     },
     {
@@ -65,12 +65,12 @@
       "tipo": "unica",
       "enunciado": "Tienes la matriz de adyacencia `M` de un grafo. ¿Qué te dice `(M == M.T).all()` si sale `False`?",
       "opciones": [
-        "Que hay alguna arista que solo va en un sentido: el grafo es dirigido",
         "Que el grafo no es conexo",
         "Que la matriz está mal construida, porque una matriz de adyacencia siempre es simétrica",
+        "Que hay alguna arista que solo va en un sentido: el grafo es dirigido",
         "Que el grafo tiene algún nodo aislado"
       ],
-      "correcta": 0,
+      "correcta": 2,
       "explicacion": "`M.T` es la traspuesta: `M.T[i, j]` vale `M[j, i]`. Si no coinciden, hay algún par con arista de `i` a `j` pero no de `j` a `i`: una flecha en un solo sentido. Las matrices de los grafos **no dirigidos** son simétricas; las de los dirigidos, en general, no."
     },
     {
@@ -79,12 +79,12 @@
       "tipo": "unica",
       "enunciado": "Para aceptar la vecina `(nf, nc)` se escribe `if mapa[nf][nc] == 0 and 0 <= nf < filas and 0 <= nc < cols:`. ¿Qué pasa con una casilla de la **última fila**?",
       "opciones": [
-        "Nada: la condición es la misma escrita en otro orden",
-        "Su vecina de abajo da `IndexError`, porque se lee el mapa antes de comprobar los límites",
-        "Se salta la casilla entera",
-        "Su vecina de abajo se acepta aunque esté fuera del mapa"
+        "Nada: `and` comprueba todas las partes y el orden no cambia el resultado",
+        "Se salta la casilla entera, porque ninguna de sus vecinas pasa la condición",
+        "Su vecina de abajo se acepta aunque esté fuera del mapa",
+        "Su vecina de abajo da `IndexError`, porque se lee el mapa antes de comprobar los límites"
       ],
-      "correcta": 1,
+      "correcta": 3,
       "explicacion": "`and` se evalúa de izquierda a derecha y se para en cuanto algo es falso. Aquí lo primero es `mapa[nf][nc]`: en la última fila, `nf` vale `filas`, que se sale del array, y salta `IndexError` antes de llegar a las comprobaciones. Con la fila de arriba no pasa nada grave: `mapa[-1][c]` se lee (es la última fila), pero la comprobación `0 <= nf` que viene después lo descarta. Por eso los límites van **primero**, y por eso no pueden faltar."
     },
     {
@@ -94,11 +94,11 @@
       "enunciado": "En el diccionario de adyacencia de un mapa, ¿cómo aparece una casilla **libre** rodeada de muros por sus cuatro lados?",
       "opciones": [
         "Como clave, con sus cuatro muros como vecinos",
-        "No aparece: solo están las casillas con vecinos",
         "Como clave, con la lista vacía `[]`",
+        "No aparece: solo están las casillas con vecinos",
         "Como clave, con el valor `None`"
       ],
-      "correcta": 2,
+      "correcta": 1,
       "explicacion": "Es una casilla libre, así que es un **nodo** y tiene su clave; lo que pasa es que no tiene ninguna vecina transitable, y su lista queda vacía. Los muros nunca entran en el diccionario, ni como claves ni como vecinos. Cuidado al pasarlo a NetworkX: si solo añades aristas, ese nodo se pierde."
     },
     {
@@ -116,12 +116,12 @@
       "tipo": "unica",
       "enunciado": "¿Qué ocurre con `nx.shortest_path(G, a, b)` si `a` y `b` están en zonas distintas del grafo?",
       "opciones": [
+        "Lanza la excepción `nx.NetworkXNoPath`",
         "Devuelve `None`",
         "Devuelve el camino más corto pasando por encima de los muros",
-        "Devuelve una lista vacía",
-        "Lanza la excepción `nx.NetworkXNoPath`"
+        "Devuelve una lista vacía"
       ],
-      "correcta": 3,
+      "correcta": 0,
       "explicacion": "NetworkX no devuelve un valor especial: **lanza una excepción**, `NetworkXNoPath`. Si no sabes si hay camino, pregunta antes con `nx.has_path(G, a, b)` o envuelve la llamada en `try` / `except nx.NetworkXNoPath`."
     },
     {
@@ -130,12 +130,12 @@
       "tipo": "unica",
       "enunciado": "Para que `nx.draw` dibuje el grafo de un mapa con la misma orientación que el mapa, ¿qué `pos` se usa para el nodo `(f, c)`?",
       "opciones": [
-        "`(c, -f)`",
         "`(f, c)`",
         "`(-f, c)`",
-        "`(c, f)`"
+        "`(c, f)`",
+        "`(c, -f)`"
       ],
-      "correcta": 0,
+      "correcta": 3,
       "explicacion": "`pos` da coordenadas `(x, y)` de matplotlib. La `x` (horizontal) es la **columna**. La `y` es la fila, pero en matplotlib la `y` crece hacia **arriba** y en el mapa la fila crece hacia **abajo**, así que se le cambia el signo: `(c, -f)`. Con `(c, f)` el mapa saldría del revés, y con `(f, c)`, girado."
     },
     {
@@ -145,11 +145,11 @@
       "enunciado": "¿Por qué la búsqueda en anchura encuentra un camino con el **mínimo de pasos**?",
       "opciones": [
         "Porque prueba todos los caminos posibles y se queda con el más corto",
-        "Porque la cola hace que se descubran todos los nodos a distancia 1, luego todos los de distancia 2, etc.",
-        "Porque mira primero los vecinos que están más cerca de la meta",
-        "Porque marca los muros como visitados"
+        "Porque en cada paso elige el vecino que está más cerca de la meta",
+        "Porque marca las casillas visitadas, y eso evita los caminos con vueltas",
+        "Porque la cola saca todos los nodos a distancia 1, luego los de distancia 2, etc."
       ],
-      "correcta": 1,
+      "correcta": 3,
       "explicacion": "La cola es FIFO: los nodos salen en el orden en que se descubrieron. Así, la búsqueda avanza **por capas** de distancia, como una mancha que crece. Cuando llega a la meta por primera vez, no puede haber un camino más corto, porque se habría descubierto en una capa anterior. No usa ninguna idea de «dónde está la meta» (eso lo hacen la voraz y A\\*) ni prueba todos los caminos."
     },
     {

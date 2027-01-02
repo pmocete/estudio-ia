@@ -13,39 +13,50 @@ ejercicios:
       | de 8000 € a menos de 15000 € | 7 % | `"alta"` |
       | 15000 € o más | 12 % | `"top"` |
 
-      Con un `if`/`elif`/`else`, asigna `categoria` (texto) y `tasa` (en tanto por uno: 4 % es `0.04`), y calcula
-      `comision = ventas * tasa`. Comprueba tu código con varios valores, sobre todo con los límites exactos.
+      Con un `if`/`elif`/`else`, asigna `categoria` (texto) y `tasa` (en tanto por uno: 4 % es `0.04`). La
+      comisión es entonces `ventas * tasa`.
+
+      El código va dentro de una función ya escrita (`def`) para que las comprobaciones puedan probarlo con
+      **varios** importes, no solo con uno. Las funciones se explican en el tema 8: aquí basta con cambiar las líneas
+      con `...` por tu `if`, con el mismo sangrado, y dejar el `return` al final. Las comprobaciones prueban las
+      cuatro categorías y los límites exactos (4000, 8000 y 15000).
     inicial: |
-      ventas = 8000
-
-      categoria = ...
-      tasa = ...
-      comision = ...
+      def comision(ventas):
+          # Cambia estas dos líneas por tu if/elif/else
+          categoria = ...
+          tasa = ...
+          return categoria, tasa
     solucion: |
-      ventas = 8000
+      def comision(ventas):
+          if ventas < 4000:
+              categoria = "baja"
+              tasa = 0
+          elif ventas < 8000:
+              categoria = "media"
+              tasa = 0.04
+          elif ventas < 15000:
+              categoria = "alta"
+              tasa = 0.07
+          else:
+              categoria = "top"
+              tasa = 0.12
+          return categoria, tasa
 
-      if ventas < 4000:
-          categoria = "baja"
-          tasa = 0
-      elif ventas < 8000:
-          categoria = "media"
-          tasa = 0.04
-      elif ventas < 15000:
-          categoria = "alta"
-          tasa = 0.07
-      else:
-          categoria = "top"
-          tasa = 0.12
 
-      comision = ventas * tasa
-      print(categoria, comision)
+      categoria, tasa = comision(8000)
+      print(categoria, 8000 * tasa)
     comprobaciones: |
       import math
+      categoria, tasa = comision(8000)
       assert isinstance(categoria, str), "categoria tiene que ser un texto, como \"alta\""
       assert categoria == "alta", "Con 8000 € justos debe salir \"alta\": revisa el orden de las ramas y si cada límite lleva < o <="
       assert isinstance(tasa, (int, float)) and math.isclose(tasa, 0.07), "La tasa de \"alta\" es el 7 %, que se escribe 0.07"
-      assert isinstance(comision, (int, float)), "comision tiene que ser un número: ventas * tasa"
-      assert math.isclose(comision, 560), "La comisión es 8000 * 0.07 = 560"
+      assert comision(3999) == ("baja", 0), "Por debajo de 4000 € la categoría es \"baja\" y la tasa, 0"
+      assert comision(4000)[0] == "media", "Con 4000 € justos ya es \"media\" (de 4000 a menos de 8000)"
+      assert math.isclose(5000 * comision(5000)[1], 200), "Con 5000 € la comisión es 5000 * 0.04 = 200"
+      assert comision(14999)[0] == "alta", "14999 € todavía es \"alta\""
+      assert comision(15000)[0] == "top", "Con 15000 € justos ya es \"top\": revisa la última rama"
+      assert math.isclose(20000 * comision(20000)[1], 2400), "Con 20000 € la comisión es 20000 * 0.12 = 2400"
 
   - id: estacion
     concepto: condiciones-anidadas-y-combinadas
@@ -56,29 +67,42 @@ ejercicios:
       `"mes no válido"`.
 
       Usa `in` con una tupla en lugar de cadenas de `or`.
+
+      El código va dentro de una función ya escrita (`def`) para que las comprobaciones puedan probarlo con
+      **todos** los meses, no solo con uno. Las funciones se explican en el tema 8: aquí basta con cambiar la línea
+      con `...` por tu `if`, con el mismo sangrado, y dejar el `return` al final.
     inicial: |
-      mes = 4
-
-      estacion = ...
+      def estacion_de(mes):
+          # Cambia esta línea por tu if/elif/else
+          estacion = ...
+          return estacion
     solucion: |
-      mes = 4
+      def estacion_de(mes):
+          if mes in (12, 1, 2):
+              estacion = "invierno"
+          elif mes in (3, 4, 5):
+              estacion = "primavera"
+          elif mes in (6, 7, 8):
+              estacion = "verano"
+          elif mes in (9, 10, 11):
+              estacion = "otoño"
+          else:
+              estacion = "mes no válido"
+          return estacion
 
-      if mes in (12, 1, 2):
-          estacion = "invierno"
-      elif mes in (3, 4, 5):
-          estacion = "primavera"
-      elif mes in (6, 7, 8):
-          estacion = "verano"
-      elif mes in (9, 10, 11):
-          estacion = "otoño"
-      else:
-          estacion = "mes no válido"
-      print(estacion)
+
+      print(estacion_de(4))
     comprobaciones: |
+      estacion = estacion_de(4)
       assert isinstance(estacion, str), "estacion tiene que ser un texto"
       assert estacion.lower() == estacion, "Escribe las estaciones en minúsculas, como en el enunciado"
       assert estacion != "invierno", "Abril no es invierno. ¿Has escrito mes == 12 or 1 or 2? Eso siempre es verdadero: usa mes in (12, 1, 2)"
       assert estacion == "primavera", "Abril (4) está en primavera"
+      assert [estacion_de(m) for m in (12, 1, 2)] == ["invierno"] * 3, "Diciembre, enero y febrero son \"invierno\""
+      assert [estacion_de(m) for m in (3, 5)] == ["primavera"] * 2, "Marzo y mayo también son \"primavera\""
+      assert [estacion_de(m) for m in (6, 7, 8)] == ["verano"] * 3, "Junio, julio y agosto son \"verano\""
+      assert [estacion_de(m) for m in (9, 10, 11)] == ["otoño"] * 3, "Septiembre, octubre y noviembre son \"otoño\" (con ñ)"
+      assert estacion_de(0) == "mes no válido" and estacion_de(13) == "mes no válido", "0 y 13 no son meses: falta la rama else con \"mes no válido\""
 
   - id: par-impar
     concepto: el-operador-ternario
@@ -87,25 +111,39 @@ ejercicios:
       Con **operadores ternarios** (una línea cada uno, sin `if` de bloque):
 
       - `paridad`: `"par"` si `n` es par y `"impar"` si no.
-      - `mensaje`: `"1 alumno"` si `alumnos` vale 1, y `"N alumnos"` en otro caso (por ejemplo `"3 alumnos"`). Prueba también con otros valores.
+      - `mensaje`: `"1 alumno"` si `alumnos` vale 1, y `"N alumnos"` en otro caso (por ejemplo `"3 alumnos"`).
+
+      Cada ternario va dentro de una función ya escrita (`def`) para que las comprobaciones puedan probarlo con
+      varios valores. Las funciones se explican en el tema 8: aquí basta con cambiar cada `...` por tu ternario.
     inicial: |
-      n = 7
-      alumnos = 1
+      def paridad_de(n):
+          paridad = ...
+          return paridad
 
-      paridad = ...
-      mensaje = ...
+
+      def mensaje_de(alumnos):
+          mensaje = ...
+          return mensaje
     solucion: |
-      n = 7
-      alumnos = 1
+      def paridad_de(n):
+          paridad = "par" if n % 2 == 0 else "impar"
+          return paridad
 
-      paridad = "par" if n % 2 == 0 else "impar"
-      mensaje = f"{alumnos} alumno" if alumnos == 1 else f"{alumnos} alumnos"
-      print(paridad, "|", mensaje)
+
+      def mensaje_de(alumnos):
+          mensaje = f"{alumnos} alumno" if alumnos == 1 else f"{alumnos} alumnos"
+          return mensaje
+
+
+      print(paridad_de(7), "|", mensaje_de(1), "|", mensaje_de(3))
     comprobaciones: |
-      assert isinstance(paridad, str), "paridad tiene que ser el texto \"par\" o \"impar\""
-      assert paridad == "impar", "7 % 2 es 1, así que 7 es impar"
-      assert isinstance(mensaje, str), "mensaje tiene que ser un texto"
-      assert mensaje == "1 alumno", "Con 1 alumno, el mensaje va en singular: \"1 alumno\""
+      assert isinstance(paridad_de(7), str), "paridad tiene que ser el texto \"par\" o \"impar\""
+      assert paridad_de(7) == "impar", "7 % 2 es 1, así que 7 es impar"
+      assert paridad_de(10) == "par" and paridad_de(0) == "par", "10 y 0 son pares: n % 2 da 0"
+      assert isinstance(mensaje_de(1), str), "mensaje tiene que ser un texto"
+      assert mensaje_de(1) == "1 alumno", "Con 1 alumno, el mensaje va en singular: \"1 alumno\""
+      assert mensaje_de(3) == "3 alumnos", "Con 3 alumnos, el mensaje va en plural: \"3 alumnos\""
+      assert mensaje_de(0) == "0 alumnos", "Con 0 también va en plural: \"0 alumnos\""
 
   - id: comandos
     concepto: match-case
@@ -118,28 +156,40 @@ ejercicios:
       - `"avanzo N"` si es `"avanza"` seguida de una palabra N (por ejemplo `"avanzo 5"`).
       - `"no entiendo"` en cualquier otro caso.
 
-      Pruébalo con `"para"`, `"stop"`, `"avanza 5"` y `"salta"`.
+      El código va dentro de una función ya escrita (`def`) para que las comprobaciones puedan probarlo con
+      `"para"`, `"stop"`, `"avanza 5"`, `"salta"` y alguna orden más. Las funciones se explican en el tema 8: aquí
+      basta con cambiar la línea con `...` por tu `match`, con el mismo sangrado, y dejar el `return` al final.
     inicial: |
-      orden = "para"
-      partes = orden.split()
-
-      respuesta = ...
+      def responder(orden):
+          partes = orden.split()
+          # Cambia esta línea por tu match
+          respuesta = ...
+          return respuesta
     solucion: |
-      orden = "para"
-      partes = orden.split()
+      def responder(orden):
+          partes = orden.split()
+          match partes:
+              case ["stop"] | ["para"]:
+                  respuesta = "parado"
+              case ["avanza", pasos]:
+                  respuesta = f"avanzo {pasos}"
+              case _:
+                  respuesta = "no entiendo"
+          return respuesta
 
-      match partes:
-          case ["stop"] | ["para"]:
-              respuesta = "parado"
-          case ["avanza", pasos]:
-              respuesta = f"avanzo {pasos}"
-          case _:
-              respuesta = "no entiendo"
-      print(respuesta)
+
+      print(responder("para"), "|", responder("avanza 5"), "|", responder("salta"))
     comprobaciones: |
+      respuesta = responder("para")
       assert isinstance(respuesta, str), "respuesta tiene que ser un texto"
       assert respuesta != "no entiendo", "Con \"para\", partes es la lista [\"para\"]: el patrón es [\"stop\"] | [\"para\"], no \"stop\" | \"para\" (un texto no encaja con una lista)"
       assert respuesta == "parado", "Con la orden \"para\" la respuesta es \"parado\""
+      assert responder("stop") == "parado", "Con la orden \"stop\" la respuesta también es \"parado\""
+      assert responder("avanza 5") == "avanzo 5", "Con \"avanza 5\" la respuesta es \"avanzo 5\": usa el patrón [\"avanza\", pasos]"
+      assert responder("avanza 12") == "avanzo 12", "El número de pasos sale de la orden: con \"avanza 12\" es \"avanzo 12\""
+      assert responder("salta") == "no entiendo", "Una orden desconocida da \"no entiendo\": falta el caso comodín case _"
+      assert responder("avanza") == "no entiendo", "\"avanza\" sin número no encaja con [\"avanza\", pasos]: tiene que dar \"no entiendo\""
+      assert responder("para ya") == "no entiendo", "\"para ya\" son dos palabras: no encaja con [\"para\"]"
 
   - id: validar-nota
     concepto: validar-la-entrada
@@ -151,24 +201,38 @@ ejercicios:
       - `"fuera de rango"` si es un número pero no está entre 0 y 10;
       - `"no es un número"` si no se puede convertir.
 
-      Usa `try`/`except ValueError` para la conversión. Prueba también con `"7.5"`, `" 10 "`, `"12"` y `"siete"`.
+      Usa `try`/`except ValueError` para la conversión.
+
+      El código va dentro de una función ya escrita (`def`) para que las comprobaciones puedan probarlo con
+      `"-0.5"`, `"7.5"`, `" 10 "`, `"12"`, `"siete"` y algún caso más. Las funciones se explican en el tema 8: aquí
+      basta con cambiar la línea con `...` por tu código, con el mismo sangrado, y dejar el `return` al final.
     inicial: |
-      texto = "-0.5"
-
-      resultado = ...
+      def validar(texto):
+          # Cambia esta línea por tu try/except
+          resultado = ...
+          return resultado
     solucion: |
-      texto = "-0.5"
+      def validar(texto):
+          try:
+              nota = float(texto)
+              if 0 <= nota <= 10:
+                  resultado = nota
+              else:
+                  resultado = "fuera de rango"
+          except ValueError:
+              resultado = "no es un número"
+          return resultado
 
-      try:
-          nota = float(texto)
-          if 0 <= nota <= 10:
-              resultado = nota
-          else:
-              resultado = "fuera de rango"
-      except ValueError:
-          resultado = "no es un número"
-      print(resultado)
+
+      print(validar("-0.5"), "|", validar(" 10 "), "|", validar("siete"))
     comprobaciones: |
+      resultado = validar("-0.5")
       assert resultado is not Ellipsis, "Falta calcular resultado"
       assert resultado != "no es un número", "\"-0.5\" sí es un número: float(\"-0.5\") da -0.5"
       assert resultado == "fuera de rango", "-0.5 es un número, pero menor que 0: la condición tiene que comprobar los dos límites, 0 <= nota <= 10"
+      assert validar("12") == "fuera de rango", "12 es un número, pero mayor que 10"
+      assert validar("7.5") == 7.5 and isinstance(validar("7.5"), float), "Con \"7.5\" el resultado es el número 7.5 (un float, no el texto)"
+      assert validar(" 10 ") == 10.0, "\" 10 \" es válido: float() acepta espacios a los lados, y el 10 está incluido"
+      assert validar("0") == 0.0, "El 0 también está incluido"
+      assert validar("siete") == "no es un número", "\"siete\" no se puede convertir: float() lanza ValueError y lo recoge el except"
+      assert validar("") == "no es un número", "Un texto vacío tampoco es un número"

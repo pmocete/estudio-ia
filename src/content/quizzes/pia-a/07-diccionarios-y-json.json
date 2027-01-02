@@ -7,12 +7,12 @@
       "tipo": "unica",
       "enunciado": "Con `cfg = {\"k\": 5, \"metrica\": \"euclidea\"}`, ¿qué da `cfg[\"pesos\"]`?",
       "opciones": [
-        "KeyError",
         "0",
         "None",
-        "Un diccionario vacío"
+        "Un diccionario vacío",
+        "KeyError"
       ],
-      "correcta": 0,
+      "correcta": 3,
       "explicacion": "Pedir con corchetes una clave que no existe da `KeyError`. Si la clave puede faltar, se usa `cfg.get(\"pesos\")` (da None) o `cfg.get(\"pesos\", valor_por_defecto)`."
     },
     {
@@ -21,12 +21,12 @@
       "tipo": "unica",
       "enunciado": "Con `d = {\"a\": 1, \"b\": 2}`, ¿qué da `2 in d`?",
       "opciones": [
-        "True, porque hay 2 claves",
         "False, porque in mira las claves",
+        "True, porque hay 2 claves",
         "True, porque 2 es un valor",
         "Da error"
       ],
-      "correcta": 1,
+      "correcta": 0,
       "explicacion": "`in` sobre un diccionario busca entre las **claves**. Para buscar entre los valores: `2 in d.values()`."
     },
     {
@@ -44,11 +44,11 @@
       "enunciado": "¿Qué vale `d` después de `d = {\"x\": 1}` y `d[\"x\"] = 7`?",
       "opciones": [
         "{'x': [1, 7]}",
-        "Da error porque x ya existe",
         "{'x': 7}",
+        "Da error porque x ya existe",
         "{'x': 1, 'x': 7}"
       ],
-      "correcta": 2,
+      "correcta": 1,
       "explicacion": "Las claves no se repiten. Asignar a una clave que ya existe **sustituye** su valor; si no existiera, la añadiría."
     },
     {
@@ -57,12 +57,12 @@
       "tipo": "unica",
       "enunciado": "Con `d = {\"a\": 1, \"b\": 2}`, ¿qué hace `v = d.pop(\"a\")`?",
       "opciones": [
+        "Quita la clave \"a\" y guarda 1 en v",
         "Devuelve 1 sin quitar nada",
         "Quita el último par y guarda (\"b\", 2) en v",
-        "Quita \"a\" y v vale None",
-        "Quita la clave \"a\" y guarda 1 en v"
+        "Quita \"a\" y v vale None"
       ],
-      "correcta": 3,
+      "correcta": 0,
       "explicacion": "`pop(clave)` quita esa clave y devuelve su valor. `del d[\"a\"]` también la quitaría, pero sin devolver nada."
     },
     {
@@ -89,12 +89,12 @@
       "tipo": "unica",
       "enunciado": "¿Qué recorre `for k, v in notas.items():`?",
       "opciones": [
+        "Solo los valores, como `.values()`",
         "Parejas (clave, valor), repartidas en k y v",
-        "Solo los valores",
-        "Las posiciones y los valores",
-        "Solo las claves"
+        "Las posiciones y los valores, como `enumerate`",
+        "Solo las claves, como un `for` sobre el diccionario"
       ],
-      "correcta": 0,
+      "correcta": 1,
       "explicacion": "`.items()` da tuplas `(clave, valor)`, que el `for` desempaqueta. Un `for` sobre el diccionario a secas recorre solo las claves, y `.values()`, solo los valores."
     },
     {
@@ -133,10 +133,10 @@
       "opciones": [
         "`datos[\"tags\"][1]`",
         "`datos.tags[1]`",
-        "`datos[1][\"tags\"][0]`",
-        "`datos[0][\"tags\"][1]`"
+        "`datos[0][\"tags\"][1]`",
+        "`datos[1][\"tags\"][0]`"
       ],
-      "correcta": 3,
+      "correcta": 2,
       "explicacion": "`datos` es una lista: primero una posición (`[0]`, el primer diccionario); luego una clave (`[\"tags\"]`, una lista); y luego otra posición (`[1]`). `datos[\"tags\"]` daría `TypeError`, porque a una lista no se le pide una clave."
     },
     {
@@ -160,11 +160,11 @@
       "enunciado": "Con `a = {1, 2, 3}` y `b = {2, 3, 4}`, ¿qué da `a - b`?",
       "opciones": [
         "{1, 4}",
-        "{1}",
         "{2, 3}",
-        "{4}"
+        "{4}",
+        "{1}"
       ],
-      "correcta": 1,
+      "correcta": 3,
       "explicacion": "La diferencia se queda con lo que está en `a` y no en `b`. `{1, 4}` sería `a ^ b` (en uno solo) y `{2, 3}`, `a & b` (en los dos)."
     },
     {
