@@ -9,10 +9,10 @@
       "opciones": [
         "Los permisos de cada fichero",
         "Qué bloques forman cada fichero",
-        "El factor de replicación de cada fichero",
-        "En qué DataNodes está cada réplica de cada bloque"
+        "En qué DataNodes está cada réplica de cada bloque",
+        "El factor de replicación de cada fichero"
       ],
-      "correcta": 3,
+      "correcta": 2,
       "explicacion": "La ubicación de las réplicas cambia constantemente y la conocen los DataNodes, así que el NameNode la reconstruye con sus informes de bloques al arrancar. Todo lo demás sí se guarda."
     },
     {
@@ -21,13 +21,13 @@
       "tipo": "unica",
       "enunciado": "¿Por qué el NameNode apunta cada cambio en los edits en lugar de actualizar el fsimage?",
       "opciones": [
-        "Porque añadir una entrada al final de un registro es muy rápido, y reescribir una imagen de gigabytes en cada operación sería lentísimo",
-        "Porque el fsimage lo escribe el DataNode",
-        "Porque el fsimage es de solo lectura por seguridad",
-        "Porque los edits ocupan menos que el fsimage"
+        "Porque el fsimage lo escribe el DataNode y el NameNode no puede tocarlo",
+        "Porque el fsimage es de solo lectura por seguridad y solo se puede reescribir al formatear HDFS",
+        "Porque añadir al final de un registro es rápido; reescribir una imagen de gigabytes, no",
+        "Porque los edits ocupan menos que el fsimage, y así los metadatos caben en memoria"
       ],
-      "correcta": 0,
-      "explicacion": "Escribir al final de un fichero es la operación de disco más barata. La imagen completa se regenera solo de vez en cuando, en los checkpoints."
+      "correcta": 2,
+      "explicacion": "Escribir al final de un fichero es la operación de disco más barata; reescribir en cada operación una imagen de gigabytes sería lentísimo. La imagen completa se regenera solo de vez en cuando, en los checkpoints."
     },
     {
       "id": "nombre-fsimage",
@@ -35,12 +35,12 @@
       "tipo": "unica",
       "enunciado": "¿Qué significa el número de `fsimage_0000000000000000340`?",
       "opciones": [
-        "Que ocupa 340 bytes",
-        "Que contiene el espacio de nombres con todas las transacciones hasta la 340 incluida",
-        "Que es el checkpoint número 340",
-        "Que se creó el día 340 del año"
+        "Que incluye todas las transacciones hasta la 340, esta incluida",
+        "Que ocupa 340 KB en el disco del NameNode",
+        "Que es el checkpoint número 340 desde que se formateó el NameNode",
+        "Que contiene los 340 ficheros que había al hacerlo"
       ],
-      "correcta": 1,
+      "correcta": 0,
       "explicacion": "Los números de los ficheros de metadatos son identificadores de transacción. El fsimage_N incluye todo hasta la N; al arrancar solo hay que aplicar los edits con transacciones mayores que N."
     },
     {
@@ -58,12 +58,12 @@
       "tipo": "unica",
       "enunciado": "¿Qué es `edits_inprogress_0000000000000000016`?",
       "opciones": [
-        "Los edits que han fallado",
-        "Un fsimage que se está escribiendo",
-        "El segmento de edits abierto, donde se están apuntando las operaciones desde la transacción 16",
-        "Un fichero temporal que se puede borrar"
+        "Los edits que han fallado y están pendientes de reintentar",
+        "Un fsimage que se está escribiendo durante un checkpoint",
+        "Un fichero temporal del último arranque, que se puede borrar sin perder nada",
+        "El segmento de edits abierto, que empieza en la transacción 16"
       ],
-      "correcta": 2,
+      "correcta": 3,
       "explicacion": "Es el segmento abierto del registro. Cuando se cierra (en un checkpoint o al reiniciar), pasa a llamarse `edits_16-N` con la última transacción que contiene."
     },
     {
@@ -72,12 +72,12 @@
       "tipo": "unica",
       "enunciado": "¿Qué hace un checkpoint?",
       "opciones": [
-        "Comprueba que no haya bloques corruptos",
-        "Copia los bloques de HDFS a otro clúster",
-        "Pone el NameNode en modo seguro",
-        "Aplica los edits acumulados a un fsimage y guarda el resultado como un fsimage nuevo"
+        "Comprueba que no haya bloques corruptos y marca los que hay que replicar",
+        "Aplica los edits acumulados a un fsimage y guarda un fsimage nuevo",
+        "Copia los bloques de HDFS a otro clúster como copia de seguridad",
+        "Pone el NameNode en modo seguro"
       ],
-      "correcta": 3,
+      "correcta": 1,
       "explicacion": "Consolida los metadatos: el próximo arranque parte de una foto reciente y los segmentos de edits antiguos se pueden borrar."
     },
     {
@@ -111,13 +111,13 @@
       "tipo": "unica",
       "enunciado": "Quieres forzar un checkpoint en el propio NameNode antes de apagarlo. ¿Qué secuencia usas?",
       "opciones": [
-        "hdfs dfsadmin -safemode enter, después -saveNamespace y después -safemode leave",
-        "hdfs dfsadmin -saveNamespace directamente",
+        "hdfs dfsadmin -safemode enter, -saveNamespace y -safemode leave",
+        "hdfs dfsadmin -saveNamespace y después hdfs dfsadmin -safemode leave",
         "hdfs namenode -format",
         "hdfs fsck / -checkpoint"
       ],
       "correcta": 0,
-      "explicacion": "`-saveNamespace` exige que el NameNode esté en modo seguro, para que nadie cambie nada mientras guarda la imagen. Formatear sería borrar todos los metadatos."
+      "explicacion": "`-saveNamespace` exige que el NameNode esté en modo seguro, para que nadie cambie nada mientras guarda la imagen. Por eso no basta con lanzarlo directamente. Formatear sería borrar todos los metadatos."
     },
     {
       "id": "safemode-arranque",
@@ -125,13 +125,13 @@
       "tipo": "unica",
       "enunciado": "¿Por qué entra el NameNode en modo seguro al arrancar?",
       "opciones": [
-        "Por si hay un ataque",
-        "Porque todavía no sabe dónde están los bloques: espera a los informes de los DataNodes para no creer que faltan todas las réplicas y ponerse a re-replicar",
-        "Para hacer un fsck completo",
-        "Para formatear HDFS"
+        "Porque aún no sabe dónde están los bloques y espera a los informes de los DataNodes",
+        "Por si hay un ataque mientras arrancan los servicios de autenticación de Kerberos",
+        "Para hacer un fsck completo y reparar los bloques dañados",
+        "Para formatear HDFS si detecta que los metadatos están dañados"
       ],
-      "correcta": 1,
-      "explicacion": "Tras cargar los metadatos, el NameNode no conoce la ubicación de ningún bloque. Espera en solo lectura hasta que el 99,9 % de los bloques tienen al menos una réplica conocida, y entonces sale solo."
+      "correcta": 0,
+      "explicacion": "Tras cargar los metadatos, el NameNode no conoce la ubicación de ningún bloque. Si saliera ya, creería que faltan todas las réplicas y se pondría a re-replicar. Espera en solo lectura hasta que el 99,9 % de los bloques tienen al menos una réplica conocida, y entonces sale solo."
     },
     {
       "id": "safemode-put",
@@ -139,13 +139,13 @@
       "tipo": "unica",
       "enunciado": "Nada más lanzar `start-dfs.sh`, un `hdfs dfs -put` falla con `Name node is in safe mode`. ¿Qué haces?",
       "opciones": [
-        "Volver a formatear",
-        "Subir el factor de replicación",
-        "Esperar a que salga solo (o usar hdfs dfsadmin -safemode wait) y repetir",
-        "Borrar los edits"
+        "Volver a formatear el NameNode para que arranque limpio y sin edits",
+        "Esperar a que salga solo (o hdfs dfsadmin -safemode wait) y repetir",
+        "Subir el factor de replicación para que salga antes",
+        "Borrar los edits pendientes con el NameNode parado"
       ],
-      "correcta": 2,
-      "explicacion": "Es lo normal los primeros segundos tras arrancar. Si no sale nunca, es que faltan bloques, y hay que averiguar por qué (con `hdfs fsck`) antes de forzar la salida."
+      "correcta": 1,
+      "explicacion": "Es lo normal los primeros segundos tras arrancar, y formatear o borrar edits destruiría los metadatos. Si no sale nunca, es que faltan bloques, y hay que averiguar por qué (con `hdfs fsck`) antes de forzar la salida."
     },
     {
       "id": "snapshot-copia",
@@ -153,10 +153,10 @@
       "tipo": "unica",
       "enunciado": "Haces un snapshot de una carpeta con 2 TB de datos. ¿Cuánto espacio en disco ocupa en ese momento?",
       "opciones": [
-        "1 TB, porque se comprime",
-        "6 TB, con las réplicas",
+        "1 TB, porque el snapshot se guarda comprimido",
+        "6 TB, porque copia también las réplicas",
         "2 TB",
-        "Prácticamente nada: solo unos metadatos en el NameNode"
+        "Casi nada: solo unos metadatos en el NameNode"
       ],
       "correcta": 3,
       "explicacion": "Un snapshot no copia bloques: apunta en los metadatos cómo estaba la carpeta. Empieza a ocupar espacio cuando los ficheros cambian o se borran, porque los bloques antiguos se conservan para el snapshot."
@@ -167,12 +167,12 @@
       "tipo": "unica",
       "enunciado": "Has borrado `/proyecto/datos.csv` y tienes un snapshot `s1` de antes. ¿Cómo lo recuperas?",
       "opciones": [
-        "hdfs dfs -cp /proyecto/.snapshot/s1/datos.csv /proyecto/",
         "hdfs dfs -mv /proyecto/.snapshot/s1/datos.csv /proyecto/",
         "No se puede: los snapshots solo guardan carpetas",
-        "hdfs dfs -restoreSnapshot /proyecto s1"
+        "hdfs dfs -restoreSnapshot /proyecto s1",
+        "hdfs dfs -cp /proyecto/.snapshot/s1/datos.csv /proyecto/"
       ],
-      "correcta": 0,
+      "correcta": 3,
       "explicacion": "Los snapshots son de solo lectura, así que no se puede mover nada fuera de ellos: se **copia**. La copia es un fichero normal nuevo."
     },
     {
@@ -189,10 +189,10 @@
       "tipo": "unica",
       "enunciado": "La papelera está desactivada (como por defecto). Borras 500 GB de ficheros de una carpeta para liberar espacio, pero `hdfs dfs -df` apenas cambia. ¿Qué es lo más probable?",
       "opciones": [
-        "Que los ficheros estaban comprimidos",
-        "Que hay un snapshot de esa carpeta que sigue usando esos bloques",
-        "Que HDFS tarda días en borrar",
-        "Que el NameNode está en modo seguro"
+        "Que los ficheros estaban comprimidos y ocupaban poco",
+        "Que un snapshot de esa carpeta sigue usando esos bloques",
+        "Que HDFS tarda días en borrar los bloques del disco",
+        "Que el NameNode está en modo seguro y no borra bloques"
       ],
       "correcta": 1,
       "explicacion": "Mientras algún snapshot incluya esos ficheros, sus bloques siguen en disco. Se liberan al borrar los snapshots que los contienen."

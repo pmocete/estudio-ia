@@ -80,7 +80,7 @@ except sqlite3.IntegrityError as e:
 No todo el mundo se relaciona igual con una base de datos:
 
 - El **administrador** (ABD, o DBA) es quien mantiene el sistema en marcha. Decide **quién puede ver y tocar qué** (permisos), se asegura de que haya **copias de seguridad** y de que se pueda volver a ellas, ajusta cómo se guardan los datos para que las consultas vayan rápidas (índices, almacenamiento), cambia la estructura cuando hace falta, atiende a los usuarios cuando algo falla o va lento, y pide el hardware y el software que el sistema necesita.
-- Los **diseñadores** hablan con quienes van a usar la base de datos para entender qué necesitan, deciden qué se guarda y cómo se representa, y construyen el diseño final integrando lo que necesita cada grupo.
+- Los **diseñadores** convierten lo que necesita la organización en tablas. En una tienda, por ejemplo, entrevistan a la cajera, al contable y a la gerente, descubren que cada uno mira los mismos datos a su manera y proponen un único modelo que sirva a los tres.
 - Los **usuarios finales**, para quienes existe la base de datos. Pueden ser:
   - **paramétricos**: el grupo más numeroso. Repiten una y otra vez las mismas operaciones a través de pantallas ya preparadas, sin ver el SQL: la cajera que registra una venta, el empleado de un banco que consulta un saldo;
   - **ocasionales**: un directivo que de vez en cuando necesita un dato concreto y lo pide con una consulta, distinta cada vez;
@@ -160,7 +160,7 @@ Para quedarte solo con algunas filas se añade `WHERE` con una **condición**. L
 | `AND`, `OR`, `NOT` | y, o, no: combinan condiciones |
 | `BETWEEN a AND b` | entre `a` y `b`, ambos incluidos |
 | `IN (…)` | igual a alguno de la lista |
-| `LIKE 'El %'` | texto que encaja con un patrón: `%` es cualquier texto (también vacío) y `_`, exactamente un carácter. En SQLite y MySQL no distingue mayúsculas; en PostgreSQL y Hive, sí |
+| `LIKE 'El %'` | texto que encaja con un patrón: `%` es cualquier texto (también vacío) y `_`, exactamente un carácter. En SQLite no distingue mayúsculas en las letras sin tilde (con `ñ` o vocales acentuadas, sí); en MySQL depende de la intercalación de la columna (las habituales, `…_ci`, no distinguen); en PostgreSQL y Hive, sí distingue |
 | `IS NULL`, `IS NOT NULL` | el campo no tiene valor / sí lo tiene |
 
 Los textos y las fechas van **entre comillas simples** (`'novela'`); los números, sin comillas.

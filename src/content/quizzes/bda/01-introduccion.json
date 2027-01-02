@@ -7,12 +7,12 @@
       "tipo": "unica",
       "enunciado": "Una empresa tiene una tabla de 500 millones de filas, bien ordenada, que crece despacio y solo consulta por las noches. ¿Es necesariamente un problema de Big Data?",
       "opciones": [
-        "Sí: a partir de cien millones de filas todo es Big Data",
-        "No, porque Big Data solo trata datos no estructurados",
-        "No necesariamente: una buena base de datos puede manejarla; lo que suele desbordar los sistemas tradicionales es la combinación de volumen, velocidad y variedad",
-        "Sí, porque cualquier tabla grande necesita Hadoop"
+        "Sí: a partir de cien millones de filas el volumen ya basta para considerarlo Big Data, aunque crezca despacio",
+        "No, porque Big Data solo trata datos no estructurados, como imágenes, vídeos o textos libres",
+        "Sí, porque una tabla de ese tamaño tiene que repartirse en un clúster Hadoop para poder consultarse",
+        "No necesariamente: un buen gestor relacional puede con ella; desborda la mezcla de volumen, velocidad y variedad"
       ],
-      "correcta": 2,
+      "correcta": 3,
       "explicacion": "Big Data no tiene un umbral de filas. Se habla de Big Data cuando los datos son **tan grandes, tan rápidos o tan variados** que los métodos tradicionales no pueden con ellos. Una tabla estructurada que crece despacio y se consulta en lote cabe muy bien en un gestor de bases de datos relacional."
     },
     {
@@ -22,11 +22,11 @@
       "enunciado": "Un modelo que predecía las ventas de helados deja de acertar porque los hábitos de los clientes han cambiado. ¿Qué V describe este problema?",
       "opciones": [
         "Volumen",
+        "Variabilidad",
         "Viabilidad",
-        "Visualización",
-        "Variabilidad"
+        "Visualización"
       ],
-      "correcta": 3,
+      "correcta": 1,
       "explicacion": "La **variabilidad** es que los datos cambian con el tiempo, así que los modelos construidos sobre ellos no sirven para siempre y hay que revisarlos periódicamente. La viabilidad es si la empresa puede usar los datos de verdad; la visualización, si se pueden representar de forma comprensible."
     },
     {
@@ -47,7 +47,7 @@
         3,
         4
       ],
-      "explicacion": "Las cuatro primeras. La palabra se usa tanto para **los datos** como para **las técnicas de almacenamiento** (HDFS, Data Lakes), **las de procesamiento** (MapReduce, Spark) y **los algoritmos de análisis** (estadística, machine learning). Lo que no es: un umbral de tamaño. Una tabla relacional de un millón de filas, o de mil millones, puede manejarse sin problemas con un gestor convencional."
+      "explicacion": "Todas menos la primera. La palabra se usa tanto para **los datos** como para **las técnicas de almacenamiento** (HDFS, Data Lakes), **las de procesamiento** (MapReduce, Spark) y **los algoritmos de análisis** (estadística, machine learning). Lo que no es: un umbral de tamaño. Una tabla relacional de un millón de filas, o de mil millones, puede manejarse sin problemas con un gestor convencional."
     },
     {
       "id": "json-semi",
@@ -55,12 +55,12 @@
       "tipo": "unica",
       "enunciado": "Los pedidos de una web llegan en JSON. Unos traen el campo `cupon` y otros no, y algunos traen un objeto `envio` con más campos dentro. ¿Qué tipo de datos son?",
       "opciones": [
-        "Semiestructurados",
         "Binarios",
         "Estructurados",
+        "Semiestructurados",
         "No estructurados"
       ],
-      "correcta": 0,
+      "correcta": 2,
       "explicacion": "Son **semiestructurados**: tienen organización (claves con nombre, que un programa puede leer sin adivinar), pero no un esquema rígido de filas y columnas, porque cada registro puede traer campos distintos. Lo mismo ocurre con XML y HTML."
     },
     {
@@ -94,12 +94,12 @@
       "tipo": "unica",
       "enunciado": "Llega un registro con el importe escrito como texto, `\"98,20\"`. ¿Qué pasa con él?",
       "opciones": [
-        "En los dos se rechaza",
-        "En el Data Warehouse se corrige o se rechaza al cargarlo; en el Data Lake se guarda tal cual y hay que resolverlo cada vez que se lee",
-        "En los dos se guarda tal cual",
+        "En el Data Warehouse se corrige o se rechaza al cargarlo; en el Data Lake se guarda tal cual y se resuelve al leerlo",
+        "En los dos se rechaza al cargarlo, porque el importe no encaja con el tipo numérico de la columna",
+        "En los dos se guarda tal cual, y cada consulta decide cómo convertir el texto a número",
         "En el Data Warehouse se guarda tal cual; en el Data Lake se convierte a número al cargarlo"
       ],
-      "correcta": 1,
+      "correcta": 0,
       "explicacion": "El Data Warehouse aplica el **esquema al escribir** (*schema-on-write*): lo que no encaja en las columnas y tipos definidos se transforma o se rechaza en la entrada. El Data Lake guarda los datos en crudo y aplica el **esquema al leer** (*schema-on-read*): el problema no desaparece, se traslada a cada análisis que use ese dato."
     },
     {
@@ -110,10 +110,10 @@
       "opciones": [
         "Un Data Warehouse, convirtiendo antes las fotos y los clics en columnas de una tabla",
         "Una base de datos relacional con una tabla por tipo de dato",
-        "Un Data Lake, porque guarda datos de todo tipo en crudo sin decidir antes su estructura",
-        "Un Data Warehouse, porque sus consultas son rápidas y fiables"
+        "Un Data Warehouse, porque sus consultas son rápidas y fiables",
+        "Un Data Lake, porque guarda datos de todo tipo en crudo sin decidir antes su estructura"
       ],
-      "correcta": 2,
+      "correcta": 3,
       "explicacion": "Son datos muy variados (imágenes, eventos, series de sensores) y todavía no se sabe cómo se analizarán. Un almacén obliga a fijar el esquema al escribir: habría que decidir ya qué columnas sacar de una foto, y lo que no encaje se perdería. El **Data Lake** los guarda en su formato original y deja la estructura para cuando se lean. Eso sí: sin un catálogo, el lago acaba siendo un pantano donde nadie encuentra nada."
     },
     {
@@ -124,10 +124,10 @@
       "opciones": [
         "Prescriptivo",
         "Predictivo",
-        "Descriptivo",
-        "De diagnóstico"
+        "De diagnóstico",
+        "Descriptivo"
       ],
-      "correcta": 3,
+      "correcta": 2,
       "explicacion": "Responde a **por qué** pasó algo: es **de diagnóstico**. El descriptivo diría solo que las devoluciones subieron; el predictivo, cuántas habrá el mes que viene; el prescriptivo, qué hacer (cambiar de proveedor, revisar los lotes al recibirlos)."
     },
     {
@@ -136,10 +136,10 @@
       "tipo": "unica",
       "enunciado": "Una tabla de 50 millones de filas cambia unas 20 000 al día. ¿Qué necesita el origen para poder hacer una carga incremental?",
       "opciones": [
-        "Una forma de saber qué ha cambiado desde la última carga, como una columna con la fecha de modificación o un identificador que siempre crece",
-        "Que la tabla esté en un Data Lake",
-        "Nada: la carga incremental copia la tabla entera pero más deprisa",
-        "Que se cargue en streaming"
+        "Una forma de saber qué ha cambiado desde la última carga, como una fecha de modificación o un id creciente",
+        "Que la tabla se haya copiado antes a un Data Lake, donde los datos se guardan en crudo y se pueden volver a leer enteros",
+        "Nada: la carga incremental copia la tabla entera, pero en paralelo y más deprisa",
+        "Que se cargue en streaming, fila a fila, en el mismo momento en que se escribe en el origen"
       ],
       "correcta": 0,
       "explicacion": "La carga incremental mueve **solo lo nuevo o modificado**. Para eso tiene que poder preguntar «¿qué ha cambiado desde la última vez?», y eso exige una marca en el origen: una fecha de modificación (como `--incremental lastmodified` de Sqoop) o un id creciente (como `--incremental append`). Aquí movería 20 000 filas en lugar de 50 millones."
@@ -151,11 +151,11 @@
       "enunciado": "En una ETL, ¿en qué fase se eliminan los clientes duplicados que vienen de dos fuentes?",
       "opciones": [
         "Extracción",
-        "Transformación",
         "Carga",
-        "En ninguna: los duplicados se dejan"
+        "En ninguna: los duplicados se dejan",
+        "Transformación"
       ],
-      "correcta": 1,
+      "correcta": 3,
       "explicacion": "La extracción lee los datos **sin cambiarlos**. Limpiar, estandarizar (que el mismo email se escriba igual), enriquecer, agregar e integrar fuentes es la **transformación**. La carga solo escribe el resultado en el destino."
     },
     {
@@ -165,11 +165,11 @@
       "enunciado": "Quien monta el clúster de Hadoop, programa las importaciones nocturnas desde MySQL y vigila que los procesos no fallen es…",
       "opciones": [
         "Un analista de datos",
-        "Un arquitecto de datos",
         "Un ingeniero de datos",
+        "Un arquitecto de datos",
         "Un científico de datos"
       ],
-      "correcta": 2,
+      "correcta": 1,
       "explicacion": "Diseñar, construir y mantener los procesos de extracción, carga, almacenamiento y procesamiento es el trabajo del **ingeniero de datos**. El arquitecto decide qué arquitectura y herramientas se usan y cómo se gobiernan los datos; el científico construye modelos sobre esos datos; el analista convierte los datos en informes para el negocio."
     },
     {
@@ -195,12 +195,12 @@
       "tipo": "unica",
       "enunciado": "En un sistema Big Data, ¿qué hace el servidor de control (el gestor de recursos)?",
       "opciones": [
-        "Dibuja los informes para el negocio",
-        "Guarda una copia de todos los datos",
-        "Calcula él solo el resultado final",
-        "Reparte el trabajo entre los servidores, vigila que ninguno se sature y reasigna las tareas si alguno falla"
+        "Dibuja los informes y paneles que consulta el negocio a partir de los resultados del clúster",
+        "Guarda una copia de todos los datos para que no se pierdan si se estropea algún servidor",
+        "Reparte el trabajo entre los servidores, evita que alguno se sature y reasigna las tareas si uno falla",
+        "Recoge los resultados parciales de todos los servidores y calcula él solo el resultado final de cada consulta"
       ],
-      "correcta": 3,
+      "correcta": 2,
       "explicacion": "Hay servidores que calculan resultados parciales, servidores que los combinan y servidores de **control**, que gestionan los recursos del clúster: deciden quién hace qué, evitan que una tarea sature una máquina y, si una cae, pasan su trabajo a otra. En Hadoop ese papel lo hace YARN (tema 3)."
     }
   ]

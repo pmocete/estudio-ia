@@ -7,12 +7,12 @@
       "tipo": "unica",
       "enunciado": "En un mismo servidor MySQL hay una base `empresa` y otra `tienda`. ¿Qué es MySQL?",
       "opciones": [
-        "Un lenguaje de consulta",
-        "Un sistema gestor de bases de datos: el programa que define, construye y manipula las bases de datos",
-        "Una base de datos",
+        "Un lenguaje de consulta derivado de SQL",
+        "Una base de datos, la que contiene a `empresa` y `tienda`",
+        "Un sistema gestor de bases de datos (SGBD)",
         "Una tabla"
       ],
-      "correcta": 1,
+      "correcta": 2,
       "explicacion": "MySQL es un **SGBD**: el programa a través del cual se crean y usan las bases de datos. `empresa` y `tienda` son dos **bases de datos** distintas que gestiona el mismo MySQL. El lenguaje con el que se le habla es SQL."
     },
     {
@@ -41,8 +41,8 @@
       "opciones": [
         "Un índice",
         "La clave primaria de libros",
-        "Una clave foránea: una columna que apunta a la clave primaria de otra tabla",
-        "Un campo calculado"
+        "Una clave foránea hacia `autores`",
+        "Un campo calculado a partir de `autores.id`"
       ],
       "correcta": 2,
       "explicacion": "Una **clave foránea** relaciona dos tablas guardando en una la clave primaria de la otra. Así el nombre y el país del autor están una sola vez, en `autores`, y cada libro solo guarda a quién pertenece. La clave primaria de `libros` es `libros.id`."
@@ -53,13 +53,13 @@
       "tipo": "unica",
       "enunciado": "En una tabla `pedidos` se guarda, en cada pedido, el nombre, la dirección y el teléfono del cliente. ¿Qué problema de diseño hay?",
       "opciones": [
-        "El teléfono debería ser un número",
-        "Falta una columna de fecha",
-        "Ninguno: así la consulta es más rápida",
-        "Los datos del cliente se repiten en cada pedido; si cambian, hay que actualizarlos en todos y es fácil que se contradigan. Deberían estar en una tabla `clientes` y el pedido guardar solo su clave"
+        "El teléfono debería guardarse como un número entero en lugar de texto, para que ocupe menos y se pueda validar",
+        "Los datos del cliente se repiten en cada pedido: deberían ir en una tabla `clientes` y el pedido guardar solo su clave",
+        "Falta una columna con la fecha del pedido, sin la que no se puede ordenar ni filtrar por periodo",
+        "Ninguno: tener todos los datos en la misma fila evita el JOIN y hace la consulta más rápida"
       ],
-      "correcta": 3,
-      "explicacion": "La **repetición** es la señal típica de un mal diseño: cuando el cliente cambie de dirección habrá que tocar todos sus pedidos, y si se olvida uno la base de datos dirá dos cosas distintas. Se separa en dos tablas y se relacionan con una clave foránea."
+      "correcta": 1,
+      "explicacion": "La **repetición** es la señal típica de un mal diseño: cuando el cliente cambie de dirección habrá que tocar todos sus pedidos, y si se olvida uno la base de datos dirá dos cosas distintas. Se separa en dos tablas y se relacionan con una clave foránea; si los datos del cliente cambian, se actualizan en un solo sitio."
     },
     {
       "id": "and-or",
@@ -67,12 +67,12 @@
       "tipo": "unica",
       "enunciado": "¿Qué devuelve `SELECT nombre FROM socios WHERE ciudad = 'Elche' AND edad > 60 OR cuota = 0`?",
       "opciones": [
-        "Los socios de Elche mayores de 60, más todos los que no pagan cuota, sean de donde sean",
         "Un error de sintaxis",
-        "Los socios de Elche mayores de 60 que no pagan cuota",
-        "Los socios de Elche que son mayores de 60 o no pagan cuota"
+        "Los socios de Elche mayores de 60 que, además, no pagan cuota",
+        "Los socios de Elche que son mayores de 60 o que no pagan cuota, y nadie de otra ciudad",
+        "Los de Elche mayores de 60, más todos los que no pagan cuota, sean de donde sean"
       ],
-      "correcta": 0,
+      "correcta": 3,
       "explicacion": "`AND` se evalúa antes que `OR`: la condición es `(ciudad = 'Elche' AND edad > 60) OR cuota = 0`. Para obtener «los socios de Elche que son mayores de 60 o no pagan cuota» habría que escribir `ciudad = 'Elche' AND (edad > 60 OR cuota = 0)`. Ante la duda, paréntesis."
     },
     {
@@ -92,7 +92,7 @@
       "opciones": [
         "Ordena por nombre y, si empatan, por país de la Z a la A",
         "Ordena por país de la Z a la A y, dentro de cada país, por nombre alfabéticamente",
-        "Da error: si una columna lleva DESC, la otra también tiene que llevar sentido",
+        "Da error: si una columna lleva DESC, la otra también tiene que llevar su sentido (ASC o DESC)",
         "Ordena las dos columnas de la Z a la A"
       ],
       "correcta": 1,
@@ -104,19 +104,19 @@
       "tipo": "unica",
       "enunciado": "Quieres los géneros con más de 2 libros. ¿Por qué `... WHERE COUNT(*) > 2 GROUP BY genero` da error?",
       "opciones": [
-        "Porque hay que escribir COUNT(genero)",
-        "Porque COUNT(*) solo funciona sin GROUP BY",
-        "Porque WHERE se aplica a las filas antes de agrupar, cuando los grupos y sus recuentos aún no existen; el filtro sobre un agregado va en HAVING",
-        "Porque el WHERE tiene que ir después del GROUP BY"
+        "Porque WHERE filtra filas antes de agrupar, cuando aún no hay recuentos; ese filtro va en HAVING",
+        "Porque hay que escribir COUNT(genero): COUNT(*) no se puede comparar con un número",
+        "Porque COUNT(*) solo funciona en consultas sin GROUP BY, sobre la tabla entera",
+        "Porque el WHERE tiene que ir después del GROUP BY, y entonces sí filtraría los grupos"
       ],
-      "correcta": 2,
+      "correcta": 0,
       "explicacion": "El gestor ejecuta `FROM` → `WHERE` → `GROUP BY` → `HAVING` → `SELECT` → `ORDER BY`. El `WHERE` filtra **filas** antes de agrupar y no puede usar agregados; el `HAVING` filtra **grupos** después de agrupar: `GROUP BY genero HAVING COUNT(*) > 2`."
     },
     {
       "id": "count-null",
       "concepto": "agrupar-y-resumir",
       "tipo": "numerica",
-      "enunciado": "Una tabla `socios` tiene 20 filas. El campo `telefono` está vacío (NULL) en 6 de ellas, y entre los 14 restantes hay 2 repetidos. ¿Qué devuelve `SELECT COUNT(telefono) FROM socios`?",
+      "enunciado": "Una tabla `socios` tiene 20 filas. El campo `telefono` está vacío (NULL) en 6 de ellas, y entre los 14 restantes hay dos filas con el mismo teléfono. ¿Qué devuelve `SELECT COUNT(telefono) FROM socios`?",
       "correcta": 14,
       "tolerancia": 0,
       "explicacion": "`COUNT(columna)` cuenta las filas en que la columna **tiene valor**: 20 − 6 = 14, con repetidos incluidos. `COUNT(*)` daría 20 y `COUNT(DISTINCT telefono)`, 13."
@@ -135,12 +135,12 @@
       "tipo": "unica",
       "enunciado": "`clientes` tiene 6 clientes, de los que 2 nunca han comprado. `pedidos` tiene 10 pedidos, todos de clientes que existen. ¿Cuántas filas da `clientes LEFT JOIN pedidos ON pedidos.cliente_id = clientes.id`?",
       "opciones": [
+        "12",
         "10",
         "60",
-        "6",
-        "12"
+        "6"
       ],
-      "correcta": 3,
+      "correcta": 0,
       "explicacion": "Cada pedido encuentra su cliente: 10 parejas. El `LEFT JOIN` añade una fila por cada cliente sin pedidos, con las columnas de `pedidos` a `NULL`: 10 + 2 = 12. Un `INNER JOIN` daría 10, y un `CROSS JOIN`, 6 × 10 = 60."
     },
     {
@@ -149,12 +149,12 @@
       "tipo": "unica",
       "enunciado": "Escribes `SELECT * FROM clientes, pedidos` (10 000 clientes y 50 000 pedidos) y olvidas el `WHERE clientes.id = pedidos.cliente_id`. ¿Cuántas filas salen?",
       "opciones": [
-        "500 millones",
         "50 000",
+        "500 millones",
         "Ninguna",
-        "60 000"
+        "60 000 (10 000 + 50 000)"
       ],
-      "correcta": 0,
+      "correcta": 1,
       "explicacion": "Sin condición que relacione las tablas, el resultado es el **producto cartesiano** (un `CROSS JOIN`): cada cliente con cada pedido, $10\\,000 \\cdot 50\\,000 = 500$ millones de filas. Es uno de los errores más caros en Big Data: con tablas grandes puede tumbar el clúster."
     },
     {
@@ -163,12 +163,12 @@
       "tipo": "unica",
       "enunciado": "Haces `autores a LEFT JOIN libros l ON l.autor_id = a.id WHERE l.genero = 'novela'`. ¿Qué pasa con los autores que no tienen novelas?",
       "opciones": [
-        "La consulta da error",
-        "Desaparecen: el WHERE descarta las filas con l.genero a NULL, y el LEFT JOIN se comporta como un INNER JOIN",
+        "La consulta da error, porque un LEFT JOIN no admite WHERE sobre la tabla de la derecha",
         "Salen con las columnas de libros a NULL, como en cualquier LEFT JOIN",
-        "Salen repetidos"
+        "Salen repetidos, una vez por cada libro suyo que no sea novela",
+        "Desaparecen: el WHERE descarta las filas con l.genero a NULL y el LEFT JOIN actúa como un INNER JOIN"
       ],
-      "correcta": 1,
+      "correcta": 3,
       "explicacion": "El `WHERE` se aplica después de unir. Las filas que el `LEFT JOIN` rellenó con `NULL` no cumplen `l.genero = 'novela'` y se descartan. Si quieres todos los autores, y solo sus novelas emparejadas, la condición va en el `ON`: `ON l.autor_id = a.id AND l.genero = 'novela'`."
     },
     {

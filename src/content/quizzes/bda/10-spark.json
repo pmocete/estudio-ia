@@ -7,12 +7,12 @@
       "tipo": "unica",
       "enunciado": "En un clúster Hadoop con Spark, ¿qué hace cada pieza?",
       "opciones": [
-        "YARN guarda los datos y Spark los reparte",
-        "Spark sustituye a HDFS y a YARN",
-        "Spark guarda los datos y HDFS los procesa",
-        "HDFS guarda los datos, YARN reparte los recursos y Spark hace el cálculo"
+        "HDFS guarda los datos, YARN reparte los recursos y Spark calcula",
+        "YARN guarda los datos, HDFS reparte los recursos y Spark calcula",
+        "Spark sustituye a HDFS y a YARN y hace todo el trabajo",
+        "Spark guarda los datos en memoria y HDFS los procesa por lotes"
       ],
-      "correcta": 3,
+      "correcta": 0,
       "explicacion": "Spark es un motor de procesamiento: no almacena datos ni gestiona máquinas. Lee y escribe en HDFS y pide los recursos a YARN, igual que MapReduce."
     },
     {
@@ -29,13 +29,13 @@
       "tipo": "unica",
       "enunciado": "¿Cómo procesa Spark los datos que llegan sin parar?",
       "opciones": [
-        "En micro-lotes: junta lo que llega en intervalos cortos y procesa cada uno como un lote pequeño",
-        "Guardándolo todo y procesándolo una vez al día",
-        "Evento a evento, al instante",
-        "No puede: solo trabaja por lotes"
+        "En micro-lotes: junta lo que llega cada poco tiempo y lo procesa como un lote",
+        "Guardándolo todo en HDFS y procesándolo en un lote grande una vez al día",
+        "Evento a evento, en cuanto llega cada uno, sin esperar a juntar nada",
+        "No puede: solo trabaja por lotes, y para eso hace falta otra herramienta"
       ],
       "correcta": 0,
-      "explicacion": "Spark Streaming (y hoy Structured Streaming) trabaja en micro-lotes, con retrasos de segundos: casi tiempo real."
+      "explicacion": "Spark Streaming (y hoy Structured Streaming) trabaja en micro-lotes: junta lo que llega en intervalos cortos y procesa cada uno como un lote pequeño, con retrasos de segundos. Es casi tiempo real."
     },
     {
       "id": "dist-classpath",
@@ -43,12 +43,12 @@
       "tipo": "unica",
       "enunciado": "Has instalado la versión de Spark «sin Hadoop». ¿Para qué sirve `export SPARK_DIST_CLASSPATH=$(hadoop classpath)`?",
       "opciones": [
-        "Para formatear HDFS",
-        "Para que Spark encuentre las librerías del Hadoop que ya tienes instalado",
-        "Para cambiar el puerto de la interfaz web",
-        "Para que pyspark use Python 3"
+        "Para que Spark guarde sus ficheros temporales en HDFS",
+        "Para que la interfaz web de Spark use el mismo puerto que la del ResourceManager",
+        "Para que pyspark use el Python del sistema en lugar del suyo",
+        "Para que Spark use las librerías del Hadoop que ya tienes instalado"
       ],
-      "correcta": 1,
+      "correcta": 3,
       "explicacion": "La versión sin Hadoop no trae sus librerías: con esa variable se las pasa el Hadoop instalado. Sin ella, Spark no arranca."
     },
     {
@@ -57,13 +57,13 @@
       "tipo": "unica",
       "enunciado": "Lanzas un programa con `spark-submit --master yarn --deploy-mode cluster`. ¿Dónde ves lo que imprime con `print`?",
       "opciones": [
-        "En HDFS, en /user/spark",
-        "En ningún sitio",
+        "En HDFS, en un fichero de /user/spark con el id de la aplicación",
         "En los registros de YARN del contenedor del driver",
-        "En tu terminal"
+        "En ningún sitio",
+        "En tu terminal, igual que en modo cliente"
       ],
-      "correcta": 2,
-      "explicacion": "En modo clúster el driver corre en un nodo, dentro del ApplicationMaster, así que su salida va a los registros de YARN (`yarn logs -applicationId …`). En modo cliente la verías en tu terminal."
+      "correcta": 1,
+      "explicacion": "En modo clúster el driver corre en un nodo, dentro del ApplicationMaster, así que su salida va a los registros de YARN (`yarn logs -applicationId …`). En modo cliente sí la verías en tu terminal."
     },
     {
       "id": "inmutable",
@@ -108,11 +108,11 @@
       "enunciado": "Escribes `r2 = r1.map(f)` con una `f` que falla con ciertos datos. ¿Cuándo aparece el error?",
       "opciones": [
         "Al escribir esa línea",
-        "Al cerrar el SparkContext",
-        "Nunca: Spark ignora los errores",
-        "Cuando se lanza la primera acción que necesita calcular r2"
+        "Al cerrar el SparkContext al final del programa",
+        "Cuando la primera acción necesita calcular r2",
+        "Nunca: Spark ignora los errores"
       ],
-      "correcta": 3,
+      "correcta": 2,
       "explicacion": "Las transformaciones son perezosas: `map` no ejecuta `f`. El error salta cuando una acción obliga a recorrer los datos."
     },
     {
@@ -158,10 +158,10 @@
       "tipo": "unica",
       "enunciado": "Para contar palabras, ¿por qué es mejor `reduceByKey(add)` que `groupByKey()` seguido de sumar?",
       "opciones": [
-        "Porque reduceByKey combina los valores dentro de cada partición antes del shuffle, y viajan muchos menos datos por la red",
-        "Porque groupByKey no existe en PySpark",
-        "Porque reduceByKey no provoca shuffle",
-        "Porque groupByKey da resultados distintos"
+        "Porque reduceByKey suma dentro de cada partición antes del shuffle y viajan menos datos",
+        "Porque groupByKey no existe en PySpark y hay que usar groupBy",
+        "Porque reduceByKey no provoca shuffle y todo se queda en cada nodo",
+        "Porque groupByKey da resultados distintos cuando hay palabras repetidas en varias particiones"
       ],
       "correcta": 0,
       "explicacion": "Las dos provocan shuffle y dan el mismo resultado, pero `reduceByKey` suma antes en cada partición (como el combiner de MapReduce): viaja un par por palabra y partición, no uno por aparición."
@@ -172,12 +172,12 @@
       "tipo": "unica",
       "enunciado": "Se cae un nodo y se pierde una partición de un RDD (sin caché ni réplicas). ¿Qué hace Spark?",
       "opciones": [
-        "Copia la partición de otro nodo, donde tenía una réplica",
-        "Usa el linaje para volver a calcular solo esa partición desde su origen",
+        "Copia la partición de otro nodo, donde Spark guardaba una réplica de cada RDD",
         "Aborta el trabajo: los datos se han perdido",
+        "Usa el linaje para volver a calcular solo esa partición desde su origen",
         "Reinicia el programa entero desde el principio"
       ],
-      "correcta": 1,
+      "correcta": 2,
       "explicacion": "Cada RDD recuerda de qué RDD sale y con qué transformación. Spark relanza solo las tareas necesarias para rehacer lo perdido. No guarda réplicas de los RDD."
     },
     {
@@ -187,11 +187,11 @@
       "enunciado": "Un RDD caro de calcular se usa en tres acciones seguidas, sin `cache()`. ¿Cuántas veces se calcula?",
       "opciones": [
         "Ninguna hasta que se llame a cache()",
-        "Dos",
         "Tres: cada acción recalcula la cadena desde el principio",
-        "Una: Spark guarda siempre los resultados"
+        "Dos",
+        "Una: Spark reutiliza por su cuenta lo calculado en la primera acción"
       ],
-      "correcta": 2,
+      "correcta": 1,
       "explicacion": "Los resultados intermedios no se guardan. Con `cache()` antes de la primera acción, se calcularía una vez y las otras dos lo leerían de memoria."
     }
   ]

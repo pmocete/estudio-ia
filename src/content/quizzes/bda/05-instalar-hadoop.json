@@ -9,10 +9,10 @@
       "opciones": [
         "En ningún sitio: falla porque HDFS no está arrancado",
         "De HDFS, en el directorio /entrada",
-        "Del disco local: sin configurar, Hadoop está en modo local",
-        "De la memoria del NameNode"
+        "De la memoria del NameNode",
+        "Del disco local: sin configurar, Hadoop está en modo local"
       ],
-      "correcta": 2,
+      "correcta": 3,
       "explicacion": "Sin configuración, `fs.defaultFS` vale `file:///` y el trabajo se ejecuta en un único proceso que lee y escribe ficheros normales. Es el modo **local**, útil para comprobar la instalación."
     },
     {
@@ -21,12 +21,12 @@
       "tipo": "unica",
       "enunciado": "¿Qué distingue el modo pseudodistribuido del local?",
       "opciones": [
-        "Que no usa ficheros de configuración",
-        "Que usa varias máquinas",
-        "Que no necesita Java",
-        "Que cada pieza (NameNode, DataNode, ResourceManager…) se ejecuta como un proceso separado, aunque todos en la misma máquina, y los datos están en HDFS"
+        "Que no usa ficheros de configuración y arranca con los valores por defecto",
+        "Que reparte los procesos entre varias máquinas, aunque con replicación 1",
+        "Que cada servicio es un proceso aparte, todos en la misma máquina, y los datos van a HDFS",
+        "Que no necesita instalar Java aparte, porque los procesos ya vienen compilados para el sistema operativo"
       ],
-      "correcta": 3,
+      "correcta": 2,
       "explicacion": "El pseudodistribuido se comporta como un clúster de un nodo: los mismos procesos que en producción, con HDFS de verdad, pero en una sola máquina y con replicación 1."
     },
     {
@@ -53,12 +53,12 @@
       "tipo": "unica",
       "enunciado": "¿Qué hace `--strip-components=1` en `tar xzf hadoop-3.4.1.tar.gz --strip-components=1`?",
       "opciones": [
-        "Quita la primera carpeta de las rutas del archivo, para que bin, etc, sbin… queden directamente en el directorio actual",
-        "Comprime menos",
-        "Descomprime solo el primer fichero",
-        "Borra el .tar.gz al terminar"
+        "Extrae solo el primer nivel de carpetas, sin entrar en las subcarpetas",
+        "Quita la primera carpeta de las rutas, para que bin, etc, sbin… queden en el directorio actual",
+        "Descomprime solo el primer fichero del archivo y se salta el resto",
+        "Borra el .tar.gz al terminar para liberar el espacio que ocupa en Descargas"
       ],
-      "correcta": 0,
+      "correcta": 1,
       "explicacion": "El archivo trae todo dentro de `hadoop-3.4.1/`. Con esa opción, `hadoop-3.4.1/bin` se extrae como `bin`, y la instalación queda en `/opt/hadoop/bin`, no en `/opt/hadoop/hadoop-3.4.1/bin`."
     },
     {
@@ -67,12 +67,12 @@
       "tipo": "unica",
       "enunciado": "Has añadido `$HADOOP_HOME/bin` al `PATH` en `.bashrc`, pero en la terminal que tenías abierta `hdfs` sigue dando `command not found`. ¿Por qué?",
       "opciones": [
-        "Porque PATH no se puede cambiar",
-        "Porque .bashrc solo se lee al abrir una terminal; en la actual hay que cargarlo con source ~/.bashrc",
-        "Porque hdfs está en sbin, no en bin",
-        "Porque hay que reiniciar la máquina"
+        "Porque el PATH solo lo puede cambiar root, editando /etc/environment",
+        "Porque hdfs está en sbin, no en bin, y esa carpeta no se ha añadido",
+        "Porque los cambios del PATH solo se aplican después de reiniciar la máquina entera, no basta con otra terminal",
+        "Porque .bashrc solo se lee al abrir una terminal; en esta hay que hacer source ~/.bashrc"
       ],
-      "correcta": 1,
+      "correcta": 3,
       "explicacion": "Las variables de entorno de una terminal se fijan al abrirla. `source ~/.bashrc` (o `. ~/.bashrc`) vuelve a leer el fichero en la terminal actual; las nuevas ya lo leen solas."
     },
     {
@@ -81,13 +81,13 @@
       "tipo": "unica",
       "enunciado": "`java -version` funciona en tu terminal, pero `start-dfs.sh` dice `JAVA_HOME is not set and could not be found`. ¿Qué es lo más probable?",
       "opciones": [
-        "Que Java no está instalado",
-        "Que la versión de Java es demasiado nueva",
-        "Que JAVA_HOME solo está en .bashrc y la sesión SSH que abre el script no lo lee; hay que ponerlo en etc/hadoop/hadoop-env.sh",
-        "Que falta formatear el NameNode"
+        "Que JAVA_HOME apunta a la carpeta bin del JDK en lugar de a su raíz",
+        "Que la versión de Java es demasiado nueva y Hadoop no la reconoce",
+        "Que JAVA_HOME solo está en .bashrc y las sesiones SSH del script no lo leen",
+        "Que falta formatear el NameNode antes del primer arranque"
       ],
       "correcta": 2,
-      "explicacion": "Los scripts de arranque lanzan los procesos por SSH, y una sesión SSH que solo ejecuta un comando no siempre carga `.bashrc`. `hadoop-env.sh` lo leen siempre los scripts de Hadoop."
+      "explicacion": "Los scripts de arranque lanzan los procesos por SSH, y una sesión SSH que solo ejecuta un comando no siempre carga `.bashrc`. `hadoop-env.sh` lo leen siempre los scripts de Hadoop, así que es ahí (`etc/hadoop/hadoop-env.sh`) donde hay que definirla. Si JAVA_HOME apuntara a la carpeta `bin` del JDK, el mensaje sería otro: la variable estaría definida, aunque mal."
     },
     {
       "id": "ssh-porque",
@@ -95,13 +95,13 @@
       "tipo": "unica",
       "enunciado": "¿Por qué hace falta SSH sin contraseña incluso en un Hadoop de una sola máquina?",
       "opciones": [
-        "Porque el navegador necesita SSH para abrir la web del NameNode",
-        "No hace falta: solo se usa en clústeres",
-        "Porque HDFS cifra los bloques con la clave SSH",
-        "Porque start-dfs.sh y start-yarn.sh arrancan cada proceso conectándose por SSH a la máquina que toca, también cuando es la misma"
+        "Porque los scripts de arranque lanzan cada proceso por SSH, aunque sea en la misma máquina",
+        "Porque el navegador necesita un túnel SSH para abrir la web del NameNode en el puerto 9870",
+        "No hace falta: solo se usa en clústeres de varias máquinas",
+        "Porque HDFS cifra los bloques con la clave SSH del usuario hadoop"
       ],
-      "correcta": 3,
-      "explicacion": "Los scripts recorren la lista de máquinas y se conectan por SSH a cada una, en modo no interactivo. En una sola máquina se conectan a ella misma; sin clave, no pueden preguntar la contraseña y el arranque falla."
+      "correcta": 0,
+      "explicacion": "`start-dfs.sh` y `start-yarn.sh` recorren la lista de máquinas y se conectan por SSH a cada una, en modo no interactivo. En una sola máquina se conectan a ella misma; sin clave, no pueden preguntar la contraseña y el arranque falla."
     },
     {
       "id": "authorized",
@@ -109,12 +109,12 @@
       "tipo": "unica",
       "enunciado": "Has copiado tu clave pública en `~/.ssh/authorized_keys`, pero `ssh nodo1` sigue pidiendo contraseña. ¿Qué es lo primero que comprobarías?",
       "opciones": [
-        "Los permisos: ~/.ssh a 700 y authorized_keys a 600, porque SSH ignora el fichero si otros pueden escribirlo",
-        "Que la clave privada esté en authorized_keys",
+        "Que la clave privada también esté copiada en authorized_keys",
+        "Los permisos: ~/.ssh a 700 y authorized_keys a 600",
         "Que el NameNode esté formateado",
         "Que JAVA_HOME esté definido"
       ],
-      "correcta": 0,
+      "correcta": 1,
       "explicacion": "Por seguridad, SSH no se fía de un `authorized_keys` que otros usuarios puedan modificar, y vuelve a la contraseña sin avisar. En `authorized_keys` va la clave **pública**; la privada no sale nunca de tu máquina."
     },
     {
@@ -123,12 +123,12 @@
       "tipo": "unica",
       "enunciado": "¿Qué propiedad, y en qué fichero, hace que Hadoop deje el modo local y use HDFS?",
       "opciones": [
-        "mapreduce.framework.name en mapred-site.xml",
         "fs.defaultFS en core-site.xml",
+        "mapreduce.framework.name en mapred-site.xml",
         "dfs.replication en hdfs-site.xml",
         "yarn.resourcemanager.hostname en yarn-site.xml"
       ],
-      "correcta": 1,
+      "correcta": 0,
       "explicacion": "`fs.defaultFS` dice cuál es el sistema de ficheros por defecto. Con `file:///` es el disco local; con `hdfs://nodo1:9000`, el HDFS cuyo NameNode escucha en `nodo1`, puerto 9000."
     },
     {
@@ -145,10 +145,10 @@
       "tipo": "unica",
       "enunciado": "YARN arranca bien, pero todos los trabajos MapReduce fallan nada más empezar, con un error que menciona `auxService:mapreduce_shuffle`. ¿Qué falta?",
       "opciones": [
-        "dfs.replication",
-        "dfs.blocksize",
+        "yarn.nodemanager.resource.memory-mb = 8192",
+        "mapreduce.framework.name = yarn",
         "yarn.nodemanager.aux-services = mapreduce_shuffle",
-        "fs.defaultFS"
+        "fs.defaultFS = hdfs://nodo1:9000"
       ],
       "correcta": 2,
       "explicacion": "El **shuffle** lo sirve un servicio auxiliar de cada NodeManager, y los trabajos MapReduce lo piden al lanzar sus contenedores. Si `yarn.nodemanager.aux-services` no incluye `mapreduce_shuffle`, el NodeManager se niega a lanzarlos."
@@ -159,9 +159,9 @@
       "tipo": "unica",
       "enunciado": "¿Qué hace `hdfs namenode -format`?",
       "opciones": [
-        "Borra los bloques de todos los DataNodes",
-        "Comprueba que HDFS no tenga errores",
-        "Formatea el disco duro de la máquina",
+        "Borra los bloques de todos los DataNodes y los deja listos para empezar",
+        "Comprueba que HDFS no tenga errores y repara los bloques dañados",
+        "Formatea a bajo nivel el disco duro de la máquina con un sistema de ficheros propio de HDFS",
         "Crea en dfs.namenode.name.dir los metadatos de un HDFS vacío, con un clusterID nuevo"
       ],
       "correcta": 3,
@@ -173,13 +173,13 @@
       "tipo": "unica",
       "enunciado": "HDFS funcionaba. Vuelves a ejecutar `hdfs namenode -format` y `start-dfs.sh`. `jps` muestra NameNode y SecondaryNameNode, pero no DataNode. ¿Qué dirá su log?",
       "opciones": [
-        "Incompatible clusterIDs: el NameNode tiene uno nuevo y el DataNode guarda el antiguo",
-        "JAVA_HOME is not set",
-        "NameNode is not formatted",
-        "Permission denied (publickey)"
+        "Incompatible clusterIDs: el NameNode tiene uno nuevo y el DataNode, el antiguo",
+        "JAVA_HOME is not set and could not be found",
+        "Directory /tmp/hadoop-hadoop/dfs/name is in an inconsistent state",
+        "Permission denied (publickey,password)"
       ],
       "correcta": 0,
-      "explicacion": "Cada formateo genera un clusterID. El DataNode apuntó el primero y rechaza unirse a un NameNode con otro. Además, el nuevo HDFS está vacío: los metadatos anteriores se han perdido."
+      "explicacion": "Cada formateo genera un clusterID. El NameNode arranca bien (por eso sale en `jps`), pero el DataNode apuntó el primero y rechaza unirse a un NameNode con otro. Además, el nuevo HDFS está vacío: los metadatos anteriores se han perdido."
     },
     {
       "id": "jps-procesos",
@@ -197,11 +197,11 @@
       "enunciado": "¿En qué direcciones están la web del NameNode y la del ResourceManager en Hadoop 3?",
       "opciones": [
         "http://nodo1:50070 y http://nodo1:8080",
-        "http://nodo1:9870 y http://nodo1:8088",
         "http://nodo1:8088 y http://nodo1:9000",
-        "http://nodo1:9000 y http://nodo1:9870"
+        "http://nodo1:9000 y http://nodo1:9870",
+        "http://nodo1:9870 y http://nodo1:8088"
       ],
-      "correcta": 1,
+      "correcta": 3,
       "explicacion": "La web del NameNode está en el **9870** (en Hadoop 2 era el 50070) y la del ResourceManager, en el **8088**. El **9000** de `fs.defaultFS` no es una web: es el puerto por el que los clientes y DataNodes hablan con el NameNode."
     }
   ]

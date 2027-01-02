@@ -8,11 +8,11 @@
       "enunciado": "Un clúster tiene 2000 discos y cada disco falla, de media, una vez cada 50 años. ¿Cada cuánto se rompe un disco en el clúster, más o menos?",
       "opciones": [
         "Nunca: los discos de servidor no fallan",
-        "Cada año",
         "Cada 9 días",
+        "Cada año",
         "Cada 50 años"
       ],
-      "correcta": 2,
+      "correcta": 1,
       "explicacion": "2000 discos que fallan una vez cada 50 años dan $2000 / 50 = 40$ fallos al año: uno cada $365 / 40 \\approx 9$ días. Por eso Hadoop trata el fallo como **algo normal** y se recupera solo, en lugar de confiar en que no pase."
     },
     {
@@ -41,10 +41,10 @@
       "opciones": [
         "MapReduce",
         "Hadoop Common",
-        "HDFS",
-        "YARN"
+        "YARN",
+        "HDFS"
       ],
-      "correcta": 3,
+      "correcta": 2,
       "explicacion": "**YARN** gestiona los recursos del clúster. **HDFS** guarda los datos, **MapReduce** es el modelo de procesamiento y **Common** son las librerías compartidas. Desde Hadoop 2 la gestión de recursos está separada de MapReduce."
     },
     {
@@ -53,10 +53,10 @@
       "tipo": "unica",
       "enunciado": "¿Qué ganó Hadoop al separar YARN de MapReduce en la versión 2?",
       "opciones": [
-        "Que otros motores, como Spark o Tez, pudieran ejecutarse en el mismo clúster compartiendo HDFS y YARN",
-        "Que ya no hiciera falta un nodo maestro",
-        "Que HDFS dejara de replicar bloques",
-        "Que MapReduce pasara a trabajar en memoria"
+        "Que otros motores, como Spark o Tez, pudieran compartir el mismo clúster",
+        "Que ya no hiciera falta un nodo maestro que coordinara el clúster",
+        "Que HDFS dejara de replicar bloques y ganara espacio en disco",
+        "Que MapReduce pasara a trabajar en memoria, como hace Spark"
       ],
       "correcta": 0,
       "explicacion": "Con YARN como gestor general, MapReduce es solo **una** de las aplicaciones posibles. Spark, Tez o Flink piden contenedores a YARN igual que MapReduce y leen de HDFS, así que un mismo clúster sirve para todos."
@@ -68,11 +68,11 @@
       "enunciado": "¿Qué es la localidad de datos?",
       "opciones": [
         "Guardar los datos en la misma región de la nube que la empresa",
-        "Ejecutar cada tarea en el nodo que ya tiene en su disco el bloque que va a procesar",
         "Replicar los datos tres veces en el mismo nodo",
+        "Ejecutar cada tarea en el nodo que ya tiene en su disco el bloque que va a procesar",
         "Guardar todos los datos en un servidor central cercano a los usuarios"
       ],
-      "correcta": 1,
+      "correcta": 2,
       "explicacion": "Se mueve el programa (kilobytes) en lugar del dato (un bloque de 128 MB). HDFS reparte los bloques entre los mismos nodos que calculan, y YARN intenta asignar cada tarea a un nodo que tenga su bloque."
     },
     {
@@ -90,11 +90,11 @@
       "enunciado": "En un clúster se están ejecutando a la vez 5 trabajos MapReduce. ¿Cuántos ResourceManager y cuántos ApplicationMaster hay?",
       "opciones": [
         "1 y 1",
-        "5 y 5",
         "1 ResourceManager y 5 ApplicationMaster",
+        "5 y 5",
         "5 ResourceManager y 1 ApplicationMaster"
       ],
-      "correcta": 2,
+      "correcta": 1,
       "explicacion": "El **ResourceManager** es uno para todo el clúster y reparte los recursos. Cada aplicación tiene su propio **ApplicationMaster**, que pide contenedores para sus tareas y las vigila."
     },
     {
@@ -138,12 +138,12 @@
       "tipo": "unica",
       "enunciado": "Un compañero lanza cada noche el mismo script con `hadoop jar … wordcount /logs /informe`. La primera noche funciona; la segunda, el trabajo falla sin procesar nada. ¿Por qué?",
       "opciones": [
+        "Porque el directorio de salida /informe ya existe y Hadoop no lo sobrescribe",
         "Porque los ficheros de /logs ya se procesaron y Hadoop los salta",
         "Porque /logs ha cambiado",
-        "Porque el jar solo se puede usar una vez",
-        "Porque el directorio de salida /informe ya existe, y Hadoop se niega a empezar para no pisarlo"
+        "Porque el jar de ejemplos solo se puede lanzar una vez por sesión"
       ],
-      "correcta": 3,
+      "correcta": 0,
       "explicacion": "Hadoop comprueba antes de empezar que el directorio de salida **no** existe. El script tendría que borrarlo antes (`hdfs dfs -rm -r /informe`) o escribir cada noche en uno distinto, por ejemplo con la fecha en el nombre."
     },
     {
@@ -167,11 +167,11 @@
       "enunciado": "En un wordcount sobre un texto de 4 líneas y 30 palabras, de las que 12 son distintas, ¿cuánto vale `Reduce input groups`?",
       "opciones": [
         "30",
-        "12",
         "1",
-        "4"
+        "4",
+        "12"
       ],
-      "correcta": 1,
+      "correcta": 3,
       "explicacion": "`Reduce input groups` cuenta las **claves distintas** que llegan a los reducers: en wordcount, las palabras distintas, 12. `Map input records` serían las 4 líneas y `Map output records`, las 30 palabras."
     },
     {
@@ -182,10 +182,10 @@
       "opciones": [
         "Flume",
         "Pig",
-        "Sqoop",
-        "ZooKeeper"
+        "ZooKeeper",
+        "Sqoop"
       ],
-      "correcta": 2,
+      "correcta": 3,
       "explicacion": "**Sqoop** transfiere tablas entre bases relacionales y Hadoop por lotes. **Flume** está pensado para flujos continuos de eventos (logs), **ZooKeeper** coordina servicios distribuidos y **Pig** transforma datos que ya están en Hadoop."
     },
     {
@@ -194,13 +194,13 @@
       "tipo": "unica",
       "enunciado": "Una web necesita leer en milisegundos el perfil de un usuario concreto, por su identificador, entre 2000 millones. ¿Hive o HBase?",
       "opciones": [
-        "Hive, porque usa SQL",
+        "Hive, porque usa SQL y una consulta por identificador es sencilla",
+        "HBase, porque está pensada para leer filas sueltas por su clave muy deprisa",
         "Ninguna: Hadoop no guarda tablas",
-        "Cualquiera de las dos, porque ambas guardan tablas en HDFS",
-        "HBase, porque está pensada para leer y escribir filas sueltas por su clave muy deprisa"
+        "Cualquiera de las dos, porque ambas guardan tablas en HDFS"
       ],
-      "correcta": 3,
-      "explicacion": "**HBase** es una base NoSQL con acceso rápido por clave. **Hive** traduce cada consulta en trabajos que recorren muchos datos: ideal para análisis, pero tarda segundos o minutos, no milisegundos."
+      "correcta": 1,
+      "explicacion": "**HBase** es una base NoSQL con acceso rápido por clave, para leer y escribir filas sueltas. **Hive** traduce cada consulta en trabajos que recorren muchos datos: ideal para análisis, pero tarda segundos o minutos, no milisegundos."
     }
   ]
 }

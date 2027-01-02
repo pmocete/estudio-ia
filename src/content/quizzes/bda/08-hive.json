@@ -7,12 +7,12 @@
       "tipo": "unica",
       "enunciado": "Cargas en una tabla Hive con una columna `edad INT` un fichero en el que una fila tiene `edad = treinta`. ¿Qué pasa?",
       "opciones": [
-        "La carga funciona; al consultar, esa celda sale NULL",
         "Hive convierte «treinta» en 30",
         "La fila se descarta en silencio al cargar",
+        "La carga funciona; al consultar, esa celda sale NULL",
         "La carga falla y no se guarda nada"
       ],
-      "correcta": 0,
+      "correcta": 2,
       "explicacion": "Hive aplica el esquema al **leer**, no al escribir: la carga solo mueve el fichero. Al consultar, un valor que no encaja con el tipo de su columna sale como `NULL`."
     },
     {
@@ -35,13 +35,13 @@
       "tipo": "unica",
       "enunciado": "¿Qué guarda el metastore de Hive?",
       "opciones": [
-        "Los bloques de HDFS",
-        "Los resultados de las últimas consultas",
-        "La descripción de las tablas: columnas, tipos, particiones, formato y la ruta de sus ficheros en HDFS",
-        "Las filas de todas las tablas"
+        "La descripción de las tablas: columnas, tipos, particiones y ruta en HDFS",
+        "Los bloques de HDFS de los ficheros de cada tabla",
+        "Los resultados de las últimas consultas, para reutilizarlos",
+        "Las filas de todas las tablas, en una base de datos relacional"
       ],
-      "correcta": 2,
-      "explicacion": "El metastore guarda metadatos, en una base de datos relacional. Los datos están en ficheros de HDFS."
+      "correcta": 0,
+      "explicacion": "El metastore guarda metadatos (columnas, tipos, particiones, formato y ruta de cada tabla) en una base de datos relacional. Los datos están en ficheros de HDFS."
     },
     {
       "id": "derby",
@@ -49,13 +49,13 @@
       "tipo": "unica",
       "enunciado": "Con el metastore embebido, un compañero lanza un segundo cliente `hive` desde la misma carpeta mientras tú tienes otro abierto. ¿Qué pasa?",
       "opciones": [
-        "Las dos sesiones se unen en una",
-        "Hive cambia solo a modo remoto",
-        "Funcionan las dos sin problemas",
-        "La segunda falla, porque Derby solo deja abrir su base de datos a un proceso"
+        "Las dos sesiones se unen en una y comparten las consultas",
+        "Hive cambia solo a modo remoto para atender a los dos",
+        "La segunda falla: Derby solo deja abrir su base de datos a un proceso",
+        "Funcionan las dos, cada una con su propia copia del metastore"
       ],
-      "correcta": 3,
-      "explicacion": "El modo embebido usa Derby dentro del mismo proceso, y Derby bloquea su base de datos para un único proceso. Sirve para probar, no para compartir."
+      "correcta": 2,
+      "explicacion": "El modo embebido usa Derby dentro del mismo proceso, y Derby bloquea su base de datos para un único proceso. Cada carpeta desde la que se lanza `hive` tendría su propio `metastore_db`, pero aquí es la misma. Sirve para probar, no para compartir."
     },
     {
       "id": "remoto",
@@ -80,12 +80,12 @@
       "tipo": "unica",
       "enunciado": "En una columna `TINYINT`, el fichero tiene el valor `300`. ¿Qué devuelve Hive al consultarla?",
       "opciones": [
-        "NULL",
         "300",
+        "NULL",
         "127",
         "Un error"
       ],
-      "correcta": 0,
+      "correcta": 1,
       "explicacion": "`TINYINT` ocupa 1 byte, de −128 a 127. Un valor que no cabe en el tipo se lee como `NULL`, igual que un texto en una columna numérica."
     },
     {
@@ -94,12 +94,12 @@
       "tipo": "unica",
       "enunciado": "Haces `DROP TABLE` de una tabla **interna** (gestionada). ¿Qué se borra?",
       "opciones": [
-        "Nada, hay que borrar la carpeta a mano",
         "Su descripción y también la carpeta con sus datos",
+        "Nada, hay que borrar la carpeta a mano",
         "Solo su descripción en el metastore",
         "Solo los datos"
       ],
-      "correcta": 1,
+      "correcta": 0,
       "explicacion": "Una tabla interna es de Hive: al borrarla se borran la descripción y los ficheros. Una externa solo pierde la descripción."
     },
     {
@@ -108,9 +108,9 @@
       "tipo": "unica",
       "enunciado": "Una carpeta de HDFS la escriben otros procesos y la leen varios programas además de Hive. ¿Qué tabla creas sobre ella?",
       "opciones": [
-        "Una tabla interna, con LOAD DATA",
+        "Una tabla interna, cargando la carpeta con LOAD DATA",
         "Una tabla particionada interna",
-        "Una tabla externa con LOCATION apuntando a esa carpeta",
+        "Una tabla externa con LOCATION en esa carpeta",
         "Una vista"
       ],
       "correcta": 2,
@@ -130,12 +130,12 @@
       "tipo": "unica",
       "enunciado": "La tabla `logs` está particionada por `dia` y tiene 365 particiones del mismo tamaño. ¿Qué parte de los datos lee `SELECT * FROM logs WHERE dia = '2026-12-31'`?",
       "opciones": [
+        "Una partición de 365",
         "Ninguna: el resultado sale del metastore",
         "La mitad",
-        "Toda",
-        "Una partición de 365"
+        "Toda"
       ],
-      "correcta": 3,
+      "correcta": 0,
       "explicacion": "Al filtrar por la columna de partición, Hive solo abre la carpeta `dia=2026-12-31`: es la poda de particiones."
     },
     {
@@ -144,12 +144,12 @@
       "tipo": "unica",
       "enunciado": "¿Dónde está el valor de una columna de partición como `anio`?",
       "opciones": [
-        "En el nombre de la carpeta (anio=2026)",
         "En la base de datos del metastore, fila por fila",
         "Repetido en cada fila de los ficheros",
-        "En un fichero aparte de índice"
+        "En un fichero aparte de índice",
+        "En el nombre de la carpeta (anio=2026)"
       ],
-      "correcta": 0,
+      "correcta": 3,
       "explicacion": "Las columnas de partición no se guardan en los ficheros: su valor sale de la ruta. Por eso Hive puede saltarse carpetas enteras sin abrirlas."
     },
     {
@@ -159,11 +159,11 @@
       "enunciado": "¿Cuál de estas columnas es **peor** para particionar una tabla de pedidos con millones de clientes?",
       "opciones": [
         "pais",
-        "id_cliente",
         "fecha (un valor por día)",
-        "anio"
+        "anio",
+        "id_cliente"
       ],
-      "correcta": 1,
+      "correcta": 3,
       "explicacion": "Particionar por `id_cliente` crearía millones de carpetas con ficheros diminutos, que saturan el metastore y el NameNode. Para repartir por una columna con muchos valores están los *buckets* (`CLUSTERED BY … INTO n BUCKETS`)."
     },
     {
@@ -173,11 +173,11 @@
       "enunciado": "Una consulta con `SORT BY importe` se ejecuta con 4 reducers. ¿Cómo sale el resultado?",
       "opciones": [
         "Ordenado por el reducer que terminó antes",
-        "Sin ningún orden",
         "Cuatro trozos, cada uno ordenado por separado",
+        "Sin ningún orden",
         "Ordenado del todo"
       ],
-      "correcta": 2,
+      "correcta": 1,
       "explicacion": "`SORT BY` ordena dentro de cada reducer. Para un orden total hace falta `ORDER BY`, que obliga a usar un solo reducer."
     },
     {
@@ -188,11 +188,11 @@
       "opciones": [
         "GROUP BY cliente",
         "ORDER BY cliente",
-        "PARTITIONED BY (cliente)",
+        "CLUSTERED BY (cliente) SORTED BY (cliente)",
         "DISTRIBUTE BY cliente SORT BY cliente"
       ],
       "correcta": 3,
-      "explicacion": "Manda todas las filas de un mismo cliente al mismo reducer y las ordena por cliente dentro de cada uno. No da un orden total."
+      "explicacion": "Manda todas las filas de un mismo cliente al mismo reducer y las ordena por cliente dentro de cada uno. No da un orden total. No hay que confundirlo con `CLUSTERED BY … SORTED BY` del `CREATE TABLE`, que reparte la tabla en *buckets* al escribirla."
     },
     {
       "id": "reducers-order",

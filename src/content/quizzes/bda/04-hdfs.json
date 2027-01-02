@@ -7,13 +7,13 @@
       "tipo": "unica",
       "enunciado": "Hay un error en la línea 2000 de un fichero CSV de 5 GB guardado en HDFS. ¿Cómo se corrige?",
       "opciones": [
-        "Se cambia solo el bloque que contiene esa línea",
-        "Se escribe un fichero nuevo corregido y se sustituye el anterior, porque HDFS no permite cambiar datos en mitad de un fichero",
-        "Se edita la línea directamente en HDFS",
-        "No se puede: los ficheros de HDFS no se pueden borrar"
+        "Se reescribe solo el bloque de 128 MB que contiene esa línea, sin tocar los demás",
+        "Se escribe un fichero nuevo ya corregido y se sustituye el anterior",
+        "Se abre el fichero en HDFS y se edita la línea en su sitio, como en un disco local",
+        "No se puede: los ficheros de HDFS no se pueden borrar ni sustituir una vez escritos"
       ],
       "correcta": 1,
-      "explicacion": "HDFS es *write once, read many*: un fichero solo admite **añadir al final**, **recortar el final** (*truncate*) o **borrarse entero**. Corregir un dato en mitad implica escribir otra vez el fichero. A cambio, como nada cambia por dentro, las réplicas nunca quedan distintas entre sí."
+      "explicacion": "HDFS es *write once, read many*: un fichero solo admite **añadir al final**, **recortar el final** (*truncate*) o **borrarse entero**. No permite cambiar datos en mitad de un fichero: corregir uno implica escribir otra vez el fichero. A cambio, como nada cambia por dentro, las réplicas nunca quedan distintas entre sí."
     },
     {
       "id": "bloques-700",
@@ -66,12 +66,12 @@
       "tipo": "unica",
       "enunciado": "Un proceso que se ejecuta **fuera** del clúster (en el portátil de un analista) sube un fichero con factor 3 a un clúster con dos racks. ¿Cómo quedan las réplicas de cada bloque?",
       "opciones": [
-        "Una en cada rack y la tercera en el NameNode",
-        "Las tres en el portátil y en dos nodos del rack 1",
-        "Una en un nodo cualquiera, otra en un nodo de otro rack y la tercera en otro nodo de ese mismo rack",
-        "Las tres en el mismo rack, el más cercano al portátil"
+        "Una en cada rack y la tercera en el NameNode, que guarda una copia de seguridad",
+        "Una en el propio portátil y las otras dos en dos nodos distintos del rack 1",
+        "Las tres en nodos distintos del mismo rack, el más cercano al portátil, para que la subida sea más rápida",
+        "Una en un nodo cualquiera, otra en otro rack y la tercera en otro nodo de ese segundo rack"
       ],
-      "correcta": 2,
+      "correcta": 3,
       "explicacion": "Como el cliente no es un DataNode, la primera réplica va a un nodo elegido por HDFS; las otras dos siguen la regla de siempre: otro rack, y otro nodo de ese segundo rack. El portátil no guarda réplicas y el NameNode nunca guarda bloques."
     },
     {
@@ -106,12 +106,12 @@
       "tipo": "unica",
       "enunciado": "Un DataNode se desconecta de la red. ¿Cómo se entera el NameNode?",
       "opciones": [
-        "El NameNode lo comprueba cuando un cliente intenta leer de él",
+        "El NameNode lo descubre cuando un cliente intenta leer un bloque de él y no responde",
+        "Deja de recibir sus latidos, y tras unos 10 minutos sin ellos lo da por muerto",
         "Un administrador tiene que avisarle",
-        "El DataNode le manda un mensaje de despedida",
-        "Deja de recibir sus latidos, y tras unos 10 minutos sin ellos lo da por muerto"
+        "El DataNode le manda un mensaje de despedida"
       ],
-      "correcta": 3,
+      "correcta": 1,
       "explicacion": "Cada DataNode manda un latido cada 3 segundos. Si deja de llegar durante unos 10 minutos (10 y medio por defecto), el NameNode lo marca como muerto y ordena re-replicar sus bloques. Un nodo que se cae de golpe no puede despedirse."
     },
     {
@@ -120,13 +120,13 @@
       "tipo": "unica",
       "enunciado": "Cae un DataNode que guardaba 2000 bloques, todos con factor 3. ¿Qué pasa con esos bloques?",
       "opciones": [
-        "El NameNode ordena copiarlos, desde las réplicas que quedan, a otros DataNodes hasta volver a tener 3",
-        "Se quedan inaccesibles hasta que el nodo vuelve",
-        "Se pierden",
-        "Quedan con 2 réplicas para siempre"
+        "El NameNode ordena copiarlos desde las réplicas que quedan hasta volver a tener 3",
+        "Se quedan inaccesibles hasta que el nodo vuelve a conectarse y los vuelve a ofrecer",
+        "Se pierden los que tenían su primera réplica en ese nodo",
+        "Quedan con 2 réplicas, y el administrador tiene que relanzar la replicación a mano"
       ],
       "correcta": 0,
-      "explicacion": "Se quedan **infrarreplicados** pero disponibles, y el NameNode pide a otros DataNodes que los copien hasta recuperar el factor 3. Si el nodo vuelve después, sobran réplicas y el NameNode borra las que sobran."
+      "explicacion": "Se quedan **infrarreplicados** pero disponibles (se leen de las otras dos réplicas), y el NameNode pide a otros DataNodes que los copien hasta recuperar el factor 3. Si el nodo vuelve después, sobran réplicas y el NameNode borra las que sobran."
     },
     {
       "id": "secondary",
@@ -134,13 +134,13 @@
       "tipo": "unica",
       "enunciado": "El NameNode activo se estropea. ¿Qué toma el relevo?",
       "opciones": [
-        "El DataNode con más bloques",
-        "El NameNode standby, si el clúster tiene alta disponibilidad configurada",
-        "Nadie, y se pierden todos los datos",
-        "El Secondary NameNode"
+        "El DataNode con más bloques, que pasa a hacer de maestro",
+        "Nadie, y se pierden todos los datos guardados en el clúster",
+        "El Secondary NameNode, que tiene una copia de los metadatos",
+        "El NameNode standby, si hay alta disponibilidad configurada"
       ],
-      "correcta": 1,
-      "explicacion": "El **Secondary NameNode** solo hace *checkpoints* de los metadatos; no puede sustituir al NameNode. Lo que sustituye al activo es un **standby** de alta disponibilidad. Sin HA, el clúster queda parado hasta arreglar el NameNode, aunque los datos sigan intactos en los DataNodes."
+      "correcta": 3,
+      "explicacion": "El **Secondary NameNode** hace *checkpoints* de los metadatos, así que tiene una copia reciente, pero no puede sustituir al NameNode. Lo que sustituye al activo es un **standby** de alta disponibilidad. Sin HA, el clúster queda parado hasta arreglar el NameNode, aunque los datos sigan intactos en los DataNodes."
     },
     {
       "id": "pipeline",
@@ -148,12 +148,12 @@
       "tipo": "unica",
       "enunciado": "El cliente escribe un bloque con factor 3 y el segundo DataNode de la tubería se estropea a mitad. ¿Qué es lo más razonable que ocurra?",
       "opciones": [
-        "El NameNode escribe él mismo la tercera copia",
+        "El NameNode escribe él mismo la tercera copia para no retrasar al cliente",
         "Se pierde el fichero entero",
-        "La escritura sigue con los DataNodes que quedan y el NameNode se encarga después de crear la réplica que falta",
-        "El cliente vuelve a empezar desde el primer bloque"
+        "El cliente vuelve a empezar desde el primer bloque, con una tubería nueva de tres nodos",
+        "La escritura sigue con los DataNodes que quedan y luego se crea la réplica que falta"
       ],
-      "correcta": 2,
+      "correcta": 3,
       "explicacion": "La tubería se reconstruye sin el nodo averiado y el bloque termina de escribirse en los demás; queda **infrarreplicado** y el NameNode ordena otra copia, igual que cuando cae un nodo. El NameNode nunca guarda datos."
     },
     {
@@ -163,11 +163,11 @@
       "enunciado": "Al leer un fichero, ¿de dónde saca el cliente los bytes de cada bloque?",
       "opciones": [
         "De los tres DataNodes a la vez, y compara",
+        "Directamente del DataNode más cercano que tenga ese bloque",
         "Del NameNode",
-        "Siempre del DataNode que guardó la primera réplica",
-        "Directamente del DataNode más cercano que tenga ese bloque"
+        "Siempre del DataNode que guardó la primera réplica"
       ],
-      "correcta": 3,
+      "correcta": 1,
       "explicacion": "El NameNode solo da la lista de DataNodes de cada bloque, ordenada por cercanía; el cliente lee del más cercano. Si falla o el bloque está dañado (no cuadra su suma de comprobación), pasa a la siguiente réplica."
     },
     {
@@ -176,12 +176,12 @@
       "tipo": "unica",
       "enunciado": "Un equipo sube a HDFS 200 millones de fotos de 50 KB. ¿Cuál es el principal problema?",
       "opciones": [
-        "La memoria del NameNode: cada foto son al menos dos objetos (fichero y bloque) que tiene que recordar",
         "Que las fotos se corrompen al replicarse",
-        "Que HDFS no admite ficheros de menos de 1 MB",
-        "Que se llenan los discos, porque cada foto ocupa 128 MB"
+        "Que HDFS no admite ficheros de menos de 1 MB y hay que agruparlas antes",
+        "La memoria del NameNode, que tiene que recordar cada fichero y cada bloque",
+        "Que se llenan los discos, porque cada foto ocupa un bloque entero de 128 MB"
       ],
-      "correcta": 0,
+      "correcta": 2,
       "explicacion": "200 millones de ficheros con un bloque cada uno son 400 millones de objetos, del orden de 60 GB de memoria del NameNode, para apenas 10 TB de datos. El disco no es el problema: cada foto ocupa 50 KB por réplica."
     },
     {

@@ -22,7 +22,7 @@
       "enunciado": "En la salida `-rw-r--r--   2 hadoop supergroup  5242880 2027-01-11 10:02 /datos/a.csv`, ¿qué es el 2?",
       "opciones": [
         "El número de enlaces, como en Linux",
-        "La versión del fichero",
+        "La versión del fichero, que sube con cada -put -f",
         "El número de bloques",
         "El factor de replicación del fichero"
       ],
@@ -35,13 +35,13 @@
       "tipo": "unica",
       "enunciado": "Haces `hdfs dfs -put ventas.csv /ventas/` y después, con una versión corregida, lo mismo otra vez. ¿Qué pasa la segunda vez?",
       "opciones": [
-        "Falla con File exists; hay que usar -put -f para sobrescribir",
-        "Se crea ventas(1).csv",
-        "Se añade el contenido al final",
-        "Se sobrescribe el fichero"
+        "Se crea ventas(1).csv junto al anterior",
+        "Falla con File exists, salvo que se use -put -f",
+        "Se añade el contenido nuevo al final del fichero",
+        "Se sobrescribe el fichero sin avisar"
       ],
-      "correcta": 0,
-      "explicacion": "HDFS no reemplaza un fichero sin que se lo pidas: la opción `-f` fuerza la sobrescritura. Para añadir al final está `-appendToFile`."
+      "correcta": 1,
+      "explicacion": "La segunda vez falla con `File exists`: HDFS no reemplaza un fichero sin que se lo pidas, y la opción `-f` fuerza la sobrescritura. Para añadir al final está `-appendToFile`."
     },
     {
       "id": "mkdir-p",
@@ -49,13 +49,13 @@
       "tipo": "unica",
       "enunciado": "En un HDFS recién formateado, `hdfs dfs -mkdir /proyectos/2027/enero` falla. ¿Por qué?",
       "opciones": [
-        "Porque los nombres no pueden tener números",
-        "Porque /proyectos y /proyectos/2027 no existen, y sin -p no se crean las carpetas intermedias",
-        "Porque solo root puede crear carpetas",
+        "Porque los nombres de carpeta de HDFS no pueden empezar por un número",
+        "Porque solo root puede crear carpetas en la raíz de HDFS",
+        "Porque faltan /proyectos y /proyectos/2027, y sin -p no se crean",
         "Porque HDFS no admite más de dos niveles de carpetas"
       ],
-      "correcta": 1,
-      "explicacion": "Igual que en Linux, `-mkdir` solo crea la última carpeta de la ruta. Con `-p` crea también las que falten por el camino."
+      "correcta": 2,
+      "explicacion": "Igual que en Linux, `-mkdir` solo crea la última carpeta de la ruta. Aquí faltan `/proyectos` y `/proyectos/2027`. Con `-p` crea también las que falten por el camino."
     },
     {
       "id": "setrep",
@@ -74,10 +74,10 @@
       "opciones": [
         "/tmp/entrada/datos.csv",
         "/home/ana/proyecto/entrada/datos.csv",
-        "/user/ana/entrada/datos.csv",
-        "/entrada/datos.csv"
+        "/entrada/datos.csv",
+        "/user/ana/entrada/datos.csv"
       ],
-      "correcta": 2,
+      "correcta": 3,
       "explicacion": "Las rutas relativas de HDFS cuelgan del directorio de usuario, `/user/<usuario>`, no de la carpeta local de la terminal. Tiene que existir antes `/user/ana/entrada`."
     },
     {
@@ -94,13 +94,13 @@
       "tipo": "unica",
       "enunciado": "¿Quién es el superusuario de HDFS, para el que no se comprueban permisos?",
       "opciones": [
-        "Nadie: HDFS no tiene superusuario",
-        "Siempre root",
-        "Cualquier usuario del grupo wheel",
-        "El usuario que arrancó el NameNode (y los miembros del grupo de superusuarios, supergroup por defecto)"
+        "Nadie: HDFS comprueba los permisos de todos los usuarios",
+        "El usuario que arrancó el NameNode, junto con el grupo supergroup",
+        "El usuario root de Linux, igual que en el resto del sistema",
+        "Cualquier usuario del grupo wheel o sudo de la máquina"
       ],
-      "correcta": 3,
-      "explicacion": "El superusuario de HDFS es el usuario con el que se arrancó el NameNode (en la instalación del tema 5, `hadoop`), junto con los miembros de `dfs.permissions.superusergroup`. El `root` de Linux no tiene privilegios especiales en HDFS."
+      "correcta": 1,
+      "explicacion": "El superusuario de HDFS es el usuario con el que se arrancó el NameNode (en la instalación del tema 5, `hadoop`), junto con los miembros del grupo de `dfs.permissions.superusergroup` (por defecto, `supergroup`). El `root` de Linux no tiene privilegios especiales en HDFS."
     },
     {
       "id": "dos-ficheros",
@@ -157,13 +157,13 @@
       "tipo": "unica",
       "enunciado": "`hdfs dfsadmin -printTopology` muestra todos los DataNodes en `/default-rack`. ¿Qué significa?",
       "opciones": [
-        "Que el clúster está en modo seguro",
-        "Que no se ha configurado la topología de racks, y HDFS no puede aplicar su política de racks",
+        "Que el clúster está en modo seguro hasta que lleguen los informes",
         "Que hay DataNodes muertos",
+        "Que nadie ha configurado la topología de racks",
         "Que todos están en el mismo armario físico"
       ],
-      "correcta": 1,
-      "explicacion": "`/default-rack` es donde HDFS pone los nodos cuando nadie le ha dicho en qué rack está cada uno. Entonces trata todos los nodos como si estuvieran juntos, y no puede garantizar copias en dos racks."
+      "correcta": 2,
+      "explicacion": "`/default-rack` es donde HDFS pone los nodos cuando nadie le ha dicho en qué rack está cada uno. Significa que la topología de racks no está configurada: HDFS trata todos los nodos como si estuvieran juntos, y no puede garantizar copias en dos racks."
     },
     {
       "id": "fsck-repara",
@@ -179,13 +179,13 @@
       "tipo": "unica",
       "enunciado": "Un `hdfs fsck /` dice `Under-replicated blocks: 35`, `Missing blocks: 0`, `Corrupt blocks: 0`. ¿Cuál será su estado final?",
       "opciones": [
-        "CORRUPT, porque hay bloques infrarreplicados",
+        "HEALTHY: los infrarreplicados siguen teniendo copias disponibles",
+        "CORRUPT, porque hay bloques con menos réplicas de las configuradas",
         "DEGRADED",
-        "HEALTHY: los infrarreplicados tienen copias disponibles y el NameNode los está re-replicando",
         "No se puede saber"
       ],
-      "correcta": 2,
-      "explicacion": "Un bloque infrarreplicado sigue teniendo al menos una réplica sana, así que no hay datos perdidos: el estado es **HEALTHY**. Solo los bloques perdidos (*missing*) o corruptos hacen que salga **CORRUPT**."
+      "correcta": 0,
+      "explicacion": "Un bloque infrarreplicado sigue teniendo al menos una réplica sana, así que no hay datos perdidos: el estado es **HEALTHY**, y el NameNode ya está creando las copias que faltan. Solo los bloques perdidos (*missing*) o corruptos hacen que salga **CORRUPT**."
     }
   ]
 }

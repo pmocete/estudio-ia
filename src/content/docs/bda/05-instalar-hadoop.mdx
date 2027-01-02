@@ -83,7 +83,7 @@ La opción `--strip-components=1` quita la carpeta `hadoop-3.4.1/` que viene den
 
 ## Java y variables de entorno
 
-Hadoop está escrito en Java, así que necesita un **JDK** (el JDK trae además herramientas como `jps`, que usarás para ver los procesos). Cada versión de Hadoop soporta unas versiones concretas de Java; las de la rama 3.3 y 3.4 funcionan con **Java 8 y Java 11**. Se puede instalar desde el gestor de paquetes indicando la versión (`apt install openjdk-11-jdk`; ojo, `default-jdk` instala una versión más nueva, no soportada) o descomprimir un JDK en una carpeta.
+Hadoop está escrito en Java, así que necesita un **JDK** (el JDK trae además herramientas como `jps`, que usarás para ver los procesos). Cada versión de Hadoop soporta unas versiones concretas de Java; las de la rama 3.3 y 3.4 funcionan con **Java 8 y Java 11**. Se puede instalar desde el gestor de paquetes indicando la versión (`apt install openjdk-11-jdk`; ojo, en las versiones recientes de Ubuntu y Debian `default-jdk` instala una más nueva, la 17 o la 21, no soportada; compruébalo con `java -version`) o descomprimir un JDK en una carpeta.
 
 Para que el sistema encuentre Java y Hadoop se definen unas **variables de entorno**. Lo habitual es ponerlas al final del `~/.bashrc` del usuario `hadoop` (el fichero que bash lee cada vez que abres una terminal):
 

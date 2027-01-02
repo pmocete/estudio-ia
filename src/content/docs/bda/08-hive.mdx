@@ -30,7 +30,7 @@ Con HDFS y MapReduce se puede procesar cualquier cosa, pero hay que programar en
 
 ## Qué es Hive
 
-Hive (`hive.apache.org`) es un **almacén de datos sobre Hadoop**: guarda la descripción de unas tablas (columnas, tipos, dónde están sus ficheros) y, cuando le haces una consulta en **HiveQL**, la traduce a trabajos que se ejecutan en el clúster y leen esos ficheros de HDFS. Lo creó Facebook en 2008 para que sus analistas, que sabían SQL pero no Java, pudieran trabajar con los datos de Hadoop.
+Hive (`hive.apache.org`) es un **almacén de datos sobre Hadoop**: guarda la descripción de unas tablas (columnas, tipos, dónde están sus ficheros) y, cuando le haces una consulta en **HiveQL**, la traduce a trabajos que se ejecutan en el clúster y leen esos ficheros de HDFS. Lo desarrolló Facebook a partir de 2007, y lo liberó como código abierto en 2008, para que sus analistas, que sabían SQL pero no Java, pudieran trabajar con los datos de Hadoop.
 
 La idea clave es el **esquema al leer** (*schema on read*). Una base de datos relacional comprueba cada fila **al guardarla**: si no cumple el tipo o la clave, la rechaza. Hive no comprueba nada al guardar: los ficheros son texto (u otro formato) en una carpeta de HDFS, y el esquema solo se aplica **al leerlos**, en cada consulta. En las tablas de texto, si un valor no encaja con el tipo de su columna, esa celda sale como `NULL`; la consulta no falla. (En un fichero de texto, el `NULL` de verdad se escribe `\N`; un campo vacío en una columna `STRING` es el texto vacío, no `NULL`.)
 
@@ -90,7 +90,7 @@ Lo que Hive tiene y SQL normalmente no son los **tipos complejos**, que permiten
 |---|---|---|---|
 | `ARRAY<T>` | Lista ordenada de valores del **mismo** tipo | `array('taladro', 'brocas')` | `productos[0]` |
 | `MAP<K, V>` | Pares clave-valor; claves de tipo básico | `map('envio', 'urgente')` | `extras['envio']` |
-| `STRUCT<a: T, b: U>` | Campos con nombre, de tipos **distintos** | `named_struct('calle', 'Mayor', 'num', 3)` | `direccion.calle` |
+| `STRUCT<a: T, b: U>` | Campos con nombre, que pueden ser de tipos **distintos** | `named_struct('calle', 'Mayor', 'num', 3)` | `direccion.calle` |
 
 Esto encaja con datos semiestructurados (tema 1): un pedido con varios productos cabe en una fila, sin una segunda tabla. Para tratar cada elemento de un `ARRAY` como una fila se usa `explode`, que «despliega» la colección, con `LATERAL VIEW` para unir cada elemento a su fila original:
 

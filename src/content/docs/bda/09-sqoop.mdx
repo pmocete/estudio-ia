@@ -65,7 +65,7 @@ sqoop list-tables --connect 'jdbc:mysql://localhost:3306/empresa?useSSL=false&al
   --username sqoopuser -P
 ```
 
-Para la contraseña hay tres opciones: `-P` la pide por teclado; `--password secreto` la escribe en la orden, donde queda en el historial de la terminal y la puede ver cualquiera que liste los procesos; y `--password-file` la lee de un fichero con permisos restringidos (solo lectura para su dueño, `chmod 400`; créalo con `echo -n`, porque un salto de línea al final pasaría a formar parte de la contraseña), que es lo que se usa en trabajos automáticos.
+Para la contraseña hay tres opciones: `-P` la pide por teclado; `--password secreto` la escribe en la orden, donde queda en el historial de la terminal y la puede ver cualquiera que liste los procesos; y `--password-file` la lee de un fichero con permisos restringidos (solo lectura para su dueño, `chmod 400`; créalo con `echo -n`, porque un salto de línea al final pasaría a formar parte de la contraseña), que es lo que se usa en trabajos automáticos. Ojo con la ruta: Sqoop abre ese fichero con la API de ficheros de Hadoop, así que una ruta sin esquema se busca en **HDFS** (según `fs.defaultFS`), no en tu disco. Para un fichero local escribe `file:///home/hadoop/.password`; si no, súbelo a tu carpeta de HDFS y restríngelo con `hdfs dfs -chmod 400`.
 
 ### Errores típicos
 
@@ -103,10 +103,10 @@ sqoop import --connect '…/empresa' --username sqoopuser -P \
   --query "SELECT e.ID, e.NOMBRE, d.NOMBRE AS DEPARTAMENTO, e.SUELDO
            FROM EMPLEADOS e JOIN DEPARTAMENTOS d ON e.DEP_ID = d.ID
            WHERE e.SUELDO > 2000 AND \$CONDITIONS" \
-  --split-by ID -m 4 --target-dir /practicas/empleados_dpto
+  --split-by e.ID -m 4 --target-dir /practicas/empleados_dpto
 ```
 
-Con una consulta libre y más de un mapper, `--split-by` es **obligatorio**: Sqoop no puede adivinar la clave primaria de una consulta. Además, para calcular los límites envuelve tu consulta (`SELECT MIN(ID), MAX(ID) FROM (tu consulta) AS t1`), así que la columna de `--split-by` tiene que estar **en el `SELECT`**.
+Con una consulta libre y más de un mapper, `--split-by` es **obligatorio**: Sqoop no puede adivinar la clave primaria de una consulta. Además, para calcular los límites envuelve tu consulta (`SELECT MIN(t1.ID), MAX(t1.ID) FROM (tu consulta) AS t1`), así que la columna de `--split-by` tiene que estar **en el `SELECT`**. Si la consulta une tablas que comparten un nombre de columna, escríbela cualificada (`--split-by e.ID`): la condición de cada mapper se mete dentro de tu consulta, donde un `ID` a secas sería ambiguo y MySQL lo rechazaría; para la consulta de los límites, Sqoop cambia ese prefijo por el alias `t1`.
 
 <Aside type="note" title="Un detalle de las prácticas">
 En las prácticas de clase aparece `--split-by` junto con `-m 1`. No es un error, pero con un solo mapper no hay nada que repartir: `--split-by` solo sirve cuando hay varios mappers (y entonces, con `--query`, es obligatorio). Lo mismo con `$CONDITIONS`: con `-m 1` hay que ponerlo igualmente, porque Sqoop lo exige en toda consulta libre.

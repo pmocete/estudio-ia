@@ -128,9 +128,11 @@ El modelo MapReduce (pares clave-valor, Map, Shuffle y Reduce) se explica con ca
 Hadoop trae programas de ejemplo en un `.jar`. Se lanzan con `hadoop jar`, el nombre del programa, la entrada y la salida:
 
 ```bash
-hadoop jar $HADOOP_HOME/share/hadoop/mapreduce/hadoop-mapreduce-examples-3.3.6.jar \
+hadoop jar $HADOOP_HOME/share/hadoop/mapreduce/hadoop-mapreduce-examples-*.jar \
     wordcount /textos /conteo
 ```
+
+El nombre del `.jar` lleva el número de la versión instalada (en clase, `hadoop-mapreduce-examples-3.3.6.jar`; con la 3.4.1 del tema 5, `…-3.4.1.jar`); el `*` deja que la terminal lo complete, sea cual sea.
 
 Lo que ocurre:
 
@@ -235,7 +237,7 @@ Explora el mapa del ecosistema: pulsa cada herramienta para ver en qué capa enc
 Al instalar Hadoop, la primera prueba que se hace en clase es el ejemplo `grep`: busca en los ficheros de configuración todas las apariciones de `dfs` seguido de letras o puntos y cuenta cuántas veces sale cada una.
 
 ```bash
-hadoop jar share/hadoop/mapreduce/hadoop-mapreduce-examples-3.3.6.jar grep /tmp/input /tmp/output 'dfs[a-z.]+'
+hadoop jar share/hadoop/mapreduce/hadoop-mapreduce-examples-*.jar grep /tmp/input /tmp/output 'dfs[a-z.]+'
 ```
 
 <Aside type="note" title="Esta prueba no usa ni HDFS ni YARN">
