@@ -44,7 +44,7 @@ ejercicios:
     comprobaciones: |
       t = otsu(hist)
       assert t is not None, "otsu devuelve None: no estás guardando ningún umbral. Calcula la varianza entre grupos y guarda el t que la hace máxima."
-      assert 6 <= t <= 8, f"El umbral tiene que caer entre los dos grupos (de 6 a 8, donde no hay píxeles), pero da {t}. ¿Comparas medias ponderadas por hist?"
+      assert 6 <= t <= 8, f"El umbral tiene que caer entre los dos grupos: 6, 7 u 8 separan igual, porque en 7 y 8 no hay píxeles. Pero da {t}. ¿Comparas medias ponderadas por hist?"
       assert otsu([0, 10, 0, 0, 0, 0, 0, 0, 10, 0]) in range(1, 8), "Con un grupo en 1 y otro en 8, el umbral debe quedar entre ellos."
       assert otsu([0, 0, 0, 0, 50, 50, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]) == 4, "Con dos valores vecinos (4 y 5), el único umbral que los separa es 4."
 
@@ -629,5 +629,7 @@ ejercicios:
       assert _d is not None and _d.shape == (3, 64), "desplazar tiene que devolver un array con la misma forma que X (n × 64)"
       _i = X_test[:3].reshape(-1, 8, 8)
       assert np.allclose(_d.reshape(-1, 8, 8)[:, :, 1:], _i[:, :, :-1]) and np.allclose(_d.reshape(-1, 8, 8)[:, :, 0], 0), "Con dx = 1 cada columna pasa a la siguiente y la primera queda a 0. Ojo: en las imágenes 8 × 8 las columnas son el eje 2 de reshape(-1, 8, 8)"
+      _m = desplazar(X_test[:3], -1).reshape(-1, 8, 8)
+      assert np.allclose(_m[:, :, :-1], _i[:, :, 1:]) and np.allclose(_m[:, :, -1], 0), "Con dx = -1 las columnas se mueven a la izquierda y la última queda a 0 (no la primera)"
       assert acc_movidas is not ... and abs(acc_movidas - red.score(desplazar(X_test, 1), y_test)) < 1e-9, "acc_movidas: exactitud de red sobre desplazar(X_test, 1)"
       assert acc_aum is not ... and acc_aum > acc_movidas, "Entrenada con las copias desplazadas, la red debería acertar más con el test desplazado"

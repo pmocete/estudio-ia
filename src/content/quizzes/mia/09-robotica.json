@@ -25,13 +25,13 @@
       "tipo": "unica",
       "enunciado": "¿Qué diferencia a un sensor activo de uno pasivo?",
       "opciones": [
-        "El activo necesita alimentación y el pasivo no",
-        "El activo mide el entorno y el pasivo, el propio robot",
-        "El activo es siempre más caro y preciso",
-        "El activo emite una señal (sonido, luz, ondas) y mide lo que vuelve; el pasivo solo recibe lo que ya hay"
+        "El activo consume energía y el pasivo funciona sin alimentación",
+        "El activo mide el entorno y el pasivo, el estado del propio robot",
+        "El activo es más caro, pero también más preciso que el pasivo",
+        "El activo emite una señal y mide lo que vuelve; el pasivo solo recibe"
       ],
       "correcta": 3,
-      "explicacion": "Un ultrasonidos o un LIDAR emiten y escuchan el eco (activos); una cámara o un micrófono solo reciben (pasivos). Los dos necesitan energía para su electrónica, y el precio no sigue ninguna regla. Medir el entorno o el propio robot es otra clasificación: exteroceptivo frente a propioceptivo."
+      "explicacion": "Un ultrasonidos o un LIDAR emiten una señal (sonido, luz, ondas) y escuchan el eco: son activos. Una cámara o un micrófono solo reciben lo que ya hay: son pasivos. Los dos necesitan energía para su electrónica, y el precio no sigue ninguna regla. Medir el entorno o el propio robot es otra clasificación: exteroceptivo frente a propioceptivo."
     },
     {
       "id": "eco",
@@ -56,12 +56,12 @@
       "tipo": "unica",
       "enunciado": "Un robot diferencial tiene la rueda izquierda a +0,3 m/s y la derecha a −0,3 m/s. ¿Qué hace?",
       "opciones": [
-        "Gira sobre sí mismo, hacia la derecha",
         "Describe un arco amplio hacia la izquierda",
+        "Gira sobre sí mismo, hacia la derecha",
         "Avanza recto",
         "Se queda quieto"
       ],
-      "correcta": 0,
+      "correcta": 1,
       "explicacion": "La velocidad de avance es (0,3 − 0,3)/2 = 0: no se desplaza. Pero la de giro es (vd − vi)/L, negativa: gira en el sitio, en sentido horario, es decir, hacia la derecha."
     },
     {
@@ -70,13 +70,13 @@
       "tipo": "unica",
       "enunciado": "Un seguidor de línea con control proporcional oscila sin parar a un lado y otro de la línea. ¿Qué ayuda más a que se asiente?",
       "opciones": [
-        "Pasar a control todo o nada",
-        "Añadir el término derivativo (Kd), que frena el giro cuando el error disminuye rápido",
-        "Quitar la realimentación y usar lazo abierto",
-        "Subir Kp para que corrija con más fuerza"
+        "Pasar a control todo o nada para que gire con toda la fuerza",
+        "Quitar la realimentación y pasar a lazo abierto con giros fijos",
+        "Añadir el término derivativo (Kd), que frena el giro al acercarse",
+        "Subir Kp para que corrija antes y con más fuerza el error"
       ],
-      "correcta": 1,
-      "explicacion": "Subir Kp hace que se pase más de largo. El término derivativo mira lo rápido que cambia el error y actúa como un freno: el robot suelta el giro antes de llegar a la línea. En la página, P se queda oscilando con 40 cm de error y PD llega a 0."
+      "correcta": 2,
+      "explicacion": "Subir Kp no quita la oscilación, solo la hace más rápida: el robot sigue llegando a la línea inclinado y se pasa al otro lado. El término derivativo mira lo rápido que cambia el error y actúa como un freno: cuando el error disminuye deprisa, el robot suelta el giro antes de llegar a la línea. En la página, P se queda oscilando con 40 cm de error y PD llega a 0."
     },
     {
       "id": "braitenberg",
@@ -84,12 +84,12 @@
       "tipo": "unica",
       "enunciado": "Un vehículo de Braitenberg tiene cada sensor de luz conectado a la rueda del lado opuesto, de forma que más luz hace girar más rápido la rueda. ¿Qué comportamiento muestra?",
       "opciones": [
-        "Amor: se acerca y se para",
-        "Miedo: huye de la luz",
+        "Amor: se acerca a la luz y se queda parado delante",
         "Agresión: va hacia la luz cada vez más rápido",
-        "Explorador: se aleja de la luz"
+        "Miedo: huye de la luz cada vez más deprisa",
+        "Explorador: se aleja de la luz y busca otras"
       ],
-      "correcta": 2,
+      "correcta": 1,
       "explicacion": "Es el vehículo 2b (cruzado, excitatorio). Si la luz está a la izquierda, el sensor izquierdo acelera la rueda derecha y el robot gira hacia la izquierda, hacia la luz. Cuanto más cerca, más luz y más velocidad: choca contra ella."
     },
     {
@@ -98,13 +98,13 @@
       "tipo": "unica",
       "enunciado": "¿Qué tiene una máquina de estados finitos que no tiene un robot puramente reactivo?",
       "opciones": [
-        "Sensores más precisos",
-        "La capacidad de moverse más rápido",
-        "Una red neuronal",
-        "Un estado interno, de modo que la acción depende de lo que mide y de en qué estado está"
+        "Un estado interno que recuerda en qué fase está",
+        "Sensores más precisos y con menos ruido en la lectura",
+        "La capacidad de moverse más rápido al reaccionar",
+        "Una red neuronal entrenada con ejemplos de conducción"
       ],
-      "correcta": 3,
-      "explicacion": "Un robot reactivo hace siempre lo mismo ante la misma lectura. Una FSM recuerda en qué fase está (buscar, seguir pared, retroceder…), y ante la misma lectura puede hacer cosas distintas según el estado."
+      "correcta": 0,
+      "explicacion": "Un robot reactivo hace siempre lo mismo ante la misma lectura. Una FSM recuerda en qué fase está (buscar, seguir pared, retroceder…), así que la acción depende de lo que mide y del estado: ante la misma lectura puede hacer cosas distintas."
     },
     {
       "id": "mano-derecha",
@@ -129,12 +129,12 @@
       "tipo": "unica",
       "enunciado": "Un robot no sabe dónde está y ve una puerta en un pasillo con tres puertas iguales. ¿Por qué un filtro de partículas representa mejor esa situación que un filtro de Kalman?",
       "opciones": [
-        "Porque sus partículas pueden concentrarse en las tres zonas a la vez, y la campana de Kalman solo tiene un pico",
-        "Porque es más rápido",
-        "Porque no necesita sensores",
-        "Porque el filtro de Kalman no admite ruido"
+        "Porque es más rápido que Kalman y necesita menos cálculo en cada paso",
+        "Porque no necesita sensores: le basta con la odometría",
+        "Porque el filtro de Kalman no admite ruido en las medidas",
+        "Porque sus partículas pueden repartirse entre las tres puertas a la vez"
       ],
-      "correcta": 0,
+      "correcta": 3,
       "explicacion": "La creencia correcta tiene tres picos (multimodal). El filtro de Kalman la representa con una sola campana y tendría que elegir un sitio o ponerse en medio. El filtro de partículas no; a cambio, cuesta más cálculo."
     },
     {
@@ -143,10 +143,10 @@
       "tipo": "unica",
       "enunciado": "¿Qué resuelve el SLAM?",
       "opciones": [
-        "Planificar la ruta más corta en un mapa conocido",
-        "Construir el mapa de un entorno desconocido y localizarse en él al mismo tiempo",
-        "Medir la distancia a los objetos con un láser",
-        "Controlar las ruedas para que el robot vaya recto"
+        "Planificar la ruta más corta en un mapa que ya se conoce",
+        "Hacer el mapa de un sitio desconocido y localizarse en él a la vez",
+        "Medir la distancia a los objetos con un láser giratorio",
+        "Controlar las dos ruedas para que el robot avance recto sin desviarse"
       ],
       "correcta": 1,
       "explicacion": "SLAM es Simultaneous Localization and Mapping. Es difícil porque cada parte necesita la otra: para hacer el mapa hay que saber dónde se está, y para localizarse hace falta el mapa. El cierre de bucle, al reconocer un sitio ya visitado, corrige el error acumulado."
@@ -165,13 +165,13 @@
       "tipo": "unica",
       "enunciado": "Entrenas una red para imitar a un robot que va recto el 87 % del tiempo. Acierta casi el 90 %, pero en las curvas se sale. ¿Qué es lo más probable?",
       "opciones": [
-        "La red es demasiado pequeña",
-        "Los sensores están estropeados",
-        "Ha aprendido sobre todo a ir recto porque los datos están desequilibrados; hay que equilibrar las clases",
-        "Faltan épocas de entrenamiento"
+        "La red es demasiado pequeña para aprender las curvas",
+        "Los sensores dan lecturas erróneas cuando el robot gira",
+        "Ha aprendido sobre todo a ir recto: hay que equilibrar las clases",
+        "Faltan épocas de entrenamiento para que la red termine de converger"
       ],
       "correcta": 2,
-      "explicacion": "Con un 87 % de ejemplos de «recto», decir casi siempre «recto» ya da mucho acierto. En la página, la red sin equilibrar solo detecta el 46 % y el 36 % de los giros; equilibrada, casi el 90 %, aunque su acierto global baje."
+      "explicacion": "Los datos están desequilibrados: con un 87 % de ejemplos de «recto», decir casi siempre «recto» ya da mucho acierto. En la página, la red sin equilibrar solo detecta el 46 % y el 36 % de los giros; equilibrada, casi el 90 %, aunque su acierto global baje."
     },
     {
       "id": "refuerzo",
@@ -179,10 +179,10 @@
       "tipo": "unica",
       "enunciado": "¿Qué necesita el aprendizaje por refuerzo que no necesita el aprendizaje por imitación?",
       "opciones": [
-        "Una cámara",
-        "Un algoritmo genético",
-        "Ejemplos etiquetados con la acción correcta",
-        "Una recompensa y la posibilidad de probar muchas acciones en el entorno"
+        "Una cámara para ver el entorno en cada paso",
+        "Un algoritmo genético que combine las mejores políticas",
+        "Ejemplos etiquetados con la acción correcta en cada situación",
+        "Una recompensa y poder probar muchas acciones en el entorno"
       ],
       "correcta": 3,
       "explicacion": "La imitación necesita ejemplos de un experto (qué acción tomar en cada situación). El refuerzo no los necesita: prueba, recibe recompensas y aprende qué le conviene. A cambio necesita muchísimas pruebas, por eso se entrena en simulación."

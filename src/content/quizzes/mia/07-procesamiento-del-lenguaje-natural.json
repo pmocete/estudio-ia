@@ -33,12 +33,12 @@
       "tipo": "unica",
       "enunciado": "¿Por qué los modelos de lenguaje actuales tokenizan en **subpalabras** (por ejemplo con BPE)?",
       "opciones": [
-        "Porque eliminan la necesidad de entrenar el modelo",
-        "Porque cada subpalabra es siempre una raíz o un sufijo con significado",
-        "Porque mantienen un vocabulario de tamaño controlado y pueden formar palabras que nunca vieron a partir de trozos conocidos",
-        "Porque así las secuencias son más largas que con caracteres"
+        "Porque con subpalabras el modelo ya no necesita ejemplos de entrenamiento",
+        "Porque BPE corta cada palabra por sus raíces y sufijos, las unidades con significado",
+        "Porque así las secuencias salen más largas que con caracteres y hay más contexto",
+        "Porque acotan el vocabulario y forman palabras nuevas con trozos conocidos"
       ],
-      "correcta": 2,
+      "correcta": 3,
       "explicacion": "Es el término medio: el vocabulario de palabras completas es enorme y no cubre las palabras nuevas; el de caracteres es minúsculo pero da secuencias larguísimas. BPE fusiona los pares más frecuentes y sus trozos sirven para cualquier palabra. Pero no sabe gramática: los trozos no siempre coinciden con raíces o sufijos de verdad."
     },
     {
@@ -47,13 +47,13 @@
       "tipo": "unica",
       "enunciado": "Antes de un análisis de sentimientos se quitan las palabras vacías con una lista que incluye «no». ¿Qué le pasa a «no me gusta»?",
       "opciones": [
-        "Se lematiza a «gustar»",
-        "Se convierte en un bigrama",
-        "Nada, las palabras vacías no aportan significado",
-        "Se convierte en «me gusta» (o «gusta»): se ha borrado justo lo que cambiaba el sentido"
+        "Se lematiza a «gustar» y conserva el sentido negativo",
+        "Se queda en «me gusta» (o «gusta»): pierde la negación",
+        "Se convierte en el bigrama «no_gusta», que guarda la negación",
+        "Nada: las palabras vacías no aportan significado a la frase"
       ],
-      "correcta": 3,
-      "explicacion": "Normalizar reduce el vocabulario, pero tira información. Una negación puede estar en una lista de palabras vacías, y quitarla invierte el sentimiento de la frase. Por eso los modelos modernos apenas normalizan."
+      "correcta": 1,
+      "explicacion": "Se ha borrado justo la palabra que cambiaba el sentido. Normalizar reduce el vocabulario, pero tira información: una negación puede estar en una lista de palabras vacías, y quitarla invierte el sentimiento de la frase. Por eso los modelos modernos apenas normalizan."
     },
     {
       "id": "idf-todos",
@@ -78,12 +78,12 @@
       "tipo": "unica",
       "enunciado": "¿En qué idea se basan los word embeddings como Word2Vec o GloVe?",
       "opciones": [
-        "En que las palabras que aparecen en contextos parecidos tienen significados parecidos",
         "En el orden alfabético de las palabras",
         "En un diccionario de sinónimos escrito por lingüistas",
+        "En que las palabras que aparecen en contextos parecidos tienen significados parecidos",
         "En que cada dimensión del vector representa un rasgo semántico concreto que se puede leer"
       ],
-      "correcta": 0,
+      "correcta": 2,
       "explicacion": "Es la hipótesis distribucional: una palabra se conoce por las que la acompañan. Los vectores se ajustan para que palabras de uso parecido apunten en direcciones parecidas. Lo que tiene sentido son las direcciones y distancias, no cada dimensión por separado."
     },
     {
@@ -109,10 +109,10 @@
       "tipo": "unica",
       "enunciado": "«Me encanta esta película» y «adoro este film» tienen índice de Jaccard 0. ¿Qué técnica las reconocería como parecidas?",
       "opciones": [
-        "El coseno entre sus vectores de bolsa de palabras",
-        "El coseno entre embeddings de las frases (por ejemplo, de un modelo tipo BERT)",
-        "La distancia de Levenshtein",
-        "La distancia de Hamming"
+        "El coseno entre sus vectores de bolsa de palabras con TF-IDF",
+        "El coseno entre embeddings de frase (de un modelo tipo BERT)",
+        "La distancia de Levenshtein, que cuenta ediciones letra a letra",
+        "La distancia de Hamming entre las dos frases"
       ],
       "correcta": 1,
       "explicacion": "No comparten ninguna palabra, así que todo lo que mira letras o palabras (Levenshtein, Hamming, Jaccard, BoW) las ve distintas. Hace falta comparar significados: embeddings, donde «encanta» y «adoro», o «película» y «film», quedan cerca."
@@ -123,13 +123,13 @@
       "tipo": "unica",
       "enunciado": "Un Naive Bayes sobre bolsa de palabras, entrenado con reseñas en las que «me ha gustado» siempre era positivo, da 71 % de positiva a «no me ha gustado». ¿Por qué?",
       "opciones": [
-        "Porque Naive Bayes no puede clasificar en dos clases",
-        "Porque falta normalizar a minúsculas",
-        "Porque la bolsa de palabras ve *me*, *ha* y *gustado*, asociadas a lo positivo, y el *no* solo resta un poco: no sabe a qué afecta",
-        "Porque la frase es demasiado corta para tokenizarla"
+        "Porque cada palabra suma por separado y el *no* no sabe a qué afecta",
+        "Porque Naive Bayes necesita más de dos clases para funcionar bien",
+        "Porque falta normalizar a minúsculas antes de contar las palabras",
+        "Porque la frase es demasiado corta para tokenizarla correctamente"
       ],
-      "correcta": 2,
-      "explicacion": "Cada palabra suma por su cuenta, sin orden ni contexto. El *no* no se aplica a *gustado*, simplemente es una palabra más. Para leer una negación en su sitio hace falta tener en cuenta el orden: n-gramas, RNN o Transformers."
+      "correcta": 0,
+      "explicacion": "La bolsa de palabras ve *me*, *ha* y *gustado*, que en el entrenamiento iban con lo positivo, y el *no* solo resta un poco. Cada palabra suma por su cuenta, sin orden ni contexto: el *no* no se aplica a *gustado*, simplemente es una palabra más. Para leer una negación en su sitio hace falta tener en cuenta el orden: n-gramas, RNN o Transformers."
     },
     {
       "id": "bigrama-prob",
@@ -146,13 +146,13 @@
       "tipo": "unica",
       "enunciado": "¿Por qué una RNN simple aprende mal dependencias entre palabras muy separadas?",
       "opciones": [
-        "Porque no tiene estado oculto",
-        "Porque usa softmax en lugar de tanh",
-        "Porque solo puede leer frases de longitud fija",
-        "Porque el error, al viajar hacia atrás paso a paso, se multiplica en cada paso por factores que suelen ser menores que 1 y se desvanece"
+        "Porque su estado oculto se reinicia cada vez que lee una palabra nueva",
+        "Porque usa softmax en lugar de tanh en el estado oculto",
+        "Porque solo puede leer frases de una longitud fija",
+        "Porque el error se desvanece al propagarse hacia atrás paso a paso"
       ],
       "correcta": 3,
-      "explicacion": "Es el desvanecimiento del gradiente: con un factor de 0,9 por paso, tras 50 pasos llega unas 200 veces menos señal. Las LSTM y GRU añaden puertas que permiten conservar la memoria (factor cercano a 1) y lo reducen mucho."
+      "explicacion": "Es el desvanecimiento del gradiente: al viajar hacia atrás, el error se multiplica en cada paso por factores que suelen ser menores que 1. Con un factor de 0,9 por paso, tras 50 pasos llega unas 200 veces menos señal. Las LSTM y GRU añaden puertas que permiten conservar la memoria (factor cercano a 1) y lo reducen mucho."
     },
     {
       "id": "atencion-softmax",
@@ -178,12 +178,12 @@
       "tipo": "unica",
       "enunciado": "Quieres clasificar reseñas en positivas y negativas ajustando un modelo preentrenado. ¿Qué familia de Transformer encaja mejor?",
       "opciones": [
-        "Solo codificador, como BERT",
         "Ninguna: los Transformers solo sirven para generar texto",
         "Solo decodificador, como GPT",
+        "Solo codificador, como BERT",
         "Codificador-decodificador, como T5"
       ],
-      "correcta": 0,
+      "correcta": 2,
       "explicacion": "Clasificar no exige generar texto, sino una buena representación de la frase entera. Los modelos solo codificador, como BERT, leen el texto en las dos direcciones y dan esa representación; se les añade una capa de clasificación y se ajustan. Los decodificadores (GPT) también pueden hacerlo si se les pide, pero están pensados para generar, y los codificador-decodificador para transformar un texto en otro (traducir, resumir)."
     }
   ]

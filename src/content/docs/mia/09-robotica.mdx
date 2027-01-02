@@ -228,7 +228,7 @@ Hay dos formas de mover un robot:
 Un robot seguidor de línea mide el **error** $e$: cuánto se ha desviado de la línea. Con él decide cuánto girar.
 
 - **Todo o nada** (*bang-bang*): si la línea está a la izquierda, gira al máximo a la izquierda; si está a la derecha, al máximo a la derecha. Es lo más sencillo, pero va siempre en **zigzag**.
-- **Proporcional (P)**: gira **en proporción** al error, $\omega = -K_p \, e$. Poco error, giro suave; mucho error, giro fuerte. Con $K_p$ bajo reacciona tarde; con $K_p$ alto se pasa de la línea y **oscila**.
+- **Proporcional (P)**: gira **en proporción** al error, $\omega = -K_p \, e$. Poco error, giro suave; mucho error, giro fuerte. Pero en un robot que corrige girando hay una trampa: el giro cambia el rumbo, y el rumbo tarda en cambiar la posición. Cuando el robot llega a la línea todavía va inclinado, y se pasa al otro lado. Sin nada que lo frene, **oscila con cualquier $K_p$**: con uno bajo, despacio; con uno alto, deprisa.
 - **Proporcional-derivativo (PD)**: añade un término que mira **lo rápido que cambia el error**, $-K_d \, \frac{de}{dt}$. Si el robot se acerca deprisa a la línea, frena el giro antes de llegar. Amortigua las oscilaciones.
 - **PID**: añade un término **integral**, $-K_i \int e \, dt$, que acumula el error pasado. Corrige errores pequeños que no desaparecen nunca, por ejemplo si un motor es algo más débil que el otro.
 
@@ -267,13 +267,13 @@ for nombre, c in [("todo o nada", todo_nada), ("P, Kp = 1", p_flojo),
                   ("P, Kp = 8", p_fuerte), ("PD, Kp = 8, Kd = 4", pd)]:
     print(nombre.ljust(20), simular(c))`} />
 
-El robot empieza 40 cm a la izquierda de la línea. Todo o nada y P, con cualquier $K_p$, se quedan oscilando: el peor error de los últimos dos segundos sigue siendo de 40 cm, porque cruzan la línea y se pasan al otro lado una y otra vez. Con el término derivado, el robot llega y **se queda** encima de la línea (error 0).
+El robot empieza 40 cm a la izquierda de la línea. Todo o nada y P, con cualquier $K_p$, se quedan oscilando: el peor error de los últimos dos segundos sigue siendo de 40 cm, porque cruzan la línea y se pasan al otro lado una y otra vez. Subir $K_p$ solo hace que el P cruce más a menudo. Con el término derivado, el robot llega y **se queda** encima de la línea (error 0).
 
 <Simuladores tema="robotica" solo={3} />
 
 ### Errores típicos
 
-- Subir $K_p$ para que el robot reaccione más rápido. Llega antes a la línea, pero se pasa más y oscila más. Lo que amortigua es $K_d$.
+- Subir $K_p$ para que el robot reaccione más rápido. Llega antes a la línea, pero no deja de oscilar: solo oscila más deprisa. Lo que amortigua es $K_d$.
 - Usar el término derivado con un sensor muy ruidoso. La derivada amplifica el ruido: cada salto de la lectura parece un cambio brusco. Se suele filtrar antes.
 
 ## Comportamiento reactivo y vehículos de Braitenberg

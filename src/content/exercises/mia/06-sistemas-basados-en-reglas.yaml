@@ -719,7 +719,7 @@ ejercicios:
       relación 3, y en `m_banquillo` los de uno con 2 y 1.
 
       Fíjate en los minutos del segundo: más de media hora, aunque las reglas digan «pocos». El centroide del conjunto
-      «pocos» recortado no está en 0 sino hacia los 15 minutos, y el grado de «bastantes» tira hacia arriba: es un límite
+      «pocos» recortado no está en 0 sino hacia los 17 minutos, y el grado de «bastantes» tira hacia arriba: es un límite
       conocido del centroide, que nunca llega a los extremos.
     inicial: |
       # Un sistema experto de juguete sobre dolores de rodilla. Es un ejercicio de programación:

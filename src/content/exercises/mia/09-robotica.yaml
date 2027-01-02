@@ -374,6 +374,10 @@ ejercicios:
          `diverge` los que hacen que el error **crezca**.
 
       Dibuja los errores de cada `kp`: en un robot de verdad no hay `kp = 1` perfecto, porque el robot no frena en seco.
+
+      Este modelo es más sencillo que el seguidor de la sección de control: aquí la corrección mueve directamente la
+      posición. En el seguidor, el giro cambia primero el rumbo y el rumbo, después, la posición; por eso allí el P
+      oscila con cualquier `kp` y hace falta el término derivado.
     inicial: |
       import math
       import random

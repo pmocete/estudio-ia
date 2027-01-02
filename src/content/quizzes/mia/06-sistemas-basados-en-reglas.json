@@ -7,12 +7,12 @@
       "tipo": "unica",
       "enunciado": "«Si la temperatura corporal pasa de 37 °C, la persona tiene fiebre.» ¿A qué nivel de la pirámide DIKW pertenece esta frase?",
       "opciones": [
-        "Conocimiento",
         "Datos",
+        "Conocimiento",
         "Información",
         "Sabiduría"
       ],
-      "correcta": 0,
+      "correcta": 1,
       "explicacion": "Es conocimiento: relaciona información con el modelo del mundo y vale para cualquier caso. «La temperatura es de 37,4 °C» sería información sobre un caso concreto; el número 37.4 a secas, un dato; y «si tiene fiebre, que tome paracetamol», sabiduría (cuándo aplicar el conocimiento)."
     },
     {
@@ -29,12 +29,12 @@
       "tipo": "unica",
       "enunciado": "En una red semántica, «ave» tiene `vuela = True`, «pingüino» `es_un` ave con `vuela = False`, y «emperador» `es_un` pingüino sin nada más. ¿Qué responde la herencia a «¿vuela el emperador?»?",
       "opciones": [
-        "Da error, porque hay dos valores que se contradicen",
-        "False: el primer valor que se encuentra al subir es el del pingüino",
-        "True: lo dice el ave, que es lo más general",
-        "No lo sabe: el emperador no tiene el atributo"
+        "Da error, porque hay dos valores de `vuela` que se contradicen",
+        "True: lo dice el ave, que es el concepto más general de la cadena",
+        "No lo sabe: el emperador no tiene el atributo `vuela` definido",
+        "False: el primer valor que encuentra al subir es el del pingüino"
       ],
-      "correcta": 1,
+      "correcta": 3,
       "explicacion": "Se sube por `es_un` desde el emperador y se para en el primer concepto que tenga el atributo: el pingüino, con False. Así una excepción gana a la regla general sin borrarla."
     },
     {
@@ -43,10 +43,10 @@
       "tipo": "unica",
       "enunciado": "En un sistema basado en reglas, ¿qué pieza es volátil y cambia con cada caso que se resuelve?",
       "opciones": [
-        "El motor de inferencia",
-        "La base de conocimiento",
+        "El motor de inferencia que aplica las reglas",
+        "La base de conocimiento con las reglas",
         "La memoria activa (base de hechos)",
-        "El módulo de explicación"
+        "El módulo de explicación del razonamiento"
       ],
       "correcta": 2,
       "explicacion": "La memoria activa guarda los hechos de la situación actual, así que cambia con cada caso. La base de conocimiento (las reglas) es persistente y sirve para todos."
@@ -58,11 +58,11 @@
       "enunciado": "Con las reglas «tiene pelo → mamífero» y «pone huevos Y tiene pico → ave», ¿qué hace el sistema con un ornitorrinco?",
       "opciones": [
         "Concluye solo «mamífero», porque esa regla está primero",
+        "Concluye las dos cosas sin detectar ningún problema",
         "Avisa de que hay una contradicción",
-        "No concluye nada, porque las reglas chocan",
-        "Concluye las dos cosas sin detectar ningún problema"
+        "No concluye nada, porque las reglas chocan"
       ],
-      "correcta": 3,
+      "correcta": 1,
       "explicacion": "Un motor de reglas solo aplica reglas: si se cumplen las dos, añade las dos conclusiones. Nadie le ha dicho que «mamífero» y «ave» se excluyen, así que no lo detecta. Es uno de los problemas de mantener muchas reglas."
     },
     {
@@ -71,12 +71,12 @@
       "tipo": "unica",
       "enunciado": "En el encadenamiento hacia delante, ¿qué es el conjunto conflicto?",
       "opciones": [
-        "Las reglas cuyas condiciones se cumplen con los hechos actuales y que se podrían disparar",
-        "Las hipótesis pendientes de demostrar",
-        "Las reglas que se contradicen entre sí",
-        "Los hechos que no se pueden demostrar"
+        "Las hipótesis que quedan pendientes de demostrar en cada ciclo",
+        "Las reglas que se contradicen entre sí y que hay que revisar",
+        "Las reglas que se cumplen con los hechos actuales y se podrían disparar",
+        "Los hechos que el motor no puede demostrar con las reglas actuales"
       ],
-      "correcta": 0,
+      "correcta": 2,
       "explicacion": "Es el conjunto de reglas aplicables en un ciclo. Como solo se dispara una cada vez, hace falta una estrategia de resolución de conflictos (orden, especificidad, recencia…) para elegirla."
     },
     {
@@ -85,12 +85,12 @@
       "tipo": "unica",
       "enunciado": "En el conjunto conflicto están R5 (1 condición), R6 (3 condiciones) y R8 (4 condiciones). Con la estrategia de **especificidad**, ¿cuál se dispara?",
       "opciones": [
-        "Las tres a la vez",
         "R8",
+        "Las tres a la vez",
         "R5",
         "R6"
       ],
-      "correcta": 1,
+      "correcta": 0,
       "explicacion": "La especificidad elige la regla con más condiciones, porque describe la situación más concreta: R8."
     },
     {
@@ -99,12 +99,12 @@
       "tipo": "unica",
       "enunciado": "Un sistema de diagnóstico tiene miles de reglas y quiere saber si el paciente tiene **una** enfermedad concreta. ¿Qué encadenamiento le conviene?",
       "opciones": [
-        "Ninguno: hace falta lógica difusa",
-        "Hacia delante, porque es deductivo",
-        "Hacia atrás, porque solo trabaja con las reglas relevantes para esa hipótesis",
-        "Da igual: los dos miran las mismas reglas"
+        "Hacia atrás, porque solo usa las reglas que llevan a esa hipótesis",
+        "Ninguno: con tantas reglas hace falta lógica difusa para decidir",
+        "Hacia delante, porque es deductivo y parte de los síntomas",
+        "Da igual: los dos acaban recorriendo las mismas reglas de la base"
       ],
-      "correcta": 2,
+      "correcta": 0,
       "explicacion": "Hacia atrás parte de la hipótesis y solo baja por las reglas que la concluyen. Hacia delante sacaría todo lo deducible de los síntomas, sea útil o no."
     },
     {
@@ -121,10 +121,10 @@
       "tipo": "unica",
       "enunciado": "¿Qué problema resuelve el algoritmo RETE?",
       "opciones": [
-        "Desfuzzificar la salida de un controlador",
-        "Aprender reglas nuevas a partir de datos",
-        "Detectar reglas que se contradicen",
-        "Comprobar deprisa qué reglas se cumplen en cada ciclo, sin volver a evaluarlas todas"
+        "Desfuzzificar la salida de un controlador difuso",
+        "Aprender reglas nuevas a partir de los casos ya resueltos",
+        "Detectar qué reglas se contradicen antes de dispararlas",
+        "Evitar reevaluar todas las reglas en cada ciclo del motor"
       ],
       "correcta": 3,
       "explicacion": "RETE compila las reglas en una red que recuerda qué condiciones se cumplían, y solo recalcula lo que cambia con cada hecho nuevo. Con miles de reglas, la diferencia es enorme."
@@ -135,10 +135,10 @@
       "tipo": "unica",
       "enunciado": "Entrenas un árbol de decisión y lees sus caminos como reglas «SI pétalo_ancho ≤ 0,8 ENTONCES setosa». ¿Qué tipo de sistema híbrido es?",
       "opciones": [
-        "Reglas deducidas de los datos, que un experto puede leer y revisar",
-        "Un sistema experto puro, sin datos",
-        "Un sistema de lógica difusa",
-        "Reglas escritas por un experto y mejoradas con datos"
+        "Reglas sacadas de los datos, que un experto puede leer y revisar",
+        "Un sistema experto puro, con reglas escritas a mano y sin datos",
+        "Un sistema de lógica difusa con grados de pertenencia",
+        "Reglas escritas por un experto y ajustadas después con datos de entrenamiento"
       ],
       "correcta": 0,
       "explicacion": "Las reglas han salido de los datos. La ventaja frente a un modelo opaco es que se pueden leer, comprobar y corregir."
@@ -166,12 +166,12 @@
       "tipo": "unica",
       "enunciado": "¿En qué orden trabaja un controlador difuso?",
       "opciones": [
-        "Evaluar reglas → fuzzificar → agregar",
-        "Fuzzificar → evaluar las reglas y agregar → desfuzzificar",
-        "Desfuzzificar → evaluar reglas → fuzzificar",
-        "Fuzzificar → desfuzzificar → evaluar reglas"
+        "Evaluar las reglas → fuzzificar las entradas → agregar",
+        "Desfuzzificar → evaluar las reglas y agregar → fuzzificar",
+        "Fuzzificar → desfuzzificar → evaluar las reglas y agregar",
+        "Fuzzificar → evaluar las reglas y agregar → desfuzzificar"
       ],
-      "correcta": 1,
+      "correcta": 3,
       "explicacion": "Primero las entradas precisas se convierten en grados (fuzzificación); después cada regla se activa y recorta su conjunto de salida, y se agregan; por último el conjunto agregado se convierte en un número (desfuzzificación)."
     },
     {

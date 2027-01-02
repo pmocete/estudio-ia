@@ -34,12 +34,12 @@
       "tipo": "unica",
       "enunciado": "La escalada se para en una ruta de 369,2 y la óptima mide 324,3. ¿Qué ha pasado?",
       "opciones": [
-        "Ha encontrado una meseta en la que todos los vecinos valen lo mismo",
-        "Se ha quedado sin memoria",
-        "Hay un error en el código: la escalada siempre llega al óptimo",
-        "Ha llegado a un óptimo local: ningún vecino (ningún intercambio de dos ciudades) mejora esa ruta, aunque haya otra mejor lejos"
+        "Ha llegado a un óptimo local: ningún intercambio de dos ciudades mejora esa ruta",
+        "Ha encontrado una meseta: todos los intercambios dan exactamente la misma longitud",
+        "Se ha quedado sin memoria, porque guarda todas las rutas que ha ido visitando",
+        "Hay un error en el código: una escalada bien programada llega siempre al óptimo"
       ],
-      "correcta": 3,
+      "correcta": 0,
       "explicacion": "La escalada solo mira a su alrededor y nunca empeora. Si todos los vecinos son peores, se para, aunque la mejor ruta esté a varios cambios de distancia. Para escapar hacen falta reinicios aleatorios, recocido o vecindarios más grandes."
     },
     {
@@ -57,12 +57,12 @@
       "tipo": "unica",
       "enunciado": "En el recocido simulado, ¿qué pasa cuando la temperatura $T$ es **muy alta**?",
       "opciones": [
-        "Se aceptan casi todos los empeoramientos: la búsqueda se mueve casi al azar, explorando",
-        "Se eligen siempre los mejores vecinos",
+        "Se eligen siempre los mejores vecinos, porque se evalúan todos antes de moverse",
+        "Se aceptan casi todos los empeoramientos: la búsqueda se mueve casi al azar",
         "No se acepta ningún empeoramiento: se comporta como la escalada",
-        "Se para el algoritmo"
+        "El algoritmo se detiene, porque la temperatura solo se usa al final"
       ],
-      "correcta": 0,
+      "correcta": 1,
       "explicacion": "La probabilidad de aceptar un empeoramiento es $e^{-\\Delta E / T}$: con $T$ grande el exponente es casi 0 y la probabilidad casi 1. Al enfriarse, se aceptan cada vez menos empeoramientos, y con $T$ cerca de 0 se comporta como la escalada."
     },
     {
@@ -94,12 +94,12 @@
       "tipo": "unica",
       "enunciado": "¿Para qué sirve la **mutación** en un algoritmo genético?",
       "opciones": [
-        "Para elegir a los mejores padres",
-        "Para garantizar que se llega al óptimo",
-        "Para mantener la variedad: introduce genes que quizá ya no estén en la población y evita que se estanque",
-        "Para combinar dos padres"
+        "Para elegir como padres a los individuos con más aptitud de cada generación",
+        "Para garantizar que, con suficientes generaciones, se llega al óptimo",
+        "Para combinar los genes de dos padres en un hijo nuevo",
+        "Para mantener la variedad: reintroduce genes que la población ha perdido"
       ],
-      "correcta": 2,
+      "correcta": 3,
       "explicacion": "El cruce solo recombina lo que ya hay. Si todos los individuos acaban teniendo un 0 en una posición, ningún cruce devolverá el 1. La mutación, con probabilidad baja, reintroduce variedad. Elegir padres es la **selección** y combinarlos, el **cruce**."
     },
     {
@@ -126,12 +126,12 @@
       "tipo": "unica",
       "enunciado": "En el grafo de restricciones de Australia, Tasmania no tiene ninguna arista. ¿Qué se deduce?",
       "opciones": [
-        "Que hay que colorearla la primera",
-        "Que el problema no tiene solución",
-        "Que su dominio está vacío",
-        "Que Tasmania es un subproblema independiente: se puede colorear aparte con cualquier color"
+        "Que hay que colorearla la primera, porque es la que menos restricciones tiene",
+        "Que es un subproblema independiente: se colorea aparte con cualquier color",
+        "Que el problema no tiene solución, porque una región queda sin conectar",
+        "Que su dominio está vacío, porque ningún vecino le deja colores libres"
       ],
-      "correcta": 3,
+      "correcta": 1,
       "explicacion": "Sin aristas no comparte ninguna restricción, así que su color no afecta a las demás. Detectar **componentes independientes** en el grafo permite partir un CSP grande en varios pequeños, y eso reduce muchísimo el trabajo."
     },
     {
@@ -140,12 +140,12 @@
       "tipo": "unica",
       "enunciado": "Con vuelta atrás, quedan sin asignar X (3 valores posibles), Y (1 valor) y Z (2 valores). ¿Cuál se elige con la heurística MRV?",
       "opciones": [
+        "X, la primera en orden alfabético de las pendientes",
+        "Z, porque es un término medio entre probar y podar",
         "Y, porque es la que tiene menos valores legales",
-        "La primera en orden alfabético",
-        "Z, porque está en medio",
-        "X, porque tiene más opciones"
+        "X, porque tiene más opciones y es más fácil acertar"
       ],
-      "correcta": 0,
+      "correcta": 2,
       "explicacion": "MRV (*minimum remaining values*) elige la variable con **menos valores legales**: si va a fallar, es la que antes lo hará, y así se poda pronto. Con un único valor, además, la elección es obligada. En las 16 reinas del tema, MRV junto a la comprobación hacia delante baja de 4378 reinas colocadas a 37."
     },
     {
@@ -154,12 +154,12 @@
       "tipo": "unica",
       "enunciado": "Al colorear Australia se asigna WA = rojo y NT = verde. ¿Qué hace la **comprobación hacia delante** con SA, vecina de las dos?",
       "opciones": [
-        "Le asigna rojo",
         "Borra rojo y verde de su dominio: le queda solo azul",
-        "Nada, hasta que le toque a SA",
-        "Vuelve atrás porque hay un conflicto"
+        "Le asigna rojo, el primer color de su dominio",
+        "Nada: no revisa SA hasta que le toque asignarla",
+        "Vuelve atrás, porque SA tiene dos vecinas ya asignadas"
       ],
-      "correcta": 1,
+      "correcta": 0,
       "explicacion": "Al asignar una variable, la comprobación hacia delante elimina de los dominios de sus vecinas los valores incompatibles. SA se queda con {azul}. Si algún dominio se quedara vacío, se volvería atrás en ese mismo momento, sin esperar a llegar a esa variable."
     },
     {
@@ -170,10 +170,10 @@
       "opciones": [
         "{1, 2}",
         "{2, 3}",
-        "{1}",
-        "{1, 2, 3}"
+        "{1, 2, 3}",
+        "{1}"
       ],
-      "correcta": 2,
+      "correcta": 3,
       "explicacion": "Un valor de $X$ se queda si tiene **algún** apoyo en $Y$. $X = 1$ lo tiene ($Y = 2$); $X = 2$ y $X = 3$ no, porque $Y$ no puede ser mayor que 2. AC-3 repite esta revisión con todos los arcos hasta que ningún dominio cambia (aquí, al revisar $Y \\to X$, también se borraría $Y = 1$)."
     },
     {
@@ -182,12 +182,12 @@
       "tipo": "unica",
       "enunciado": "En un paso de **mínimos conflictos** para las N reinas, ¿qué se hace?",
       "opciones": [
-        "Se mueven todas las reinas a la vez",
-        "Se coloca una reina más en la siguiente columna vacía",
-        "Se vuelve a la asignación anterior",
-        "Se elige al azar una reina en conflicto y se mueve, dentro de su columna, a la fila con menos conflictos"
+        "Se mueven todas las reinas a la vez, cada una a la fila con menos conflictos",
+        "Se coloca una reina más en la siguiente columna vacía, en una fila sin ataques",
+        "Una reina en conflicto, elegida al azar, pasa a la fila de su columna con menos conflictos",
+        "Se vuelve a la asignación anterior cuando alguna reina queda amenazada"
       ],
-      "correcta": 3,
+      "correcta": 2,
       "explicacion": "Mínimos conflictos es búsqueda local sobre **asignaciones completas**: todas las reinas están siempre en el tablero y se van recolocando. En el tema resuelve 100 reinas en 101 pasos. Colocar reinas columna a columna es la vuelta atrás."
     },
     {

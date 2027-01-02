@@ -35,10 +35,10 @@
       "opciones": [
         "Con un número impar de fichas",
         "Con un múltiplo de 3",
-        "Con un múltiplo de 4",
-        "Nunca: el que mueve siempre puede ganar"
+        "Nunca: el que mueve siempre puede ganar",
+        "Con un múltiplo de 4"
       ],
-      "correcta": 2,
+      "correcta": 3,
       "explicacion": "Con 4 fichas, cojas 1, 2 o 3, el rival se lleva el resto. Y desde 8, 12, 16… el rival siempre puede devolverte a un múltiplo de 4. Minimax da valor −1 justo a esos montones."
     },
     {
@@ -66,10 +66,10 @@
       "opciones": [
         "La probabilidad de que una rama se pode",
         "El mejor valor (el más bajo) que MIN ya tiene asegurado en el camino actual",
-        "La profundidad a la que se corta la búsqueda",
-        "El mejor valor (el más alto) que MAX ya tiene asegurado en el camino actual"
+        "El mejor valor (el más alto) que MAX ya tiene asegurado en el camino actual",
+        "La profundidad a la que se corta la búsqueda"
       ],
-      "correcta": 3,
+      "correcta": 2,
       "explicacion": "$\\alpha$ es la cota de MAX: empieza en $-\\infty$ y solo sube. $\\beta$ es la de MIN: empieza en $+\\infty$ y solo baja. Cuando $\\alpha \\ge \\beta$, el resto de hijos del nodo se poda."
     },
     {
@@ -86,12 +86,12 @@
       "tipo": "unica",
       "enunciado": "Con el orden perfecto de las jugadas, alfa-beta mira unos $O(b^{m/2})$ nodos. ¿Qué significa eso en la práctica?",
       "opciones": [
-        "Que, con el mismo tiempo, se puede buscar el doble de profundo",
         "Que la búsqueda es la mitad de rápida",
         "Que el valor obtenido es la mitad del de minimax",
-        "Que solo se mira la mitad de las jugadas de cada nodo"
+        "Que solo se mira la mitad de las jugadas de cada nodo",
+        "Que, con el mismo tiempo, se puede buscar el doble de profundo"
       ],
-      "correcta": 0,
+      "correcta": 3,
       "explicacion": "$b^{m/2} = (\\sqrt b)^m$: es como si el factor de ramificación bajara de $b$ a $\\sqrt b$. El tiempo que minimax gasta en llegar a la profundidad $m/2$ le basta a alfa-beta para llegar a $m$."
     },
     {
@@ -127,10 +127,10 @@
       "tipo": "unica",
       "enunciado": "Un programa de ajedrez que busca a profundidad 6 ve que puede comer una torre y la come, sin ver que en la jugada siguiente pierde la dama. ¿Cómo se llama el problema y cómo se suele mitigar?",
       "opciones": [
-        "Sobreajuste; con validación cruzada",
-        "Efecto horizonte; con búsqueda de quietud, que sigue explorando las posiciones con capturas pendientes",
-        "Poda excesiva; desactivando alfa-beta",
-        "Transposición; con una tabla de transposición"
+        "Sobreajuste de la función de evaluación; con validación cruzada de sus pesos",
+        "Efecto horizonte; con búsqueda de quietud cuando quedan capturas pendientes",
+        "Poda excesiva; desactivando alfa-beta en las posiciones con capturas",
+        "Transposición; con una tabla que recuerde las posiciones ya evaluadas"
       ],
       "correcta": 1,
       "explicacion": "Lo que pasa justo después del corte es invisible. La búsqueda de quietud no corta en posiciones agitadas y sigue por las capturas y jaques hasta una posición tranquila."
@@ -170,15 +170,15 @@
       "id": "ucb-eleccion",
       "concepto": "búsqueda-de-monte-carlo-en-árboles",
       "tipo": "unica",
-      "enunciado": "Un padre visitado 50 veces tiene dos hijos: uno ha ganado 6 de 10 partidas (UCB1 ≈ 1,485) y el otro 1 de 2 (UCB1 ≈ 2,478). ¿Cuál elige la fase de selección, y por qué?",
+      "enunciado": "Un padre visitado 50 veces tiene dos hijos y ninguna jugada más por expandir: uno ha ganado 6 de 10 partidas (UCB1 ≈ 1,485) y el otro 1 de 2 (UCB1 ≈ 2,478). ¿Cuál elige la fase de selección, y por qué?",
       "opciones": [
-        "Cualquiera de los dos al azar",
+        "Cualquiera de los dos al azar, porque aún hay pocas partidas simuladas",
+        "El segundo: con solo 2 visitas, su término de exploración es grande",
         "El primero, porque su proporción de victorias (0,6) es mayor",
-        "Ninguno: se expande un hijo nuevo",
-        "El segundo, porque con solo 2 visitas el término de exploración es grande: todavía no se sabe lo que vale"
+        "Ninguno: primero se expande un hijo nuevo del padre con 50 visitas"
       ],
-      "correcta": 3,
-      "explicacion": "UCB1 suma la proporción de victorias (explotar) y un término que crece para los hijos poco visitados (explorar). Gana el de mayor UCB1, el segundo."
+      "correcta": 1,
+      "explicacion": "UCB1 suma la proporción de victorias (explotar) y un término que crece para los hijos poco visitados (explorar). Con solo 2 visitas todavía no se sabe lo que vale el segundo, y ese término pesa mucho. Gana el de mayor UCB1, el segundo."
     }
   ]
 }

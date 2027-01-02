@@ -734,7 +734,10 @@ ejercicios:
       assert coste_recocido is not ..., "Falta coste_recocido"
       _opt = min(coste((list(g), [c for c in nombres if c not in g])) for g in combinations(nombres, 4))
       assert coste_recocido <= coste(alfabetico), "El recocido tiene que devolver el MEJOR reparto que ha visto: nunca peor que el de partida"
-      assert coste_recocido <= _opt * 1.01 + 1e-6, "Con 500 pasos debería llegar al óptimo (o quedarse a menos de un 1 %). ¿Aceptas los peores con probabilidad exp(-delta/T) y enfrías T en cada paso?"
+      # El azar puede dejar una ejecución correcta fuera del óptimo: se mira la mejor de varias
+      random.seed(3)
+      _cs = [coste_recocido] + [coste(recocido(alfabetico)) for _ in range(5)]
+      assert min(_cs) <= _opt * 1.01 + 1e-6, "En seis ejecuciones de 500 pasos, ninguna llega al óptimo (ni se queda a menos de un 1 %). ¿Aceptas los peores con probabilidad exp(-delta/T) y enfrías T en cada paso?"
   - id: p-loc-calendario
     concepto: vuelta-atrás
     practica: "Una Superliga en pequeño"
@@ -951,3 +954,4 @@ ejercicios:
       assert aptitud(_corta) is not None and aptitud(_corta) > aptitud(_larga), "Entre dos sublistas que suman el objetivo, la más corta tiene que tener más aptitud"
       assert aptitud(_larga) > aptitud(_mal), "Una sublista que NO suma el objetivo tiene que tener menos aptitud que cualquiera que sí lo sume, aunque sea más corta"
       assert isinstance(mejor, list) and any(datos[i:i + len(mejor)] == mejor for i in range(len(datos))), "mejor tiene que ser una sublista de elementos consecutivos de datos"
+      assert sum(mejor) == objetivo, "La mejor sublista final tiene que sumar el objetivo"

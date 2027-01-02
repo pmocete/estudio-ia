@@ -544,13 +544,14 @@ variantes = [
     ("Voraz           f = h", lambda g, n: h[n]),
     ("A*              f = g + h", lambda g, n: g + h[n]),
     ("A* ponderado    f = g + 1,1·h", lambda g, n: g + 1.1 * h[n]),
+    ("A* ponderado    f = g + 1,15·h", lambda g, n: g + 1.15 * h[n]),
     ("A* ponderado    f = g + 1,2·h", lambda g, n: g + 1.2 * h[n]),
 ]
 for nombre, prioridad in variantes:
     ruta, km, cerrados = mejor_primero("Arad", "Bucarest", prioridad)
     print(f"{nombre:30} {km} km, {len(cerrados):>2} expandidos: {' → '.join(ruta)}")`} />
 
-En un mapa tan pequeño el efecto del peso es brusco: con $w = 1{,}1$ todavía encuentra los 418 km, pero con $w = 1{,}2$ ya prefiere Fagaras a Rimnicu Vilcea y se comporta como la voraz (450 km). El cambio está en $w \approx 1{,}12$, cuando $220 + 193w$ supera a $239 + 176w$. En problemas grandes, el ahorro de nodos al subir un poco $w$ puede ser enorme a cambio de soluciones solo un poco peores.
+En un mapa tan pequeño el efecto del peso es brusco. Con $w = 1{,}1$ todavía encuentra los 418 km. Con $w = 1{,}15$ ya expande Fagaras antes que Rimnicu Vilcea (porque $239 + 176w$ queda por debajo de $220 + 193w$ en cuanto $w > 1{,}12$), pero sigue llegando a 418 km: Bucarest entra en la frontera con $f = 450$ y Rimnicu Vilcea y Pitesti salen antes. Expandir antes Fagaras no es lo mismo que devolver su ruta. La ruta de 450 km solo aparece cuando $220 + 193w$ supera 450, es decir, con $w > 230/193 \approx 1{,}19$; con $w = 1{,}2$ ya se comporta como la voraz. En problemas grandes, el ahorro de nodos al subir un poco $w$ puede ser enorme a cambio de soluciones solo un poco peores.
 
 <ExerciseBlock tema="mia/03-busqueda-en-espacios-de-estados" id="a-estrella-rumania" />
 

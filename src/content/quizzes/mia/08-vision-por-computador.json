@@ -7,12 +7,12 @@
       "tipo": "unica",
       "enunciado": "Una foto en color de 640 píxeles de ancho y 480 de alto se carga con NumPy. ¿Qué forma (`shape`) tiene el array?",
       "opciones": [
+        "`(480, 640, 3)`",
         "`(640, 480)`",
         "`(3, 640, 480)`",
-        "`(640, 480, 3)`",
-        "`(480, 640, 3)`"
+        "`(640, 480, 3)`"
       ],
-      "correcta": 3,
+      "correcta": 0,
       "explicacion": "Primero las filas (el alto, 480), luego las columnas (el ancho, 640) y al final los 3 canales de color. Por eso se indexa `img[y, x]`. El formato con los canales delante, `(3, alto, ancho)`, es el que usa PyTorch, pero no el de NumPy, OpenCV o scikit-image."
     },
     {
@@ -21,12 +21,12 @@
       "tipo": "unica",
       "enunciado": "Quieres encontrar las naranjas de una foto aunque unas estén al sol y otras a la sombra. ¿Por qué ayuda pasar la imagen a HSV?",
       "opciones": [
-        "Porque separa el tono (qué color es) del brillo, así que puedes buscar «naranja» sin que importe tanto la luz",
-        "Porque HSV usa menos memoria que RGB",
-        "Porque HSV convierte la imagen a escala de grises",
-        "Porque OpenCV no puede trabajar con RGB"
+        "Porque HSV ocupa menos memoria que RGB y se procesa más deprisa",
+        "Porque HSV convierte la imagen a escala de grises y quita las sombras",
+        "Porque separa el tono (qué color es) del brillo, que cambia con la luz",
+        "Porque en HSV el naranja es el único tono con la saturación alta"
       ],
-      "correcta": 0,
+      "correcta": 2,
       "explicacion": "En RGB, una naranja al sol y a la sombra tienen valores muy distintos en los tres canales. En HSV cambia sobre todo el brillo (V), mientras que el tono (H) se mantiene parecido. Basta con buscar un rango de H."
     },
     {
@@ -35,13 +35,13 @@
       "tipo": "unica",
       "enunciado": "¿Qué umbral elige el método de Otsu?",
       "opciones": [
-        "El que deja exactamente la mitad de píxeles en blanco",
-        "El que separa los píxeles en dos grupos con la máxima varianza entre ellos (y la mínima dentro de cada uno)",
-        "La media de todos los píxeles",
-        "Siempre 128, la mitad del rango"
+        "El que deja exactamente la mitad de los píxeles a cada lado del umbral",
+        "La media de intensidad de todos los píxeles de la imagen",
+        "El que maximiza la varianza entre los dos grupos de píxeles",
+        "El valor 128, la mitad del rango de 0 a 255"
       ],
-      "correcta": 1,
-      "explicacion": "Otsu prueba todos los umbrales y se queda con el que mejor separa dos grupos: el que hace máxima la varianza entre ellos. Funciona bien cuando el histograma tiene dos montañas. Con iluminación desigual, mejor un umbral adaptativo."
+      "correcta": 2,
+      "explicacion": "Otsu prueba todos los umbrales y se queda con el que mejor separa dos grupos: el que hace máxima la varianza entre ellos, que equivale a hacer mínima la varianza dentro de cada uno. Funciona bien cuando el histograma tiene dos montañas. Con iluminación desigual, mejor un umbral adaptativo."
     },
     {
       "id": "sobel-plano",
@@ -58,12 +58,12 @@
       "tipo": "unica",
       "enunciado": "En el último paso de Canny, ¿qué pasa con un píxel cuyo gradiente está entre el umbral bajo y el alto?",
       "opciones": [
-        "Se descarta siempre",
-        "Se vuelve a suavizar y se recalcula",
-        "Se acepta solo si está conectado a un píxel que supera el umbral alto",
-        "Se acepta siempre"
+        "Se descarta, porque no llega al umbral alto",
+        "Se vuelve a suavizar con el filtro gaussiano y se recalcula su gradiente",
+        "Se acepta como borde, porque ya supera el umbral bajo",
+        "Se acepta solo si está unido a un píxel que supera el umbral alto"
       ],
-      "correcta": 2,
+      "correcta": 3,
       "explicacion": "Es la histéresis: lo que supera el umbral alto es borde seguro, lo que no llega al bajo se descarta, y lo intermedio solo se acepta si está unido a un borde seguro. Así un borde largo no se corta aunque se debilite en un tramo, y las motas sueltas de ruido no pasan."
     },
     {
@@ -107,12 +107,12 @@
       "tipo": "unica",
       "enunciado": "En la página, un clasificador de dígitos acierta el 98,7 % del test, pero solo el 27,4 % si el test se desplaza un píxel. ¿Qué técnica lo arregla sin cambiar el modelo?",
       "opciones": [
-        "Ecualizar el histograma del test",
-        "Subir el umbral de NMS",
-        "Quitar las imágenes desplazadas del test",
-        "Aumento de datos: entrenar también con copias desplazadas de las imágenes"
+        "Aumento de datos: entrenar también con copias desplazadas",
+        "Ecualizar el histograma de las imágenes del test antes de predecir",
+        "Normalizar los píxeles del test a media 0 y desviación 1",
+        "Quitar del test las imágenes desplazadas, que no son representativas"
       ],
-      "correcta": 3,
+      "correcta": 0,
       "explicacion": "Con copias del entrenamiento movidas un píxel en cada dirección, el modelo ve ejemplos desplazados y vuelve al 98,7 % en el test movido. El aumento de datos solo se aplica al entrenamiento; quitar imágenes del test sería hacerse trampas."
     },
     {
@@ -130,10 +130,10 @@
       "tipo": "unica",
       "enunciado": "¿Para qué sirve la supresión de no máximos (NMS) en un detector?",
       "opciones": [
-        "Para quedarse con una sola caja por objeto, descartando las que se solapan mucho con otra de más confianza",
-        "Para adelgazar los bordes a un píxel de ancho",
-        "Para quitar el ruido de la imagen antes de detectar",
-        "Para ajustar el tamaño de la caja al objeto"
+        "Para dejar una sola caja por objeto entre varias que se solapan",
+        "Para adelgazar los bordes de la imagen a un píxel de ancho",
+        "Para quitar el ruido de la imagen antes de buscar objetos",
+        "Para ajustar el tamaño y la posición de la caja al objeto"
       ],
       "correcta": 0,
       "explicacion": "Un detector propone muchas cajas parecidas para el mismo objeto. La NMS se queda con la de más confianza y elimina las que tienen una IoU con ella por encima del umbral. Ajustar la caja es la regresión del bounding box. Adelgazar bordes es la supresión de no máximos de Canny: misma idea (quedarse con el máximo local), otro contexto."
@@ -145,11 +145,11 @@
       "enunciado": "En una foto hay tres personas. ¿Qué tipo de segmentación te dice qué píxeles son de la persona 1, cuáles de la 2 y cuáles de la 3?",
       "opciones": [
         "Binaria por umbral",
-        "De instancias",
         "En superpíxeles",
-        "Semántica"
+        "Semántica",
+        "De instancias"
       ],
-      "correcta": 1,
+      "correcta": 3,
       "explicacion": "La segmentación semántica pinta a las tres de la misma clase, «persona», sin separarlas. La de instancias (por ejemplo, Mask R-CNN) separa cada objeto. La panóptica hace las dos cosas a la vez."
     },
     {
@@ -158,12 +158,12 @@
       "tipo": "unica",
       "enunciado": "En el seguimiento por detección, ¿qué es lo que añade el seguidor a lo que ya hace el detector en cada fotograma?",
       "opciones": [
-        "Detectar objetos más pequeños",
-        "Clasificar la imagen completa",
-        "Asociar las detecciones de cada fotograma con los objetos que ya se seguían, para que cada uno mantenga su identidad",
-        "Generar los fotogramas que faltan"
+        "Detectar objetos más pequeños combinando varios fotogramas",
+        "Clasificar la imagen completa en cada fotograma del vídeo",
+        "Generar los fotogramas que faltan entre dos detecciones",
+        "Asociar cada detección con su objeto para que mantenga su identidad"
       ],
-      "correcta": 2,
+      "correcta": 3,
       "explicacion": "El detector da cajas sin nombre en cada fotograma. El seguidor las empareja con las pistas existentes (por distancia, IoU o apariencia; con el algoritmo húngaro para el emparejamiento óptimo) y abre o cierra pistas. Su error típico es el cambio de identidad (ID switch)."
     },
     {
@@ -181,12 +181,12 @@
       "enunciado": "En un modelo de difusión, ¿qué aprende la red neuronal?",
       "opciones": [
         "A comprimir la imagen en un vector y reconstruirla",
-        "A añadir ruido a las imágenes",
-        "A distinguir imágenes reales de imágenes generadas",
-        "A predecir el ruido que tiene una imagen ruidosa en el paso t, para poder quitarlo poco a poco"
+        "A predecir el ruido de una imagen ruidosa en el paso t",
+        "A añadir ruido a las imágenes en cada paso del proceso",
+        "A distinguir imágenes reales de imágenes generadas"
       ],
-      "correcta": 3,
-      "explicacion": "Añadir ruido (el proceso directo) es una fórmula fija, no se aprende. La red aprende el proceso inverso: dada $x_t$ y $t$, predice el ruido. Distinguir reales de generadas es el discriminador de una GAN; comprimir y reconstruir, un autoencoder."
+      "correcta": 1,
+      "explicacion": "Añadir ruido (el proceso directo) es una fórmula fija, no se aprende. La red aprende el proceso inverso: dada $x_t$ y $t$, predice el ruido, y así se puede quitar poco a poco. Distinguir reales de generadas es el discriminador de una GAN; comprimir y reconstruir, un autoencoder."
     }
   ]
 }

@@ -46,11 +46,11 @@ La última fila es la que más nos importa: en el tema 3 veremos que **resolver 
 
 ### El problema que lo empezó todo
 
-En el siglo XVIII, la ciudad de Königsberg tenía siete puentes que unían cuatro zonas: dos orillas, una isla y una península. Los vecinos se preguntaban si se podía dar un paseo cruzando **cada puente exactamente una vez**. En 1736 Leonhard Euler demostró que no, y para hacerlo se olvidó de las distancias y de la forma de las calles. Solo importaba **qué zona conecta con cuál**: un grafo con 4 nodos y 7 aristas.
+En el siglo XVIII, la ciudad de Königsberg tenía siete puentes que unían cuatro zonas: las dos orillas del río Pregel y dos islas. Los vecinos se preguntaban si se podía dar un paseo cruzando **cada puente exactamente una vez**. En 1736 Leonhard Euler demostró que no, y para hacerlo se olvidó de las distancias y de la forma de las calles. Solo importaba **qué zona conecta con cuál**: un grafo con 4 nodos y 7 aristas.
 
 La clave es el **grado** de cada nodo, el número de aristas que tocan. Cada vez que el paseo pasa por una zona, entra por un puente y sale por otro: gasta dos. Por eso todas las zonas intermedias necesitan grado par, y solo la de salida y la de llegada pueden tenerlo impar:
 
-<PythonCell client:visible codigo={`# A = la isla; B y C = las dos orillas; D = la zona del este
+<PythonCell client:visible codigo={`# A = la isla del centro (Kneiphof); B y C = las dos orillas; D = la otra isla (Lomse)
 puentes = [("A","B"), ("A","B"), ("A","C"), ("A","C"), ("A","D"), ("B","D"), ("C","D")]
 
 grado = {}
@@ -216,7 +216,7 @@ print("¿Contiene el 6?", contiene(arbol, 6), "| ¿y el 9?", contiene(arbol, 9))
 print("Altura (en niveles):", altura(arbol))
 print("Hojas:", hojas(arbol))`} />
 
-`contiene`, `altura` y `hojas` recorren el árbol en **preorden**: primero el nodo y después sus hijos. Hay otros órdenes clásicos: **postorden** (primero los hijos y al final el nodo, útil para calcular algo que depende de los hijos, como la altura), **inorden** (solo en binarios: hijo izquierdo, nodo, hijo derecho) y **por niveles** (de arriba abajo, nivel a nivel, con una cola: lo verás enseguida).
+`contiene` y `hojas` recorren el árbol en **preorden**: primero miran el nodo y después bajan a sus hijos. `altura` va al revés, en **postorden**: primero los hijos y al final el nodo, porque no puede calcular la altura de un nodo sin tener antes la de sus hijos. Es el orden que toca cuando lo que buscas depende de los hijos. Otros órdenes clásicos son **inorden** (solo en binarios: hijo izquierdo, nodo, hijo derecho) y **por niveles** (de arriba abajo, nivel a nivel, con una cola: lo verás enseguida).
 
 La recursión tiene un límite: Python corta a unas 1000 llamadas anidadas (`RecursionError`). En un árbol muy profundo hay que recorrerlo **sin recursión**, guardando los nodos pendientes en una pila o una cola explícitas. Es justo lo que hacen los algoritmos de búsqueda.
 

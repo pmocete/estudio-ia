@@ -29,12 +29,12 @@
       "tipo": "unica",
       "enunciado": "En la descripción REAS (PEAS) de un robot aspirador, ¿qué es el **sensor de desnivel** que le impide caer por las escaleras?",
       "opciones": [
-        "Un sensor: es una forma de percibir el entorno",
         "Un actuador, porque hace que el robot se pare",
+        "Un sensor: es una forma de percibir el entorno",
         "Parte del entorno",
         "Parte de la medida de rendimiento"
       ],
-      "correcta": 0,
+      "correcta": 1,
       "explicacion": "Los **sensores** son por donde el agente percibe; los **actuadores**, por donde actúa (ruedas, cepillos). Que el robot se pare es una *acción* que decide la función del agente a partir de lo que percibe; el sensor solo le da la información. Las escaleras sí forman parte del **entorno**."
     },
     {
@@ -44,11 +44,11 @@
       "enunciado": "Un equipo define su aspirador así: «queremos la casa limpia» y «puntuamos m² limpios por hora, restando 5 puntos por cada choque». ¿Qué es cada frase?",
       "opciones": [
         "La segunda describe los actuadores",
-        "La primera es el objetivo; la segunda, la medida de rendimiento",
         "Las dos son el objetivo, dicho de dos formas",
+        "La primera es el objetivo; la segunda, la medida de rendimiento",
         "La primera es la medida de rendimiento y la segunda el objetivo"
       ],
-      "correcta": 1,
+      "correcta": 2,
       "explicacion": "El **objetivo** es lo que se quiere; la **medida de rendimiento**, cómo se juzga el resultado. La segunda es la que de verdad decide qué agente es mejor: con ella, un aspirador que limpia rápido pero choca mucho puede salir perdiendo."
     },
     {
@@ -91,12 +91,12 @@
       "tipo": "unica",
       "enunciado": "¿Qué propone Turing en 1950 con su *juego de la imitación*?",
       "opciones": [
-        "Un algoritmo para que las máquinas aprendan a conversar",
-        "Un método para medir si una máquina tiene conciencia",
-        "Sustituir «¿pueden pensar las máquinas?» por una prueba de comportamiento: ver si un juez, conversando por escrito, distingue a la máquina del humano",
-        "Una competición de ajedrez entre máquinas y humanos"
+        "Cambiar «¿pueden pensar las máquinas?» por una prueba: ver si un juez la distingue por escrito de un humano",
+        "Un algoritmo para que las máquinas aprendan a conversar a partir de ejemplos de diálogos humanos",
+        "Un método para medir si una máquina tiene conciencia, observando cómo describe sus propias sensaciones",
+        "Una competición de ajedrez entre máquinas y humanos para comparar su capacidad de razonar"
       ],
-      "correcta": 2,
+      "correcta": 0,
       "explicacion": "Turing cambia una pregunta imposible de contestar sin definir «pensar» por un criterio **observable**: la conversación escrita. Es un test de comportamiento en una situación concreta; no mide conciencia, y el resultado depende de las preguntas, del tiempo y de quién juzga."
     },
     {
@@ -119,12 +119,12 @@
       "tipo": "unica",
       "enunciado": "¿En qué se diferencian la «IA general» y la «IA fuerte»?",
       "opciones": [
-        "La general habla de la amplitud de tareas que domina un sistema; la fuerte, de si comprende de verdad o tiene estados mentales",
-        "La fuerte es una IA general más potente",
-        "La general es la que existe hoy y la fuerte la del futuro",
-        "Son sinónimos"
+        "La fuerte es una IA general más potente: domina las mismas tareas, pero con más datos y más velocidad",
+        "La general es la que ya existe en los grandes modelos de hoy, y la fuerte es la que llegará en el futuro",
+        "La general va de la amplitud de tareas; la fuerte, de si comprende de verdad o tiene estados mentales",
+        "Son sinónimos: los dos términos describen una IA capaz de hacer cualquier tarea intelectual humana"
       ],
-      "correcta": 0,
+      "correcta": 2,
       "explicacion": "Son **ejes distintos**: la IA general va de *cuántas cosas* sabe hacer el sistema y la IA fuerte (en sentido filosófico) de *qué ocurre dentro*: comprensión real o solo manipulación de símbolos, como plantea la habitación china de Searle. Hoy toda la IA que usamos es **estrecha**."
     },
     {
@@ -133,13 +133,13 @@
       "tipo": "unica",
       "enunciado": "Un modelo clasifica radiografías con un 98 % de aciertos en su conjunto de test. ¿Qué **no** demuestra ese resultado por sí solo?",
       "opciones": [
-        "Que en ese conjunto de test acierta casi siempre",
-        "Que funcionará igual de bien con las radiografías de otro hospital, con otras máquinas y otros pacientes",
-        "Que el modelo ha aprendido algo útil sobre esas radiografías",
-        "Nada: un 98 % lo demuestra todo"
+        "Que funcionará igual de bien con radiografías de otro hospital y otras máquinas",
+        "Que, en ese conjunto de test, acierta en unas 98 de cada 100 radiografías",
+        "Que en ese mismo test acierta más que otro modelo que allí se queda en el 90 %",
+        "Nada: con un 98 % de aciertos queda demostrado todo lo que importa del modelo"
       ],
-      "correcta": 1,
-      "explicacion": "Un resultado vale **para la tarea y las condiciones en que se midió**. Con otro equipo de rayos, otra población o imágenes de peor calidad, el rendimiento puede caer mucho. Para fiarte pedirías una prueba con datos de otros centros, y saber cuántos casos graves se le escapan (el 98 % puede esconderlos si son pocos). Es lo mismo que con Deep Blue: un nivel altísimo en una tarea acotada no garantiza nada fuera de ella."
+      "correcta": 0,
+      "explicacion": "Un resultado vale **para la tarea y las condiciones en que se midió**. Lo que sí demuestra es eso mismo: que en ese test acierta unas 98 de cada 100 y que, medido allí, supera a un modelo que se queda en el 90 %. Con otro equipo de rayos, otra población o imágenes de peor calidad, el rendimiento puede caer mucho. Para fiarte pedirías una prueba con datos de otros centros, y saber cuántos casos graves se le escapan (el 98 % puede esconderlos si son pocos). Es lo mismo que con Deep Blue: un nivel altísimo en una tarea acotada no garantiza nada fuera de ella."
     },
     {
       "id": "paradigma-simbolico",
@@ -149,10 +149,10 @@
       "opciones": [
         "A ninguno: no aprende, así que no es IA",
         "Conexionista",
-        "Simbólico",
-        "Estadístico"
+        "Estadístico",
+        "Simbólico"
       ],
-      "correcta": 2,
+      "correcta": 3,
       "explicacion": "El conocimiento está escrito **explícitamente** como símbolos y reglas, y se llega a la respuesta manipulándolos: paradigma **simbólico**. Su gran ventaja es la explicación («lo he deducido de la regla 7»); su gran coste, escribir y mantener las reglas. Que no aprenda no lo saca de la IA: los sistemas expertos son IA clásica."
     },
     {
@@ -162,11 +162,11 @@
       "enunciado": "Tienes 20 000 correos ya etiquetados como «spam» o «normal» y quieres clasificar los nuevos. ¿Qué técnica es la natural?",
       "opciones": [
         "Aprendizaje no supervisado (clustering)",
+        "Aprendizaje supervisado",
         "Aprendizaje por refuerzo",
-        "Búsqueda A*",
-        "Aprendizaje supervisado"
+        "Búsqueda A*"
       ],
-      "correcta": 3,
+      "correcta": 1,
       "explicacion": "Tienes **ejemplos con la respuesta correcta**: eso es aprendizaje **supervisado** (clasificación). El clustering serviría si no tuvieras etiquetas y quisieras ver qué grupos salen; el refuerzo, si aprendieras de recompensas al actuar; la búsqueda, para encontrar secuencias de acciones (rutas, puzles)."
     },
     {
@@ -175,12 +175,12 @@
       "tipo": "unica",
       "enunciado": "En un sistema de lógica difusa, 28 °C pertenece al conjunto «calor» con grado 0,8. ¿Qué significa?",
       "opciones": [
-        "Que 28 °C encaja en el concepto «calor», tal como se ha definido, en un grado 0,8 sobre 1",
-        "Que el termómetro acierta el 80 % de las veces",
-        "Que hay un 80 % de probabilidad de que haga calor",
-        "Que el 80 % de las personas dirían que hace calor"
+        "Que el termómetro acierta el 80 % de las veces cuando marca 28 °C o más",
+        "Que hay un 80 % de probabilidad de que haga calor cuando se marcan 28 °C",
+        "Que 28 °C encaja en el concepto «calor», tal como se definió, en grado 0,8",
+        "Que, según una encuesta, el 80 % de las personas dirían que a 28 °C hace calor"
       ],
-      "correcta": 0,
+      "correcta": 2,
       "explicacion": "La pertenencia difusa mide **hasta qué punto** un valor encaja en un concepto de grado, no la incertidumbre sobre él. Aquí no hay nada incierto: sabemos que hace 28 °C. El 0,8 sale de la función que se eligió para «calor» (con otra función saldría otro número)."
     },
     {

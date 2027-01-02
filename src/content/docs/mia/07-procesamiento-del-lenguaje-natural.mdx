@@ -809,7 +809,7 @@ La **transcripción automática** (*speech-to-text*) hace el camino inverso. Hay
 - **La codificación posicional tiene dos fórmulas.** Las dimensiones pares usan el seno, la que dan los apuntes, y las **impares, el coseno** con el mismo argumento.
 - **Los LLM no se basan en redes recurrentes.** Los LLM actuales son Transformers y no tienen recurrencia. Las RNN fueron la generación anterior.
 - **No siempre se elige la palabra más probable.** Eso es la decodificación voraz. Los chatbots suelen **muestrear** con temperatura (o entre las más probables, *top-k* o *top-p*), porque la voraz da textos repetitivos.
-- **En la síntesis por unidades, las unidades son *difonos*, no "diptongos".** Un diptongo es una combinación de vocales (*ai*, *ue*). Un difono es el tramo de audio que va de la mitad de un sonido a la mitad del siguiente, sea el que sea.
+- **Donde los apuntes dicen "diptongos", deberían decir *difonos*.** Un diptongo es una combinación de vocales (*ai*, *ue*). Un difono es el tramo de audio que va de la mitad de un sonido a la mitad del siguiente, sea el que sea. La concatenación por difonos pega solo difonos; la selección de unidades mezcla trozos de tamaños distintos: fonemas, difonos, sílabas, palabras…
 </Aside>
 
 ### Errores típicos

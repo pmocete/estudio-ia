@@ -183,8 +183,8 @@ Míralo paso a paso. Compara los tres árboles: tienen las mismas hojas en disti
 
 <Simuladores tema="juegos" solo={1} />
 
-<Aside type="caution" title="Si lo has visto en los apuntes">
-En los apuntes, las definiciones de $\alpha$ y $\beta$ aparecen intercambiadas. $\alpha$ es la cota de **MAX** (el mejor valor, el más alto, que MAX ya se ha asegurado, y solo sube) y $\beta$ es la de **MIN** (el más bajo que MIN ya se ha asegurado, y solo baja). Si se intercambian, el código poda donde no debe.
+<Aside type="note" title="Si lo has visto en los apuntes">
+Los apuntes definen $\alpha$ como el valor mínimo que MAX tiene garantizado y $\beta$ como el máximo que MIN tiene garantizado. Es lo mismo que aquí, dicho como cotas: MAX ya sabe que sacará **al menos** $\alpha$ (por eso $\alpha$ solo sube) y MIN ya sabe que no dejará pasar de $\beta$ (por eso $\beta$ solo baja). Lo que no puede hacerse es intercambiar los papeles en el código: entonces se poda donde no toca.
 </Aside>
 
 En código es minimax con dos parámetros más. En el tres en raya:
@@ -349,7 +349,7 @@ for d in [1, 2, 3]:
 Con X en el centro la evaluación vale 4 (el centro está en cuatro líneas), en una esquina 3 y en un lado 2: la función ya "sabe", sin buscar nada, que el centro es la casilla que deja más formas de ganar. Contra un jugador que mueve al azar, cuanto más profundo se busca, mejor se juega: mirando una sola jugada todavía se pierden partidas; mirando tres, como X, se ganan las 100.
 
 <Aside type="caution" title="Si lo has visto en los apuntes">
-La función de evaluación del tres en raya de los apuntes da casi siempre el mismo valor, porque cuenta las líneas de forma que se compensan, y además depende de **a quién le toca** en lugar de evaluar siempre para MAX. Una evaluación tiene que medir lo bueno que es el estado para MAX, sea quien sea el que mueve, y distinguir unos estados de otros (si todo vale igual, la búsqueda no tiene en qué apoyarse). Y en el cuaderno del Nim, la "heurística" devuelve 0 al llegar al límite de profundidad: eso no es una función de evaluación, sino declarar empate todo lo que no se ha mirado.
+La función de evaluación del tres en raya de los apuntes cuenta **fichas**: +1 por cada ficha propia y −1 por cada una del rival. Como se colocan por turnos, la diferencia solo puede ser 0 o 1 (con el signo que toque), así que casi no distingue unas posiciones de otras. Además, depende de **a quién le toca** en lugar de evaluar siempre para MAX. Una evaluación tiene que medir lo bueno que es el estado para MAX, sea quien sea el que mueve, y distinguir unos estados de otros (si todo vale igual, la búsqueda no tiene en qué apoyarse). Y en el cuaderno del Nim, la "heurística" devuelve 0 al llegar al límite de profundidad: eso no es una función de evaluación, sino declarar empate todo lo que no se ha mirado.
 </Aside>
 
 ### El efecto horizonte

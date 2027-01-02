@@ -148,8 +148,8 @@ ejercicios:
     concepto: evaluar-el-sistema
     titulo: Acierto en los 3 primeros y MRR
     enunciado: |
-      `posiciones` dice, para cada caso de prueba con respaldo, en qué posición salió el documento correcto
-      (1 = primero) o `None` si no salió entre los resultados.
+      `posiciones` dice, para cada caso de prueba con respaldo, en qué posición salió el primer fragmento
+      pertinente (1 = primero) o `None` si no salió ninguno entre los resultados.
 
       Completa `hit_at_k(posiciones, k)`, la fracción de casos en que salió en los `k` primeros, y `mrr(posiciones)`,
       la media de `1 / posición` (contando 0 los `None`).

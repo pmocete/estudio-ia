@@ -343,7 +343,7 @@ ejercicios:
 
       # ---- Paso 4 ----
       afirmaciones = {
-          "ajedrez": "Ganar al campeón del mundo de ajedrez demuestra que el sistema juega al ajedrez mejor que él.",
+          "ajedrez": "Ganar un encuentro al campeón del mundo de ajedrez demuestra que, en esas condiciones, el sistema puede vencer al mejor jugador humano.",
           "ajedrez_general": "Ganar al campeón del mundo de ajedrez demuestra que el sistema es inteligente en general.",
           "conversacion": "Superar una prueba de conversación de cinco minutos demuestra que el sistema entiende lo que dice.",
           "test": "Una exactitud del 99 % en un conjunto de test demuestra que acertará igual con datos de otro hospital.",
@@ -357,7 +357,7 @@ ejercicios:
 
       # ---- Paso 4 ----
       afirmaciones = {
-          "ajedrez": "Ganar al campeón del mundo de ajedrez demuestra que el sistema juega al ajedrez mejor que él.",
+          "ajedrez": "Ganar un encuentro al campeón del mundo de ajedrez demuestra que, en esas condiciones, el sistema puede vencer al mejor jugador humano.",
           "ajedrez_general": "Ganar al campeón del mundo de ajedrez demuestra que el sistema es inteligente en general.",
           "conversacion": "Superar una prueba de conversación de cinco minutos demuestra que el sistema entiende lo que dice.",
           "test": "Una exactitud del 99 % en un conjunto de test demuestra que acertará igual con datos de otro hospital.",
@@ -372,7 +372,7 @@ ejercicios:
     comprobaciones: |
       _ok = {"ajedrez": True, "ajedrez_general": False, "conversacion": False, "test": False, "test_mismo": True, "laboratorio": False}
       _p = {
-          "ajedrez": "ajedrez: es exactamente lo que se ha medido",
+          "ajedrez": "ajedrez: es exactamente lo que se ha medido, y la frase no va más allá de esas condiciones",
           "ajedrez_general": "ajedrez_general: un sistema de IA estrecha puede ser sobrehumano en una tarea y no saber hacer ninguna otra",
           "conversacion": "conversacion: imitar una conversación un rato no prueba comprensión",
           "test": "test: otro hospital tiene otros pacientes y otras máquinas; el test solo estima con datos parecidos",

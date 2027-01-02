@@ -112,7 +112,7 @@ Para saber cuántas patas tiene un caniche, el programa sube por la jerarquía h
 - $p \land q$: tiene fiebre **y** debe tomar paracetamol (conjunción);
 - $p \lor q$ (disyunción, "o") y $\lnot p$ (negación, "no").
 
-La lógica es muy potente en teoría, pero no toda se puede usar directamente en una máquina. Un subconjunto sí: el que usa **Prolog**, un lenguaje de programación lógica, y el de las reglas `SI … ENTONCES`.
+La lógica es muy potente en teoría, pero no toda se puede usar directamente en una máquina. Un subconjunto sí: las **cláusulas de Horn**, reglas con la forma «si A y B, entonces C». Son la base de las reglas `SI … ENTONCES` de la sección siguiente y de **Prolog**, un lenguaje de programación lógica. Prolog, además, admite variables y predicados, como `padre(X, Y)`: trabaja con lógica de **primer orden**, que expresa más cosas que la proposicional.
 
 <ExerciseBlock tema="mia/06-sistemas-basados-en-reglas" id="herencia" />
 
@@ -200,7 +200,7 @@ print("¿Mamífero y ave a la vez?", "mamífero" in h and "ave" in h)`} />
 
 El sistema concluye **a la vez** que es mamífero y que es ave, y no se da cuenta del problema: nadie le ha dicho que las dos cosas se excluyen. Arreglarlo exige tocar reglas, y cada cambio puede romper otro caso. **Mantener** una base de reglas grande es caro.
 
-- **No manejan la incertidumbre.** Con el dolor de muelas, una regla como `SI dolor de muelas ENTONCES caries` no sirve: el dolor puede venir de una caries, una infección, sensibilidad, una fractura, una mala mordida o una sinusitis. Ninguna regla sola decide la causa, y el sistema no tiene forma de decir "probablemente caries".
+- **No manejan la incertidumbre.** Con el dolor de muelas, una regla como `SI dolor de muelas ENTONCES caries` no sirve: el dolor puede venir de una caries, una infección, sensibilidad, una fractura, una mala mordida o una sinusitis. Ninguna regla sola decide la causa, y el sistema no tiene forma de decir "probablemente caries". Para eso se inventaron otras herramientas: los **factores de certeza**, un grado de confianza asociado a cada regla (los usaba MYCIN, un sistema experto médico de los años setenta), y los modelos **probabilísticos**, como las redes bayesianas, que calculan qué causa es más probable a la vista de los síntomas. La lógica difusa del final del tema no resuelve esta duda, sino el problema siguiente.
 - **No manejan conceptos imprecisos.** ¿Cómo se escribe "si las encías están *más rojas* de lo normal"? Con reglas que solo admiten verdadero o falso, no hay manera. La lógica difusa, al final del tema, es la respuesta a este problema.
 - **Son poco flexibles.** No aprenden solas ni se adaptan a problemas nuevos: todo lo que saben, alguien lo ha escrito. Y ese conocimiento experto es difícil de **conseguir** (los expertos no siempre saben explicar lo que hacen), de **representar** y de **mantener**.
 
