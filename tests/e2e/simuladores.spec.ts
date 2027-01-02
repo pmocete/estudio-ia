@@ -51,6 +51,7 @@ const PAGINAS: Record<string, number> = {
   '/estudio-ia/pia-b/02-rag-y-embeddings/': 7,
   '/estudio-ia/pia-b/03-herramientas-y-acciones/': 4,
   '/estudio-ia/pia-b/04-apis-seguridad-y-resiliencia/': 3,
+  '/estudio-ia/pia-b/05-proyecto-integrador/': 3,
 };
 
 for (const [url, n] of Object.entries(PAGINAS)) {
@@ -1103,4 +1104,43 @@ test('PIA·B 4: inyección, fronteras de la API y timeout con degradación', asy
   await p.getByRole('combobox', { name: 'Fallo del servicio' }).selectOption('caido');
   await p.getByRole('combobox', { name: 'Se capturan' }).selectOption('timeout');
   await expect(p.locator('[data-http]')).toHaveText('500');
+});
+
+test('PIA·B 5: del mensaje al pedido, catálogo con permisos y batería de aceptación', async ({ page }) => {
+  const url = '/estudio-ia/pia-b/05-proyecto-integrador/';
+  const sim = async (i: number) => { const q = page.locator('[data-sim-tema="ceramica"]').nth(i); await q.scrollIntoViewIfNeeded(); await expect(q).toHaveAttribute('data-sim-listo', ''); return q; };
+  // 0: del mensaje al pedido
+  let p = await panel(page, url, 'ceramica', 0);
+  await expect(p.locator('[data-cajas]')).toHaveText('37');
+  await expect(p.locator('[data-total]')).toHaveText('1704,96 €');
+  await expect(p.locator('[data-estado]')).toHaveText('borrador');
+  await p.getByRole('button', { name: 'Confirmar pedido' }).click();
+  await expect(p.locator('[data-estado]')).toHaveText('confirmado');
+  await expect(p).toContainText('quedan 23 cajas');
+  await p.getByRole('button', { name: 'Confirmar pedido' }).click();
+  await expect(p).toContainText('409');
+  await p.getByRole('button', { name: 'Costa 52 m²' }).click();
+  await expect(p.locator('[data-estado]')).toHaveText('rechazado');
+  await p.getByRole('button', { name: 'Reponer existencias' }).click();
+  await p.getByRole('button', { name: 'Costa 51,84 m²' }).click();
+  await expect(p.locator('[data-cajas]')).toHaveText('36');
+  await p.getByRole('button', { name: 'Costa 57,6 m²' }).click();
+  await expect(p.locator('[data-total]')).toHaveText('1695,74 €');
+  await p.getByRole('combobox', { name: 'El modelo devuelve' }).selectOption('inventa');
+  await expect(p.locator('[data-estado]')).toHaveText('rechazado');
+  await expect(p).toContainText('extra_forbidden');
+  await p.getByRole('button', { name: 'Confirmar pedido' }).click();
+  await expect(p.locator('[data-aviso]')).toBeVisible();
+  // 1: catálogo
+  p = await sim(1);
+  await expect(p.locator('[data-fuga]')).toHaveText('no');
+  await p.getByRole('combobox', { name: 'Filtro por nivel' }).selectOption('0');
+  await expect(p.locator('[data-fuga]')).toHaveText('sí');
+  await expect(p.locator('table')).toBeVisible();
+  // 2: aceptación
+  p = await sim(2);
+  await expect(p.locator('[data-aceptada]')).toHaveText('sí');
+  await p.getByRole('combobox', { name: 'Filtro por nivel' }).selectOption('0');
+  await expect(p.locator('[data-aceptada]')).toHaveText('no');
+  await expect(p.locator('[data-fugas]')).toHaveText('3');
 });

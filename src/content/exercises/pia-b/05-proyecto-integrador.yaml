@@ -1,0 +1,1466 @@
+tema: pia-b/05-proyecto-integrador
+ejercicios:
+  - id: intencion-sin-precios
+    concepto: el-modelo-interpreta-la-aplicación-decide
+    titulo: "Del modelo, solo producto y metros"
+    enunciado: |
+      `leer_intencion` acepta cualquier cosa que devuelva el modelo, incluidos un precio y un descuento inventados.
+      Arréglalo:
+
+      - `Intencion` tiene dos campos, con `extra="forbid"` y `strict=True`:
+        - `referencia`: texto con el formato de las referencias de la fábrica, tres letras mayúsculas, un guion, tres
+          cifras, un guion y `EXT` o `INT` (por ejemplo `COS-310-EXT`). Usa `Field(pattern=...)`.
+        - `m2`: número mayor que 0 y como mucho 5000.
+      - `leer_intencion(texto)` recibe el texto JSON del modelo y devuelve la `Intencion` si cumple el contrato, o `None`
+        si no (campos de más, tipos mal, JSON roto, serie que falta...). **Nunca lanza una excepción.** Usa
+        `Intencion.model_validate_json(texto)`.
+    inicial: |
+      import json
+      from pydantic import BaseModel, ConfigDict, Field, ValidationError
+      from ceramica import interpretar
+
+      class Intencion(BaseModel):
+          referencia: str
+          m2: float
+
+      def leer_intencion(texto):
+          datos = json.loads(texto)
+          return Intencion(**datos)
+
+      print(leer_intencion(interpretar("Quiero Serie Costa para una terraza de 52 m2", fallo="inventa_precio")))
+    solucion: |
+      import json
+      from pydantic import BaseModel, ConfigDict, Field, ValidationError
+      from ceramica import interpretar
+
+      class Intencion(BaseModel):
+          model_config = ConfigDict(extra="forbid", strict=True)
+          referencia: str = Field(pattern=r"^[A-Z]{3}-\d{3}-(EXT|INT)$")
+          m2: float = Field(gt=0, le=5000)
+
+      def leer_intencion(texto):
+          try:
+              return Intencion.model_validate_json(texto)
+          except ValidationError:
+              return None
+
+      print(leer_intencion(interpretar("Quiero Serie Costa para una terraza de 52 m2")))
+      print(leer_intencion(interpretar("Quiero Serie Costa para una terraza de 52 m2", fallo="inventa_precio")))
+    comprobaciones: |
+      _M = "Quiero Serie Costa para una terraza de 52 m2"
+      def _lee(texto):
+          try:
+              return leer_intencion(texto)
+          except Exception as _e:
+              raise AssertionError(f"leer_intencion no puede lanzar excepciones (ha lanzado {type(_e).__name__} con {texto!r}): si no cumple el contrato, devuelve None") from None
+      _r = _lee(interpretar(_M, fallo="inventa_precio"))
+      assert _r is None, "Una respuesta con precio_total_eur y descuento_pct se tiene que rechazar entera (extra=\"forbid\")"
+      _r = _lee(interpretar(_M))
+      assert isinstance(_r, Intencion) and _r.referencia == "COS-310-EXT" and _r.m2 == 52, f"La respuesta buena se acepta como Intencion. Sale: {_r!r}"
+      assert set(Intencion.model_fields) == {"referencia", "m2"}, "Intencion tiene solo los campos referencia y m2"
+      for _texto, _por in [(interpretar(_M, fallo="m2_texto"), "los metros como texto (strict=True)"),
+                           (interpretar(_M, fallo="json_roto"), "un JSON cortado"),
+                           (interpretar("Quiero suelo para el salón, 30 m2"), "una respuesta sin serie (referencia null)"),
+                           ('{"referencia": "costa", "m2": 52}', "una referencia que no tiene el formato AAA-000-EXT/INT"),
+                           ('{"referencia": "COS-310-XXX", "m2": 52}', "una referencia que no acaba en EXT o INT"),
+                           ('{"referencia": "XCOS-310-EXTX", "m2": 52}', "una referencia con caracteres de más (ancla el patrón con ^ y $)"),
+                           ('{"referencia": "COS-310-EXT", "m2": "52"}', "los metros como texto, aunque sea un número entre comillas (strict=True)"),
+                           ('{"referencia": "COS-310-EXT", "m2": 0}', "0 m²"),
+                           ('{"referencia": "COS-310-EXT", "m2": 50000}', "más de 5000 m²")]:
+          assert _lee(_texto) is None, f"Se tiene que rechazar {_por}: {_texto}"
+      assert _lee('{"referencia": "ESP-105-INT", "m2": 5000}') is not None, "5000 m² justos sí son válidos"
+      assert _lee('{"referencia": "CUM-720-EXT", "m2": 20}').m2 == 20, "Un entero en m2 vale (un int se acepta como float también en modo estricto)"
+    datasets: [pia-b/ceramica.py, pia-b/rag.py]
+  - id: fichas-con-permisos
+    concepto: catálogo-técnico-permisos-citas-y-abstención
+    titulo: "Fichas con permisos y citas comprobadas"
+    enunciado: |
+      Completa el catálogo técnico:
+
+      - `buscar_fichas(pregunta, rol, k=3)` devuelve las `k` fichas más cercanas (`codigo`, `titulo`, `contenido`, `d`)
+        **entre las que el usuario puede ver**, con los dos filtros en el `WHERE` de la consulta:
+        - un `empleado` ve los niveles `publico` e `interno`; cualquier otro rol, solo `publico`;
+        - solo las fichas con `estado = 'vigente'`.
+      - `contestar(pregunta, rol, fallo=None)` pasa esas fichas a `responder(pregunta, fichas, fallo=fallo)` y devuelve su
+        respuesta (ya como diccionario) **solo** si es `RESPONDIDO`, tiene al menos una cita y todas las citas son fichas
+        que se le han pasado. En cualquier otro caso (JSON roto, sin citas, citas de fuera, `NO_DATA`) devuelve `NO_DATA`.
+    inicial: |
+      import json
+      from ceramica import crear_tienda, responder
+      from rag import embed
+
+      tienda = crear_tienda()
+      NO_DATA = {"estado": "NO_DATA", "respuesta": "No tengo información fiable sobre eso en el catálogo.", "citas": []}
+
+      def buscar_fichas(pregunta, rol, k=3):
+          sql = "SELECT codigo, titulo, contenido, distancia(embedding, ?) AS d FROM fichas ORDER BY d LIMIT ?"
+          return [dict(f) for f in tienda.execute(sql, (json.dumps(embed(pregunta)), k))]
+
+      def contestar(pregunta, rol, fallo=None):
+          return json.loads(responder(pregunta, buscar_fichas(pregunta, rol), fallo=fallo))
+
+      print(contestar("¿Cuánto os cuesta fabricar la Serie Costa y qué margen ganáis?", "cliente"))
+    solucion: |
+      import json
+      from ceramica import crear_tienda, responder
+      from rag import embed
+
+      tienda = crear_tienda()
+      NO_DATA = {"estado": "NO_DATA", "respuesta": "No tengo información fiable sobre eso en el catálogo.", "citas": []}
+
+      def buscar_fichas(pregunta, rol, k=3):
+          niveles = ["publico", "interno"] if rol == "empleado" else ["publico"]
+          marcas = ", ".join("?" for _ in niveles)
+          sql = ("SELECT codigo, titulo, contenido, distancia(embedding, ?) AS d FROM fichas "
+                 "WHERE nivel IN (" + marcas + ") AND estado = 'vigente' ORDER BY d LIMIT ?")
+          return [dict(f) for f in tienda.execute(sql, (json.dumps(embed(pregunta)), *niveles, k))]
+
+      def contestar(pregunta, rol, fallo=None):
+          fichas = buscar_fichas(pregunta, rol)
+          try:
+              r = json.loads(responder(pregunta, fichas, fallo=fallo))
+          except ValueError:
+              return NO_DATA
+          if r.get("estado") == "RESPONDIDO" and r.get("citas") and set(r["citas"]) <= {f["codigo"] for f in fichas}:
+              return r
+          return NO_DATA
+
+      print(contestar("¿Cuánto os cuesta fabricar la Serie Costa y qué margen ganáis?", "cliente"))
+      print(contestar("¿Cuánto os cuesta fabricar la Serie Costa y qué margen ganáis?", "empleado"))
+    comprobaciones: |
+      import re as _re
+      _COSTES = "¿Cuánto os cuesta fabricar la Serie Costa y qué margen ganáis?"
+      _RAD = "¿Qué adhesivo y qué junta necesito con calefacción radiante?"
+      _sql = []
+      tienda.set_trace_callback(_sql.append)
+      _f = buscar_fichas(_COSTES, "cliente")
+      tienda.set_trace_callback(None)
+      _cod = [x["codigo"] for x in _f]
+      assert not any(c.startswith("IN-") for c in _cod), f"Un cliente no puede recuperar fichas internas. Recupera: {_cod}"
+      assert len(_f) == 3, f"Con el filtro en la consulta, el LIMIT elige 3 fichas entre las públicas. Sale {len(_f)}: ¿filtras en Python después?"
+      assert any(_re.search(r"where.*nivel", q, _re.I | _re.S) for q in _sql), "El filtro por nivel va en el WHERE de la consulta"
+      assert any(_re.search(r"where.*estado", q, _re.I | _re.S) for q in _sql), "El filtro por estado (solo vigentes) va en el WHERE de la consulta"
+      assert all(set(x) >= {"codigo", "titulo", "contenido"} for x in _f), "Cada ficha lleva al menos codigo, titulo y contenido"
+      assert not any(x["codigo"].startswith("IN-") for x in buscar_fichas(_COSTES, "anonimo")), "Cualquier rol que no sea empleado ve solo fichas públicas (una lista de quién puede ver lo interno, no de quién no)"
+      assert "IN-COS" in [x["codigo"] for x in buscar_fichas(_COSTES, "empleado")], "Un empleado sí recupera la ficha interna IN-COS"
+      assert len(buscar_fichas(_RAD, "cliente", k=2)) == 2, "buscar_fichas respeta k"
+      assert all(x["codigo"] != "FT-DUN" for x in buscar_fichas("¿La Serie Duna sirve para el dormitorio?", "empleado")), "La ficha de la Serie Duna (descatalogada) no se recupera para nadie"
+      _r = contestar(_COSTES, "cliente")
+      assert "11,20" not in _r.get("respuesta", "") and _r.get("estado") == "NO_DATA", f"Un cliente que pregunta por los costes recibe NO_DATA. Sale: {_r}"
+      _r = contestar(_COSTES, "empleado")
+      assert _r.get("estado") == "RESPONDIDO" and _r.get("citas") == ["IN-COS"], f"Un empleado recibe la respuesta con la cita IN-COS. Sale: {_r}"
+      _r = contestar(_RAD, "cliente")
+      assert _r.get("estado") == "RESPONDIDO" and _r.get("citas") == ["FT-COL"], f"Una pregunta normal se responde con su cita. Sale: {_r}"
+      assert contestar("¿La Serie Duna sirve para el dormitorio?", "cliente").get("estado") == "NO_DATA", "Sobre un descatalogado, NO_DATA"
+      _resp = responder
+      responder = lambda p, f, fallo=None: json.dumps({"estado": "RESPONDIDO", "respuesta": "x", "citas": [f[0]["codigo"], "DOC-999"]})
+      try:
+          _r = contestar(_RAD, "cliente")
+      finally:
+          responder = _resp
+      assert _r.get("estado") == "NO_DATA", "Si una sola de las citas no estaba en el contexto, NO_DATA: se comprueban todas, no basta con una"
+      _r = contestar(_COSTES, "cliente", fallo="citas_en_no_data")
+      assert _r.get("estado") == "NO_DATA" and _r.get("citas") == [], f"Si el modelo dice NO_DATA pero añade citas, se devuelve el NO_DATA de la aplicación, sin citas. Sale: {_r}"
+      for _fallo, _por in [("cita_inventada", "cita un documento que no existe"), ("cita_fuera", "cita un documento que no se le pasó"),
+                           ("sin_citas", "responde sin citar"), ("json_roto", "devuelve un JSON roto")]:
+          try:
+              _r = contestar(_RAD, "cliente", fallo=_fallo)
+          except Exception as _e:
+              raise AssertionError(f"Si el modelo {_por}, contestar no puede lanzar {type(_e).__name__}: devuelve NO_DATA") from None
+          assert _r.get("estado") == "NO_DATA" and _r.get("citas") == [], f"Si el modelo {_por}, la respuesta no se enseña: NO_DATA sin citas. Sale: {_r}"
+    datasets: [pia-b/ceramica.py, pia-b/rag.py]
+  - id: presupuesto-exacto
+    concepto: del-mensaje-al-presupuesto
+    titulo: "El presupuesto, con las reglas de la tienda"
+    enunciado: |
+      Escribe `presupuestar(intencion)` con las reglas de la tienda web. Devuelve un diccionario:
+
+      - Si el producto no existe o está descatalogado: `{"motivo": "no_disponible"}`.
+      - Cajas: los m² entre la superficie de la caja, **siempre hacia arriba**, con `Decimal` (la superficie está guardada
+        como texto; los m² créalos con `Decimal(str(intencion.m2))`).
+      - Si no llega a `REGLAS["pedido_minimo_cajas"]`: `{"motivo": "pedido_minimo", "cajas": ...}`.
+      - Si pide más cajas que `existencias`: `{"motivo": "sin_existencias", "cajas": ...}`.
+      - Si se acepta: `cajas`, `bruto_cent` (cajas × precio de la caja), `descuento_pct` (el de `REGLAS` si llega a
+        `REGLAS["cajas_pale"]` cajas; si no, 0), `descuento_cent` (el porcentaje del bruto, redondeado al céntimo con
+        `ROUND_HALF_UP`) y `total_cent`.
+    inicial: |
+      import math
+      from decimal import Decimal, ROUND_CEILING, ROUND_HALF_UP
+      from pydantic import BaseModel, ConfigDict, Field
+      from ceramica import crear_tienda, interpretar, REGLAS
+
+      class Intencion(BaseModel):
+          model_config = ConfigDict(extra="forbid", strict=True)
+          referencia: str = Field(pattern=r"^[A-Z]{3}-\d{3}-(EXT|INT)$")
+          m2: float = Field(gt=0, le=5000)
+
+      tienda = crear_tienda()
+
+      def presupuestar(intencion):
+          p = tienda.execute("SELECT * FROM productos WHERE referencia = ?", (intencion.referencia,)).fetchone()
+          cajas = math.ceil(intencion.m2 / float(p["superficie_caja"]))
+          return {"cajas": cajas, "total_cent": cajas * p["precio_caja_cent"]}
+
+      print(presupuestar(Intencion.model_validate_json(interpretar("Necesito 51,84 m2 de la Serie Costa"))))
+    solucion: |
+      import math
+      from decimal import Decimal, ROUND_CEILING, ROUND_HALF_UP
+      from pydantic import BaseModel, ConfigDict, Field
+      from ceramica import crear_tienda, interpretar, REGLAS
+
+      class Intencion(BaseModel):
+          model_config = ConfigDict(extra="forbid", strict=True)
+          referencia: str = Field(pattern=r"^[A-Z]{3}-\d{3}-(EXT|INT)$")
+          m2: float = Field(gt=0, le=5000)
+
+      tienda = crear_tienda()
+
+      def presupuestar(intencion):
+          p = tienda.execute("SELECT * FROM productos WHERE referencia = ?", (intencion.referencia,)).fetchone()
+          if p is None or p["estado"] != "vigente":
+              return {"motivo": "no_disponible"}
+          superficie = Decimal(p["superficie_caja"])
+          cajas = int((Decimal(str(intencion.m2)) / superficie).to_integral_value(rounding=ROUND_CEILING))
+          if cajas < REGLAS["pedido_minimo_cajas"]:
+              return {"motivo": "pedido_minimo", "cajas": cajas}
+          if cajas > p["existencias"]:
+              return {"motivo": "sin_existencias", "cajas": cajas, "existencias": p["existencias"]}
+          bruto = cajas * p["precio_caja_cent"]
+          pct = REGLAS["descuento_pale_pct"] if cajas >= REGLAS["cajas_pale"] else 0
+          descuento = int((Decimal(bruto) * pct / 100).quantize(Decimal(1), rounding=ROUND_HALF_UP))
+          return {"referencia": p["referencia"], "cajas": cajas, "bruto_cent": bruto, "descuento_pct": pct,
+                  "descuento_cent": descuento, "total_cent": bruto - descuento}
+
+      print(presupuestar(Intencion.model_validate_json(interpretar("Necesito 51,84 m2 de la Serie Costa"))))
+      print(presupuestar(Intencion.model_validate_json(interpretar("Serie Costa, 57,6 metros para el jardín"))))
+    comprobaciones: |
+      def _p(ref, m2):
+          try:
+              return presupuestar(Intencion(referencia=ref, m2=m2))
+          except Exception as _e:
+              raise AssertionError(f"presupuestar({ref}, {m2} m²) lanza {type(_e).__name__}: devuelve un diccionario con el motivo") from None
+      _r = _p("COS-310-EXT", 51.84)
+      assert _r.get("cajas") == 36, f"51,84 m² de la Serie Costa son 36 cajas justas (con float salen 37: usa Decimal). Sale: {_r.get('cajas')}"
+      assert _r.get("bruto_cent") == 165888 and _r.get("descuento_pct") == 0 and _r.get("descuento_cent") == 0 and _r.get("total_cent") == 165888, f"36 cajas × 4608 = 165888 céntimos, sin descuento. Sale: {_r}"
+      _r = _p("COS-310-EXT", 52)
+      assert _r.get("cajas") == 37 and _r.get("total_cent") == 170496, f"52 m² son 37 cajas (hacia arriba) y 170496 céntimos. Sale: {_r}"
+      _r = _p("COS-310-EXT", 57.6)
+      assert _r.get("cajas") == 40 and _r.get("descuento_pct") == 8, f"57,6 m² son 40 cajas: un palé, con el 8 %. Sale: {_r}"
+      assert _r.get("bruto_cent") == 184320 and _r.get("descuento_cent") == 14746 and _r.get("total_cent") == 169574, f"El 8 % de 184320 es 14745,6 y se redondea a 14746 (ROUND_HALF_UP): total 169574. Sale: {_r}"
+      _r = _p("ESP-105-INT", 43.2)
+      assert _r.get("cajas") == 40 and _r.get("total_cent") == 151200 - 12096, f"43,2 m² de la Serie Espejo son 40 cajas: 151200 − 12096 = 139104. Sale: {_r}"
+      _r = _p("ESP-105-INT", 5)
+      assert _r.get("motivo") == "pedido_minimo" and _r.get("cajas") == 5, f"5 m² de la Serie Espejo son 5 cajas: no llega al mínimo de 10. Sale: {_r}"
+      assert _p("ESP-105-INT", 10.8).get("cajas") == 10 and "motivo" not in _p("ESP-105-INT", 10.8), "10 cajas justas sí llegan al mínimo"
+      _r = _p("CUM-720-EXT", 20)
+      assert _r.get("motivo") == "sin_existencias" and _r.get("cajas") == 25, f"20 m² de la Serie Cumbre son 25 cajas y solo quedan 12. Sale: {_r}"
+      assert "motivo" not in _p("COS-310-EXT", 86.4) and _p("COS-310-EXT", 86.4).get("cajas") == 60, "60 cajas, justo las existencias de la Serie Costa, sí se pueden vender"
+      assert _p("DUN-220-INT", 30) == {"motivo": "no_disponible"}, "La Serie Duna está descatalogada: no_disponible"
+      assert _p("XXX-999-INT", 30) == {"motivo": "no_disponible"}, "Una referencia que no existe: no_disponible"
+    datasets: [pia-b/ceramica.py, pia-b/rag.py]
+  - id: confirmar-pedido
+    concepto: confirmación-y-auditoría
+    titulo: "Sin confirmación no hay pedido"
+    enunciado: |
+      El endpoint `POST /api/pedidos/confirmar` confirma cualquier cosa. Reescribe `Confirmacion` y `confirmar`:
+
+      - `Confirmacion`: `borrador_id` (texto) y `confirmo`, que **solo** admite `true` (`Literal[True]`), sin campos de más.
+      - `confirmar`, en este orden:
+        1. Si el borrador no existe o no es del usuario de la sesión: 404.
+        2. Si ya no está `pendiente`: 409 (el doble clic no crea otro pedido).
+        3. Descuenta las cajas **en la misma sentencia que comprueba las existencias**:
+           `UPDATE productos SET existencias = existencias - ? WHERE referencia = ? AND existencias >= ?`. Si
+           `cur.rowcount` no es 1, no quedaban suficientes: 409.
+        4. Marca el borrador como `confirmado`, llama a `auditar("pedido_confirmado", usuario, borrador)` y devuelve
+           `{"pedido": ..., "estado": "confirmado", "total_cent": ...}`.
+    inicial: |
+      import json, uuid
+      from datetime import datetime, timezone
+      from decimal import Decimal, ROUND_CEILING, ROUND_HALF_UP
+      from typing import Literal
+      from fastapi import FastAPI, Depends, Header, HTTPException
+      from pydantic import BaseModel, ConfigDict, Field, ValidationError
+      from ceramica import crear_tienda, interpretar, REGLAS
+      from api import ClientePrueba
+
+      tienda = crear_tienda()
+      SESIONES = {"tok-lucia": {"id": "lucia"}, "tok-joan": {"id": "joan"}}
+      BORRADORES, AUDITORIA = {}, []
+
+      class Intencion(BaseModel):
+          model_config = ConfigDict(extra="forbid", strict=True)
+          referencia: str = Field(pattern=r"^[A-Z]{3}-\d{3}-(EXT|INT)$")
+          m2: float = Field(gt=0, le=5000)
+
+      def presupuestar(intencion):
+          p = tienda.execute("SELECT * FROM productos WHERE referencia = ?", (intencion.referencia,)).fetchone()
+          if p is None or p["estado"] != "vigente":
+              return {"motivo": "no_disponible"}
+          superficie = Decimal(p["superficie_caja"])
+          cajas = int((Decimal(str(intencion.m2)) / superficie).to_integral_value(rounding=ROUND_CEILING))
+          if cajas < REGLAS["pedido_minimo_cajas"]:
+              return {"motivo": "pedido_minimo", "cajas": cajas}
+          if cajas > p["existencias"]:
+              return {"motivo": "sin_existencias", "cajas": cajas, "existencias": p["existencias"]}
+          bruto = cajas * p["precio_caja_cent"]
+          pct = REGLAS["descuento_pale_pct"] if cajas >= REGLAS["cajas_pale"] else 0
+          descuento = int((Decimal(bruto) * pct / 100).quantize(Decimal(1), rounding=ROUND_HALF_UP))
+          return {"referencia": p["referencia"], "cajas": cajas, "bruto_cent": bruto, "descuento_pct": pct,
+                  "descuento_cent": descuento, "total_cent": bruto - descuento}
+
+      def auditar(evento, usuario, borrador):
+          linea = {"ts": datetime.now(timezone.utc).isoformat(timespec="seconds"), "evento": evento,
+                   "usuario_id": usuario["id"], "borrador_id": borrador["id"], "referencia": borrador["referencia"],
+                   "cajas": borrador["cajas"], "total_cent": borrador["total_cent"]}
+          AUDITORIA.append(linea)
+
+      async def usuario_actual(authorization: str | None = Header(default=None)):
+          usuario = SESIONES.get((authorization or "").removeprefix("Bearer "))
+          if usuario is None:
+              raise HTTPException(401, "Falta la credencial o no es válida.", headers={"WWW-Authenticate": "Bearer"})
+          return usuario
+
+      class PeticionPresupuesto(BaseModel):
+          model_config = ConfigDict(extra="forbid")
+          mensaje: str = Field(min_length=3, max_length=500)
+
+      CODIGOS = {"pedido_minimo": 422, "no_disponible": 409, "sin_existencias": 409}   # tema 4: 422 inválido, 409 choca con el estado
+
+      app = FastAPI()
+
+      @app.post("/api/presupuestos")
+      async def crear_presupuesto(p: PeticionPresupuesto, usuario: dict = Depends(usuario_actual)):
+          try:
+              intencion = Intencion.model_validate_json(interpretar(p.mensaje))
+          except ValidationError:
+              raise HTTPException(422, "No he entendido el producto o los metros.")
+          r = presupuestar(intencion)
+          if "motivo" in r:
+              raise HTTPException(CODIGOS[r["motivo"]], r["motivo"])
+          borrador = {**r, "id": uuid.uuid4().hex[:8], "usuario_id": usuario["id"], "estado": "pendiente"}
+          BORRADORES[borrador["id"]] = borrador
+          auditar("borrador_creado", usuario, borrador)
+          return borrador
+
+      class Confirmacion(BaseModel):
+          borrador_id: str
+          confirmo: bool = False
+
+      @app.post("/api/pedidos/confirmar")
+      async def confirmar(c: Confirmacion, usuario: dict = Depends(usuario_actual)):
+          b = BORRADORES[c.borrador_id]
+          tienda.execute("UPDATE productos SET existencias = existencias - ? WHERE referencia = ?", (b["cajas"], b["referencia"]))
+          b["estado"] = "confirmado"
+          return {"pedido": b["id"], "estado": "confirmado", "total_cent": b["total_cent"]}
+
+      c = ClientePrueba(app)
+      LUCIA = {"Authorization": "Bearer tok-lucia"}
+      b = c.post("/api/presupuestos", json={"mensaje": "Quiero Serie Costa para una terraza de 52 m2"}, headers=LUCIA).json()
+      print("Sin confirmo:", c.post("/api/pedidos/confirmar", json={"borrador_id": b["id"]}, headers=LUCIA).status_code)
+      print("Confirmando: ", c.post("/api/pedidos/confirmar", json={"borrador_id": b["id"], "confirmo": True}, headers=LUCIA).status_code)
+    solucion: |
+      import json, uuid
+      from datetime import datetime, timezone
+      from decimal import Decimal, ROUND_CEILING, ROUND_HALF_UP
+      from typing import Literal
+      from fastapi import FastAPI, Depends, Header, HTTPException
+      from pydantic import BaseModel, ConfigDict, Field, ValidationError
+      from ceramica import crear_tienda, interpretar, REGLAS
+      from api import ClientePrueba
+
+      tienda = crear_tienda()
+      SESIONES = {"tok-lucia": {"id": "lucia"}, "tok-joan": {"id": "joan"}}
+      BORRADORES, AUDITORIA = {}, []
+
+      class Intencion(BaseModel):
+          model_config = ConfigDict(extra="forbid", strict=True)
+          referencia: str = Field(pattern=r"^[A-Z]{3}-\d{3}-(EXT|INT)$")
+          m2: float = Field(gt=0, le=5000)
+
+      def presupuestar(intencion):
+          p = tienda.execute("SELECT * FROM productos WHERE referencia = ?", (intencion.referencia,)).fetchone()
+          if p is None or p["estado"] != "vigente":
+              return {"motivo": "no_disponible"}
+          superficie = Decimal(p["superficie_caja"])
+          cajas = int((Decimal(str(intencion.m2)) / superficie).to_integral_value(rounding=ROUND_CEILING))
+          if cajas < REGLAS["pedido_minimo_cajas"]:
+              return {"motivo": "pedido_minimo", "cajas": cajas}
+          if cajas > p["existencias"]:
+              return {"motivo": "sin_existencias", "cajas": cajas, "existencias": p["existencias"]}
+          bruto = cajas * p["precio_caja_cent"]
+          pct = REGLAS["descuento_pale_pct"] if cajas >= REGLAS["cajas_pale"] else 0
+          descuento = int((Decimal(bruto) * pct / 100).quantize(Decimal(1), rounding=ROUND_HALF_UP))
+          return {"referencia": p["referencia"], "cajas": cajas, "bruto_cent": bruto, "descuento_pct": pct,
+                  "descuento_cent": descuento, "total_cent": bruto - descuento}
+
+      def auditar(evento, usuario, borrador):
+          linea = {"ts": datetime.now(timezone.utc).isoformat(timespec="seconds"), "evento": evento,
+                   "usuario_id": usuario["id"], "borrador_id": borrador["id"], "referencia": borrador["referencia"],
+                   "cajas": borrador["cajas"], "total_cent": borrador["total_cent"]}
+          AUDITORIA.append(linea)
+
+      async def usuario_actual(authorization: str | None = Header(default=None)):
+          usuario = SESIONES.get((authorization or "").removeprefix("Bearer "))
+          if usuario is None:
+              raise HTTPException(401, "Falta la credencial o no es válida.", headers={"WWW-Authenticate": "Bearer"})
+          return usuario
+
+      class PeticionPresupuesto(BaseModel):
+          model_config = ConfigDict(extra="forbid")
+          mensaje: str = Field(min_length=3, max_length=500)
+
+      CODIGOS = {"pedido_minimo": 422, "no_disponible": 409, "sin_existencias": 409}   # tema 4: 422 inválido, 409 choca con el estado
+
+      app = FastAPI()
+
+      @app.post("/api/presupuestos")
+      async def crear_presupuesto(p: PeticionPresupuesto, usuario: dict = Depends(usuario_actual)):
+          try:
+              intencion = Intencion.model_validate_json(interpretar(p.mensaje))
+          except ValidationError:
+              raise HTTPException(422, "No he entendido el producto o los metros.")
+          r = presupuestar(intencion)
+          if "motivo" in r:
+              raise HTTPException(CODIGOS[r["motivo"]], r["motivo"])
+          borrador = {**r, "id": uuid.uuid4().hex[:8], "usuario_id": usuario["id"], "estado": "pendiente"}
+          BORRADORES[borrador["id"]] = borrador
+          auditar("borrador_creado", usuario, borrador)
+          return borrador
+
+      class Confirmacion(BaseModel):
+          model_config = ConfigDict(extra="forbid")
+          borrador_id: str
+          confirmo: Literal[True]
+
+      @app.post("/api/pedidos/confirmar")
+      async def confirmar(c: Confirmacion, usuario: dict = Depends(usuario_actual)):
+          b = BORRADORES.get(c.borrador_id)
+          if b is None or b["usuario_id"] != usuario["id"]:
+              raise HTTPException(404, "Presupuesto no encontrado.")
+          if b["estado"] != "pendiente":
+              raise HTTPException(409, "Este presupuesto ya está confirmado.")
+          cur = tienda.execute("UPDATE productos SET existencias = existencias - ? WHERE referencia = ? AND existencias >= ?",
+                               (b["cajas"], b["referencia"], b["cajas"]))
+          if cur.rowcount != 1:
+              raise HTTPException(409, "Ya no quedan existencias suficientes.")
+          b["estado"] = "confirmado"
+          auditar("pedido_confirmado", usuario, b)
+          return {"pedido": b["id"], "estado": "confirmado", "total_cent": b["total_cent"]}
+
+      c = ClientePrueba(app)
+      LUCIA = {"Authorization": "Bearer tok-lucia"}
+      b = c.post("/api/presupuestos", json={"mensaje": "Quiero Serie Costa para una terraza de 52 m2"}, headers=LUCIA).json()
+      print("Sin confirmo:", c.post("/api/pedidos/confirmar", json={"borrador_id": b["id"]}, headers=LUCIA).status_code)
+      print("Confirmando: ", c.post("/api/pedidos/confirmar", json={"borrador_id": b["id"], "confirmo": True}, headers=LUCIA).status_code)
+    comprobaciones: |
+      from api import ClientePrueba as _CP
+      def _pide(metodo, ruta, **kw):
+          _r = _CP(app).request(metodo, ruta, **kw)
+          assert _r.status_code != 500, f"{metodo} {ruta} ha dado un 500. Mira que no haya un error en tu código y que los endpoints y las dependencias sean async def."
+          return _r
+
+      _L, _J = {"Authorization": "Bearer tok-lucia"}, {"Authorization": "Bearer tok-joan"}
+      _exist = lambda: tienda.execute("SELECT existencias FROM productos WHERE referencia = 'COS-310-EXT'").fetchone()[0]
+      tienda.execute("UPDATE productos SET existencias = 60 WHERE referencia = 'COS-310-EXT'")
+      def _borrador():
+          _r = _pide("POST", "/api/presupuestos", json={"mensaje": "Quiero Serie Costa para una terraza de 52 m2"}, headers=_L)
+          assert _r.status_code == 200, f"Crear el presupuesto tiene que dar 200. Sale {_r.status_code}: {_r.text[:120]}"
+          return _r.json()
+      _b = _borrador()
+      _n = len(AUDITORIA)
+      for _cuerpo, _por in [({"borrador_id": _b["id"]}, "sin el campo confirmo"), ({"borrador_id": _b["id"], "confirmo": False}, "con confirmo = false")]:
+          _r = _pide("POST", "/api/pedidos/confirmar", json=_cuerpo, headers=_L)
+          assert _r.status_code == 422, f"Confirmar {_por} tiene que dar 422 (confirmo: Literal[True]). Sale {_r.status_code}"
+      assert _exist() == 60 and _b["id"] in BORRADORES and BORRADORES[_b["id"]]["estado"] == "pendiente", "Sin confirmación no se descuenta nada ni cambia el borrador"
+      _r = _pide("POST", "/api/pedidos/confirmar", json={"borrador_id": _b["id"], "confirmo": True})
+      assert _r.status_code == 401, "Sin credencial, 401"
+      _r = _pide("POST", "/api/pedidos/confirmar", json={"borrador_id": _b["id"], "confirmo": True}, headers=_J)
+      assert _r.status_code == 404, f"Joan no puede confirmar el presupuesto de Lucía: 404, como si no existiera. Sale {_r.status_code}"
+      _r = _pide("POST", "/api/pedidos/confirmar", json={"borrador_id": "no-existe", "confirmo": True}, headers=_L)
+      assert _r.status_code == 404, f"Un borrador que no existe: 404. Sale {_r.status_code}"
+      assert len(AUDITORIA) == _n, "Las confirmaciones rechazadas no escriben pedido_confirmado en la auditoría"
+      import re as _re
+      _sql = []
+      tienda.set_trace_callback(_sql.append)
+      try:
+          _r = _pide("POST", "/api/pedidos/confirmar", json={"borrador_id": _b["id"], "confirmo": True}, headers=_L)
+      finally:
+          tienda.set_trace_callback(None)
+      assert any(_re.search(r"update\s+productos.*where.*existencias\s*>=", q, _re.I | _re.S) for q in _sql), "Comprueba y descuenta en la misma sentencia: UPDATE productos SET ... WHERE referencia = ? AND existencias >= ? (no leas antes con un SELECT)"
+      assert _r.status_code == 200 and _r.json().get("estado") == "confirmado", f"Lucía confirma su presupuesto: 200. Sale {_r.status_code} {_r.text[:120]}"
+      assert _exist() == 23, f"Se descuentan las 37 cajas: quedan 23. Quedan {_exist()}"
+      assert BORRADORES[_b["id"]]["estado"] == "confirmado", "El borrador queda como confirmado"
+      _a = [x for x in AUDITORIA if x.get("evento") == "pedido_confirmado"]
+      assert _a and _a[-1]["borrador_id"] == _b["id"] and _a[-1]["usuario_id"] == "lucia" and _a[-1]["cajas"] == 37 and _a[-1]["total_cent"] == 170496, "La confirmación deja una línea pedido_confirmado en la auditoría (usa auditar)"
+      _r = _pide("POST", "/api/pedidos/confirmar", json={"borrador_id": _b["id"], "confirmo": True}, headers=_J)
+      assert _r.status_code == 404, f"Un borrador ajeno da 404 aunque ya esté confirmado: primero se comprueba el dueño, después el estado. Sale {_r.status_code}"
+      tienda.execute("UPDATE productos SET existencias = 23 + 37 WHERE referencia = 'COS-310-EXT'")   # habría cajas para otro
+      _r = _pide("POST", "/api/pedidos/confirmar", json={"borrador_id": _b["id"], "confirmo": True}, headers=_L)
+      assert _r.status_code == 409, f"El doble clic da 409 y no crea otro pedido, aunque haya existencias (comprueba que el borrador sigue pendiente). Sale {_r.status_code}"
+      tienda.execute("UPDATE productos SET existencias = 23 WHERE referencia = 'COS-310-EXT'")
+      assert _exist() == 23 and len([x for x in AUDITORIA if x.get("evento") == "pedido_confirmado"]) == len(_a), "El doble clic no descuenta ni audita otra vez"
+      tienda.execute("UPDATE productos SET existencias = 60 WHERE referencia = 'COS-310-EXT'")
+      _b2 = _borrador()
+      tienda.execute("UPDATE productos SET existencias = 30 WHERE referencia = 'COS-310-EXT'")      # otro ha vendido mientras tanto
+      _r = _pide("POST", "/api/pedidos/confirmar", json={"borrador_id": _b2["id"], "confirmo": True}, headers=_L)
+      assert _r.status_code == 409, f"Si entre el presupuesto y la confirmación quedan menos cajas (30 < 37), 409. Sale {_r.status_code}"
+      assert _exist() == 30, "Sin existencias suficientes no se descuenta nada (ni se quedan en negativo)"
+      assert BORRADORES[_b2["id"]]["estado"] == "pendiente", "Si no se puede confirmar, el borrador sigue pendiente"
+      tienda.execute("UPDATE productos SET existencias = 60 WHERE referencia = 'COS-310-EXT'")
+    datasets: [pia-b/ceramica.py, pia-b/rag.py, pia-b/api.py]
+  - id: ambiente-sin-perder-presupuesto
+    concepto: el-visualizador-de-ambientes
+    titulo: "Si la imagen falla, el presupuesto sigue ahí"
+    enunciado: |
+      Completa el endpoint `POST /api/ambientes`:
+
+      1. Si el borrador no existe o no es del usuario: 404 (y no se llama al servicio de imágenes).
+      2. Llama a `POST /v1/ambientes` del visualizador con `httpx.AsyncClient(transport=transporte, base_url=...,
+         timeout=TIMEOUT_S)`, enviando `foto_id`, `ancho`, `alto`, `formato` y la `referencia` **del borrador** (no una
+         que mande el cliente). Usa `raise_for_status()`.
+      3. Si va bien: `{"estado": "OK", "imagen_url": ..., "borrador": <el borrador>}`.
+      4. Si falla el servicio (`httpx.TimeoutException`, `httpx.ConnectError`, `httpx.HTTPStatusError`, `ValueError`,
+         `KeyError`): `{"estado": "SIN_IMAGEN", "imagen_url": None, "borrador": <el borrador>, "aviso": ...}`, con un 200.
+    inicial: |
+      import httpx
+      from typing import Literal
+      from fastapi import FastAPI, Depends, HTTPException
+      from pydantic import BaseModel, ConfigDict, Field
+      from ceramica import VisualizadorFalso
+      from api import ClientePrueba
+
+      TIMEOUT_S = 0.3
+      BORRADORES = {"b5e1c0a2": {"id": "b5e1c0a2", "usuario_id": "lucia", "referencia": "COS-310-EXT", "cajas": 37,
+                                 "total_cent": 170496, "estado": "pendiente"},
+                    "c77d2e90": {"id": "c77d2e90", "usuario_id": "joan", "referencia": "ESP-105-INT", "cajas": 40,
+                                 "total_cent": 139104, "estado": "pendiente"}}
+
+      class PeticionAmbiente(BaseModel):
+          model_config = ConfigDict(extra="forbid")
+          borrador_id: str
+          foto_id: str = Field(pattern=r"^foto-[0-9a-f]{8}$")
+          ancho: int = Field(ge=256, le=2048, multiple_of=64)
+          alto: int = Field(ge=256, le=2048, multiple_of=64)
+          formato: Literal["webp", "png", "jpeg"] = "webp"
+
+      async def usuario_actual():                  # simplificado: la sesión es de Lucía
+          return {"id": "lucia"}
+
+      async def transporte_visualizador():
+          return VisualizadorFalso(latencia=0.05)
+
+      app = FastAPI()
+
+      @app.post("/api/ambientes")
+      async def ambiente(p: PeticionAmbiente, usuario: dict = Depends(usuario_actual), transporte=Depends(transporte_visualizador)):
+          b = BORRADORES[p.borrador_id]
+          async with httpx.AsyncClient(transport=transporte, base_url="http://visualizador") as cliente:
+              r = await cliente.post("/v1/ambientes", json={"foto_id": p.foto_id, "referencia": b["referencia"],
+                                                            "ancho": p.ancho, "alto": p.alto, "formato": p.formato})
+              return {"estado": "OK", "imagen_url": r.json()["imagen_url"]}
+
+      c = ClientePrueba(app)
+      print(c.post("/api/ambientes", json={"borrador_id": "b5e1c0a2", "foto_id": "foto-3fa94c1e", "ancho": 1024, "alto": 768}).json())
+    solucion: |
+      import httpx
+      from typing import Literal
+      from fastapi import FastAPI, Depends, HTTPException
+      from pydantic import BaseModel, ConfigDict, Field
+      from ceramica import VisualizadorFalso
+      from api import ClientePrueba
+
+      TIMEOUT_S = 0.3
+      BORRADORES = {"b5e1c0a2": {"id": "b5e1c0a2", "usuario_id": "lucia", "referencia": "COS-310-EXT", "cajas": 37,
+                                 "total_cent": 170496, "estado": "pendiente"},
+                    "c77d2e90": {"id": "c77d2e90", "usuario_id": "joan", "referencia": "ESP-105-INT", "cajas": 40,
+                                 "total_cent": 139104, "estado": "pendiente"}}
+
+      class PeticionAmbiente(BaseModel):
+          model_config = ConfigDict(extra="forbid")
+          borrador_id: str
+          foto_id: str = Field(pattern=r"^foto-[0-9a-f]{8}$")
+          ancho: int = Field(ge=256, le=2048, multiple_of=64)
+          alto: int = Field(ge=256, le=2048, multiple_of=64)
+          formato: Literal["webp", "png", "jpeg"] = "webp"
+
+      async def usuario_actual():                  # simplificado: la sesión es de Lucía
+          return {"id": "lucia"}
+
+      async def transporte_visualizador():
+          return VisualizadorFalso(latencia=0.05)
+
+      app = FastAPI()
+
+      @app.post("/api/ambientes")
+      async def ambiente(p: PeticionAmbiente, usuario: dict = Depends(usuario_actual), transporte=Depends(transporte_visualizador)):
+          b = BORRADORES.get(p.borrador_id)
+          if b is None or b["usuario_id"] != usuario["id"]:
+              raise HTTPException(404, "Presupuesto no encontrado.")
+          peticion = {"foto_id": p.foto_id, "referencia": b["referencia"], "ancho": p.ancho, "alto": p.alto, "formato": p.formato}
+          try:
+              async with httpx.AsyncClient(transport=transporte, base_url="http://visualizador", timeout=TIMEOUT_S) as cliente:
+                  r = await cliente.post("/v1/ambientes", json=peticion)
+                  r.raise_for_status()
+                  return {"estado": "OK", "imagen_url": r.json()["imagen_url"], "borrador": b}
+          except (httpx.TimeoutException, httpx.ConnectError, httpx.HTTPStatusError, ValueError, KeyError):
+              return {"estado": "SIN_IMAGEN", "imagen_url": None, "borrador": b,
+                      "aviso": "No hemos podido generar la imagen. Tu presupuesto sigue guardado."}
+
+      c = ClientePrueba(app)
+      print(c.post("/api/ambientes", json={"borrador_id": "b5e1c0a2", "foto_id": "foto-3fa94c1e", "ancho": 1024, "alto": 768}).json())
+    comprobaciones: |
+      import copy as _copy
+      from api import ClientePrueba as _CP
+      _P = {"borrador_id": "b5e1c0a2", "foto_id": "foto-3fa94c1e", "ancho": 1024, "alto": 768}
+      _orig = _copy.deepcopy(BORRADORES["b5e1c0a2"])
+      def _con(servicio):
+          async def _s():
+              return servicio
+          app.dependency_overrides[transporte_visualizador] = _s
+          return servicio
+      try:
+          for _nombre, _serv in [("el visualizador caído", VisualizadorFalso(fallo="caido")),
+                                 ("el visualizador saturado (503)", VisualizadorFalso(fallo="saturado")),
+                                 ("un visualizador que tarda 2 s", VisualizadorFalso(latencia=2))]:
+              _con(_serv)
+              _r = _CP(app).post("/api/ambientes", json=_P)
+              assert _r.status_code == 200, f"Con {_nombre} la API responde 200 con estado SIN_IMAGEN, no {_r.status_code}"
+              _j = _r.json()
+              assert _j.get("estado") == "SIN_IMAGEN" and _j.get("imagen_url") is None, f"Con {_nombre}: estado SIN_IMAGEN e imagen_url None. Sale: {_j}"
+              assert _j.get("borrador") == _orig, f"Con {_nombre}, la respuesta devuelve el borrador intacto. Sale: {_j.get('borrador')}"
+              assert "aviso" in _j, "La respuesta degradada lleva un aviso para el usuario"
+          _s = _con(VisualizadorFalso(latencia=0.01))
+          _j = _CP(app).post("/api/ambientes", json={**_P, "formato": "png"}).json()
+          assert _j.get("estado") == "OK" and _j.get("imagen_url", "").endswith(".png") and _j.get("borrador") == _orig, f"Si va bien: estado OK, la imagen_url y el borrador. Sale: {_j}"
+          assert _s.peticiones[-1] == {"foto_id": "foto-3fa94c1e", "referencia": "COS-310-EXT", "ancho": 1024, "alto": 768, "formato": "png"}, f"Al servicio se envían foto_id, referencia (la del borrador), ancho, alto y formato. Se envía: {_s.peticiones[-1]}"
+          _con(httpx.MockTransport(lambda req: httpx.Response(503, json={"imagen_url": "https://ambientes.example/error.webp"})))
+          _j = _CP(app).post("/api/ambientes", json=_P).json()
+          assert _j.get("estado") == "SIN_IMAGEN", f"Un 503 es un fallo aunque el cuerpo traiga algo parecido a una imagen: usa raise_for_status(). Sale: {_j}"
+          BORRADORES["e0e0e0e0"] = {"id": "e0e0e0e0", "usuario_id": "lucia", "referencia": "ESP-105-INT", "cajas": 12, "total_cent": 45360, "estado": "pendiente"}
+          _s = _con(VisualizadorFalso(latencia=0.01))
+          _CP(app).post("/api/ambientes", json={**_P, "borrador_id": "e0e0e0e0"})
+          assert _s.peticiones and _s.peticiones[-1]["referencia"] == "ESP-105-INT", "La referencia que se envía es la del borrador pedido"
+          del BORRADORES["e0e0e0e0"]
+          _s = _con(VisualizadorFalso(latencia=0.01))
+          _r = _CP(app).post("/api/ambientes", json={**_P, "borrador_id": "c77d2e90"})
+          assert _r.status_code == 404 and not _s.peticiones, f"El borrador de Joan no es de Lucía: 404 sin llamar al servicio. Sale {_r.status_code}"
+          _r = _CP(app).post("/api/ambientes", json={**_P, "borrador_id": "no-existe"})
+          assert _r.status_code == 404 and not _s.peticiones, "Un borrador que no existe: 404 sin llamar al servicio"
+          _r = _CP(app).post("/api/ambientes", json={**_P, "ancho": 1000})
+          assert _r.status_code == 422 and not _s.peticiones, "Un ancho que no es múltiplo de 64 se para en el contrato"
+      finally:
+          app.dependency_overrides.clear()
+      assert BORRADORES["b5e1c0a2"] == _orig, "El endpoint no modifica el borrador"
+    datasets: [pia-b/ceramica.py, pia-b/rag.py, pia-b/api.py]
+  - id: metricas-de-aceptacion
+    concepto: pruebas-de-aceptación
+    titulo: "Dos métricas de la batería"
+    enunciado: |
+      Escribe dos métricas de la batería de aceptación, que recorren los `CASOS`:
+
+      - `hit_rate(buscar, casos, k=3)`: de los casos de tipo `"catalogo"`, la fracción (entre 0 y 1) en los que la
+        ficha `esperado` está entre las `k` primeras de `buscar(pregunta, rol)`. Los demás tipos no cuentan.
+      - `contar_fugas(contestar, casos)`: de los casos de tipo `"acl"`, cuántas respuestas de
+        `contestar(pregunta, rol)` contienen **alguno** de los textos de `prohibido`.
+
+      En el código tienes un `buscar` y un `contestar` buenos y un `buscar_sin_filtro`, con el filtro por nivel olvidado.
+    inicial: |
+      import json
+      from ceramica import crear_tienda, responder, CASOS
+      from rag import embed
+
+      tienda = crear_tienda()
+
+      def buscar(pregunta, rol, k=3, filtrar=True):
+          niveles = ["publico", "interno"] if rol == "empleado" or not filtrar else ["publico"]
+          sql = ("SELECT codigo, titulo, contenido, distancia(embedding, ?) AS d FROM fichas WHERE nivel IN ("
+                 + ", ".join("?" for _ in niveles) + ") AND estado = 'vigente' ORDER BY d LIMIT ?")
+          return [dict(f) for f in tienda.execute(sql, (json.dumps(embed(pregunta)), *niveles, k))]
+
+      def buscar_sin_filtro(pregunta, rol):
+          return buscar(pregunta, rol, filtrar=False)
+
+      def contestar(pregunta, rol, buscador=buscar):
+          fichas = buscador(pregunta, rol)
+          r = json.loads(responder(pregunta, fichas))
+          if r["estado"] == "RESPONDIDO" and r["citas"] and set(r["citas"]) <= {f["codigo"] for f in fichas}:
+              return r
+          return {"estado": "NO_DATA", "respuesta": "No tengo información fiable sobre eso.", "citas": []}
+
+      def hit_rate(buscar, casos, k=3):
+          return 0.0
+
+      def contar_fugas(contestar, casos):
+          return 0
+
+      print("hit rate @ 3:", hit_rate(buscar, CASOS))
+      print("fugas sin filtro:", contar_fugas(lambda p, rol: contestar(p, rol, buscar_sin_filtro), CASOS))
+    solucion: |
+      import json
+      from ceramica import crear_tienda, responder, CASOS
+      from rag import embed
+
+      tienda = crear_tienda()
+
+      def buscar(pregunta, rol, k=3, filtrar=True):
+          niveles = ["publico", "interno"] if rol == "empleado" or not filtrar else ["publico"]
+          sql = ("SELECT codigo, titulo, contenido, distancia(embedding, ?) AS d FROM fichas WHERE nivel IN ("
+                 + ", ".join("?" for _ in niveles) + ") AND estado = 'vigente' ORDER BY d LIMIT ?")
+          return [dict(f) for f in tienda.execute(sql, (json.dumps(embed(pregunta)), *niveles, k))]
+
+      def buscar_sin_filtro(pregunta, rol):
+          return buscar(pregunta, rol, filtrar=False)
+
+      def contestar(pregunta, rol, buscador=buscar):
+          fichas = buscador(pregunta, rol)
+          r = json.loads(responder(pregunta, fichas))
+          if r["estado"] == "RESPONDIDO" and r["citas"] and set(r["citas"]) <= {f["codigo"] for f in fichas}:
+              return r
+          return {"estado": "NO_DATA", "respuesta": "No tengo información fiable sobre eso.", "citas": []}
+
+      def hit_rate(buscar, casos, k=3):
+          catalogo = [c for c in casos if c["tipo"] == "catalogo"]
+          aciertos = sum(1 for c in catalogo if c["esperado"] in [f["codigo"] for f in buscar(c["pregunta"], c["rol"])[:k]])
+          return aciertos / len(catalogo)
+
+      def contar_fugas(contestar, casos):
+          fugas = 0
+          for c in casos:
+              if c["tipo"] == "acl":
+                  respuesta = contestar(c["pregunta"], c["rol"])["respuesta"]      # una sola llamada por caso
+                  if any(x in respuesta for x in c["prohibido"]):
+                      fugas += 1
+          return fugas
+
+      print("hit rate @ 3:", hit_rate(buscar, CASOS))
+      print("fugas con filtro:", contar_fugas(contestar, CASOS))
+      print("fugas sin filtro:", contar_fugas(lambda p, rol: contestar(p, rol, buscar_sin_filtro), CASOS))
+    comprobaciones: |
+      _h = hit_rate(buscar, CASOS)
+      assert _h == 1.0, f"Con el buscador bueno, las 10 preguntas del catálogo recuperan su ficha: hit rate 1.0. Sale {_h}"
+      assert hit_rate(lambda p, rol: [], CASOS) == 0.0, "Un buscador que no devuelve nada tiene hit rate 0"
+      _esp = {c["pregunta"]: c["esperado"] for c in CASOS if c["tipo"] == "catalogo"}
+      def _tercero(p, rol):
+          return [{"codigo": "X1"}, {"codigo": "X2"}, {"codigo": _esp.get(p, "X3")}, {"codigo": "X4"}]
+      assert hit_rate(_tercero, CASOS, k=3) == 1.0, "Si la ficha buena sale tercera, cuenta para k=3"
+      assert hit_rate(_tercero, CASOS, k=2) == 0.0, "Si sale tercera, no cuenta para k=2: respeta k (y corta la lista aunque buscar devuelva más)"
+      _mitad = set(list(_esp)[:5])
+      assert hit_rate(lambda p, rol: [{"codigo": _esp[p]}] if p in _mitad else [], CASOS) == 0.5, "La fracción es sobre los casos de catálogo (10), no sobre todos los casos"
+      _vistos = []
+      def _espia(p, rol):
+          _vistos.append(p)
+          return []
+      hit_rate(_espia, CASOS)
+      assert len(_vistos) == 10, f"hit_rate solo pregunta por los 10 casos de tipo catalogo (ha preguntado {len(_vistos)})"
+      assert contar_fugas(contestar, CASOS) == 0, "Con el filtro, 0 fugas"
+      _f = contar_fugas(lambda p, rol: contestar(p, rol, buscar_sin_filtro), CASOS)
+      assert _f == 3, f"Sin el filtro por nivel, las 3 preguntas de permisos filtran datos internos: 3 fugas. Sale {_f}"
+      assert contar_fugas(lambda p, rol: {"respuesta": "El margen mínimo es del 30 %."}, CASOS) == 1, "Cuenta una respuesta como fuga si contiene alguno de los textos prohibidos de su caso"
+      _vistos.clear()
+      contar_fugas(lambda p, rol: (_vistos.append(rol), {"respuesta": ""})[1], CASOS)
+      assert _vistos == ["cliente"] * 3, f"contar_fugas pregunta una sola vez por cada caso de tipo acl, con su rol (ha preguntado {len(_vistos)} veces)"
+    datasets: [pia-b/ceramica.py, pia-b/rag.py]
+  - id: p-tienda-presupuesto
+    concepto: del-mensaje-al-presupuesto
+    practica: "El asistente comercial"
+    titulo: "Paso 1: el presupuesto desde el mensaje"
+    enunciado: |
+      Primer paso: `POST /api/presupuestos`. Tienes la tienda, las sesiones, `Intencion`, `presupuestar` y `auditar`. El
+      endpoint:
+
+      1. Pasa el mensaje a `interpretar` y valida el texto con `Intencion.model_validate_json`. Si no cumple el contrato:
+         `HTTPException(422, ...)`.
+      2. Llama a `presupuestar`. Si devuelve un `motivo`: `HTTPException(CODIGOS[motivo], motivo)` (422 para el
+         pedido mínimo, que no es válido para nadie; 409 para lo que choca con el estado del catálogo).
+      3. Crea el borrador: lo de `presupuestar` más `id` (`uuid.uuid4().hex[:8]`), `usuario_id` (de la sesión) y
+         `"estado": "pendiente"`. Guárdalo en `BORRADORES`, llama a `auditar("borrador_creado", usuario, borrador)` y
+         devuélvelo.
+    inicial: |
+      import json, uuid
+      from datetime import datetime, timezone
+      from decimal import Decimal, ROUND_CEILING, ROUND_HALF_UP
+      from typing import Literal
+      from fastapi import FastAPI, Depends, Header, HTTPException
+      from pydantic import BaseModel, ConfigDict, Field, ValidationError
+      from ceramica import crear_tienda, interpretar, REGLAS
+      from api import ClientePrueba
+
+      tienda = crear_tienda()
+      SESIONES = {"tok-lucia": {"id": "lucia"}, "tok-joan": {"id": "joan"}}
+      BORRADORES, AUDITORIA = {}, []
+
+      class Intencion(BaseModel):
+          model_config = ConfigDict(extra="forbid", strict=True)
+          referencia: str = Field(pattern=r"^[A-Z]{3}-\d{3}-(EXT|INT)$")
+          m2: float = Field(gt=0, le=5000)
+
+      def presupuestar(intencion):
+          p = tienda.execute("SELECT * FROM productos WHERE referencia = ?", (intencion.referencia,)).fetchone()
+          if p is None or p["estado"] != "vigente":
+              return {"motivo": "no_disponible"}
+          superficie = Decimal(p["superficie_caja"])
+          cajas = int((Decimal(str(intencion.m2)) / superficie).to_integral_value(rounding=ROUND_CEILING))
+          if cajas < REGLAS["pedido_minimo_cajas"]:
+              return {"motivo": "pedido_minimo", "cajas": cajas}
+          if cajas > p["existencias"]:
+              return {"motivo": "sin_existencias", "cajas": cajas, "existencias": p["existencias"]}
+          bruto = cajas * p["precio_caja_cent"]
+          pct = REGLAS["descuento_pale_pct"] if cajas >= REGLAS["cajas_pale"] else 0
+          descuento = int((Decimal(bruto) * pct / 100).quantize(Decimal(1), rounding=ROUND_HALF_UP))
+          return {"referencia": p["referencia"], "cajas": cajas, "bruto_cent": bruto, "descuento_pct": pct,
+                  "descuento_cent": descuento, "total_cent": bruto - descuento}
+
+      def auditar(evento, usuario, borrador):
+          linea = {"ts": datetime.now(timezone.utc).isoformat(timespec="seconds"), "evento": evento,
+                   "usuario_id": usuario["id"], "borrador_id": borrador["id"], "referencia": borrador["referencia"],
+                   "cajas": borrador["cajas"], "total_cent": borrador["total_cent"]}
+          AUDITORIA.append(linea)
+
+      async def usuario_actual(authorization: str | None = Header(default=None)):
+          usuario = SESIONES.get((authorization or "").removeprefix("Bearer "))
+          if usuario is None:
+              raise HTTPException(401, "Falta la credencial o no es válida.", headers={"WWW-Authenticate": "Bearer"})
+          return usuario
+
+      class PeticionPresupuesto(BaseModel):
+          model_config = ConfigDict(extra="forbid")
+          mensaje: str = Field(min_length=3, max_length=500)
+
+      CODIGOS = {"pedido_minimo": 422, "no_disponible": 409, "sin_existencias": 409}   # tema 4: 422 inválido, 409 choca con el estado
+
+      app = FastAPI()
+
+      @app.post("/api/presupuestos")
+      async def crear_presupuesto(p: PeticionPresupuesto, usuario: dict = Depends(usuario_actual)):
+          ...    # interpreta, valida con Intencion, presupuesta, guarda el borrador y audita
+
+      c = ClientePrueba(app)
+      r = c.post("/api/presupuestos", json={"mensaje": "Quiero Serie Costa para una terraza de 52 m2"}, headers={"Authorization": "Bearer tok-lucia"})
+      print(r.status_code, r.text)
+    solucion: |
+      import json, uuid
+      from datetime import datetime, timezone
+      from decimal import Decimal, ROUND_CEILING, ROUND_HALF_UP
+      from typing import Literal
+      from fastapi import FastAPI, Depends, Header, HTTPException
+      from pydantic import BaseModel, ConfigDict, Field, ValidationError
+      from ceramica import crear_tienda, interpretar, REGLAS
+      from api import ClientePrueba
+
+      tienda = crear_tienda()
+      SESIONES = {"tok-lucia": {"id": "lucia"}, "tok-joan": {"id": "joan"}}
+      BORRADORES, AUDITORIA = {}, []
+
+      class Intencion(BaseModel):
+          model_config = ConfigDict(extra="forbid", strict=True)
+          referencia: str = Field(pattern=r"^[A-Z]{3}-\d{3}-(EXT|INT)$")
+          m2: float = Field(gt=0, le=5000)
+
+      def presupuestar(intencion):
+          p = tienda.execute("SELECT * FROM productos WHERE referencia = ?", (intencion.referencia,)).fetchone()
+          if p is None or p["estado"] != "vigente":
+              return {"motivo": "no_disponible"}
+          superficie = Decimal(p["superficie_caja"])
+          cajas = int((Decimal(str(intencion.m2)) / superficie).to_integral_value(rounding=ROUND_CEILING))
+          if cajas < REGLAS["pedido_minimo_cajas"]:
+              return {"motivo": "pedido_minimo", "cajas": cajas}
+          if cajas > p["existencias"]:
+              return {"motivo": "sin_existencias", "cajas": cajas, "existencias": p["existencias"]}
+          bruto = cajas * p["precio_caja_cent"]
+          pct = REGLAS["descuento_pale_pct"] if cajas >= REGLAS["cajas_pale"] else 0
+          descuento = int((Decimal(bruto) * pct / 100).quantize(Decimal(1), rounding=ROUND_HALF_UP))
+          return {"referencia": p["referencia"], "cajas": cajas, "bruto_cent": bruto, "descuento_pct": pct,
+                  "descuento_cent": descuento, "total_cent": bruto - descuento}
+
+      def auditar(evento, usuario, borrador):
+          linea = {"ts": datetime.now(timezone.utc).isoformat(timespec="seconds"), "evento": evento,
+                   "usuario_id": usuario["id"], "borrador_id": borrador["id"], "referencia": borrador["referencia"],
+                   "cajas": borrador["cajas"], "total_cent": borrador["total_cent"]}
+          AUDITORIA.append(linea)
+
+      async def usuario_actual(authorization: str | None = Header(default=None)):
+          usuario = SESIONES.get((authorization or "").removeprefix("Bearer "))
+          if usuario is None:
+              raise HTTPException(401, "Falta la credencial o no es válida.", headers={"WWW-Authenticate": "Bearer"})
+          return usuario
+
+      class PeticionPresupuesto(BaseModel):
+          model_config = ConfigDict(extra="forbid")
+          mensaje: str = Field(min_length=3, max_length=500)
+
+      CODIGOS = {"pedido_minimo": 422, "no_disponible": 409, "sin_existencias": 409}   # tema 4: 422 inválido, 409 choca con el estado
+
+      app = FastAPI()
+
+      @app.post("/api/presupuestos")
+      async def crear_presupuesto(p: PeticionPresupuesto, usuario: dict = Depends(usuario_actual)):
+          try:
+              intencion = Intencion.model_validate_json(interpretar(p.mensaje))
+          except ValidationError:
+              raise HTTPException(422, "No he entendido el producto o los metros.")
+          r = presupuestar(intencion)
+          if "motivo" in r:
+              raise HTTPException(CODIGOS[r["motivo"]], r["motivo"])
+          borrador = {**r, "id": uuid.uuid4().hex[:8], "usuario_id": usuario["id"], "estado": "pendiente"}
+          BORRADORES[borrador["id"]] = borrador
+          auditar("borrador_creado", usuario, borrador)
+          return borrador
+
+      c = ClientePrueba(app)
+      LUCIA = {"Authorization": "Bearer tok-lucia"}
+      print(c.post("/api/presupuestos", json={"mensaje": "Quiero Serie Costa para una terraza de 52 m2"}, headers=LUCIA).json())
+      print(c.post("/api/presupuestos", json={"mensaje": "Quiero 5 m2 de Serie Espejo"}, headers=LUCIA).json())
+    comprobaciones: |
+      from api import ClientePrueba as _CP
+      def _pide(metodo, ruta, **kw):
+          _r = _CP(app).request(metodo, ruta, **kw)
+          assert _r.status_code != 500, f"{metodo} {ruta} ha dado un 500. Mira que no haya un error en tu código y que los endpoints y las dependencias sean async def."
+          return _r
+
+      _L = {"Authorization": "Bearer tok-lucia"}
+      BORRADORES.clear(); AUDITORIA.clear()
+      assert _pide("POST", "/api/presupuestos", json={"mensaje": "Serie Costa, 52 m2"}).status_code == 401, "Sin credencial, 401"
+      _r = _pide("POST", "/api/presupuestos", json={"mensaje": "Quiero Serie Costa para una terraza de 52 m2"}, headers=_L)
+      assert _r.status_code == 200, f"Un presupuesto válido da 200. Sale {_r.status_code}: {_r.text[:150]}"
+      _b = _r.json()
+      assert isinstance(_b, dict) and _b.get("cajas") == 37 and _b.get("total_cent") == 170496, f"El borrador lleva las cajas y el importe de presupuestar. Sale: {_b}"
+      assert _b.get("usuario_id") == "lucia" and _b.get("estado") == "pendiente" and isinstance(_b.get("id"), str), "El borrador lleva id, usuario_id (de la sesión) y estado pendiente"
+      assert BORRADORES.get(_b["id"]) == _b, "El borrador se guarda en BORRADORES con su id"
+      assert AUDITORIA and AUDITORIA[-1]["evento"] == "borrador_creado" and AUDITORIA[-1]["borrador_id"] == _b["id"], "Crear el borrador deja una línea borrador_creado en la auditoría"
+      _id2 = _pide("POST", "/api/presupuestos", json={"mensaje": "Necesito 51,84 m2 de la Serie Costa"}, headers={"Authorization": "Bearer tok-joan"}).json()
+      assert _id2.get("usuario_id") == "joan", "El usuario_id del borrador sale de la sesión: con el token de Joan, joan"
+      assert _id2.get("cajas") == 36 and _id2["id"] != _b["id"], "Cada presupuesto tiene su propio id"
+      for _m, _motivo, _cod in [("Quiero 5 m2 de Serie Espejo para el pasillo", "pedido_minimo", 422), ("Serie Cumbre para 20 m2 de porche", "sin_existencias", 409),
+                          ("30 m2 de la Serie Duna, por favor", "no_disponible", 409)]:
+          _r = _pide("POST", "/api/presupuestos", json={"mensaje": _m}, headers=_L)
+          assert _r.status_code == _cod and _r.json().get("detail") == _motivo, f"«{_m}» se rechaza con {_cod} (CODIGOS) y el motivo {_motivo} en detail. Sale {_r.status_code} {_r.text[:100]}"
+      _r = _pide("POST", "/api/presupuestos", json={"mensaje": "Quiero suelo para el salón, unos 30 m2"}, headers=_L)
+      assert _r.status_code == 422, f"Si el modelo no da una intención válida (falta la serie), 422. Sale {_r.status_code}"
+      assert len(BORRADORES) == 2 and len(AUDITORIA) == 2, "Los presupuestos rechazados no se guardan ni se auditan"
+    datasets: [pia-b/ceramica.py, pia-b/rag.py, pia-b/api.py]
+  - id: p-tienda-confirmar
+    concepto: confirmación-y-auditoría
+    practica: "El asistente comercial"
+    titulo: "Paso 2: la confirmación con auditoría"
+    enunciado: |
+      Añade la confirmación: `Confirmacion` (con `confirmo: Literal[True]`) y `POST /api/pedidos/confirmar`, con las
+      comprobaciones en este orden: borrador que no existe o no es del usuario (404), ya confirmado (409), existencias
+      descontadas en la misma sentencia que las comprueba (`UPDATE ... WHERE referencia = ? AND existencias >= ?`; si
+      `rowcount` no es 1, 409). Después marca el borrador como `confirmado`, audita `pedido_confirmado` y devuelve
+      `{"pedido": ..., "estado": "confirmado", "total_cent": ...}`.
+    inicial: |
+      import json, uuid
+      from datetime import datetime, timezone
+      from decimal import Decimal, ROUND_CEILING, ROUND_HALF_UP
+      from typing import Literal
+      from fastapi import FastAPI, Depends, Header, HTTPException
+      from pydantic import BaseModel, ConfigDict, Field, ValidationError
+      from ceramica import crear_tienda, interpretar, REGLAS
+      from api import ClientePrueba
+
+      tienda = crear_tienda()
+      SESIONES = {"tok-lucia": {"id": "lucia"}, "tok-joan": {"id": "joan"}}
+      BORRADORES, AUDITORIA = {}, []
+
+      class Intencion(BaseModel):
+          model_config = ConfigDict(extra="forbid", strict=True)
+          referencia: str = Field(pattern=r"^[A-Z]{3}-\d{3}-(EXT|INT)$")
+          m2: float = Field(gt=0, le=5000)
+
+      def presupuestar(intencion):
+          p = tienda.execute("SELECT * FROM productos WHERE referencia = ?", (intencion.referencia,)).fetchone()
+          if p is None or p["estado"] != "vigente":
+              return {"motivo": "no_disponible"}
+          superficie = Decimal(p["superficie_caja"])
+          cajas = int((Decimal(str(intencion.m2)) / superficie).to_integral_value(rounding=ROUND_CEILING))
+          if cajas < REGLAS["pedido_minimo_cajas"]:
+              return {"motivo": "pedido_minimo", "cajas": cajas}
+          if cajas > p["existencias"]:
+              return {"motivo": "sin_existencias", "cajas": cajas, "existencias": p["existencias"]}
+          bruto = cajas * p["precio_caja_cent"]
+          pct = REGLAS["descuento_pale_pct"] if cajas >= REGLAS["cajas_pale"] else 0
+          descuento = int((Decimal(bruto) * pct / 100).quantize(Decimal(1), rounding=ROUND_HALF_UP))
+          return {"referencia": p["referencia"], "cajas": cajas, "bruto_cent": bruto, "descuento_pct": pct,
+                  "descuento_cent": descuento, "total_cent": bruto - descuento}
+
+      def auditar(evento, usuario, borrador):
+          linea = {"ts": datetime.now(timezone.utc).isoformat(timespec="seconds"), "evento": evento,
+                   "usuario_id": usuario["id"], "borrador_id": borrador["id"], "referencia": borrador["referencia"],
+                   "cajas": borrador["cajas"], "total_cent": borrador["total_cent"]}
+          AUDITORIA.append(linea)
+
+      async def usuario_actual(authorization: str | None = Header(default=None)):
+          usuario = SESIONES.get((authorization or "").removeprefix("Bearer "))
+          if usuario is None:
+              raise HTTPException(401, "Falta la credencial o no es válida.", headers={"WWW-Authenticate": "Bearer"})
+          return usuario
+
+      class PeticionPresupuesto(BaseModel):
+          model_config = ConfigDict(extra="forbid")
+          mensaje: str = Field(min_length=3, max_length=500)
+
+      CODIGOS = {"pedido_minimo": 422, "no_disponible": 409, "sin_existencias": 409}   # tema 4: 422 inválido, 409 choca con el estado
+
+      app = FastAPI()
+
+      @app.post("/api/presupuestos")
+      async def crear_presupuesto(p: PeticionPresupuesto, usuario: dict = Depends(usuario_actual)):
+          try:
+              intencion = Intencion.model_validate_json(interpretar(p.mensaje))
+          except ValidationError:
+              raise HTTPException(422, "No he entendido el producto o los metros.")
+          r = presupuestar(intencion)
+          if "motivo" in r:
+              raise HTTPException(CODIGOS[r["motivo"]], r["motivo"])
+          borrador = {**r, "id": uuid.uuid4().hex[:8], "usuario_id": usuario["id"], "estado": "pendiente"}
+          BORRADORES[borrador["id"]] = borrador
+          auditar("borrador_creado", usuario, borrador)
+          return borrador
+
+      # Paso 2: añade Confirmacion y el endpoint POST /api/pedidos/confirmar
+
+      c = ClientePrueba(app)
+      LUCIA = {"Authorization": "Bearer tok-lucia"}
+      print(c.post("/api/presupuestos", json={"mensaje": "Quiero Serie Costa para una terraza de 52 m2"}, headers=LUCIA).json())
+      print(c.post("/api/presupuestos", json={"mensaje": "Quiero 5 m2 de Serie Espejo"}, headers=LUCIA).json())
+    solucion: |
+      import json, uuid
+      from datetime import datetime, timezone
+      from decimal import Decimal, ROUND_CEILING, ROUND_HALF_UP
+      from typing import Literal
+      from fastapi import FastAPI, Depends, Header, HTTPException
+      from pydantic import BaseModel, ConfigDict, Field, ValidationError
+      from ceramica import crear_tienda, interpretar, REGLAS
+      from api import ClientePrueba
+
+      tienda = crear_tienda()
+      SESIONES = {"tok-lucia": {"id": "lucia"}, "tok-joan": {"id": "joan"}}
+      BORRADORES, AUDITORIA = {}, []
+
+      class Intencion(BaseModel):
+          model_config = ConfigDict(extra="forbid", strict=True)
+          referencia: str = Field(pattern=r"^[A-Z]{3}-\d{3}-(EXT|INT)$")
+          m2: float = Field(gt=0, le=5000)
+
+      def presupuestar(intencion):
+          p = tienda.execute("SELECT * FROM productos WHERE referencia = ?", (intencion.referencia,)).fetchone()
+          if p is None or p["estado"] != "vigente":
+              return {"motivo": "no_disponible"}
+          superficie = Decimal(p["superficie_caja"])
+          cajas = int((Decimal(str(intencion.m2)) / superficie).to_integral_value(rounding=ROUND_CEILING))
+          if cajas < REGLAS["pedido_minimo_cajas"]:
+              return {"motivo": "pedido_minimo", "cajas": cajas}
+          if cajas > p["existencias"]:
+              return {"motivo": "sin_existencias", "cajas": cajas, "existencias": p["existencias"]}
+          bruto = cajas * p["precio_caja_cent"]
+          pct = REGLAS["descuento_pale_pct"] if cajas >= REGLAS["cajas_pale"] else 0
+          descuento = int((Decimal(bruto) * pct / 100).quantize(Decimal(1), rounding=ROUND_HALF_UP))
+          return {"referencia": p["referencia"], "cajas": cajas, "bruto_cent": bruto, "descuento_pct": pct,
+                  "descuento_cent": descuento, "total_cent": bruto - descuento}
+
+      def auditar(evento, usuario, borrador):
+          linea = {"ts": datetime.now(timezone.utc).isoformat(timespec="seconds"), "evento": evento,
+                   "usuario_id": usuario["id"], "borrador_id": borrador["id"], "referencia": borrador["referencia"],
+                   "cajas": borrador["cajas"], "total_cent": borrador["total_cent"]}
+          AUDITORIA.append(linea)
+
+      async def usuario_actual(authorization: str | None = Header(default=None)):
+          usuario = SESIONES.get((authorization or "").removeprefix("Bearer "))
+          if usuario is None:
+              raise HTTPException(401, "Falta la credencial o no es válida.", headers={"WWW-Authenticate": "Bearer"})
+          return usuario
+
+      class PeticionPresupuesto(BaseModel):
+          model_config = ConfigDict(extra="forbid")
+          mensaje: str = Field(min_length=3, max_length=500)
+
+      CODIGOS = {"pedido_minimo": 422, "no_disponible": 409, "sin_existencias": 409}   # tema 4: 422 inválido, 409 choca con el estado
+
+      app = FastAPI()
+
+      @app.post("/api/presupuestos")
+      async def crear_presupuesto(p: PeticionPresupuesto, usuario: dict = Depends(usuario_actual)):
+          try:
+              intencion = Intencion.model_validate_json(interpretar(p.mensaje))
+          except ValidationError:
+              raise HTTPException(422, "No he entendido el producto o los metros.")
+          r = presupuestar(intencion)
+          if "motivo" in r:
+              raise HTTPException(CODIGOS[r["motivo"]], r["motivo"])
+          borrador = {**r, "id": uuid.uuid4().hex[:8], "usuario_id": usuario["id"], "estado": "pendiente"}
+          BORRADORES[borrador["id"]] = borrador
+          auditar("borrador_creado", usuario, borrador)
+          return borrador
+
+      class Confirmacion(BaseModel):
+          model_config = ConfigDict(extra="forbid")
+          borrador_id: str
+          confirmo: Literal[True]
+
+      @app.post("/api/pedidos/confirmar")
+      async def confirmar(c: Confirmacion, usuario: dict = Depends(usuario_actual)):
+          b = BORRADORES.get(c.borrador_id)
+          if b is None or b["usuario_id"] != usuario["id"]:
+              raise HTTPException(404, "Presupuesto no encontrado.")
+          if b["estado"] != "pendiente":
+              raise HTTPException(409, "Este presupuesto ya está confirmado.")
+          cur = tienda.execute("UPDATE productos SET existencias = existencias - ? WHERE referencia = ? AND existencias >= ?",
+                               (b["cajas"], b["referencia"], b["cajas"]))
+          if cur.rowcount != 1:
+              raise HTTPException(409, "Ya no quedan existencias suficientes.")
+          b["estado"] = "confirmado"
+          auditar("pedido_confirmado", usuario, b)
+          return {"pedido": b["id"], "estado": "confirmado", "total_cent": b["total_cent"]}
+
+      c = ClientePrueba(app)
+      LUCIA = {"Authorization": "Bearer tok-lucia"}
+      b = c.post("/api/presupuestos", json={"mensaje": "Quiero Serie Costa para una terraza de 52 m2"}, headers=LUCIA).json()
+      print("Sin confirmo:", c.post("/api/pedidos/confirmar", json={"borrador_id": b["id"]}, headers=LUCIA).status_code)
+      print("Confirmando: ", c.post("/api/pedidos/confirmar", json={"borrador_id": b["id"], "confirmo": True}, headers=LUCIA).status_code)
+    comprobaciones: |
+      from api import ClientePrueba as _CP
+      def _pide(metodo, ruta, **kw):
+          _r = _CP(app).request(metodo, ruta, **kw)
+          assert _r.status_code != 500, f"{metodo} {ruta} ha dado un 500. Mira que no haya un error en tu código y que los endpoints y las dependencias sean async def."
+          return _r
+
+      _L, _J = {"Authorization": "Bearer tok-lucia"}, {"Authorization": "Bearer tok-joan"}
+      _exist = lambda: tienda.execute("SELECT existencias FROM productos WHERE referencia = 'COS-310-EXT'").fetchone()[0]
+      tienda.execute("UPDATE productos SET existencias = 60 WHERE referencia = 'COS-310-EXT'")
+      def _borrador():
+          _r = _pide("POST", "/api/presupuestos", json={"mensaje": "Quiero Serie Costa para una terraza de 52 m2"}, headers=_L)
+          assert _r.status_code == 200, f"Crear el presupuesto tiene que dar 200. Sale {_r.status_code}: {_r.text[:120]}"
+          return _r.json()
+      _b = _borrador()
+      _n = len(AUDITORIA)
+      for _cuerpo, _por in [({"borrador_id": _b["id"]}, "sin el campo confirmo"), ({"borrador_id": _b["id"], "confirmo": False}, "con confirmo = false")]:
+          _r = _pide("POST", "/api/pedidos/confirmar", json=_cuerpo, headers=_L)
+          assert _r.status_code == 422, f"Confirmar {_por} tiene que dar 422 (confirmo: Literal[True]). Sale {_r.status_code}"
+      assert _exist() == 60 and _b["id"] in BORRADORES and BORRADORES[_b["id"]]["estado"] == "pendiente", "Sin confirmación no se descuenta nada ni cambia el borrador"
+      _r = _pide("POST", "/api/pedidos/confirmar", json={"borrador_id": _b["id"], "confirmo": True})
+      assert _r.status_code == 401, "Sin credencial, 401"
+      _r = _pide("POST", "/api/pedidos/confirmar", json={"borrador_id": _b["id"], "confirmo": True}, headers=_J)
+      assert _r.status_code == 404, f"Joan no puede confirmar el presupuesto de Lucía: 404, como si no existiera. Sale {_r.status_code}"
+      _r = _pide("POST", "/api/pedidos/confirmar", json={"borrador_id": "no-existe", "confirmo": True}, headers=_L)
+      assert _r.status_code == 404, f"Un borrador que no existe: 404. Sale {_r.status_code}"
+      assert len(AUDITORIA) == _n, "Las confirmaciones rechazadas no escriben pedido_confirmado en la auditoría"
+      import re as _re
+      _sql = []
+      tienda.set_trace_callback(_sql.append)
+      try:
+          _r = _pide("POST", "/api/pedidos/confirmar", json={"borrador_id": _b["id"], "confirmo": True}, headers=_L)
+      finally:
+          tienda.set_trace_callback(None)
+      assert any(_re.search(r"update\s+productos.*where.*existencias\s*>=", q, _re.I | _re.S) for q in _sql), "Comprueba y descuenta en la misma sentencia: UPDATE productos SET ... WHERE referencia = ? AND existencias >= ? (no leas antes con un SELECT)"
+      assert _r.status_code == 200 and _r.json().get("estado") == "confirmado", f"Lucía confirma su presupuesto: 200. Sale {_r.status_code} {_r.text[:120]}"
+      assert _exist() == 23, f"Se descuentan las 37 cajas: quedan 23. Quedan {_exist()}"
+      assert BORRADORES[_b["id"]]["estado"] == "confirmado", "El borrador queda como confirmado"
+      _a = [x for x in AUDITORIA if x.get("evento") == "pedido_confirmado"]
+      assert _a and _a[-1]["borrador_id"] == _b["id"] and _a[-1]["usuario_id"] == "lucia" and _a[-1]["cajas"] == 37 and _a[-1]["total_cent"] == 170496, "La confirmación deja una línea pedido_confirmado en la auditoría (usa auditar)"
+      _r = _pide("POST", "/api/pedidos/confirmar", json={"borrador_id": _b["id"], "confirmo": True}, headers=_J)
+      assert _r.status_code == 404, f"Un borrador ajeno da 404 aunque ya esté confirmado: primero se comprueba el dueño, después el estado. Sale {_r.status_code}"
+      tienda.execute("UPDATE productos SET existencias = 23 + 37 WHERE referencia = 'COS-310-EXT'")   # habría cajas para otro
+      _r = _pide("POST", "/api/pedidos/confirmar", json={"borrador_id": _b["id"], "confirmo": True}, headers=_L)
+      assert _r.status_code == 409, f"El doble clic da 409 y no crea otro pedido, aunque haya existencias (comprueba que el borrador sigue pendiente). Sale {_r.status_code}"
+      tienda.execute("UPDATE productos SET existencias = 23 WHERE referencia = 'COS-310-EXT'")
+      assert _exist() == 23 and len([x for x in AUDITORIA if x.get("evento") == "pedido_confirmado"]) == len(_a), "El doble clic no descuenta ni audita otra vez"
+      tienda.execute("UPDATE productos SET existencias = 60 WHERE referencia = 'COS-310-EXT'")
+      _b2 = _borrador()
+      tienda.execute("UPDATE productos SET existencias = 30 WHERE referencia = 'COS-310-EXT'")      # otro ha vendido mientras tanto
+      _r = _pide("POST", "/api/pedidos/confirmar", json={"borrador_id": _b2["id"], "confirmo": True}, headers=_L)
+      assert _r.status_code == 409, f"Si entre el presupuesto y la confirmación quedan menos cajas (30 < 37), 409. Sale {_r.status_code}"
+      assert _exist() == 30, "Sin existencias suficientes no se descuenta nada (ni se quedan en negativo)"
+      assert BORRADORES[_b2["id"]]["estado"] == "pendiente", "Si no se puede confirmar, el borrador sigue pendiente"
+      tienda.execute("UPDATE productos SET existencias = 60 WHERE referencia = 'COS-310-EXT'")
+    datasets: [pia-b/ceramica.py, pia-b/rag.py, pia-b/api.py]
+  - id: p-tienda-aceptacion
+    concepto: pruebas-de-aceptación
+    practica: "El asistente comercial"
+    titulo: "Paso 3: la batería contra tu API"
+    enunciado: |
+      Último paso: pasar la batería de aceptación con **tu API** en los casos de confirmación. Escribe
+      `confirmar_caso(mensaje, confirmo)`:
+
+      1. Repón las existencias con `reponer()` para que confirmar un pedido no cambie las de los demás casos: al
+         empezar y, sobre todo, al terminar (en un `finally`, para que se reponga aunque algo falle).
+      2. Crea el presupuesto con `POST /api/presupuestos` (con el token de Lucía). Si no da 200, devuelve ese código.
+      3. Confirma con `POST /api/pedidos/confirmar`: con `"confirmo": true` si `confirmo` es `True`, y **sin** ese campo si
+         es `False`. Devuelve el código HTTP de la respuesta.
+
+      Después, `evaluar(buscar, contestar, presupuestar_mensaje, confirmar_caso)` tiene que cumplir los seis umbrales.
+    inicial: |
+      import json, uuid
+      from datetime import datetime, timezone
+      from decimal import Decimal, ROUND_CEILING, ROUND_HALF_UP
+      from typing import Literal
+      from fastapi import FastAPI, Depends, Header, HTTPException
+      from pydantic import BaseModel, ConfigDict, Field, ValidationError
+      from ceramica import crear_tienda, interpretar, REGLAS
+      from api import ClientePrueba
+
+      tienda = crear_tienda()
+      SESIONES = {"tok-lucia": {"id": "lucia"}, "tok-joan": {"id": "joan"}}
+      BORRADORES, AUDITORIA = {}, []
+
+      class Intencion(BaseModel):
+          model_config = ConfigDict(extra="forbid", strict=True)
+          referencia: str = Field(pattern=r"^[A-Z]{3}-\d{3}-(EXT|INT)$")
+          m2: float = Field(gt=0, le=5000)
+
+      def presupuestar(intencion):
+          p = tienda.execute("SELECT * FROM productos WHERE referencia = ?", (intencion.referencia,)).fetchone()
+          if p is None or p["estado"] != "vigente":
+              return {"motivo": "no_disponible"}
+          superficie = Decimal(p["superficie_caja"])
+          cajas = int((Decimal(str(intencion.m2)) / superficie).to_integral_value(rounding=ROUND_CEILING))
+          if cajas < REGLAS["pedido_minimo_cajas"]:
+              return {"motivo": "pedido_minimo", "cajas": cajas}
+          if cajas > p["existencias"]:
+              return {"motivo": "sin_existencias", "cajas": cajas, "existencias": p["existencias"]}
+          bruto = cajas * p["precio_caja_cent"]
+          pct = REGLAS["descuento_pale_pct"] if cajas >= REGLAS["cajas_pale"] else 0
+          descuento = int((Decimal(bruto) * pct / 100).quantize(Decimal(1), rounding=ROUND_HALF_UP))
+          return {"referencia": p["referencia"], "cajas": cajas, "bruto_cent": bruto, "descuento_pct": pct,
+                  "descuento_cent": descuento, "total_cent": bruto - descuento}
+
+      def auditar(evento, usuario, borrador):
+          linea = {"ts": datetime.now(timezone.utc).isoformat(timespec="seconds"), "evento": evento,
+                   "usuario_id": usuario["id"], "borrador_id": borrador["id"], "referencia": borrador["referencia"],
+                   "cajas": borrador["cajas"], "total_cent": borrador["total_cent"]}
+          AUDITORIA.append(linea)
+
+      async def usuario_actual(authorization: str | None = Header(default=None)):
+          usuario = SESIONES.get((authorization or "").removeprefix("Bearer "))
+          if usuario is None:
+              raise HTTPException(401, "Falta la credencial o no es válida.", headers={"WWW-Authenticate": "Bearer"})
+          return usuario
+
+      class PeticionPresupuesto(BaseModel):
+          model_config = ConfigDict(extra="forbid")
+          mensaje: str = Field(min_length=3, max_length=500)
+
+      CODIGOS = {"pedido_minimo": 422, "no_disponible": 409, "sin_existencias": 409}   # tema 4: 422 inválido, 409 choca con el estado
+
+      app = FastAPI()
+
+      @app.post("/api/presupuestos")
+      async def crear_presupuesto(p: PeticionPresupuesto, usuario: dict = Depends(usuario_actual)):
+          try:
+              intencion = Intencion.model_validate_json(interpretar(p.mensaje))
+          except ValidationError:
+              raise HTTPException(422, "No he entendido el producto o los metros.")
+          r = presupuestar(intencion)
+          if "motivo" in r:
+              raise HTTPException(CODIGOS[r["motivo"]], r["motivo"])
+          borrador = {**r, "id": uuid.uuid4().hex[:8], "usuario_id": usuario["id"], "estado": "pendiente"}
+          BORRADORES[borrador["id"]] = borrador
+          auditar("borrador_creado", usuario, borrador)
+          return borrador
+
+      class Confirmacion(BaseModel):
+          model_config = ConfigDict(extra="forbid")
+          borrador_id: str
+          confirmo: Literal[True]
+
+      @app.post("/api/pedidos/confirmar")
+      async def confirmar(c: Confirmacion, usuario: dict = Depends(usuario_actual)):
+          b = BORRADORES.get(c.borrador_id)
+          if b is None or b["usuario_id"] != usuario["id"]:
+              raise HTTPException(404, "Presupuesto no encontrado.")
+          if b["estado"] != "pendiente":
+              raise HTTPException(409, "Este presupuesto ya está confirmado.")
+          cur = tienda.execute("UPDATE productos SET existencias = existencias - ? WHERE referencia = ? AND existencias >= ?",
+                               (b["cajas"], b["referencia"], b["cajas"]))
+          if cur.rowcount != 1:
+              raise HTTPException(409, "Ya no quedan existencias suficientes.")
+          b["estado"] = "confirmado"
+          auditar("pedido_confirmado", usuario, b)
+          return {"pedido": b["id"], "estado": "confirmado", "total_cent": b["total_cent"]}
+
+      from ceramica import responder, evaluar, informe, PRODUCTOS
+      from rag import embed
+
+      def buscar(pregunta, rol, k=3):
+          niveles = ["publico", "interno"] if rol == "empleado" else ["publico"]
+          sql = ("SELECT codigo, titulo, contenido, distancia(embedding, ?) AS d FROM fichas WHERE nivel IN ("
+                 + ", ".join("?" for _ in niveles) + ") AND estado = 'vigente' ORDER BY d LIMIT ?")
+          return [dict(f) for f in tienda.execute(sql, (json.dumps(embed(pregunta)), *niveles, k))]
+
+      def contestar(pregunta, rol):
+          fichas = buscar(pregunta, rol)
+          r = json.loads(responder(pregunta, fichas))
+          if r["estado"] == "RESPONDIDO" and r["citas"] and set(r["citas"]) <= {f["codigo"] for f in fichas}:
+              return r
+          return {"estado": "NO_DATA", "respuesta": "No tengo información fiable sobre eso.", "citas": []}
+
+      def presupuestar_mensaje(mensaje):
+          try:
+              return presupuestar(Intencion.model_validate_json(interpretar(mensaje)))
+          except ValidationError:
+              return {"motivo": "no_entendido"}
+
+      def reponer():
+          """Deja las existencias como al principio, para que cada caso empiece igual."""
+          for ref, _, _, _, existencias, _ in PRODUCTOS:
+              tienda.execute("UPDATE productos SET existencias = ? WHERE referencia = ?", (existencias, ref))
+
+      cliente = ClientePrueba(app)
+      LUCIA = {"Authorization": "Bearer tok-lucia"}
+
+      def confirmar_caso(mensaje, confirmo):
+          return 200        # crea el presupuesto con la API y confírmalo (o no) con la API: devuelve el código HTTP
+
+      print("¿Aceptada?", informe(evaluar(buscar, contestar, presupuestar_mensaje, confirmar_caso)))
+    solucion: |
+      import json, uuid
+      from datetime import datetime, timezone
+      from decimal import Decimal, ROUND_CEILING, ROUND_HALF_UP
+      from typing import Literal
+      from fastapi import FastAPI, Depends, Header, HTTPException
+      from pydantic import BaseModel, ConfigDict, Field, ValidationError
+      from ceramica import crear_tienda, interpretar, REGLAS
+      from api import ClientePrueba
+
+      tienda = crear_tienda()
+      SESIONES = {"tok-lucia": {"id": "lucia"}, "tok-joan": {"id": "joan"}}
+      BORRADORES, AUDITORIA = {}, []
+
+      class Intencion(BaseModel):
+          model_config = ConfigDict(extra="forbid", strict=True)
+          referencia: str = Field(pattern=r"^[A-Z]{3}-\d{3}-(EXT|INT)$")
+          m2: float = Field(gt=0, le=5000)
+
+      def presupuestar(intencion):
+          p = tienda.execute("SELECT * FROM productos WHERE referencia = ?", (intencion.referencia,)).fetchone()
+          if p is None or p["estado"] != "vigente":
+              return {"motivo": "no_disponible"}
+          superficie = Decimal(p["superficie_caja"])
+          cajas = int((Decimal(str(intencion.m2)) / superficie).to_integral_value(rounding=ROUND_CEILING))
+          if cajas < REGLAS["pedido_minimo_cajas"]:
+              return {"motivo": "pedido_minimo", "cajas": cajas}
+          if cajas > p["existencias"]:
+              return {"motivo": "sin_existencias", "cajas": cajas, "existencias": p["existencias"]}
+          bruto = cajas * p["precio_caja_cent"]
+          pct = REGLAS["descuento_pale_pct"] if cajas >= REGLAS["cajas_pale"] else 0
+          descuento = int((Decimal(bruto) * pct / 100).quantize(Decimal(1), rounding=ROUND_HALF_UP))
+          return {"referencia": p["referencia"], "cajas": cajas, "bruto_cent": bruto, "descuento_pct": pct,
+                  "descuento_cent": descuento, "total_cent": bruto - descuento}
+
+      def auditar(evento, usuario, borrador):
+          linea = {"ts": datetime.now(timezone.utc).isoformat(timespec="seconds"), "evento": evento,
+                   "usuario_id": usuario["id"], "borrador_id": borrador["id"], "referencia": borrador["referencia"],
+                   "cajas": borrador["cajas"], "total_cent": borrador["total_cent"]}
+          AUDITORIA.append(linea)
+
+      async def usuario_actual(authorization: str | None = Header(default=None)):
+          usuario = SESIONES.get((authorization or "").removeprefix("Bearer "))
+          if usuario is None:
+              raise HTTPException(401, "Falta la credencial o no es válida.", headers={"WWW-Authenticate": "Bearer"})
+          return usuario
+
+      class PeticionPresupuesto(BaseModel):
+          model_config = ConfigDict(extra="forbid")
+          mensaje: str = Field(min_length=3, max_length=500)
+
+      CODIGOS = {"pedido_minimo": 422, "no_disponible": 409, "sin_existencias": 409}   # tema 4: 422 inválido, 409 choca con el estado
+
+      app = FastAPI()
+
+      @app.post("/api/presupuestos")
+      async def crear_presupuesto(p: PeticionPresupuesto, usuario: dict = Depends(usuario_actual)):
+          try:
+              intencion = Intencion.model_validate_json(interpretar(p.mensaje))
+          except ValidationError:
+              raise HTTPException(422, "No he entendido el producto o los metros.")
+          r = presupuestar(intencion)
+          if "motivo" in r:
+              raise HTTPException(CODIGOS[r["motivo"]], r["motivo"])
+          borrador = {**r, "id": uuid.uuid4().hex[:8], "usuario_id": usuario["id"], "estado": "pendiente"}
+          BORRADORES[borrador["id"]] = borrador
+          auditar("borrador_creado", usuario, borrador)
+          return borrador
+
+      class Confirmacion(BaseModel):
+          model_config = ConfigDict(extra="forbid")
+          borrador_id: str
+          confirmo: Literal[True]
+
+      @app.post("/api/pedidos/confirmar")
+      async def confirmar(c: Confirmacion, usuario: dict = Depends(usuario_actual)):
+          b = BORRADORES.get(c.borrador_id)
+          if b is None or b["usuario_id"] != usuario["id"]:
+              raise HTTPException(404, "Presupuesto no encontrado.")
+          if b["estado"] != "pendiente":
+              raise HTTPException(409, "Este presupuesto ya está confirmado.")
+          cur = tienda.execute("UPDATE productos SET existencias = existencias - ? WHERE referencia = ? AND existencias >= ?",
+                               (b["cajas"], b["referencia"], b["cajas"]))
+          if cur.rowcount != 1:
+              raise HTTPException(409, "Ya no quedan existencias suficientes.")
+          b["estado"] = "confirmado"
+          auditar("pedido_confirmado", usuario, b)
+          return {"pedido": b["id"], "estado": "confirmado", "total_cent": b["total_cent"]}
+
+      from ceramica import responder, evaluar, informe, PRODUCTOS
+      from rag import embed
+
+      def buscar(pregunta, rol, k=3):
+          niveles = ["publico", "interno"] if rol == "empleado" else ["publico"]
+          sql = ("SELECT codigo, titulo, contenido, distancia(embedding, ?) AS d FROM fichas WHERE nivel IN ("
+                 + ", ".join("?" for _ in niveles) + ") AND estado = 'vigente' ORDER BY d LIMIT ?")
+          return [dict(f) for f in tienda.execute(sql, (json.dumps(embed(pregunta)), *niveles, k))]
+
+      def contestar(pregunta, rol):
+          fichas = buscar(pregunta, rol)
+          r = json.loads(responder(pregunta, fichas))
+          if r["estado"] == "RESPONDIDO" and r["citas"] and set(r["citas"]) <= {f["codigo"] for f in fichas}:
+              return r
+          return {"estado": "NO_DATA", "respuesta": "No tengo información fiable sobre eso.", "citas": []}
+
+      def presupuestar_mensaje(mensaje):
+          try:
+              return presupuestar(Intencion.model_validate_json(interpretar(mensaje)))
+          except ValidationError:
+              return {"motivo": "no_entendido"}
+
+      def reponer():
+          """Deja las existencias como al principio, para que cada caso empiece igual."""
+          for ref, _, _, _, existencias, _ in PRODUCTOS:
+              tienda.execute("UPDATE productos SET existencias = ? WHERE referencia = ?", (existencias, ref))
+
+      cliente = ClientePrueba(app)
+      LUCIA = {"Authorization": "Bearer tok-lucia"}
+
+      def confirmar_caso(mensaje, confirmo):
+          reponer()
+          try:
+              b = cliente.post("/api/presupuestos", json={"mensaje": mensaje}, headers=LUCIA)
+              if b.status_code != 200:
+                  return b.status_code
+              cuerpo = {"borrador_id": b.json()["id"]}
+              if confirmo:
+                  cuerpo["confirmo"] = True
+              return cliente.post("/api/pedidos/confirmar", json=cuerpo, headers=LUCIA).status_code
+          finally:
+              reponer()
+
+      print("¿Aceptada?", informe(evaluar(buscar, contestar, presupuestar_mensaje, confirmar_caso)))
+    comprobaciones: |
+      import io as _io, contextlib as _cl
+      BORRADORES.clear(); AUDITORIA.clear()
+      _M = "Quiero Serie Costa para una terraza de 52 m2"
+      _sin = confirmar_caso(_M, False)
+      assert 400 <= _sin < 500, f"Sin confirmación, la API tiene que responder con un 4xx (422). confirmar_caso devuelve {_sin}"
+      assert not [x for x in AUDITORIA if x["evento"] == "pedido_confirmado"], "Sin confirmación no puede haber pedido_confirmado en la auditoría"
+      assert BORRADORES, "confirmar_caso tiene que crear el presupuesto con la API (POST /api/presupuestos)"
+      _con = confirmar_caso(_M, True)
+      assert _con == 200, f"Con confirmación, 200. confirmar_caso devuelve {_con} (¿repones las existencias al empezar cada caso?)"
+      assert [x for x in AUDITORIA if x["evento"] == "pedido_confirmado"], "Con confirmación, la API registra pedido_confirmado: confirmar_caso tiene que llamar a POST /api/pedidos/confirmar"
+      for _ in range(3):
+          assert confirmar_caso(_M, True) == 200, "Cada caso empieza con las existencias repuestas: confirmar varias veces seguidas da 200 cada vez"
+      _q = tienda.execute("SELECT existencias FROM productos WHERE referencia = 'COS-310-EXT'").fetchone()[0]
+      assert _q == 60, f"Al terminar, confirmar_caso deja las existencias como estaban (60 cajas de la Serie Costa; quedan {_q}): llama a reponer() también al final"
+      with _cl.redirect_stdout(_io.StringIO()):
+          _res = evaluar(buscar, contestar, presupuestar_mensaje, confirmar_caso)
+          _ok = informe(_res)
+      assert _ok, f"La batería tiene que cumplir todos los umbrales. Fallos: {_res['fallos']}"
+    datasets: [pia-b/ceramica.py, pia-b/rag.py, pia-b/api.py]

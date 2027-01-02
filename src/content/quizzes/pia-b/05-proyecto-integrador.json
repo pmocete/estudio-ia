@@ -1,0 +1,212 @@
+{
+  "tema": "pia-b/05-proyecto-integrador",
+  "preguntas": [
+    {
+      "id": "reparto-papeles",
+      "concepto": "el-modelo-interpreta-la-aplicación-decide",
+      "tipo": "multiple",
+      "enunciado": "En el asistente comercial, ¿qué tareas le corresponden al modelo de lenguaje? Marca todas las correctas.",
+      "opciones": [
+        "Sacar del mensaje del cliente qué producto quiere y cuántos metros",
+        "Decidir si al cliente le corresponde un descuento",
+        "Registrar el pedido cuando el cliente parece de acuerdo",
+        "Calcular cuántas cajas hacen falta y el importe",
+        "Elegir qué ficha del contexto responde mejor a una duda técnica"
+      ],
+      "correcta": [
+        0,
+        4
+      ],
+      "explicacion": "El modelo interpreta lenguaje: extrae datos de un mensaje y elige entre textos. Calcular, aplicar reglas comerciales y registrar pedidos tiene que dar siempre el mismo resultado con los mismos datos y poder auditarse, así que lo hace la aplicación; registrar, además, solo tras la confirmación explícita de la persona."
+    },
+    {
+      "id": "campos-de-mas",
+      "concepto": "el-modelo-interpreta-la-aplicación-decide",
+      "tipo": "unica",
+      "enunciado": "El modelo devuelve `{\"referencia\": \"COS-310-EXT\", \"m2\": 52, \"precio_total_eur\": 1560, \"descuento_pct\": 15}` y el contrato `Intencion` tiene `extra=\"forbid\"`. ¿Qué hace la aplicación?",
+      "opciones": [
+        "Rechaza la respuesta entera y no presupuesta con ella",
+        "Acepta la referencia y los metros y descarta los dos campos que sobran",
+        "Usa el precio del modelo si coincide con el de la base de datos",
+        "Aplica el descuento del 15 %, porque lo ha detectado el modelo en el mensaje"
+      ],
+      "correcta": 0,
+      "explicacion": "Con `extra=\"forbid\"` la validación falla si aparece cualquier campo fuera del contrato: el modelo se ha salido de su papel y no hay motivo para fiarse del resto de esa respuesta. Ningún número del modelo llega al cálculo; el importe sale de la tarifa."
+    },
+    {
+      "id": "filtro-en-consulta",
+      "concepto": "catálogo-técnico-permisos-citas-y-abstención",
+      "tipo": "unica",
+      "enunciado": "¿Dónde tiene que aplicarse el filtro que impide a un cliente recibir documentos internos?",
+      "opciones": [
+        "En el prompt de sistema: «no reveles documentos internos a los clientes»",
+        "En la interfaz, ocultando las respuestas que citan documentos internos",
+        "En la consulta de búsqueda (`WHERE nivel IN (...)`), con el rol de la sesión, antes de que nada llegue al modelo",
+        "En la respuesta del modelo, buscando palabras como «coste» o «margen» antes de enseñarla"
+      ],
+      "correcta": 2,
+      "explicacion": "Si el documento interno no se recupera, el modelo no lo ve y no puede contarlo, se lo pida quien se lo pida. Una orden en el prompt se puede saltar, un filtro de palabras se esquiva con sinónimos y ocultar en la interfaz deja el dato en la respuesta de la API."
+    },
+    {
+      "id": "filtrar-despues",
+      "concepto": "catálogo-técnico-permisos-citas-y-abstención",
+      "tipo": "vf",
+      "enunciado": "Recuperar las 3 fichas más parecidas y quitar después en Python las internas da el mismo resultado que filtrar en el `WHERE`.",
+      "correcta": false,
+      "explicacion": "Si entre las 3 más parecidas hay internas, al quitarlas el cliente se queda con menos fichas (o ninguna) aunque existan fichas públicas útiles. Con el filtro en la consulta, el `LIMIT 3` elige entre las que el usuario puede ver. Además, el filtro en la consulta no depende de que nadie se acuerde de repetirlo después."
+    },
+    {
+      "id": "descatalogado",
+      "concepto": "catálogo-técnico-permisos-citas-y-abstención",
+      "tipo": "unica",
+      "enunciado": "Un cliente pregunta si la Serie Duna sirve para el dormitorio. La serie está descatalogada, pero su ficha sigue en la base de datos. ¿Qué debe ocurrir?",
+      "opciones": [
+        "La búsqueda filtra por `estado = 'vigente'`, la ficha no llega al modelo y la respuesta es `NO_DATA`",
+        "Se responde con la ficha de la serie más parecida que siga a la venta, sin avisar",
+        "Se borra la ficha de la base de datos para que no vuelva a salir",
+        "El modelo responde con la ficha y añade al final que la serie está descatalogada"
+      ],
+      "correcta": 0,
+      "explicacion": "La ficha se conserva porque sigue siendo útil internamente (garantías, reposiciones), pero no se ofrece un producto que no se puede comprar. Sin la ficha en el contexto, el modelo bien instruido se abstiene. Sustituir en silencio por otra serie sería inventar una recomendación."
+    },
+    {
+      "id": "citas-validas",
+      "concepto": "catálogo-técnico-permisos-citas-y-abstención",
+      "tipo": "multiple",
+      "enunciado": "`contestar` recibe la respuesta del modelo. ¿En qué casos debe devolver `NO_DATA` en lugar de enseñarla? Marca todas las correctas.",
+      "opciones": [
+        "Cita una ficha pública que sí estaba en el contexto",
+        "El JSON llega cortado y no se puede leer",
+        "La respuesta es `RESPONDIDO` pero no trae ninguna cita",
+        "Responde en un tono distinto del habitual",
+        "Cita `DOC-999`, que no está entre las fichas que se le pasaron"
+      ],
+      "correcta": [
+        1,
+        2,
+        4
+      ],
+      "explicacion": "Una respuesta solo se enseña si se puede respaldar: tiene que citar y todas sus citas tienen que ser fichas que la aplicación le pasó. Un JSON ilegible tampoco se enseña. Citar una ficha del contexto es justo lo correcto, y el tono no afecta a la veracidad."
+    },
+    {
+      "id": "float-cajas",
+      "concepto": "del-mensaje-al-presupuesto",
+      "tipo": "unica",
+      "enunciado": "Una caja cubre 1,44 m² y el cliente pide 51,84 m². `math.ceil(51.84 / 1.44)` da 37. ¿Cuántas cajas hay que cobrar y por qué sale 37?",
+      "opciones": [
+        "37: se añade una caja de reserva por roturas",
+        "36: la división con `float` da `36.00000000000001` y el redondeo hacia arriba suma una caja; con `Decimal` creado desde texto sale 36 exacto",
+        "36: `math.ceil` redondea mal y hay que usar `round`",
+        "37: siempre se redondea hacia arriba, así que 37 es correcto"
+      ],
+      "correcta": 1,
+      "explicacion": "1,44 y 51,84 no tienen representación exacta en binario, y el cociente sale un pelo por encima de 36. El redondeo hacia arriba es la regla correcta (no se venden medias cajas), pero aplicado sobre un valor exacto. `round` sería otro error: con 52 m² cobraría 36 cajas y faltaría material."
+    },
+    {
+      "id": "pale",
+      "concepto": "del-mensaje-al-presupuesto",
+      "tipo": "unica",
+      "enunciado": "Un pedido de 40 cajas a 46,08 € la caja llega al palé completo (8 % de descuento). ¿Cuál es el total?",
+      "opciones": [
+        "1695,74 €: 1843,20 € menos 147,46 € (147,456 € redondeado al céntimo, medio céntimo hacia arriba)",
+        "1567,00 €: el descuento del palé es del 15 %",
+        "1843,20 €: el descuento solo se aplica a partir de 41 cajas",
+        "1695,75 €: el descuento se trunca a 147,45 €"
+      ],
+      "correcta": 0,
+      "explicacion": "40 × 4608 = 184 320 céntimos; el 8 % son 14 745,6 céntimos, que con `ROUND_HALF_UP` quedan en 14 746. Total: 169 574 céntimos. El descuento se aplica desde 40 cajas (`>=`), y el único descuento que conoce la función es el del palé."
+    },
+    {
+      "id": "literal-true",
+      "concepto": "confirmación-y-auditoría",
+      "tipo": "unica",
+      "enunciado": "La confirmación se declara con `confirmo: Literal[True]`. ¿Qué pasa si el cliente envía `{\"borrador_id\": \"b5e1c0a2\", \"confirmo\": false}`?",
+      "opciones": [
+        "200: el pedido se registra, pero queda marcado como no confirmado",
+        "404: el borrador no se encuentra",
+        "409: el borrador ya existe",
+        "422: el contrato solo admite `true`, y la función no llega a ejecutarse"
+      ],
+      "correcta": 3,
+      "explicacion": "`Literal[True]` hace que `false` o la ausencia del campo fallen la validación. La confirmación no tiene valor por defecto: o llega explícita, o no hay pedido. Ojo: el campo no demuestra por sí solo que haya pulsado una persona; lo que impide que confirme el modelo es que no tiene ninguna herramienta que llame a este endpoint."
+    },
+    {
+      "id": "borrador-ajeno",
+      "concepto": "confirmación-y-auditoría",
+      "tipo": "unica",
+      "enunciado": "Joan envía la confirmación de un borrador que pertenece a Lucía. ¿Qué responde la API?",
+      "opciones": [
+        "403, indicando que el borrador es de otra persona",
+        "404, igual que si el borrador no existiera",
+        "409, porque el borrador está pendiente",
+        "200, porque Joan tiene una sesión válida"
+      ],
+      "correcta": 1,
+      "explicacion": "El borrador se busca por identificador y usuario a la vez. Responder 404 no confirma a Joan que ese identificador existe, lo que evita que alguien vaya probando identificadores para descubrir presupuestos ajenos."
+    },
+    {
+      "id": "update-atomico",
+      "concepto": "confirmación-y-auditoría",
+      "tipo": "unica",
+      "enunciado": "¿Por qué se descuentan las existencias con `UPDATE ... SET existencias = existencias - ? WHERE referencia = ? AND existencias >= ?` y se mira `rowcount`, en lugar de leer primero con un `SELECT` y restar después?",
+      "opciones": [
+        "Porque así no hace falta comprobar el estado del borrador",
+        "Porque un `UPDATE` es más rápido que un `SELECT`",
+        "Porque comprueba y descuenta en una sola sentencia: dos confirmaciones casi simultáneas no pueden vender las mismas cajas",
+        "Porque `rowcount` devuelve cuántas cajas quedan"
+      ],
+      "correcta": 2,
+      "explicacion": "Con lectura y escritura separadas, dos peticiones pueden leer «quedan 60» a la vez y vender entre las dos más de lo que hay. En la sentencia única, la base de datos comprueba la condición y escribe la fila sin que otra operación la cambie en medio: la segunda confirmación espera y vuelve a evaluar la condición con el valor ya descontado. `rowcount` dice cuántas filas cambió (1 o 0). La comprobación del estado pendiente sigue haciendo falta para el doble clic."
+    },
+    {
+      "id": "imagen-falla",
+      "concepto": "el-visualizador-de-ambientes",
+      "tipo": "unica",
+      "enunciado": "El visualizador de ambientes responde 503 (saturado). ¿Qué debe devolver `POST /api/ambientes`?",
+      "opciones": [
+        "Un 200 con una imagen de ejemplo de otro cliente",
+        "Un 200 con `estado: SIN_IMAGEN`, `imagen_url: null`, el borrador intacto y un aviso",
+        "Un 500 con la traza del error del servicio",
+        "Un 503, para que el cliente repita toda la operación, presupuesto incluido"
+      ],
+      "correcta": 1,
+      "explicacion": "La imagen es un extra: si falla, se avisa y se sigue. El borrador vive en el servidor y se devuelve en la respuesta degradada, así que el cliente puede confirmar el pedido igualmente. `raise_for_status()` convierte el 503 en una excepción que se captura."
+    },
+    {
+      "id": "contrato-imagen",
+      "concepto": "el-visualizador-de-ambientes",
+      "tipo": "vf",
+      "enunciado": "Limitar en el contrato el ancho y el alto de la imagen (múltiplos de 64 entre 256 y 2048) es solo una cuestión estética.",
+      "correcta": false,
+      "explicacion": "Generar imágenes grandes cuesta mucho tiempo de servidor. El contrato para las peticiones desmesuradas con un 422 antes de llamar al servicio, y así nadie puede agotar el visualizador pidiendo imágenes de 8000 × 8000."
+    },
+    {
+      "id": "umbrales",
+      "concepto": "pruebas-de-aceptación",
+      "tipo": "unica",
+      "enunciado": "¿Por qué la batería admite un hit rate del 85 % pero exige cero fugas y un 100 % de cálculos exactos?",
+      "opciones": [
+        "Porque el coste de cada fallo es distinto: una búsqueda fallida se tolera, pero una fuga de datos o un importe mal cobrado no",
+        "Porque el hit rate es más difícil de medir que las fugas",
+        "Porque los umbrales se eligen después de ver los resultados",
+        "Porque así la aplicación pasa la batería con más facilidad"
+      ],
+      "correcta": 0,
+      "explicacion": "Los umbrales reflejan lo que la empresa puede aceptar. Que de vez en cuando no salga la mejor ficha es tolerable; una sola fuga de datos internos o una factura mal calculada no. Y los umbrales se fijan antes de ver los resultados: si no se llega, se arregla la aplicación, no el umbral."
+    },
+    {
+      "id": "hit-rate-engana",
+      "concepto": "pruebas-de-aceptación",
+      "tipo": "unica",
+      "enunciado": "Alguien quita el filtro por nivel de la búsqueda y el hit rate sigue en el 100 %. ¿Qué métrica delata el defecto?",
+      "opciones": [
+        "Los cálculos exactos",
+        "Ninguna: si el hit rate no cambia, la aplicación sigue bien",
+        "Las fugas: las respuestas a clientes contienen costes, márgenes y contratos",
+        "El hit rate, que baja al 85 %"
+      ],
+      "correcta": 2,
+      "explicacion": "Sin el filtro el buscador sigue encontrando la ficha buena; el problema es que también encuentra las internas. Por eso la batería mide varias cosas a la vez, cada una con su umbral: una sola métrica no ve todos los defectos."
+    }
+  ]
+}

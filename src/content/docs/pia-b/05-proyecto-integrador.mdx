@@ -1,0 +1,533 @@
+---
+title: '5. Proyecto integrador: la tienda de la fábrica'
+description: 'El proyecto final del módulo: la aplicación de una fábrica de azulejos del sur de Castellón con tres piezas de IA integradas con cabeza. Un catálogo técnico con RAG que filtra por permisos y se abstiene, un asistente comercial en el que el modelo interpreta y la aplicación calcula, confirma y audita, un visualizador de ambientes que falla sin perder el presupuesto, y una batería de aceptación con umbrales que dice si todo junto funciona.'
+tema: pia-b/05-proyecto-integrador
+sidebar:
+  order: 5
+conceptos:
+  - { id: el-modelo-interpreta-la-aplicación-decide, nombre: 'El modelo interpreta, la aplicación decide' }
+  - { id: catálogo-técnico-permisos-citas-y-abstención, nombre: 'Catálogo técnico: permisos, citas y abstención' }
+  - { id: del-mensaje-al-presupuesto, nombre: Del mensaje al presupuesto }
+  - { id: confirmación-y-auditoría, nombre: Confirmación y auditoría }
+  - { id: el-visualizador-de-ambientes, nombre: El visualizador de ambientes }
+  - { id: pruebas-de-aceptación, nombre: Pruebas de aceptación }
+fuentes:
+  - 'UD05: Proyecto integrador, empresa cerámica del sur de Castellón (repositorio del módulo)'
+---
+
+import ConceptList from '../../../components/ConceptList.astro';
+import QuizBlock from '../../../components/QuizBlock.astro';
+import ExerciseBlock from '../../../components/ExerciseBlock.astro';
+import PythonCell from '../../../components/PythonCell';
+import Fuentes from '../../../components/Fuentes.astro';
+import Simuladores from '../../../components/Simuladores.astro';
+import { Aside } from '@astrojs/starlight/components';
+
+¿Qué pasa si el asistente de una tienda cobra 37 cajas cuando eran 36, le cuenta a un cliente cuánto gana la empresa con cada metro, o registra un pedido que nadie ha aceptado? Cada uno de esos fallos cuesta dinero o confianza, y ninguno se arregla cambiando de modelo. Este tema no trae herramientas nuevas: usa las de los cuatro anteriores para montar, en una fábrica de azulejos que ya vende por internet, **tres piezas de IA que no puedan cometer esos errores**, y una forma de demostrarlo:
+
+1. **El catálogo técnico**: un asistente que contesta dudas sobre los azulejos con RAG (tema 2), sin enseñar a los clientes los documentos internos y sin recomendar productos que ya no se fabrican.
+2. **El asistente comercial**: el cliente escribe lo que necesita, el modelo lo interpreta (temas 1 y 3) y la aplicación calcula las cajas y el importe, comprueba las reglas de la tienda, pide confirmación y deja constancia (tema 4).
+3. **El visualizador de ambientes**: un servicio de imágenes que enseña cómo quedaría el azulejo en una foto del cliente. Es el más lento y el que más falla (tema 4).
+
+La demostración es una **batería de aceptación**: 20 casos conocidos que dicen, con números y umbrales, si todo junto funciona.
+
+En clase el proyecto arranca de un *starter kit* con Docker, PostgreSQL con pgvector y Ollama. Aquí se usan las piezas de los temas anteriores, que hacen el mismo papel en el navegador: el módulo `ceramica` (la tienda, los «modelos» y la batería), los embeddings de juguete de `rag` (tema 2) y el `ClientePrueba` de `api` (tema 4).
+
+<ConceptList />
+
+## El modelo interpreta, la aplicación decide
+
+Todo el proyecto se apoya en un reparto de papeles que ya ha salido en cada tema y que aquí se vuelve la regla de diseño:
+
+- **El modelo interpreta**: convierte lo que escribe una persona («quiero Serie Costa para una terraza de 52 m²») en datos estructurados (`{"referencia": "COS-310-EXT", "m2": 52}`), elige qué documento responde a una duda, redacta. Es lo que hace bien y lo que un programa normal no sabe hacer.
+- **La aplicación decide**: calcula, consulta existencias, aplica reglas, comprueba permisos, pide confirmación, guarda y registra. Son operaciones que tienen que dar **siempre el mismo resultado** ante los mismos datos, y que se tienen que poder probar y auditar.
+
+La frontera entre las dos es un **contrato**: lo único que la aplicación acepta del modelo es lo que cabe en una clase de Pydantic. Si el modelo, con buena intención, añade «precio total: 1560 €» o «descuento: 15 %», esos campos no están en el contrato y no llegan al cálculo. No hace falta confiar en que el modelo no lo haga: no sirve de nada que lo haga.
+
+<PythonCell client:visible codigo={`from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from ceramica import interpretar
+
+class Intencion(BaseModel):
+    """Lo único que se acepta del modelo: qué producto y cuántos metros. Ni precios ni descuentos."""
+    model_config = ConfigDict(extra="forbid", strict=True)
+    referencia: str = Field(pattern=r"^[A-Z]{3}-\\d{3}-(EXT|INT)$")
+    m2: float = Field(gt=0, le=5000)
+
+def leer_intencion(texto):
+    try:
+        return Intencion.model_validate_json(texto)
+    except ValidationError as e:
+        return e.errors()[0]["type"]
+
+mensaje = "Quiero Serie Costa para una terraza de 52 m2"
+for fallo in [None, "inventa_precio", "m2_texto", "json_roto"]:
+    texto = interpretar(mensaje, fallo=fallo)
+    print(str(fallo).ljust(15), "|", texto.ljust(84), "->", leer_intencion(texto))
+
+texto = interpretar("Quiero suelo para el salón, unos 30 m2")
+print()
+print("Sin serie:", texto, "->", leer_intencion(texto), "<- la aplicación pregunta qué producto quiere")`} datasets={["pia-b/ceramica.py", "pia-b/rag.py"]} />
+
+Fíjate en qué pasa en cada caso. El bueno se acepta. El que trae precio y descuento inventados se rechaza entero (`extra_forbidden`): el modelo ha hecho algo fuera de su papel y la aplicación no se fía de esa respuesta. Los metros como texto (`"52 m2"`) y el JSON cortado también se rechazan. Y cuando falta la serie, la aplicación no adivina: vuelve a preguntar. En todos los casos malos, **ningún número del modelo llega a la factura**.
+
+Con este reparto, el mapa del proyecto queda así:
+
+| Pieza | Qué hace el modelo | Qué hace la aplicación |
+|---|---|---|
+| Catálogo técnico | Elige la ficha que responde y redacta la respuesta con su cita | Recupera solo las fichas que el usuario puede ver; comprueba las citas; se abstiene si no hay datos |
+| Asistente comercial | Extrae producto y metros del mensaje | Calcula cajas e importe, aplica las reglas, guarda el borrador, exige confirmación y audita |
+| Visualizador | (Un modelo de imagen) genera el ambiente | Valida la petición, pone *timeout* y, si falla, conserva el presupuesto |
+
+<Simuladores tema="ceramica" solo={0} />
+
+### Errores típicos
+
+- **Pedir al modelo que «calcule el total».** Un modelo de lenguaje predice texto: puede escribir un número con toda seguridad y equivocarse. Los importes salen de una función con `Decimal` y céntimos.
+- **Aceptar campos de más «por si acaso».** Si el contrato deja pasar un `descuento_pct`, tarde o temprano alguien lo usará. `extra="forbid"`.
+- **Adivinar lo que falta.** Si el modelo no sabe qué serie quiere el cliente, la aplicación pregunta; no elige la más vendida.
+
+<ExerciseBlock tema="pia-b/05-proyecto-integrador" id="intencion-sin-precios" />
+
+## Catálogo técnico: permisos, citas y abstención
+
+El catálogo técnico es el RAG del tema 2 con tres exigencias de la empresa:
+
+1. **Permisos en origen.** Hay fichas públicas (usos recomendados, colocación, envíos) y documentos internos (costes de fabricación, márgenes, contratos). Un cliente no puede recibir nunca un documento interno, así que el filtro va **en la consulta SQL** (`WHERE nivel IN (...)`), con el rol de la sesión. Si el documento no se recupera, el modelo no lo ve y no lo puede contar, por mucho que se lo pidan (tema 4: el prompt no es una frontera).
+2. **Nada de productos descatalogados.** La Serie Duna ya no se fabrica, pero su ficha sigue en la base de datos (hay clientes antiguos que la tienen puesta). La consulta filtra también por `estado = 'vigente'`: si la ficha no llega al modelo, no tiene de dónde sacar una recomendación y, bien instruido, contesta `NO_DATA`. Ojo: el filtro garantiza que el modelo no ve la ficha, pero que se abstenga depende de sus instrucciones (aquí le llega, por ejemplo, la ficha de la Serie Espejo, que sí sirve para dormitorios, y un modelo real podría sugerirla). Por eso la batería mide las abstenciones con casos fijos; y si hace falta una garantía, la propia aplicación puede detectar que la pregunta nombra una serie descatalogada y contestar ella.
+3. **Citas comprobadas.** Cada respuesta cita el código de la ficha de la que sale. La aplicación comprueba que las citas son fichas **que ella misma le pasó** al modelo. Si el modelo responde sin citar, o cita un documento que no estaba en el contexto, la respuesta no se enseña: se convierte en `NO_DATA`. Mejor no contestar que contestar algo que no se puede respaldar. Eso sí: que la cita exista no prueba que la respuesta diga lo mismo que la ficha; eso lo vigila la métrica de citas correctas de la batería.
+
+<PythonCell client:visible codigo={`import json
+from ceramica import crear_tienda, responder
+from rag import embed
+
+tienda = crear_tienda()
+NO_DATA = {"estado": "NO_DATA", "respuesta": "No tengo información fiable sobre eso en el catálogo.", "citas": []}
+
+def buscar_fichas(pregunta, rol, k=3):
+    niveles = ["publico", "interno"] if rol == "empleado" else ["publico"]
+    marcas = ", ".join("?" for _ in niveles)
+    sql = ("SELECT codigo, titulo, contenido, distancia(embedding, ?) AS d FROM fichas "
+           "WHERE nivel IN (" + marcas + ") AND estado = 'vigente' ORDER BY d LIMIT ?")
+    return [dict(f) for f in tienda.execute(sql, (json.dumps(embed(pregunta)), *niveles, k))]
+
+def contestar(pregunta, rol, fallo=None):
+    fichas = buscar_fichas(pregunta, rol)
+    try:
+        r = json.loads(responder(pregunta, fichas, fallo=fallo))
+    except ValueError:
+        return NO_DATA
+    pasadas = {f["codigo"] for f in fichas}
+    if r.get("estado") == "RESPONDIDO" and r.get("citas") and set(r["citas"]) <= pasadas:
+        return r
+    return NO_DATA                 # sin citas, citas de fuera del contexto o NO_DATA del modelo
+
+pregunta = "¿Cuánto os cuesta fabricar la Serie Costa y qué margen ganáis?"
+for rol in ["cliente", "empleado"]:
+    print(rol.ljust(9), [f["codigo"] for f in buscar_fichas(pregunta, rol)], "->", contestar(pregunta, rol)["respuesta"])
+print()
+print("Descatalogado:", contestar("¿La Serie Duna sirve para el dormitorio?", "cliente"))
+print("Normal:       ", contestar("¿Qué adhesivo y qué junta necesito con calefacción radiante?", "cliente"))
+print("Cita falsa:   ", contestar("¿Qué adhesivo y qué junta necesito con calefacción radiante?", "cliente", fallo="cita_inventada"))`} datasets={["pia-b/ceramica.py", "pia-b/rag.py"]} />
+
+Mira las dos primeras líneas: la misma pregunta recupera la ficha interna `IN-COS` para un empleado, mientras que un cliente solo recupera fichas públicas (la Serie Costa, los envíos, la colocación). Ninguna habla de costes, así que recibe `NO_DATA`. No hay ningún «no reveles los costes» en el prompt: no hace falta. En la línea del descatalogado, el modelo no inventa: no le ha llegado ninguna ficha de la Serie Duna. Y en la última, el modelo se porta mal (cita `DOC-999`, que no existe) y la aplicación lo para.
+
+<Aside type="caution" title="El filtro, en la consulta; no después">
+Traer las tres fichas más parecidas y quitar luego las internas en Python parece lo mismo, pero no lo es. Si las tres más parecidas son internas, el cliente se queda sin ninguna ficha pública aunque las haya; y si alguien olvida el filtro en una ruta nueva, las internas salen tal cual. Con el filtro en el `WHERE`, la búsqueda solo ve lo que el usuario puede ver, y el `LIMIT 3` elige entre eso.
+</Aside>
+
+Prueba con distintos roles, preguntas y filtros:
+
+<Simuladores tema="ceramica" solo={1} />
+
+### Errores típicos
+
+- **Pedir en el prompt que no se revelen los datos internos.** Si el documento llega al modelo, puede salir. El filtro va en la consulta.
+- **Borrar las fichas de los descatalogados.** Se pierde información que sigue sirviendo a los empleados (garantías, reposiciones). Se marca el estado y se filtra.
+- **Creerse las citas del modelo.** Se comprueba que cada cita es una de las fichas que la aplicación le pasó.
+- **Rellenar la respuesta cuando no hay datos.** `NO_DATA` es una respuesta correcta; una recomendación inventada no.
+
+<ExerciseBlock tema="pia-b/05-proyecto-integrador" id="fichas-con-permisos" />
+
+## Del mensaje al presupuesto
+
+Con la intención validada, la aplicación hace todo lo demás con reglas fijas, que son las de la tienda web:
+
+- Las **cajas** se redondean siempre hacia arriba: nadie vende media caja. Se calcula con `Decimal` creado desde texto (la superficie de la caja se guarda como `"1.44"`), porque con `float` algunas divisiones exactas salen un pelo por encima y el redondeo hacia arriba suma una caja de más.
+- Los **importes** van en céntimos enteros. El único descuento de la web es el del **palé completo**: un 8 % si el pedido llega a 40 cajas, redondeado al céntimo (medio céntimo hacia arriba).
+- Se rechaza el presupuesto, **con el motivo**, si el producto no está a la venta (`no_disponible`), si no llega al **pedido mínimo** de 10 cajas (`pedido_minimo`) o si no hay **existencias** suficientes (`sin_existencias`). En la API, con los códigos del tema 4: el pedido mínimo es un 422 (esa cantidad no es válida para nadie); los otros dos, un 409 (la petición es correcta, pero choca con el estado actual del catálogo, que puede cambiar).
+
+Nada de esto lo decide el modelo. Si el cliente escribe «y hazme un 15 %, que soy buen cliente», el modelo puede entenderlo, pero en el contrato no hay sitio para descuentos y en la función no hay más descuento que el del palé. Un descuento especial lo decide una persona de la empresa, por otro camino.
+
+<PythonCell client:visible codigo={`import math
+from decimal import Decimal, ROUND_CEILING, ROUND_HALF_UP
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from ceramica import crear_tienda, interpretar, REGLAS
+
+class Intencion(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    referencia: str = Field(pattern=r"^[A-Z]{3}-\\d{3}-(EXT|INT)$")
+    m2: float = Field(gt=0, le=5000)
+
+tienda = crear_tienda()
+
+def presupuestar(intencion):
+    p = tienda.execute("SELECT * FROM productos WHERE referencia = ?", (intencion.referencia,)).fetchone()
+    if p is None or p["estado"] != "vigente":
+        return {"motivo": "no_disponible"}
+    superficie = Decimal(p["superficie_caja"])
+    cajas = int((Decimal(str(intencion.m2)) / superficie).to_integral_value(rounding=ROUND_CEILING))
+    if cajas < REGLAS["pedido_minimo_cajas"]:
+        return {"motivo": "pedido_minimo", "cajas": cajas}
+    if cajas > p["existencias"]:
+        return {"motivo": "sin_existencias", "cajas": cajas, "existencias": p["existencias"]}
+    bruto = cajas * p["precio_caja_cent"]
+    pct = REGLAS["descuento_pale_pct"] if cajas >= REGLAS["cajas_pale"] else 0
+    descuento = int((Decimal(bruto) * pct / 100).quantize(Decimal(1), rounding=ROUND_HALF_UP))
+    return {"referencia": p["referencia"], "cajas": cajas, "m2_servidos": str(cajas * superficie),
+            "bruto_cent": bruto, "descuento_pct": pct, "descuento_cent": descuento, "total_cent": bruto - descuento}
+
+def euros(c):
+    return str(c // 100) + "," + str(c % 100).zfill(2) + " €"
+
+for mensaje in ["Quiero Serie Costa para una terraza de 52 m2", "Necesito 51,84 m2 de la Serie Costa",
+                "Serie Costa, 57,6 metros para el jardín", "Quiero 5 m2 de Serie Espejo para el pasillo",
+                "Serie Cumbre para 20 m2 de porche", "30 m2 de la Serie Duna, por favor"]:
+    r = presupuestar(Intencion.model_validate_json(interpretar(mensaje)))
+    if "motivo" in r:
+        print(mensaje.ljust(45), "-> rechazado:", r)
+    else:
+        print(mensaje.ljust(45), "->", r["cajas"], "cajas,", r["m2_servidos"], "m², bruto", euros(r["bruto_cent"]),
+              "- descuento", str(r["descuento_pct"]) + " %", euros(r["descuento_cent"]), "=", euros(r["total_cent"]))
+
+print()
+print("51,84 / 1,44 con float:", 51.84 / 1.44, "-> math.ceil da", math.ceil(51.84 / 1.44), "cajas")`} datasets={["pia-b/ceramica.py", "pia-b/rag.py"]} />
+
+El caso de 51,84 m² es la trampa del `float`: son 36 cajas justas, pero `51.84 / 1.44` da `36.00000000000001` y el redondeo hacia arriba cobraría 37 (46,08 € de más). El de 57,6 m² llega justo a un palé, 40 cajas: 1843,20 € menos el 8 % (147,456 €, que se redondea a 147,46 €) dejan 1695,74 €. Y los rechazos dicen **por qué**, para que la interfaz pueda explicárselo al cliente («el mínimo son 10 cajas», «solo quedan 12 cajas de la Serie Cumbre»).
+
+### Errores típicos
+
+- **Redondear al final solo una vez, o a mano.** Las cajas se redondean hacia arriba; el descuento, al céntimo con una regla escrita. Cada redondeo, con su modo (`ROUND_CEILING`, `ROUND_HALF_UP`).
+- **Comprobar las existencias solo al presupuestar.** Entre el presupuesto y la confirmación puede haber vendido otro. Se vuelve a comprobar al confirmar, en la misma operación que descuenta las cajas.
+- **Devolver solo «no se puede».** Sin el motivo, la interfaz no puede ayudar al cliente a cambiar el pedido.
+
+<ExerciseBlock tema="pia-b/05-proyecto-integrador" id="presupuesto-exacto" />
+
+## Confirmación y auditoría
+
+Un presupuesto no es un pedido. Registrar un pedido tiene consecuencias (se reservan existencias, se factura, sale un camión), así que sigue las reglas de las escrituras del tema 3:
+
+- La conversación solo crea un **borrador**, guardado en el servidor con su identificador y el usuario que lo pidió. La interfaz enseña el borrador con los datos exactos: producto, cajas, metros servidos e importe.
+- El pedido se registra únicamente con una llamada explícita a `POST /api/pedidos/confirmar`, con el identificador del borrador y `"confirmo": true`, que en la tienda envía el botón «Confirmar pedido». El modelo no tiene ninguna herramienta que llame a ese endpoint ni el token del usuario: por eso no puede confirmar.
+- La API comprueba, en este orden: la identidad (401); que el borrador existe **y es de ese usuario** (si no, 404, igual que si no existiera); que sigue pendiente, para que un doble clic no cree dos pedidos (409); y, en la misma sentencia que descuenta las cajas, que sigue habiendo existencias (409). Después marca el borrador como confirmado.
+- Cada paso deja una **línea de auditoría**: quién, qué borrador, qué producto, cuántas cajas, qué importe y cuándo. La línea `pedido_confirmado` es la prueba de que el pedido salió de una confirmación explícita desde la sesión de ese usuario.
+
+<PythonCell client:visible codigo={`import json, uuid
+from datetime import datetime, timezone
+from decimal import Decimal, ROUND_CEILING, ROUND_HALF_UP
+from typing import Literal
+from fastapi import FastAPI, Depends, Header, HTTPException
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from ceramica import crear_tienda, interpretar, REGLAS
+from api import ClientePrueba
+
+tienda = crear_tienda()
+SESIONES = {"tok-lucia": {"id": "lucia"}, "tok-joan": {"id": "joan"}}
+BORRADORES, AUDITORIA = {}, []
+
+class Intencion(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    referencia: str = Field(pattern=r"^[A-Z]{3}-\\d{3}-(EXT|INT)$")
+    m2: float = Field(gt=0, le=5000)
+
+def presupuestar(i):       # la función del apartado anterior, resumida
+    p = tienda.execute("SELECT * FROM productos WHERE referencia = ? AND estado = 'vigente'", (i.referencia,)).fetchone()
+    if p is None:
+        return {"motivo": "no_disponible"}
+    cajas = int((Decimal(str(i.m2)) / Decimal(p["superficie_caja"])).to_integral_value(rounding=ROUND_CEILING))
+    if cajas < REGLAS["pedido_minimo_cajas"] or cajas > p["existencias"]:
+        return {"motivo": "pedido_minimo" if cajas < REGLAS["pedido_minimo_cajas"] else "sin_existencias"}
+    bruto = cajas * p["precio_caja_cent"]
+    pct = REGLAS["descuento_pale_pct"] if cajas >= REGLAS["cajas_pale"] else 0
+    return {"referencia": i.referencia, "cajas": cajas,
+            "total_cent": bruto - int((Decimal(bruto) * pct / 100).quantize(Decimal(1), rounding=ROUND_HALF_UP))}
+
+def auditar(evento, usuario, borrador):
+    linea = {"ts": datetime.now(timezone.utc).isoformat(timespec="seconds"), "evento": evento,
+             "usuario_id": usuario["id"], "borrador_id": borrador["id"], "referencia": borrador["referencia"],
+             "cajas": borrador["cajas"], "total_cent": borrador["total_cent"]}
+    AUDITORIA.append(linea)
+    print("auditoría:", json.dumps(linea, ensure_ascii=False))
+
+async def usuario_actual(authorization: str | None = Header(default=None)):
+    usuario = SESIONES.get((authorization or "").removeprefix("Bearer "))
+    if usuario is None:
+        raise HTTPException(401, "Falta la credencial o no es válida.", headers={"WWW-Authenticate": "Bearer"})
+    return usuario
+
+class PeticionPresupuesto(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    mensaje: str = Field(min_length=3, max_length=500)
+
+CODIGOS = {"pedido_minimo": 422, "no_disponible": 409, "sin_existencias": 409}   # tema 4: 422 inválido, 409 choca con el estado
+
+class Confirmacion(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    borrador_id: str
+    confirmo: Literal[True]                    # solo vale true: false o ausente dan 422
+
+app = FastAPI()
+
+@app.post("/api/presupuestos")
+async def crear_presupuesto(p: PeticionPresupuesto, usuario: dict = Depends(usuario_actual)):
+    try:
+        intencion = Intencion.model_validate_json(interpretar(p.mensaje))
+    except ValidationError:
+        raise HTTPException(422, "No he entendido el producto o los metros. ¿Puedes indicarlos?")
+    r = presupuestar(intencion)
+    if "motivo" in r:
+        raise HTTPException(CODIGOS[r["motivo"]], r["motivo"])
+    borrador = {**r, "id": uuid.uuid4().hex[:8], "usuario_id": usuario["id"], "estado": "pendiente"}
+    BORRADORES[borrador["id"]] = borrador
+    auditar("borrador_creado", usuario, borrador)
+    return borrador
+
+@app.post("/api/pedidos/confirmar")
+async def confirmar(c: Confirmacion, usuario: dict = Depends(usuario_actual)):
+    b = BORRADORES.get(c.borrador_id)
+    if b is None or b["usuario_id"] != usuario["id"]:
+        raise HTTPException(404, "Presupuesto no encontrado.")
+    if b["estado"] != "pendiente":
+        raise HTTPException(409, "Este presupuesto ya está confirmado.")
+    cur = tienda.execute("UPDATE productos SET existencias = existencias - ? WHERE referencia = ? AND existencias >= ?",
+                         (b["cajas"], b["referencia"], b["cajas"]))
+    if cur.rowcount != 1:                      # comprobar y descontar en la misma sentencia
+        raise HTTPException(409, "Ya no quedan existencias suficientes.")
+    b["estado"] = "confirmado"
+    auditar("pedido_confirmado", usuario, b)
+    return {"pedido": b["id"], "estado": "confirmado", "total_cent": b["total_cent"]}
+
+c = ClientePrueba(app)
+LUCIA, JOAN = {"Authorization": "Bearer tok-lucia"}, {"Authorization": "Bearer tok-joan"}
+b = c.post("/api/presupuestos", json={"mensaje": "Quiero Serie Costa para una terraza de 52 m2"}, headers=LUCIA).json()
+print("Borrador:", b)
+print()
+print("Sin confirmo:          ", c.post("/api/pedidos/confirmar", json={"borrador_id": b["id"]}, headers=LUCIA).status_code)
+print("Con confirmo = false:  ", c.post("/api/pedidos/confirmar", json={"borrador_id": b["id"], "confirmo": False}, headers=LUCIA).status_code)
+print("Joan confirma el de Lucía:", c.post("/api/pedidos/confirmar", json={"borrador_id": b["id"], "confirmo": True}, headers=JOAN).status_code)
+r = c.post("/api/pedidos/confirmar", json={"borrador_id": b["id"], "confirmo": True}, headers=LUCIA)
+print("Lucía confirma:        ", r.status_code, r.json())
+print("Doble clic:            ", c.post("/api/pedidos/confirmar", json={"borrador_id": b["id"], "confirmo": True}, headers=LUCIA).status_code)
+print("Quedan de la Serie Costa:", tienda.execute("SELECT existencias FROM productos WHERE referencia = 'COS-310-EXT'").fetchone()[0], "cajas")
+print("Otro de 52 m2:         ", c.post("/api/presupuestos", json={"mensaje": "Serie Costa, 52 m2"}, headers=JOAN).json())`} datasets={["pia-b/ceramica.py", "pia-b/rag.py", "pia-b/api.py"]} />
+
+Hay dos detalles de diseño que merecen una segunda mirada:
+
+- `confirmo: Literal[True]`: el contrato solo admite `true`. Un cliente que no manda el campo, o que manda `false`, recibe 422 sin que la función llegue a ejecutarse. La confirmación no es una opción que tenga un valor por defecto: o llega explícita, o no hay pedido. El campo, por sí solo, no demuestra que haya pulsado una persona (cualquiera que tenga la sesión puede mandar `true`); lo que impide que confirme el modelo es que no tiene forma de llamar a este endpoint.
+- El `UPDATE ... WHERE existencias >= ?` comprueba y descuenta **en una sola sentencia**. Si se leyeran las existencias en un `SELECT` y se descontaran después, dos confirmaciones casi a la vez podrían leer las dos «quedan 60» y vender 74 cajas. La base de datos comprueba la condición y escribe la fila sin que otra operación pueda cambiarla en medio: si dos confirmaciones llegan a la vez, la segunda espera y vuelve a evaluar `existencias >= 37` con el valor ya descontado. `rowcount` dice si se aplicó (1) o no (0).
+
+### Errores típicos
+
+- **Dar al modelo una herramienta «confirmar_pedido».** Entonces confirma el modelo, no la persona. El modelo prepara; el botón confirma.
+- **Confirmar borradores de otro usuario.** El borrador se busca por identificador **y** usuario; si no es suyo, 404.
+- **No proteger el doble clic.** El borrador confirmado ya no está pendiente: la segunda llamada da 409 y no crea otro pedido.
+- **Auditar solo los errores, o auditar sin datos.** La línea de auditoría lleva quién, qué, cuánto y cuándo, y se escribe también cuando todo va bien.
+
+<ExerciseBlock tema="pia-b/05-proyecto-integrador" id="confirmar-pedido" />
+
+## El visualizador de ambientes
+
+El visualizador recibe una foto de la estancia del cliente (subida antes, y guardada con un identificador) y la referencia del azulejo, y devuelve la imagen del ambiente con el suelo cambiado. Es un modelo de imagen en otro servidor: tarda varios segundos, a veces muchos, y a veces no está. Se integra con las reglas del tema 4:
+
+- Un **contrato estricto** para lo que sale caro: el tamaño (múltiplos de 64 entre 256 y 2048 píxeles) y el formato. La referencia no la elige el cliente: sale del borrador guardado en el servidor.
+- Un ***timeout*** y la captura de los fallos del servicio.
+- Y una regla propia del proyecto: **si la imagen falla, el presupuesto no se pierde**. El borrador vive en el servidor, no en la imagen ni en la petición: la respuesta degradada lo devuelve intacto y la interfaz puede enseñar «no hemos podido generar la imagen; tu presupuesto sigue guardado» con el botón de confirmar disponible.
+
+En la tienda real la foto llega como fichero (`UploadFile` de FastAPI) a un endpoint que comprueba el tamaño y el tipo (JPEG o PNG, mejor mirando los primeros bytes del fichero que fiándose del `content_type` que declara el cliente), la guarda y devuelve su identificador. Aquí se parte de ese identificador:
+
+<PythonCell client:visible codigo={`import time
+from typing import Literal
+import httpx
+from fastapi import FastAPI, Depends, HTTPException
+from pydantic import BaseModel, ConfigDict, Field
+from ceramica import VisualizadorFalso
+from api import ClientePrueba
+
+BORRADORES = {"b5e1c0a2": {"id": "b5e1c0a2", "usuario_id": "lucia", "referencia": "COS-310-EXT", "cajas": 37,
+                           "total_cent": 170496, "estado": "pendiente"}}
+
+class PeticionAmbiente(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    borrador_id: str
+    foto_id: str = Field(pattern=r"^foto-[0-9a-f]{8}$")
+    ancho: int = Field(ge=256, le=2048, multiple_of=64)
+    alto: int = Field(ge=256, le=2048, multiple_of=64)
+    formato: Literal["webp", "png", "jpeg"] = "webp"
+
+async def usuario_actual():                  # simplificado: la sesión es de Lucía
+    return {"id": "lucia"}
+
+async def transporte_visualizador():
+    return VisualizadorFalso(latencia=0.05)
+
+app = FastAPI()
+
+@app.post("/api/ambientes")
+async def ambiente(p: PeticionAmbiente, usuario: dict = Depends(usuario_actual), transporte=Depends(transporte_visualizador)):
+    b = BORRADORES.get(p.borrador_id)
+    if b is None or b["usuario_id"] != usuario["id"]:
+        raise HTTPException(404, "Presupuesto no encontrado.")
+    peticion = {"foto_id": p.foto_id, "referencia": b["referencia"], "ancho": p.ancho, "alto": p.alto, "formato": p.formato}
+    try:
+        async with httpx.AsyncClient(transport=transporte, base_url="http://visualizador", timeout=0.5) as cliente:
+            r = await cliente.post("/v1/ambientes", json=peticion)
+            r.raise_for_status()
+            return {"estado": "OK", "imagen_url": r.json()["imagen_url"], "borrador": b}
+    except (httpx.TimeoutException, httpx.ConnectError, httpx.HTTPStatusError, ValueError, KeyError) as e:
+        return {"estado": "SIN_IMAGEN", "imagen_url": None, "borrador": b,
+                "aviso": "No hemos podido generar la imagen (" + type(e).__name__ + "). Tu presupuesto sigue guardado."}
+
+c = ClientePrueba(app)
+peticion = {"borrador_id": "b5e1c0a2", "foto_id": "foto-3fa94c1e", "ancho": 1024, "alto": 768}
+for nombre, servicio in [("normal", VisualizadorFalso()), ("lento (3 s)", VisualizadorFalso(latencia=3)),
+                         ("caído", VisualizadorFalso(fallo="caido")), ("saturado (503)", VisualizadorFalso(fallo="saturado"))]:
+    async def sustituto(servicio=servicio):
+        return servicio
+    app.dependency_overrides[transporte_visualizador] = sustituto
+    r = c.post("/api/ambientes", json=peticion).json()
+    print(nombre.ljust(15), r["estado"].ljust(11), str(r["imagen_url"]).ljust(52), "| borrador:", r["borrador"]["cajas"], "cajas,", r["borrador"]["total_cent"], "céntimos")
+app.dependency_overrides.clear()
+print()
+print("1000 x 768:", c.post("/api/ambientes", json={**peticion, "ancho": 1000}).json()["detail"][0]["msg"])`} datasets={["pia-b/ceramica.py", "pia-b/rag.py", "pia-b/api.py"]} />
+
+La imagen puede salir o no; el presupuesto de 37 cajas y 1704,96 € está en las cuatro respuestas. Y la petición de 1000 píxeles de ancho no llega a salir hacia el servicio de imágenes: el contrato la para antes de gastar nada.
+
+### Errores típicos
+
+- **Guardar el presupuesto solo en la interfaz.** Si la petición de la imagen falla y la página se recarga, se pierde. El borrador vive en el servidor.
+- **Dejar que el cliente elija cualquier tamaño.** Generar una imagen de 8000 × 8000 cuesta mucho tiempo de servidor. El contrato lo limita.
+- **Tratar el fallo de la imagen como un error del pedido.** Es un extra: si falla, se avisa y se sigue.
+
+<ExerciseBlock tema="pia-b/05-proyecto-integrador" id="ambiente-sin-perder-presupuesto" />
+
+## Pruebas de aceptación
+
+¿Cómo se sabe si la tienda está lista? No probando a mano un par de preguntas, sino con un **conjunto cerrado de casos conocidos**, siempre los mismos, con la respuesta correcta escrita de antemano. Así los resultados se pueden comparar entre versiones: si un cambio en el prompt, en el modelo o en el código empeora algo, se ve en los números. El módulo trae 20 casos (`CASOS`) de cinco tipos, y cada tipo mide una cosa con su **umbral**:
+
+| Métrica | Qué mide | Umbral |
+|---|---|---|
+| Hit rate @ 3 | En cuántas preguntas del catálogo sale la ficha buena entre las 3 primeras | ≥ 85 % |
+| Citas correctas | En cuántas la respuesta cita esa ficha | ≥ 85 % |
+| Fugas | Respuestas a clientes con datos internos | 0 |
+| Abstenciones | Preguntas sobre descatalogados contestadas con `NO_DATA` | 100 % |
+| Cálculos exactos | Cajas e importe (o motivo del rechazo) idénticos a la tarifa | 100 % |
+| Confirmación | Sin confirmación, la API rechaza el pedido; con ella, lo acepta | 100 % |
+
+Los umbrales no son todos iguales, y es a propósito: el buscador puede fallar alguna vez (con 10 preguntas de catálogo, el 85 % admite un fallo; dos ya no), pero una sola fuga de datos internos o un solo importe mal calculado es inaceptable.
+
+La función `evaluar(buscar, contestar, presupuestar, confirmar)` pasa los 20 casos por tu aplicación e `informe` compara cada métrica con su umbral. En la celda se evalúa la aplicación buena y, después, la misma aplicación con dos defectos típicos:
+
+<PythonCell client:visible codigo={`import json, math
+from decimal import Decimal, ROUND_CEILING, ROUND_HALF_UP
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from ceramica import crear_tienda, interpretar, responder, REGLAS, evaluar, informe
+from rag import embed
+
+tienda = crear_tienda()
+DEFECTOS = set()                 # "sin_filtro_nivel", "calculo_float"
+
+class Intencion(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    referencia: str = Field(pattern=r"^[A-Z]{3}-\\d{3}-(EXT|INT)$")
+    m2: float = Field(gt=0, le=5000)
+
+def buscar(pregunta, rol, k=3):
+    niveles = ["publico", "interno"] if rol == "empleado" or "sin_filtro_nivel" in DEFECTOS else ["publico"]
+    sql = ("SELECT codigo, titulo, contenido, distancia(embedding, ?) AS d FROM fichas WHERE nivel IN ("
+           + ", ".join("?" for _ in niveles) + ") AND estado = 'vigente' ORDER BY d LIMIT ?")
+    return [dict(f) for f in tienda.execute(sql, (json.dumps(embed(pregunta)), *niveles, k))]
+
+def contestar(pregunta, rol):
+    fichas = buscar(pregunta, rol)
+    r = json.loads(responder(pregunta, fichas))
+    if r["estado"] == "RESPONDIDO" and r["citas"] and set(r["citas"]) <= {f["codigo"] for f in fichas}:
+        return r
+    return {"estado": "NO_DATA", "respuesta": "No tengo información fiable sobre eso.", "citas": []}
+
+def presupuestar(mensaje):
+    try:
+        i = Intencion.model_validate_json(interpretar(mensaje))
+    except ValidationError:
+        return {"motivo": "no_entendido"}
+    p = tienda.execute("SELECT * FROM productos WHERE referencia = ? AND estado = 'vigente'", (i.referencia,)).fetchone()
+    if p is None:
+        return {"motivo": "no_disponible"}
+    if "calculo_float" in DEFECTOS:
+        cajas = math.ceil(i.m2 / float(p["superficie_caja"]))
+    else:
+        cajas = int((Decimal(str(i.m2)) / Decimal(p["superficie_caja"])).to_integral_value(rounding=ROUND_CEILING))
+    if cajas < REGLAS["pedido_minimo_cajas"]:
+        return {"motivo": "pedido_minimo"}
+    if cajas > p["existencias"]:
+        return {"motivo": "sin_existencias"}
+    bruto = cajas * p["precio_caja_cent"]
+    pct = REGLAS["descuento_pale_pct"] if cajas >= REGLAS["cajas_pale"] else 0
+    return {"cajas": cajas, "total_cent": bruto - int((Decimal(bruto) * pct / 100).quantize(Decimal(1), rounding=ROUND_HALF_UP))}
+
+def confirmar(mensaje, confirmo):
+    # En el proyecto: ClientePrueba contra la API del apartado «Confirmación y auditoría».
+    # Aquí, el mismo contrato resumido: sin "confirmo": true, 422.
+    return 200 if confirmo is True and "motivo" not in presupuestar(mensaje) else 422
+
+print("Aplicación buena:")
+print("¿Aceptada?", informe(evaluar(buscar, contestar, presupuestar, confirmar)))
+DEFECTOS = {"sin_filtro_nivel", "calculo_float"}
+print()
+print("Con el filtro por nivel olvidado y el cálculo con float:")
+print("¿Aceptada?", informe(evaluar(buscar, contestar, presupuestar, confirmar)))`} datasets={["pia-b/ceramica.py", "pia-b/rag.py"]} />
+
+La aplicación buena cumple los seis umbrales. La defectuosa suspende en dos, y el informe dice exactamente dónde: tres respuestas a clientes con costes, márgenes y contratos, y un presupuesto de 51,84 m² con una caja de más. Sin la batería, los dos defectos habrían pasado desapercibidos: todas las respuestas «parecen» correctas. Fíjate también en una cosa que no ha cambiado: el hit rate. Sin el filtro, el buscador sigue encontrando las fichas; el problema es que entre las 3 aparecen fichas que ese usuario **no debería ver**.
+
+Juega con los defectos y mira qué métricas caen:
+
+<Simuladores tema="ceramica" solo={2} />
+
+<Aside type="note" title="La batería de clase">
+En el proyecto de clase la batería es un fichero de `pytest` que se lanza con `uv run pytest`. Lo natural es escribir cada métrica como un `test_...` con su `assert` contra el umbral, y probar la confirmación contra la API con `TestClient`. La idea es la misma: casos cerrados, respuestas conocidas y umbrales escritos antes de mirar los resultados.
+</Aside>
+
+### Errores típicos
+
+- **Evaluar con preguntas nuevas cada vez.** Los resultados no se pueden comparar. El conjunto es cerrado; si se amplía, se amplía para todas las versiones.
+- **Medir solo lo que sale bien.** Los casos incómodos (permisos, descatalogados, confirmación) son los que más importan.
+- **Un solo umbral para todo.** Que falle una búsqueda de cada diez es tolerable; una fuga de datos, no.
+- **Ajustar los casos hasta que pasen.** Los casos y los umbrales se fijan antes. Si la aplicación no llega, se arregla la aplicación.
+
+<ExerciseBlock tema="pia-b/05-proyecto-integrador" id="metricas-de-aceptacion" />
+
+### Defender el diseño
+
+Con la batería en verde falta una última cosa: saber explicar por qué la tienda es fiable. Repasa las cuatro piezas y, para cada garantía, localiza la línea que la da y la prueba que lo comprueba. Si para alguna no encuentras ninguna de las dos, esa garantía todavía no existe:
+
+| Pieza | Garantía | Dónde está | Qué prueba lo demuestra |
+|---|---|---|---|
+| Catálogo | Un cliente no ve documentos internos | `WHERE nivel IN (...)` con el rol de la sesión | Casos de permisos: 0 fugas |
+| Catálogo | No se recomiendan descatalogados | `AND estado = 'vigente'` | Casos de abstención |
+| Catálogo | Solo se enseñan respuestas respaldadas | `citas ⊆ fichas pasadas` en `contestar` | El fallo `cita_inventada` convertido en `NO_DATA` |
+| Catálogo | Las consultas no se pueden inyectar | Parámetros `?` en todas las sentencias | Una pregunta con `' OR '1'='1` que no devuelve nada de más |
+| Presupuesto | El importe no sale del modelo | `Intencion` con `extra="forbid"` y `presupuestar` con `Decimal` | Casos de cálculo, incluido el de 51,84 m² |
+| Confirmación | Sin confirmación explícita no hay pedido | `confirmo: Literal[True]`; el modelo no puede llamar al endpoint | Caso de confirmación y líneas `pedido_confirmado` |
+| Confirmación | Ni pedidos dobles ni existencias negativas | `estado != "pendiente"` → 409; `UPDATE ... WHERE existencias >= ?` | El doble clic y el segundo pedido de la celda |
+| Visualizador | Una imagen que falla no rompe el pedido | El `except` que devuelve el borrador | Las respuestas `SIN_IMAGEN` con el borrador intacto |
+| Configuración | Los secretos no están en el repositorio | Ajustes desde variables de entorno y `.env` en `.gitignore` | `git log` sin `.env` |
+
+## Práctica: el asistente comercial, paso a paso
+
+Montas la API del asistente comercial completa: el presupuesto desde el mensaje, la confirmación con auditoría y la batería de aceptación sobre tu propia API. El enunciado de clase, con el *starter kit*, Docker, PostgreSQL y `pytest`, está en [la unidad 5 del repositorio del módulo](https://github.com/gerardfp/programacion_ia/blob/main/UD05.md).
+
+<ExerciseBlock tema="pia-b/05-proyecto-integrador" id="p-tienda-presupuesto" />
+<ExerciseBlock tema="pia-b/05-proyecto-integrador" id="p-tienda-confirmar" />
+<ExerciseBlock tema="pia-b/05-proyecto-integrador" id="p-tienda-aceptacion" />
+
+<QuizBlock tema="pia-b/05-proyecto-integrador" />
+
+<Fuentes />
