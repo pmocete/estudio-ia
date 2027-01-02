@@ -8,11 +8,11 @@
       "enunciado": "Una base atiende 20 000 consultas por segundo, pero cada una tarda 900 ms en volver. ¿Qué número es malo?",
       "opciones": [
         "El throughput",
+        "Ninguno: son lo mismo",
         "La latencia",
-        "La disponibilidad",
-        "Ninguno: son lo mismo"
+        "La disponibilidad"
       ],
-      "correcta": 1,
+      "correcta": 2,
       "explicacion": "La **latencia** es lo que tarda **una** operación: 900 ms es mucho para una app. El **throughput** (20 000 por segundo) mide cuántas atiende, y es alto. Son números distintos y se arreglan de forma distinta."
     },
     {
@@ -21,12 +21,12 @@
       "tipo": "unica",
       "enunciado": "FL guarda fotos de albaranes que nadie consulta de momento, por si algún día se analizan. ¿Dónde encajan mejor?",
       "opciones": [
-        "En un data warehouse",
         "En una base relacional",
-        "En almacenamiento de objetos (un data lake)",
-        "En una base clave-valor"
+        "En un data warehouse",
+        "En una base clave-valor",
+        "En almacenamiento de objetos (un data lake)"
       ],
-      "correcta": 2,
+      "correcta": 3,
       "explicacion": "Ficheros en bruto que **nadie lee todavía**: lo barato y flexible es el **almacenamiento de objetos** (S3, GCS, Azure Blob), la base de un data lake."
     },
     {
@@ -35,12 +35,12 @@
       "tipo": "unica",
       "enunciado": "¿Qué es un lakehouse?",
       "opciones": [
-        "Un warehouse más barato que no admite SQL",
         "Un data lake con una capa encima que añade tablas, transacciones y versiones",
+        "Un warehouse más barato que no admite SQL",
         "Una base NoSQL documental",
         "Una copia del data lake en otra región"
       ],
-      "correcta": 1,
+      "correcta": 0,
       "explicacion": "Son los **mismos ficheros** del data lake (Parquet, por ejemplo) con una capa, como **Delta Lake**, que les da lo que tenía el warehouse: tablas consultables con SQL, transacciones e historial de versiones."
     },
     {
@@ -49,9 +49,9 @@
       "tipo": "unica",
       "enunciado": "¿Qué significa NoSQL?",
       "opciones": [
-        "Bases de datos que prohíben SQL",
-        "«Not only SQL»: alternativas a las relacionales para lo que a ellas les cuesta",
         "Bases sin ningún lenguaje de consulta",
+        "«Not only SQL»: alternativas a las relacionales para lo que a ellas les cuesta",
+        "Bases de datos que prohíben SQL",
         "Una versión nueva de SQL"
       ],
       "correcta": 1,
@@ -63,17 +63,17 @@
       "tipo": "multiple",
       "enunciado": "¿Cuáles son puntos donde una base relacional clásica se atasca con datos que crecen mucho o cambian a menudo? (Marca todas.)",
       "opciones": [
-        "Hay que fijar el esquema antes, y cambiarlo es una migración",
         "Crece sobre todo con una máquina mayor",
-        "Reunir un objeto repartido en varias tablas obliga a hacer JOINs",
-        "No puede garantizar transacciones"
+        "No puede garantizar transacciones",
+        "Hay que fijar el esquema antes, y cambiarlo es una migración",
+        "Reunir un objeto repartido en varias tablas obliga a hacer JOINs"
       ],
       "correcta": [
         0,
-        1,
-        2
+        2,
+        3
       ],
-      "explicacion": "Los tres primeros son sus límites típicos. El cuarto es falso: las transacciones **ACID** son precisamente su punto fuerte."
+      "explicacion": "El esquema fijo, crecer con una máquina mayor y los JOINs son sus límites típicos. Lo de las transacciones es falso: las transacciones **ACID** son precisamente su punto fuerte."
     },
     {
       "id": "atomicidad",
@@ -81,12 +81,12 @@
       "tipo": "unica",
       "enunciado": "En una transferencia se resta el dinero de una cuenta y, al ir a sumarlo en la otra, falla el sistema. Con ACID, ¿qué pasa?",
       "opciones": [
-        "El dinero queda restado y se avisa al cliente",
-        "Se deshace también la resta: o las dos operaciones o ninguna",
+        "Depende de la consistencia eventual",
         "Se suma más tarde, cuando vuelva el sistema",
-        "Depende de la consistencia eventual"
+        "Se deshace también la resta: o las dos operaciones o ninguna",
+        "El dinero queda restado y se avisa al cliente"
       ],
-      "correcta": 1,
+      "correcta": 2,
       "explicacion": "Es la **atomicidad**, la A de ACID: la transacción se hace **entera o no se hace**. Si falla el segundo paso, el primero se deshace."
     },
     {
@@ -96,11 +96,11 @@
       "enunciado": "¿En cuál de estos casos es aceptable que una lectura devuelva un dato con unos segundos de retraso?",
       "opciones": [
         "El saldo disponible de una tarjeta",
-        "El número de «me gusta» de una publicación",
         "El stock de la última unidad de un producto",
-        "Si una factura está pagada o pendiente de cobro"
+        "Si una factura está pagada o pendiente de cobro",
+        "El número de «me gusta» de una publicación"
       ],
-      "correcta": 1,
+      "correcta": 3,
       "explicacion": "Que un contador de «me gusta» tarde unos segundos en ser igual en todas partes no perjudica a nadie: encaja con **BASE**. En los otros tres, un dato viejo hace daño: gastar dos veces el mismo saldo, vender una unidad que ya no está o reclamar una factura ya pagada."
     },
     {
@@ -109,12 +109,12 @@
       "tipo": "unica",
       "enunciado": "Un nodo del clúster se estropea y el sistema sigue sirviendo todos los datos. ¿Qué mecanismo lo ha hecho posible?",
       "opciones": [
-        "El sharding",
         "La replicación",
-        "La normalización",
-        "El escalado vertical"
+        "El escalado vertical",
+        "El sharding",
+        "La normalización"
       ],
-      "correcta": 1,
+      "correcta": 0,
       "explicacion": "La **replicación** guarda copias de cada trozo en varios nodos: si uno cae, otro responde. El **sharding** parte los datos para crecer."
     },
     {
@@ -137,12 +137,12 @@
       "tipo": "unica",
       "enunciado": "Se corta la red entre dos partes de un clúster CP. ¿Qué hace la parte que se queda en minoría?",
       "opciones": [
+        "Borra sus datos",
         "Sigue respondiendo con su copia",
         "Deja de atender (o hace esperar) antes que dar un dato que puede estar viejo",
-        "Borra sus datos",
         "Se convierte en primaria"
       ],
-      "correcta": 1,
+      "correcta": 2,
       "explicacion": "En **CP** se prioriza la consistencia: la parte aislada rechaza o hace esperar. En **AP** las dos partes seguirían contestando y las copias se separarían."
     },
     {
@@ -159,8 +159,8 @@
       "tipo": "unica",
       "enunciado": "Un banco quiere detectar fraude buscando clientes que comparten dirección, teléfono o tarjeta con otros ya marcados como fraudulentos, a dos o tres saltos de distancia. ¿Qué familia NoSQL encaja mejor?",
       "opciones": [
-        "Clave-valor",
         "Documental",
+        "Clave-valor",
         "Columna ancha",
         "Grafos"
       ],
@@ -181,9 +181,9 @@
       "tipo": "multiple",
       "enunciado": "¿Qué rasgos de los pedidos de FL apuntan a MongoDB? (Marca todos.)",
       "opciones": [
+        "Van a crecer de 2 a 200 millones",
         "Cada pedido tiene campos y un número de líneas distintos",
         "La app los lee en milisegundos",
-        "Van a crecer de 2 a 200 millones",
         "Necesitan cruzarse con muchas tablas en cada informe"
       ],
       "correcta": [

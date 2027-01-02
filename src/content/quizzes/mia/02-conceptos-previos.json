@@ -8,11 +8,11 @@
       "enunciado": "Un grafo conexo tiene exactamente **dos** nodos de grado impar. ¿Se puede recorrer cruzando cada arista una sola vez?",
       "opciones": [
         "No: hace falta que todos los grados sean pares",
-        "Sí, pero solo si se empieza en uno de los dos nodos impares y se acaba en el otro",
         "Sí, empezando en cualquier nodo y volviendo a él",
-        "Depende de cómo esté dibujado el grafo"
+        "Depende de cómo esté dibujado el grafo",
+        "Sí, pero solo si se empieza en uno de los dos nodos impares y se acaba en el otro"
       ],
-      "correcta": 1,
+      "correcta": 3,
       "explicacion": "Cada nodo intermedio del paseo gasta dos aristas (una para entrar, otra para salir), así que necesita grado par. Solo el de **salida** y el de **llegada** pueden ser impares. Con 0 impares hay **circuito** (se vuelve al inicio); con 2 hay **camino** entre ellos; con más, nada. Y el dibujo nunca importa: solo las conexiones."
     },
     {
@@ -30,12 +30,12 @@
       "tipo": "unica",
       "enunciado": "Las dependencias entre paquetes de software («para instalar A hace falta B») forman, si todo está bien, un…",
       "opciones": [
-        "Grafo completo",
         "DAG: grafo dirigido y acíclico",
+        "Grafo completo",
         "Grafo no dirigido con ciclos",
         "Árbol binario de búsqueda"
       ],
-      "correcta": 1,
+      "correcta": 0,
       "explicacion": "Las aristas tienen **sentido** (A depende de B, no al revés) y no puede haber **ciclos**: si A necesita B y B necesita A, no se puede instalar ninguno. Un DAG admite una **ordenación topológica**, que es justo el orden de instalación."
     },
     {
@@ -44,10 +44,10 @@
       "tipo": "unica",
       "enunciado": "Quieres guardar el mapa de carreteras de España: unos 8000 municipios, cada uno conectado con muy pocos vecinos. ¿Qué representación eliges?",
       "opciones": [
-        "Matriz de adyacencia, porque comprobar una arista es O(1)",
-        "Lista de adyacencia, porque el grafo es disperso y solo guarda las aristas que existen",
         "Da igual: ocupan lo mismo",
-        "Matriz, porque las carreteras son de doble sentido"
+        "Lista de adyacencia, porque el grafo es disperso y solo guarda las aristas que existen",
+        "Matriz, porque las carreteras son de doble sentido",
+        "Matriz de adyacencia, porque comprobar una arista es O(1)"
       ],
       "correcta": 1,
       "explicacion": "La matriz tendría $8000^2 = 64$ millones de casillas, casi todas a cero: memoria $O(n^2)$. La lista ocupa $O(n + m)$, solo lo que existe. Con grafos **dispersos** gana la lista; la matriz compensa en grafos pequeños y **densos** donde preguntas mucho «¿están conectados?»."
@@ -84,10 +84,10 @@
       "tipo": "unica",
       "enunciado": "Insertas los números 1, 2, 3, …, 1000 **en ese orden** en un árbol binario de búsqueda sin autoequilibrado. ¿Cuántas comparaciones hacen falta, como mucho, para buscar un valor?",
       "opciones": [
-        "Unas 10, porque es $O(\\log n)$",
+        "1, porque está ordenado",
         "Unas 500",
         "Hasta 1000: el árbol se ha convertido en una lista",
-        "1, porque está ordenado"
+        "Unas 10, porque es $O(\\log n)$"
       ],
       "correcta": 2,
       "explicacion": "Cada número nuevo es mayor que todos los anteriores, así que siempre se cuelga a la **derecha**: el árbol tiene altura 1000 y es, en la práctica, una lista. Buscar cuesta $O(h)$ y aquí $h = n$. El $O(\\log n)$ solo se cumple con árboles **equilibrados** (AVL, rojo-negro)."
@@ -98,12 +98,12 @@
       "tipo": "unica",
       "enunciado": "Buscas el 37 en un ABB cuya raíz es 50. El hijo izquierdo de la raíz es 30 y el derecho, 70. ¿Qué haces?",
       "opciones": [
-        "Mirar los dos hijos, por si acaso",
-        "Ir a la izquierda (al 30) y, desde ahí, a la derecha si existe",
         "Ir a la derecha (al 70)",
-        "Concluir que no está, porque no es hijo directo de la raíz"
+        "Concluir que no está, porque no es hijo directo de la raíz",
+        "Mirar los dos hijos, por si acaso",
+        "Ir a la izquierda (al 30) y, desde ahí, a la derecha si existe"
       ],
-      "correcta": 1,
+      "correcta": 3,
       "explicacion": "37 < 50, así que solo puede estar a la **izquierda**: el subárbol derecho entero queda descartado. En el 30, como 37 > 30, toca bajar a la **derecha**. Nunca hace falta mirar las dos ramas: por eso buscar cuesta la altura del árbol y no el número de nodos."
     },
     {
@@ -112,12 +112,12 @@
       "tipo": "unica",
       "enunciado": "Metes A, B y C (en ese orden) y luego sacas un elemento. ¿Qué sale de una **cola** y qué de una **pila**?",
       "opciones": [
-        "Cola: C · Pila: A",
         "Cola: A · Pila: C",
-        "Las dos sacan A",
-        "Las dos sacan C"
+        "Cola: C · Pila: A",
+        "Las dos sacan C",
+        "Las dos sacan A"
       ],
-      "correcta": 1,
+      "correcta": 0,
       "explicacion": "La cola es **FIFO**: sale el primero que entró, A. La pila es **LIFO**: sale el último, C. Esa diferencia, aplicada a los nodos pendientes de explorar, es la que separa la búsqueda en **anchura** (cola) de la búsqueda en **profundidad** (pila)."
     },
     {
@@ -134,12 +134,12 @@
       "tipo": "unica",
       "enunciado": "Recorres un grafo guardando los nodos pendientes en una **cola**. ¿En qué orden se visitan?",
       "opciones": [
+        "Primero los nodos con más vecinos",
         "Por niveles: primero los vecinos del inicio, luego los vecinos de estos…",
         "Se sigue un camino hasta el fondo antes de retroceder",
-        "En orden alfabético",
-        "Primero los nodos con más vecinos"
+        "En orden alfabético"
       ],
-      "correcta": 0,
+      "correcta": 1,
       "explicacion": "Con una cola, los nodos se sacan en el orden en que se descubrieron: todos los de distancia 1, luego los de distancia 2, etc. Es la **búsqueda en anchura** (BFS). Con una pila se iría hasta el fondo de una rama antes de volver: **búsqueda en profundidad** (DFS)."
     },
     {
@@ -148,8 +148,8 @@
       "tipo": "unica",
       "enunciado": "Haces `heappush` de `(4, \"a\")`, `(1, \"b\")` y `(3, \"c\")` sobre una lista vacía, y luego un `heappop`. ¿Qué devuelve?",
       "opciones": [
-        "`(4, \"a\")`, porque entró el primero",
         "`(3, \"c\")`, porque entró el último",
+        "`(4, \"a\")`, porque entró el primero",
         "`(1, \"b\")`, porque su prioridad (1) es el número más bajo y `heapq` saca el mínimo",
         "`(4, \"a\")`, porque tiene el número más alto"
       ],
@@ -162,12 +162,12 @@
       "tipo": "unica",
       "enunciado": "Un algoritmo tiene un bucle de $n$ iteraciones y, **dentro**, otro de $n$ iteraciones; **después** (fuera de ellos) hay un tercer bucle de $n$ iteraciones. ¿Cuál es su complejidad?",
       "opciones": [
-        "$O(n)$",
-        "$O(n^2)$",
         "$O(n^3)$",
-        "$O(3n)$"
+        "$O(n)$",
+        "$O(3n)$",
+        "$O(n^2)$"
       ],
-      "correcta": 1,
+      "correcta": 3,
       "explicacion": "Los bucles anidados se **multiplican** ($n \\cdot n = n^2$) y los seguidos se **suman**: $n^2 + n$. Nos quedamos con el término que más crece: $O(n^2)$. ($O(3n)$ no es una respuesta bien escrita: las constantes se quitan.)"
     },
     {
@@ -176,10 +176,10 @@
       "tipo": "multiple",
       "enunciado": "¿Cuáles de estas afirmaciones son correctas? (Marca todas las que lo sean.)",
       "opciones": [
-        "La búsqueda binaria encuentra un elemento entre un millón en unos 20 pasos",
-        "La búsqueda binaria funciona igual de bien sobre una lista desordenada",
         "$O(2^n)$ crece más deprisa que $O(n^{10})$ para $n$ grande",
-        "Decir que un algoritmo es $O(n)$ significa siempre que hablamos de su peor caso"
+        "Decir que un algoritmo es $O(n)$ significa siempre que hablamos de su peor caso",
+        "La búsqueda binaria encuentra un elemento entre un millón en unos 20 pasos",
+        "La búsqueda binaria funciona igual de bien sobre una lista desordenada"
       ],
       "correcta": [
         0,

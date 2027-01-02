@@ -7,14 +7,14 @@
       "tipo": "multiple",
       "enunciado": "¿Cuáles de estos juegos son de dos jugadores, suma cero, **información perfecta** y **deterministas**, los que se resuelven con minimax tal cual? (Marca todos.)",
       "opciones": [
-        "Ajedrez",
         "Póquer",
-        "Go",
-        "Backgammon"
+        "Ajedrez",
+        "Backgammon",
+        "Go"
       ],
       "correcta": [
-        0,
-        2
+        1,
+        3
       ],
       "explicacion": "El póquer tiene información oculta (las cartas del rival) y el backgammon tiene azar (los dados). El ajedrez y el Go cumplen las cuatro condiciones."
     },
@@ -64,12 +64,12 @@
       "tipo": "unica",
       "enunciado": "En la poda alfa-beta, ¿qué es $\\alpha$?",
       "opciones": [
+        "La probabilidad de que una rama se pode",
         "El mejor valor (el más bajo) que MIN ya tiene asegurado en el camino actual",
-        "El mejor valor (el más alto) que MAX ya tiene asegurado en el camino actual",
         "La profundidad a la que se corta la búsqueda",
-        "La probabilidad de que una rama se pode"
+        "El mejor valor (el más alto) que MAX ya tiene asegurado en el camino actual"
       ],
-      "correcta": 1,
+      "correcta": 3,
       "explicacion": "$\\alpha$ es la cota de MAX: empieza en $-\\infty$ y solo sube. $\\beta$ es la de MIN: empieza en $+\\infty$ y solo baja. Cuando $\\alpha \\ge \\beta$, el resto de hijos del nodo se poda."
     },
     {
@@ -86,12 +86,12 @@
       "tipo": "unica",
       "enunciado": "Con el orden perfecto de las jugadas, alfa-beta mira unos $O(b^{m/2})$ nodos. ¿Qué significa eso en la práctica?",
       "opciones": [
-        "Que la búsqueda es la mitad de rápida",
         "Que, con el mismo tiempo, se puede buscar el doble de profundo",
-        "Que solo se mira la mitad de las jugadas de cada nodo",
-        "Que el valor obtenido es la mitad del de minimax"
+        "Que la búsqueda es la mitad de rápida",
+        "Que el valor obtenido es la mitad del de minimax",
+        "Que solo se mira la mitad de las jugadas de cada nodo"
       ],
-      "correcta": 1,
+      "correcta": 0,
       "explicacion": "$b^{m/2} = (\\sqrt b)^m$: es como si el factor de ramificación bajara de $b$ a $\\sqrt b$. El tiempo que minimax gasta en llegar a la profundidad $m/2$ le basta a alfa-beta para llegar a $m$."
     },
     {
@@ -100,10 +100,10 @@
       "tipo": "multiple",
       "enunciado": "¿Qué debe cumplir una buena función de evaluación? (Marca todas.)",
       "opciones": [
+        "Ordenar bien los estados: más alta cuanto más probable es que MAX gane",
         "Ser rápida de calcular",
-        "Valorar una victoria real por encima de cualquier estimación",
         "Medir lo bueno que es el estado para el jugador al que le toca mover",
-        "Ordenar bien los estados: más alta cuanto más probable es que MAX gane"
+        "Valorar una victoria real por encima de cualquier estimación"
       ],
       "correcta": [
         0,
@@ -127,12 +127,12 @@
       "tipo": "unica",
       "enunciado": "Un programa de ajedrez que busca a profundidad 6 ve que puede comer una torre y la come, sin ver que en la jugada siguiente pierde la dama. ¿Cómo se llama el problema y cómo se suele mitigar?",
       "opciones": [
-        "Efecto horizonte; con búsqueda de quietud, que sigue explorando las posiciones con capturas pendientes",
         "Sobreajuste; con validación cruzada",
-        "Transposición; con una tabla de transposición",
-        "Poda excesiva; desactivando alfa-beta"
+        "Efecto horizonte; con búsqueda de quietud, que sigue explorando las posiciones con capturas pendientes",
+        "Poda excesiva; desactivando alfa-beta",
+        "Transposición; con una tabla de transposición"
       ],
-      "correcta": 0,
+      "correcta": 1,
       "explicacion": "Lo que pasa justo después del corte es invisible. La búsqueda de quietud no corta en posiciones agitadas y sigue por las capturas y jaques hasta una posición tranquila."
     },
     {
@@ -158,12 +158,12 @@
       "tipo": "unica",
       "enunciado": "¿Cuál es el orden de las cuatro fases de cada iteración de MCTS?",
       "opciones": [
-        "Simulación, selección, expansión, retropropagación",
-        "Selección, expansión, simulación, retropropagación",
         "Expansión, selección, retropropagación, simulación",
-        "Selección, simulación, expansión, retropropagación"
+        "Selección, simulación, expansión, retropropagación",
+        "Selección, expansión, simulación, retropropagación",
+        "Simulación, selección, expansión, retropropagación"
       ],
-      "correcta": 1,
+      "correcta": 2,
       "explicacion": "Se baja por el árbol ya construido (selección), se añade un hijo nuevo (expansión), se juega desde él una partida al azar (simulación) y se apunta el resultado en todo el camino (retropropagación)."
     },
     {
@@ -172,12 +172,12 @@
       "tipo": "unica",
       "enunciado": "Un padre visitado 50 veces tiene dos hijos: uno ha ganado 6 de 10 partidas (UCB1 ≈ 1,485) y el otro 1 de 2 (UCB1 ≈ 2,478). ¿Cuál elige la fase de selección, y por qué?",
       "opciones": [
-        "El primero, porque su proporción de victorias (0,6) es mayor",
-        "El segundo, porque con solo 2 visitas el término de exploración es grande: todavía no se sabe lo que vale",
         "Cualquiera de los dos al azar",
-        "Ninguno: se expande un hijo nuevo"
+        "El primero, porque su proporción de victorias (0,6) es mayor",
+        "Ninguno: se expande un hijo nuevo",
+        "El segundo, porque con solo 2 visitas el término de exploración es grande: todavía no se sabe lo que vale"
       ],
-      "correcta": 1,
+      "correcta": 3,
       "explicacion": "UCB1 suma la proporción de victorias (explotar) y un término que crece para los hijos poco visitados (explorar). Gana el de mayor UCB1, el segundo."
     }
   ]

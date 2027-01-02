@@ -7,12 +7,12 @@
       "tipo": "unica",
       "enunciado": "¿Qué distingue al **aprendizaje automático**, la rama que domina hoy la IA, de un programa con reglas escritas a mano?",
       "opciones": [
-        "Que está escrito en Python",
-        "Que su comportamiento se aprende a partir de ejemplos (datos) en lugar de programarse regla a regla",
+        "Que nunca se equivoca",
         "Que siempre usa un modelo de lenguaje como ChatGPT",
-        "Que nunca se equivoca"
+        "Que su comportamiento se aprende a partir de ejemplos (datos) en lugar de programarse regla a regla",
+        "Que está escrito en Python"
       ],
-      "correcta": 1,
+      "correcta": 2,
       "explicacion": "El aprendizaje automático **aprende** de datos: nadie escribe la regla «si estos píxeles, es un gato». Ojo: la IA es más amplia. Un sistema experto o el rival de un videojuego siguen reglas escritas a mano y también son IA. El lenguaje da igual, no todo usa LLMs y los modelos se equivocan, sobre todo con datos distintos de los de entrenamiento."
     },
     {
@@ -21,12 +21,12 @@
       "tipo": "unica",
       "enunciado": "Ordena las fases del pipeline de un proyecto de IA. ¿Cuál es el orden correcto?",
       "opciones": [
-        "Modelo → datos → uso → evaluación",
-        "Datos → modelo → evaluación → uso",
         "Evaluación → datos → modelo → uso",
-        "Uso → modelo → datos → evaluación"
+        "Uso → modelo → datos → evaluación",
+        "Modelo → datos → uso → evaluación",
+        "Datos → modelo → evaluación → uso"
       ],
-      "correcta": 1,
+      "correcta": 3,
       "explicacion": "Primero se consiguen y preparan los **datos**, luego se entrena el **modelo**, se **evalúa** con datos que no ha visto y, si funciona, se pone en **uso** para predecir con datos nuevos. En la práctica se vuelve atrás muchas veces, pero el orden lógico es ese."
     },
     {
@@ -43,12 +43,12 @@
       "tipo": "unica",
       "enunciado": "Entrenas un clasificador de especies de flores solo con flores de pétalo corto, entre las que no hay ninguna de la tercera especie. ¿Qué hará con las flores de esa especie?",
       "opciones": [
-        "Nada: el algoritmo generaliza a cualquier flor",
         "Las clasificará como alguna de las especies que sí ha visto, aunque sean de otra",
         "Dirá que no sabe qué especie es",
+        "Nada: el algoritmo generaliza a cualquier flor",
         "Aprenderá la especie nueva al verla"
       ],
-      "correcta": 1,
+      "correcta": 0,
       "explicacion": "Un clasificador solo puede responder con las clases que vio al entrenar, y lo hace con la misma seguridad aunque se equivoque. No avisa de que «no sabe» ni aprende solo al predecir. Es el problema de los datos **no representativos**."
     },
     {
@@ -57,10 +57,10 @@
       "tipo": "multiple",
       "enunciado": "¿Qué carencias de Python «plano» cubren librerías como NumPy o scikit-learn?",
       "opciones": [
-        "Los bucles de Python son lentos para millones de números",
         "Python no tiene vectores ni matrices con operaciones matemáticas",
+        "Programar desde cero algoritmos como un bosque aleatorio llevaría muchísimo trabajo",
         "Python no sabe leer ficheros de texto",
-        "Programar desde cero algoritmos como un bosque aleatorio llevaría muchísimo trabajo"
+        "Los bucles de Python son lentos para millones de números"
       ],
       "correcta": [
         0,
@@ -83,12 +83,12 @@
       "tipo": "unica",
       "enunciado": "¿Cuál de estas herramientas **no** es una librería que se importe desde Python?",
       "opciones": [
-        "pandas",
-        "scikit-learn",
+        "Matplotlib",
         "MATLAB",
-        "Matplotlib"
+        "pandas",
+        "scikit-learn"
       ],
-      "correcta": 2,
+      "correcta": 1,
       "explicacion": "MATLAB es otro lenguaje de programación y un programa comercial con su propio entorno. Existe un puente (`matlab.engine`), pero exige tener MATLAB instalado y con licencia. Matplotlib sí es una librería de Python (para gráficas), y su nombre viene de que imita el estilo de gráficas de MATLAB."
     },
     {
@@ -97,12 +97,12 @@
       "tipo": "unica",
       "enunciado": "Tu práctica antigua necesita `numpy<2` y la nueva `numpy>=2`. ¿Qué es lo correcto?",
       "opciones": [
-        "Instalar las dos versiones en el Python del sistema",
-        "Crear un entorno virtual para cada práctica, cada uno con su versión",
         "Desinstalar y reinstalar NumPy cada vez que cambias de práctica",
-        "Usar siempre la versión más nueva, que es compatible con todo"
+        "Usar siempre la versión más nueva, que es compatible con todo",
+        "Crear un entorno virtual para cada práctica, cada uno con su versión",
+        "Instalar las dos versiones en el Python del sistema"
       ],
-      "correcta": 1,
+      "correcta": 2,
       "explicacion": "En un mismo entorno solo puede haber **una** versión de cada librería: instalar la segunda sustituye a la primera. Con un entorno por proyecto, cada uno guarda sus versiones. Reinstalar cada vez funciona pero es lento y propenso a errores, y las versiones nuevas no siempre son compatibles con código antiguo."
     },
     {
@@ -111,12 +111,12 @@
       "tipo": "unica",
       "enunciado": "Instalas TensorFlow con `pip install tensorflow`, pero tu proyecto dice que no lo encuentra. ¿Cuál es la causa más probable?",
       "opciones": [
-        "TensorFlow no se puede instalar con pip",
-        "Lo instalaste sin activar el entorno del proyecto, así que fue a parar a otro Python",
+        "El proyecto necesita conexión a internet para usar TensorFlow",
         "Hay que reiniciar el ordenador después de instalar",
-        "El proyecto necesita conexión a internet para usar TensorFlow"
+        "TensorFlow no se puede instalar con pip",
+        "Lo instalaste sin activar el entorno del proyecto, así que fue a parar a otro Python"
       ],
-      "correcta": 1,
+      "correcta": 3,
       "explicacion": "pip instala en el Python que está activo. Si no activaste el entorno (`conda activate pia` o `source .venv/bin/activate`), la librería se instaló en otro sitio. Antes de instalar, comprueba que el nombre del entorno aparece en la línea de la terminal."
     },
     {
@@ -125,12 +125,12 @@
       "tipo": "unica",
       "enunciado": "¿Para qué sirve `pip freeze > requirements.txt`?",
       "opciones": [
-        "Para congelar el entorno y que no se pueda instalar nada más",
         "Para guardar la lista exacta de librerías y versiones, y que otra persona reproduzca el entorno con `pip install -r requirements.txt`",
-        "Para actualizar todas las librerías a su última versión",
-        "Para borrar las librerías que no se usan"
+        "Para congelar el entorno y que no se pueda instalar nada más",
+        "Para borrar las librerías que no se usan",
+        "Para actualizar todas las librerías a su última versión"
       ],
-      "correcta": 1,
+      "correcta": 0,
       "explicacion": "`pip freeze` escribe una línea `paquete==versión` por cada librería instalada con pip. Ese fichero es la receta del entorno: con él se instalan las mismas versiones en otro ordenador. No bloquea ni actualiza nada, y no guarda la versión de Python. En conda, la receta equivalente es `conda env export > environment.yml`."
     },
     {
@@ -149,14 +149,14 @@
       "enunciado": "¿Qué es cierto de Google Colab?",
       "opciones": [
         "Los cuadernos se guardan en tu Google Drive",
-        "Los ficheros que subes con `files.upload()` se conservan para siempre en la máquina",
+        "En la versión gratuita se puede pedir una GPU, aunque su disponibilidad no está garantizada",
         "Una línea que empieza por `!` se ejecuta en la terminal de la máquina virtual, como `!pip install`",
-        "En la versión gratuita se puede pedir una GPU, aunque su disponibilidad no está garantizada"
+        "Los ficheros que subes con `files.upload()` se conservan para siempre en la máquina"
       ],
       "correcta": [
         0,
-        2,
-        3
+        1,
+        2
       ],
       "explicacion": "El cuaderno queda en Drive, pero la máquina virtual es **temporal**: al reciclarse tras un rato sin uso o unas horas, se pierden los ficheros subidos y las variables. Los datos que quieras conservar, guárdalos en Drive o descárgalos."
     },
@@ -180,12 +180,12 @@
       "tipo": "unica",
       "enunciado": "Una columna de enteros (256, 512, 1024) con un valor vacío aparece en `df.info()` como `float64`. ¿Por qué?",
       "opciones": [
+        "Porque el CSV está mal escrito",
         "Porque pandas siempre lee los números como decimales",
         "Porque el valor que falta se marca como `NaN`, que es un número decimal, y obliga a toda la columna a ser decimal",
-        "Porque el CSV está mal escrito",
         "Porque `info()` redondea los tipos"
       ],
-      "correcta": 1,
+      "correcta": 2,
       "explicacion": "`NaN` (*Not a Number*) es un valor especial de los números decimales. Para guardar un hueco en una columna numérica, pandas pasa la columna entera a `float64`. Las columnas sin huecos, como `ram_gb`, se quedan en `int64`."
     },
     {
@@ -195,11 +195,11 @@
       "enunciado": "Quieres leer con `pd.read_csv` un CSV que está en GitHub. ¿Qué URL usas?",
       "opciones": [
         "La de la página del fichero en github.com, la que se ve al navegar",
-        "La que da el botón *Raw*, en raw.githubusercontent.com, que devuelve el texto del fichero tal cual",
         "Cualquiera de las dos, pandas las distingue",
-        "Ninguna: pandas no puede leer de internet"
+        "Ninguna: pandas no puede leer de internet",
+        "La que da el botón *Raw*, en raw.githubusercontent.com, que devuelve el texto del fichero tal cual"
       ],
-      "correcta": 1,
+      "correcta": 3,
       "explicacion": "La página normal de GitHub es una web en HTML con el fichero dentro; `read_csv` descargaría ese HTML y fallaría o daría una tabla absurda. El botón *Raw* lleva al texto del CSV sin nada más. pandas sí lee URLs (en Colab funciona; en las celdas de esta web no, porque no descargan de internet)."
     }
   ]

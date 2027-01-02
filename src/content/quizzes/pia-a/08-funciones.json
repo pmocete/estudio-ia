@@ -8,11 +8,11 @@
       "enunciado": "¿Qué imprime este programa?\n\n```python\ndef saludo():\n    print(\"hola\")\n\nprint(\"fin\")\n```",
       "opciones": [
         "hola y fin",
-        "Solo fin",
         "Solo hola",
+        "Solo fin",
         "Nada"
       ],
-      "correcta": 1,
+      "correcta": 2,
       "explicacion": "`def` solo crea la función; su cuerpo no se ejecuta hasta que se llama con `saludo()`. Aquí nadie la llama."
     },
     {
@@ -21,12 +21,12 @@
       "tipo": "unica",
       "enunciado": "En `def area(base, altura):` y la llamada `area(3, 4)`, ¿qué son `base` y `3`?",
       "opciones": [
-        "base es un argumento y 3 un parámetro",
-        "base es un parámetro y 3 un argumento",
         "Los dos son parámetros",
-        "Los dos son argumentos"
+        "base es un argumento y 3 un parámetro",
+        "Los dos son argumentos",
+        "base es un parámetro y 3 un argumento"
       ],
-      "correcta": 1,
+      "correcta": 3,
       "explicacion": "Los **parámetros** son los nombres de la definición; los **argumentos**, los valores que se pasan en cada llamada. En la llamada, `base` recibe el 3."
     },
     {
@@ -35,12 +35,12 @@
       "tipo": "unica",
       "enunciado": "¿Qué vale `r`?\n\n```python\ndef doble(x):\n    print(x * 2)\n\nr = doble(5)\n```",
       "opciones": [
-        "10",
         "None",
-        "\"10\"",
-        "Da error"
+        "10",
+        "Da error",
+        "\"10\""
       ],
-      "correcta": 1,
+      "correcta": 0,
       "explicacion": "La función **imprime** 10, pero no tiene `return`, así que devuelve `None`, y eso es lo que se guarda en `r`."
     },
     {
@@ -49,12 +49,12 @@
       "tipo": "unica",
       "enunciado": "Con `def extremos(d): return min(d), max(d)`, ¿qué hace `a, b = extremos([4, 1, 9])`?",
       "opciones": [
+        "a = 4, b = 9",
         "a = 1, b = 9",
-        "a = (1, 9) y b da error",
         "Da error: una función solo puede devolver un valor",
-        "a = 4, b = 9"
+        "a = (1, 9) y b da error"
       ],
-      "correcta": 0,
+      "correcta": 1,
       "explicacion": "`return min(d), max(d)` devuelve **una** tupla `(1, 9)`, que se desempaqueta en `a` y `b`."
     },
     {
@@ -63,12 +63,12 @@
       "tipo": "unica",
       "enunciado": "Con `def potencia(base, exp=2): return base ** exp`, ¿qué da `potencia(3)` y qué da `potencia(exp=3, base=2)`?",
       "opciones": [
-        "9 y 8",
         "9 y 9",
         "Error y 8",
+        "9 y 8",
         "6 y 6"
       ],
-      "correcta": 0,
+      "correcta": 2,
       "explicacion": "Sin `exp`, toma su valor por defecto, 2: 3² = 9. Con argumentos nombrados el orden da igual: 2³ = 8."
     },
     {
@@ -77,13 +77,13 @@
       "tipo": "multiple",
       "enunciado": "Con `def f(a, b=0, c=0):`, ¿qué llamadas son **válidas**?",
       "opciones": [
-        "`f(1, c=5)`",
         "`f(c=5, 1)`",
+        "`f(1, c=5)`",
         "`f(1, 2, 3)`",
         "`f(b=2)`"
       ],
       "correcta": [
-        0,
+        1,
         2
       ],
       "explicacion": "`f(c=5, 1)` es un `SyntaxError`: los posicionales van antes que los nombrados. `f(b=2)` da `TypeError`, porque `a` no tiene valor por defecto y nadie se lo da."
@@ -94,12 +94,12 @@
       "tipo": "unica",
       "enunciado": "¿Qué imprime esto?\n\n```python\ndef add(x, l=[]):\n    l.append(x)\n    return l\n\nadd(1)\nprint(add(2))\n```",
       "opciones": [
-        "[2]",
-        "[1, 2]",
+        "Da error",
         "[1]",
-        "Da error"
+        "[2]",
+        "[1, 2]"
       ],
-      "correcta": 1,
+      "correcta": 3,
       "explicacion": "La lista por defecto se crea una sola vez, al definir la función, y se comparte entre llamadas. Para evitarlo: `l=None` y dentro `if l is None: l = []`."
     },
     {
@@ -117,9 +117,9 @@
       "enunciado": "¿Qué imprime esto?\n\n```python\nx = 1\ndef f():\n    x = 2\nf()\nprint(x)\n```",
       "opciones": [
         "1",
-        "2",
+        "Da error",
         "None",
-        "Da error"
+        "2"
       ],
       "correcta": 0,
       "explicacion": "`x = 2` dentro de la función crea una variable **local** nueva, que desaparece al terminar. La `x` global sigue valiendo 1."
@@ -131,11 +131,11 @@
       "enunciado": "Después de `def f(): total = 10` y `f()`, ¿qué da `print(total)` fuera de la función?",
       "opciones": [
         "10",
-        "None",
         "NameError",
-        "0"
+        "0",
+        "None"
       ],
-      "correcta": 2,
+      "correcta": 1,
       "explicacion": "`total` es local: solo existe mientras se ejecuta `f`. Fuera no está definida. Si se necesita el valor, hay que devolverlo con `return`."
     },
     {
@@ -145,11 +145,11 @@
       "enunciado": "¿Qué pasa al ejecutar esto?\n\n```python\ncontador = 0\ndef sumar():\n    contador += 1\nsumar()\n```",
       "opciones": [
         "contador pasa a valer 1",
-        "UnboundLocalError",
         "No pasa nada: contador sigue en 0",
+        "UnboundLocalError",
         "NameError"
       ],
-      "correcta": 1,
+      "correcta": 2,
       "explicacion": "Como dentro de la función se asigna a `contador`, Python la considera local en toda la función; al leerla para sumarle 1 todavía no tiene valor. Hace falta `global contador`, o mejor, pasar el valor como parámetro y devolver el nuevo."
     },
     {
@@ -158,12 +158,12 @@
       "tipo": "unica",
       "enunciado": "¿Qué da `sorted([\"ccc\", \"a\", \"bb\"], key=len)`?",
       "opciones": [
-        "['a', 'bb', 'ccc']",
         "['ccc', 'bb', 'a']",
+        "['a', 'ccc', 'bb']",
         "[1, 2, 3]",
-        "['a', 'ccc', 'bb']"
+        "['a', 'bb', 'ccc']"
       ],
-      "correcta": 0,
+      "correcta": 3,
       "explicacion": "`key=len` hace que se compare la longitud de cada texto en vez del texto. Ojo: se pasa `len`, la función, no `len()`."
     },
     {
@@ -173,9 +173,9 @@
       "enunciado": "¿A qué equivale `cuadrado = lambda x: x * x`?",
       "opciones": [
         "`def cuadrado(x): return x * x`",
-        "`def cuadrado(x): print(x * x)`",
         "`cuadrado = x * x`",
-        "`def cuadrado(): return x * x`"
+        "`def cuadrado(): return x * x`",
+        "`def cuadrado(x): print(x * x)`"
       ],
       "correcta": 0,
       "explicacion": "Una `lambda` es una función de una sola expresión cuyo resultado se **devuelve**. Lo habitual es escribirla directamente donde se usa, como en `key=lambda r: r[1]`."
@@ -186,10 +186,10 @@
       "tipo": "unica",
       "enunciado": "En el ahorcado inteligente, ¿por qué la estrategia de «la letra más frecuente entre las candidatas» falla mucho menos que un orden fijo de letras?",
       "opciones": [
-        "Porque prueba las letras al azar",
-        "Porque usa lo que ya sabe (patrón y fallos) para descartar palabras y elige la letra que más candidatas comparten",
         "Porque conoce la palabra secreta",
-        "Porque prueba primero las vocales"
+        "Porque usa lo que ya sabe (patrón y fallos) para descartar palabras y elige la letra que más candidatas comparten",
+        "Porque prueba primero las vocales",
+        "Porque prueba las letras al azar"
       ],
       "correcta": 1,
       "explicacion": "Cada jugada usa los datos: filtra las palabras que todavía encajan y elige la letra que aparece en más de ellas, así que lo más probable es acertar. Con el diccionario del simulador, 13 de las 20 palabras salen sin ningún fallo; de media, 0,4 fallos frente a casi 9 con un orden fijo."

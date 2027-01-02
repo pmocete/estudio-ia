@@ -16,9 +16,9 @@
       "tipo": "unica",
       "enunciado": "Una enfermedad afecta al 3 % de los pacientes. Tu modelo acierta el 97 % de los casos de test. ¿Qué puedes concluir?",
       "opciones": [
-        "Que es un buen modelo: acierta casi siempre",
-        "Nada todavía: un modelo que diga siempre «sano» también acierta el 97 %. Hay que mirar cuántos enfermos detecta",
         "Que tiene sobreajuste, porque la exactitud es demasiado alta",
+        "Nada todavía: un modelo que diga siempre «sano» también acierta el 97 %. Hay que mirar cuántos enfermos detecta",
+        "Que es un buen modelo: acierta casi siempre",
         "Que su sensibilidad también es del 97 %"
       ],
       "correcta": 1,
@@ -30,10 +30,10 @@
       "tipo": "unica",
       "enunciado": "`confusion_matrix(y_test, y_pred)` devuelve `[[50, 10], [5, 35]]`, con la clase 1 como positiva. ¿Cuántos **falsos negativos** hay?",
       "opciones": [
-        "50",
         "10",
+        "35",
         "5",
-        "35"
+        "50"
       ],
       "correcta": 2,
       "explicacion": "En scikit-learn las **filas son la clase real** y las **columnas la predicha**, con la clase 0 primero: `[[VN, FP], [FN, VP]]`. Un falso negativo es un positivo real (fila 1) que el modelo da por negativo (columna 0): **5**. El 10 son falsos positivos (negativos reales predichos como positivos). Por eso `.ravel()` devuelve `tn, fp, fn, tp` = 50, 10, 5, 35."
@@ -61,12 +61,12 @@
       "tipo": "unica",
       "enunciado": "Un hospital quiere un modelo de cribado de cáncer: los casos positivos pasarán a una prueba más precisa. ¿Qué métrica debe ser lo más alta posible?",
       "opciones": [
-        "La precisión: que casi todos los positivos lo sean de verdad",
-        "La sensibilidad: que se escapen los menos enfermos posibles",
         "La especificidad: que casi ningún sano dé positivo",
-        "La exactitud, porque resume todas las demás"
+        "La precisión: que casi todos los positivos lo sean de verdad",
+        "La exactitud, porque resume todas las demás",
+        "La sensibilidad: que se escapen los menos enfermos posibles"
       ],
-      "correcta": 1,
+      "correcta": 3,
       "explicacion": "El error grave es el **falso negativo**: un enfermo que se va a casa sin más pruebas. Una falsa alarma solo cuesta una prueba más. La métrica que cuenta los falsos negativos es la **sensibilidad** (recall), $VP / (VP + FN)$. En un filtro de spam pasa al revés: lo grave es el falso positivo (un correo importante en la carpeta de spam) y manda la precisión."
     },
     {
@@ -75,16 +75,16 @@
       "tipo": "multiple",
       "enunciado": "En `load_breast_cancer`, 0 = maligno y 1 = benigno. ¿Qué afirmaciones son correctas?",
       "opciones": [
+        "`precision_score(y_pred, y_test, pos_label=0)` da la precisión de los malignos",
         "`precision_score(y_test, y_pred)` da la precisión de los tumores malignos",
         "`recall_score(y_test, y_pred, pos_label=0)` da la sensibilidad para los malignos",
-        "`recall_score(y_test, y_pred)` (sin `pos_label`) es la especificidad para los malignos",
-        "`precision_score(y_pred, y_test, pos_label=0)` da la precisión de los malignos"
+        "`recall_score(y_test, y_pred)` (sin `pos_label`) es la especificidad para los malignos"
       ],
       "correcta": [
-        1,
-        2
+        2,
+        3
       ],
-      "explicacion": "Por defecto `pos_label=1`, así que sin indicarlo las métricas son las de **benigno**: la primera es falsa. La sensibilidad de benigno (los benignos reales bien reconocidos) es justo la **especificidad** de maligno, así que la tercera es cierta. La cuarta pasa los argumentos al revés: precisión y sensibilidad se intercambian y lo que devuelve es la **sensibilidad** de los malignos."
+      "explicacion": "Por defecto `pos_label=1`, así que sin indicarlo las métricas son las de **benigno**: `precision_score(y_test, y_pred)` no da la de los malignos. La sensibilidad de benigno (los benignos reales bien reconocidos) es justo la **especificidad** de maligno, así que `recall_score(y_test, y_pred)` sin `pos_label` sí la da. `precision_score(y_pred, y_test, pos_label=0)` pasa los argumentos al revés: precisión y sensibilidad se intercambian y lo que devuelve es la **sensibilidad** de los malignos."
     },
     {
       "id": "f1-calculo",
@@ -101,12 +101,12 @@
       "tipo": "unica",
       "enunciado": "Un clasificador de 3 clases tiene F1 de 0,95, 0,93 y 0,20. La tercera clase solo tiene el 4 % de los casos. ¿Qué promedio del F1 deja ver mejor que esa clase va mal?",
       "opciones": [
-        "`average='micro'`",
-        "`average='weighted'`",
         "`average='macro'`",
-        "Los tres dan lo mismo"
+        "`average='micro'`",
+        "Los tres dan lo mismo",
+        "`average='weighted'`"
       ],
-      "correcta": 2,
+      "correcta": 0,
       "explicacion": "El **macro** hace la media simple de las tres clases: la clase pequeña pesa un tercio y lo baja mucho, a $(0{,}95 + 0{,}93 + 0{,}20)/3 \\approx 0{,}69$. El **weighted** la pondera por su 4 % y el **micro** suma los recuentos de todos los casos (en multiclase con una etiqueta por caso, coincide con la exactitud): los dos quedan cerca de los valores de las clases grandes y esconden a la minoría."
     },
     {
@@ -115,12 +115,12 @@
       "tipo": "unica",
       "enunciado": "Un modelo tiene un ROC-AUC de 0,8. ¿Qué significa?",
       "opciones": [
-        "Que acierta el 80 % de las predicciones",
         "Que con el umbral 0,5 su sensibilidad es 0,8",
         "Que si eliges al azar un positivo y un negativo, en el 80 % de los casos el positivo recibe más puntuación",
-        "Que el 80 % de sus alarmas son ciertas"
+        "Que el 80 % de sus alarmas son ciertas",
+        "Que acierta el 80 % de las predicciones"
       ],
-      "correcta": 2,
+      "correcta": 1,
       "explicacion": "El AUC resume **todos los umbrales a la vez** y es la probabilidad de que el modelo **ordene bien** un par (positivo, negativo) elegido al azar, contando los empates como medio acierto. No es la exactitud, ni la sensibilidad de un umbral concreto, ni la precisión. Un 0,5 es lo que hace un modelo que puntúa al azar."
     },
     {
@@ -129,14 +129,14 @@
       "tipo": "multiple",
       "enunciado": "`modelo` es una **regresión logística** binaria con `modelo.classes_ = [0, 1]` (la clase positiva es la 1), y `p = modelo.predict_proba(X)[:, 1]`. ¿Cuáles de estas líneas son **errores**?",
       "opciones": [
-        "`roc_auc_score(y, modelo.predict(X))`",
-        "`fpr, tpr, u = roc_curve(y, p)`",
         "`tpr, fpr, u = roc_curve(y, p)`",
-        "`roc_auc_score(y, modelo.decision_function(X))`"
+        "`roc_auc_score(y, modelo.decision_function(X))`",
+        "`fpr, tpr, u = roc_curve(y, p)`",
+        "`roc_auc_score(y, modelo.predict(X))`"
       ],
       "correcta": [
         0,
-        2
+        3
       ],
       "explicacion": "`roc_auc_score` necesita **puntuaciones**: con las clases de `predict` solo hay un umbral y sale otro número (la media de la sensibilidad y la especificidad con ese umbral). `roc_curve` devuelve **`fpr, tpr, umbrales`**, en ese orden: desempaquetarlo al revés no da error, pero dibuja la curva reflejada. Con `p` (la columna de la clase 1 de `predict_proba`) o con `decision_function` el AUC es el mismo: en una regresión logística las dos puntuaciones ordenan los casos igual (la probabilidad es la sigmoide de la otra), y el AUC solo depende del orden. Otros modelos, como KNN o un árbol, no tienen `decision_function`."
     },
@@ -171,12 +171,12 @@
       "tipo": "unica",
       "enunciado": "Hay 9 puntos de 3 clases, **3 de cada clase**, y un algoritmo pone **cada punto en su propio grupo** (9 grupos). ¿Qué pasa con las métricas?",
       "opciones": [
-        "Homogeneidad 1 y completitud baja: cada grupo tiene una sola clase, pero cada clase está repartida en 3 grupos",
-        "Homogeneidad baja y completitud 1",
         "Las dos valen 1: no hay ningún punto mal agrupado",
-        "Las dos valen 0"
+        "Las dos valen 0",
+        "Homogeneidad 1 y completitud baja: cada grupo tiene una sola clase, pero cada clase está repartida en 3 grupos",
+        "Homogeneidad baja y completitud 1"
       ],
-      "correcta": 0,
+      "correcta": 2,
       "explicacion": "La **homogeneidad** pregunta si cada grupo contiene una sola clase: con un punto por grupo, siempre sí (vale 1). La **completitud** pregunta si cada clase está en un solo grupo: aquí cada clase está partida en 3 (vale 0,5). Por eso la homogeneidad sola engaña, y se mira junto a la completitud, en la V-measure (su media armónica) o con el ARI."
     }
   ]

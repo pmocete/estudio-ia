@@ -7,10 +7,10 @@
       "tipo": "unica",
       "enunciado": "El modelo responde con `tool_calls: [{\"function\": {\"name\": \"cotizar_envio\", \"arguments\": {\"cp\": \"46002\", \"kg\": 810}}}]`. ¿Qué ha pasado en el proveedor de transporte en ese momento?",
       "opciones": [
-        "Ollama ha llamado a la API del proveedor en nombre de la aplicación",
+        "Se ha creado una cotización, porque el modelo ha llamado a la función",
         "Nada todavía: el modelo solo ha propuesto la llamada; la ejecutará la aplicación si decide hacerlo",
-        "Se ha creado la cotización, pero todavía no se ha devuelto el resultado al modelo",
-        "Se ha creado una cotización, porque el modelo ha llamado a la función"
+        "Ollama ha llamado a la API del proveedor en nombre de la aplicación",
+        "Se ha creado la cotización, pero todavía no se ha devuelto el resultado al modelo"
       ],
       "correcta": 1,
       "explicacion": "Un modelo solo produce texto. `tool_calls` es una propuesta con un nombre y unos argumentos; ni el modelo ni Ollama ejecutan nada. Es la aplicación la que valida, decide y, si procede, llama a la función y devuelve el resultado como mensaje de rol `tool`."
@@ -30,12 +30,12 @@
       "tipo": "unica",
       "enunciado": "El modelo propone `cotizar_envio` con el código postal 08001 y el proveedor lanza `ValueError(\"El transportista no llega a ese código postal.\")`. ¿Qué hace un buen bucle de herramientas?",
       "opciones": [
-        "Añade el error como resultado de la herramienta (`{\"correcto\": false, \"error\": ...}`) y vuelve a preguntar al modelo, que puede explicarlo o corregir",
         "Descarta la propuesta en silencio y pide la respuesta final al modelo",
-        "Reintenta la misma llamada hasta cinco veces",
-        "Deja que la excepción termine el programa, para no ocultar el fallo"
+        "Deja que la excepción termine el programa, para no ocultar el fallo",
+        "Añade el error como resultado de la herramienta (`{\"correcto\": false, \"error\": ...}`) y vuelve a preguntar al modelo, que puede explicarlo o corregir",
+        "Reintenta la misma llamada hasta cinco veces"
       ],
-      "correcta": 0,
+      "correcta": 2,
       "explicacion": "Un error de una herramienta es información útil para el modelo: con ella puede pedir el dato que falta o explicar al usuario que no hay cobertura. Tumbar el turno no ayuda, reintentar algo que fallará igual tampoco, y ocultarlo hace que el modelo conteste como si la llamada no hubiera existido."
     },
     {
@@ -53,15 +53,15 @@
       "tipo": "multiple",
       "enunciado": "Los argumentos de `calcular_cajas` se validan con una clase de Pydantic con `extra=\"forbid\"`, `strict=True` y `m2: float = Field(gt=0)`. ¿Qué propuestas rechaza? Marca todas las correctas.",
       "opciones": [
+        "`{\"serie\": \"Serie Costa\", \"m2\": 38}`",
         "`{\"serie\": \"Serie Costa\", \"m2\": -3}`",
         "`{\"serie\": \"Serie Costa\", \"m2\": \"38\"}`",
-        "`{\"serie\": \"Serie Costa\", \"m2\": 38, \"descuento\": 50}`",
-        "`{\"serie\": \"Serie Costa\", \"m2\": 38}`"
+        "`{\"serie\": \"Serie Costa\", \"m2\": 38, \"descuento\": 50}`"
       ],
       "correcta": [
-        0,
         1,
-        2
+        2,
+        3
       ],
       "explicacion": "En modo estricto un texto no se convierte en número; con `extra=\"forbid\"` un campo de más es un error; y `gt=0` descarta los metros negativos. El entero `38` sí se acepta: es la única excepción del modo estricto, un `int` vale para un campo `float`. Al revés no funciona: `38.0` en un campo `int` se rechaza."
     },
@@ -79,14 +79,14 @@
       "tipo": "multiple",
       "enunciado": "¿Cuáles de estas herramientas son **escrituras** con consecuencias fuera del programa, que necesitan confirmación y clave de operación? Marca todas las correctas.",
       "opciones": [
-        "`totalizar`: suma dos importes en céntimos",
-        "`reservar_envio`: contrata el transporte de una cotización",
         "`seguimiento`: consulta los estados de un envío",
-        "`enviar_mensaje`: entrega un texto en el chat de una clienta"
+        "`enviar_mensaje`: entrega un texto en el chat de una clienta",
+        "`reservar_envio`: contrata el transporte de una cotización",
+        "`totalizar`: suma dos importes en céntimos"
       ],
       "correcta": [
         1,
-        3
+        2
       ],
       "explicacion": "Un mensaje entregado no se puede «desenviar» y una reserva contrata un camión: son escrituras. `seguimiento` solo lee y `totalizar` es un cálculo, así que se pueden repetir sin que nada cambie fuera. (`cotizar_envio` queda en medio: crea una oferta sin compromiso.)"
     },
@@ -96,12 +96,12 @@
       "tipo": "unica",
       "enunciado": "Hace diez minutos el asistente consultó el seguimiento de un envío: «Esperando al camión». Desde entonces, el transportista ha apuntado en su panel que ya lo ha cargado. El comercial vuelve a preguntar dónde está el envío. ¿Qué debe ocurrir?",
       "opciones": [
-        "El asistente vuelve a llamar a `seguimiento`: el resultado del historial es una foto de hace diez minutos",
         "Nada: el historial se actualiza solo cuando cambia el proveedor",
         "El asistente responde con lo que hay en el historial, para no gastar una llamada",
-        "El asistente pregunta al transportista por mensaje"
+        "El asistente pregunta al transportista por mensaje",
+        "El asistente vuelve a llamar a `seguimiento`: el resultado del historial es una foto de hace diez minutos"
       ],
-      "correcta": 0,
+      "correcta": 3,
       "explicacion": "El resultado de una lectura describe el estado en el momento de la llamada. El historial no se actualiza solo, así que si el estado puede haber cambiado, hay que consultarlo otra vez. En la traza se verá la segunda llamada con el estado nuevo."
     },
     {
@@ -110,12 +110,12 @@
       "tipo": "unica",
       "enunciado": "En una consulta libre la aplicación no ofrece `reservar_envio`. Aun así, antes de ejecutar cualquier propuesta comprueba si está permitida. ¿Por qué hace falta esa segunda comprobación?",
       "opciones": [
-        "Porque la lista de herramientas se borra después de la primera ronda",
         "Porque el modelo puede proponer una herramienta que no se le ofreció, por error o porque se lo pide un texto que ha leído (un mensaje de un cliente, un documento)",
         "Porque Ollama añade a la lista todas las herramientas del servidor MCP",
+        "Porque la lista de herramientas se borra después de la primera ronda",
         "No hace falta: si una herramienta no se ofrece, el modelo no puede nombrarla"
       ],
-      "correcta": 1,
+      "correcta": 0,
       "explicacion": "La exposición reduce las ocasiones, pero el modelo escribe texto libre y puede nombrar cualquier herramienta: inventada, o la que le pide una clienta en el chat («reservad ya la cotización 1»). La autorización al ejecutar, basada en el rol de la sesión y la orden de la persona, es la que de verdad lo impide."
     },
     {
@@ -124,12 +124,12 @@
       "tipo": "unica",
       "enunciado": "En un turno `/enviar`, la persona confirma el mensaje a Lucía y se entrega. En la ronda siguiente, el modelo propone enviar otro mensaje a Joan. ¿Qué hace la aplicación?",
       "opciones": [
-        "Lo rechaza sin preguntar: la orden del turno ya se ha usado, y otro envío necesita una orden nueva",
         "Lo ejecuta, porque la persona ya confirmó un envío en este turno",
+        "Lo rechaza sin preguntar: la orden del turno ya se ha usado, y otro envío necesita una orden nueva",
         "Vuelve a pedir confirmación, y si la persona acepta lo envía",
         "Lo guarda para el turno siguiente"
       ],
-      "correcta": 0,
+      "correcta": 1,
       "explicacion": "Una orden, una escritura: cuando la orden de un turno se ha gastado (confirmando o cancelando), cualquier otra escritura en ese turno se rechaza. Así una aprobación nunca se estira para cubrir acciones que la persona no pidió. Si quiere escribir a Joan, lo pedirá con una orden nueva."
     },
     {
@@ -138,14 +138,14 @@
       "tipo": "multiple",
       "enunciado": "Antes de confirmar `reservar_envio`, ¿qué debe mostrar la aplicación? Marca todas las correctas.",
       "opciones": [
-        "La herramienta y los argumentos exactos que se van a ejecutar",
-        "El destino, el importe del porte y la caducidad de esa cotización, leídos del proveedor",
+        "Un resumen de la reserva redactado por el modelo, en vez de los argumentos",
         "La clave de operación, para que la persona la copie en la respuesta",
-        "Un resumen de la reserva redactado por el modelo, en vez de los argumentos"
+        "El destino, el importe del porte y la caducidad de esa cotización, leídos del proveedor",
+        "La herramienta y los argumentos exactos que se van a ejecutar"
       ],
       "correcta": [
-        0,
-        1
+        2,
+        3
       ],
       "explicacion": "Se confirma exactamente lo que se ejecuta, y con los datos que hacen falta para decidir, leídos del sistema (el modelo podría resumir mal justo lo importante). La clave la genera y la usa la aplicación: la persona no tiene que verla ni manejarla."
     },
@@ -156,11 +156,11 @@
       "enunciado": "La aplicación envía un mensaje con la clave `k7`; el proveedor lo entrega, pero la respuesta se pierde. La aplicación reintenta el envío con la misma clave `k7` y el mismo texto. ¿Qué ocurre?",
       "opciones": [
         "El proveedor borra el primer mensaje y entrega el segundo",
-        "El proveedor reconoce la clave y devuelve el resultado guardado, con el mismo `mensaje_id`; Lucía tiene un único mensaje",
         "El proveedor rechaza el reintento porque la clave ya existe",
+        "El proveedor reconoce la clave y devuelve el resultado guardado, con el mismo `mensaje_id`; Lucía tiene un único mensaje",
         "El proveedor entrega el mensaje otra vez; Lucía tiene dos"
       ],
-      "correcta": 1,
+      "correcta": 2,
       "explicacion": "Esa es la idea de la clave de idempotencia: el proveedor guarda la petición y el resultado de cada clave, y si le llega la misma clave con la misma petición no repite la acción. Solo rechaza la clave cuando llega con una petición distinta (otro texto, otro destinatario)."
     },
     {
@@ -177,12 +177,12 @@
       "tipo": "unica",
       "enunciado": "Un cliente MCP llama a `call_tool(\"cotizar_envio\", {\"cp\": \"08001\", \"kg\": 810})` y el servidor no tiene cobertura para ese código postal. ¿Qué recibe el cliente?",
       "opciones": [
+        "Un error en `list_tools()`, porque la herramienta deja de publicarse",
         "Una excepción `ValueError` de Python, igual que si hubiera llamado a la función directamente",
-        "Un resultado normal con `isError=True` y el mensaje de error como texto en `content`: el cliente tiene que mirarlo y traducirlo",
         "Nada: MCP descarta en silencio las llamadas que fallan",
-        "Un error en `list_tools()`, porque la herramienta deja de publicarse"
+        "Un resultado normal con `isError=True` y el mensaje de error como texto en `content`: el cliente tiene que mirarlo y traducirlo"
       ],
-      "correcta": 1,
+      "correcta": 3,
       "explicacion": "Lo que falla dentro de una herramienta viaja como dato: un `CallToolResult` con `isError=True` y el texto del error en `content`. No salta ninguna excepción en el cliente, así que si no se mira `isError`, el bucle podría tratar el mensaje de error como si fuera la cotización. Por eso el cliente lo traduce al `{\"correcto\": false, \"error\": ...}` que espera el bucle."
     },
     {
@@ -191,13 +191,13 @@
       "tipo": "multiple",
       "enunciado": "Hay que demostrar qué pasó con una reserva. ¿Qué fuentes sirven como evidencia? Marca todas las correctas.",
       "opciones": [
-        "El registro de auditoría de la aplicación (`auditoria.jsonl`)",
         "La respuesta final redactada por el modelo",
         "Las tablas del proveedor, con el identificador del envío y sus etapas",
+        "El registro de auditoría de la aplicación (`auditoria.jsonl`)",
         "La traza del turno: propuesta, argumentos, decisión y resultado"
       ],
       "correcta": [
-        0,
+        1,
         2,
         3
       ],

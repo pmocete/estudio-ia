@@ -7,12 +7,12 @@
       "tipo": "unica",
       "enunciado": "¿Qué `dtype` tiene `np.array([1, 2.5, 3])`?",
       "opciones": [
+        "Da error porque los tipos no coinciden",
         "`int64`: la mayoría son enteros",
-        "`float64`: todos pasan a decimal",
         "`object`: cada elemento conserva su tipo",
-        "Da error porque los tipos no coinciden"
+        "`float64`: todos pasan a decimal"
       ],
-      "correcta": 1,
+      "correcta": 3,
       "explicacion": "Un `ndarray` es **homogéneo**: todos sus elementos tienen el mismo tipo. Si se mezclan, NumPy convierte todos al tipo más general que los puede representar, aquí `float64`, sin avisar. Por eso el 1 y el 3 pasan a ser `1.` y `3.`."
     },
     {
@@ -21,13 +21,13 @@
       "tipo": "unica",
       "enunciado": "¿Qué devuelve `np.linspace(0, 10, 5)`?",
       "opciones": [
-        "`[0 2 4 6 8]`",
-        "`[0. 2. 4. 6. 8. 10.]`",
         "`[0. 2.5 5. 7.5 10.]`",
-        "`[0 5 10 15 20]`"
+        "`[0 2 4 6 8]`",
+        "`[0 5 10 15 20]`",
+        "`[0. 2. 4. 6. 8. 10.]`"
       ],
-      "correcta": 2,
-      "explicacion": "`linspace` se piensa en **cantidad de puntos**, no en paso: 5 puntos equiespaciados entre 0 y 10, **con el 10 incluido**. Entre 5 puntos hay 4 huecos, así que el paso es 10 / 4 = 2.5. La primera opción es lo que daría `np.arange(0, 10, 2)`."
+      "correcta": 0,
+      "explicacion": "`linspace` se piensa en **cantidad de puntos**, no en paso: 5 puntos equiespaciados entre 0 y 10, **con el 10 incluido**. Entre 5 puntos hay 4 huecos, así que el paso es 10 / 4 = 2.5. `[0 2 4 6 8]` es lo que daría `np.arange(0, 10, 2)`."
     },
     {
       "id": "zeros-tupla",
@@ -52,9 +52,9 @@
       "tipo": "unica",
       "enunciado": "Si `m` tiene forma `(4, 5)`, ¿qué forma tiene `m[1:3, 2]`?",
       "opciones": [
-        "`(2, 1)`",
-        "`(2,)`",
         "`(1, 2)`",
+        "`(2,)`",
+        "`(2, 1)`",
         "`(3,)`"
       ],
       "correcta": 1,
@@ -67,11 +67,11 @@
       "enunciado": "¿Qué imprime este código?\n\n```python\na = np.array([1, 2, 3, 4])\nb = a[1:3]\nb[0] = 99\nprint(a)\n```",
       "opciones": [
         "`[1 2 3 4]`",
+        "`[1 99 99 4]`",
         "`[1 99 3 4]`",
-        "`[99 2 3 4]`",
-        "`[1 99 99 4]`"
+        "`[99 2 3 4]`"
       ],
-      "correcta": 1,
+      "correcta": 2,
       "explicacion": "Un troceado de NumPy es una **vista**: `b` mira la misma memoria que `a`, empezando en su posición 1. Cambiar `b[0]` cambia `a[1]`. Con una lista de Python pasaría lo contrario (el troceado es una copia). Si quieres una copia, `a[1:3].copy()`."
     },
     {
@@ -82,12 +82,12 @@
       "opciones": [
         "`a[(a > 2) & (a < 5)]`",
         "`a[a > 2 & a < 5]`",
-        "`a[(a > 2) and (a < 5)]`",
-        "`a[np.logical_and(a > 2, a < 5)]`"
+        "`a[np.logical_and(a > 2, a < 5)]`",
+        "`a[(a > 2) and (a < 5)]`"
       ],
       "correcta": [
         0,
-        3
+        2
       ],
       "explicacion": "Para combinar máscaras se usa `&` (o `np.logical_and`), que opera elemento a elemento. `and` espera un único `True` o `False` y con un array da `ValueError: The truth value of an array ... is ambiguous`. Sin paréntesis también falla, por otra razón: `&` tiene más prioridad que `>`, así que `a > 2 & a < 5` se lee como `a > (2 & a) < 5`, una **comparación encadenada** que Python convierte en `(a > (2 & a)) and ((2 & a) < 5)`: otra vez un `and` entre arrays, y el mismo `ValueError`."
     },
@@ -106,12 +106,12 @@
       "tipo": "unica",
       "enunciado": "¿Qué forma tiene el resultado de sumar un array de forma `(4, 1)` y otro de forma `(3,)`?",
       "opciones": [
-        "Da `ValueError`",
         "`(4, 1)`",
-        "`(4, 3)`",
-        "`(3, 4)`"
+        "`(3, 4)`",
+        "Da `ValueError`",
+        "`(4, 3)`"
       ],
-      "correcta": 2,
+      "correcta": 3,
       "explicacion": "Se comparan las formas por la derecha. `(3,)` pasa a ser `(1, 3)`. Última dimensión: 1 con 3, se estira el 1 → 3. Primera: 4 con 1, se estira el 1 → 4. **Los dos** arrays se estiran y el resultado es `(4, 3)`: el mismo truco que una tabla de multiplicar sin bucles."
     },
     {
@@ -120,15 +120,15 @@
       "tipo": "multiple",
       "enunciado": "`A` tiene forma `(3, 2)`. ¿Con cuáles de estas formas se puede hacer `A + B`? Marca todas las correctas.",
       "opciones": [
-        "`B` de forma `(2,)`",
+        "`B` de forma `(1, 2)`",
+        "`B` un número",
         "`B` de forma `(3,)`",
         "`B` de forma `(3, 1)`",
-        "`B` de forma `(1, 2)`",
-        "`B` un número"
+        "`B` de forma `(2,)`"
       ],
       "correcta": [
         0,
-        2,
+        1,
         3,
         4
       ],
@@ -140,12 +140,12 @@
       "tipo": "unica",
       "enunciado": "`notas` tiene una fila por alumno y una columna por asignatura. ¿Qué da la **media de cada alumno**?",
       "opciones": [
-        "`notas.mean(axis=0)`",
         "`notas.mean(axis=1)`",
         "`notas.mean()`",
-        "`notas.mean(axis=(0, 1))`"
+        "`notas.mean(axis=(0, 1))`",
+        "`notas.mean(axis=0)`"
       ],
-      "correcta": 1,
+      "correcta": 0,
       "explicacion": "`axis=k` hace **desaparecer** el eje `k`. Para tener un valor por alumno (por fila) hay que aplastar las **columnas**, el eje 1. `axis=0` aplasta las filas y da la media de cada asignatura. Sin axis, o con `axis=(0, 1)`, sale un solo número, la media de todo."
     },
     {
@@ -154,10 +154,10 @@
       "tipo": "unica",
       "enunciado": "Un lote de fotos tiene forma `(8, 32, 32, 3)`: fotos, alto, ancho y canales RGB. ¿Qué forma tiene `lote.mean(axis=0)`?",
       "opciones": [
-        "`(8,)`",
+        "`(3,)`",
         "`(32, 32, 3)`",
-        "`(8, 32, 32)`",
-        "`(3,)`"
+        "`(8,)`",
+        "`(8, 32, 32)`"
       ],
       "correcta": 1,
       "explicacion": "Desaparece el eje 0, el de las fotos, y se quedan alto, ancho y canales: `(32, 32, 3)`. Es la **foto media** del lote, píxel a píxel y canal a canal. Si quisieras el brillo medio de cada foto por canal, aplastarías alto y ancho, `axis=(1, 2)`, y quedaría `(8, 3)`."
@@ -168,13 +168,13 @@
       "tipo": "unica",
       "enunciado": "`imagenes` es una lista de 5 arrays, cada uno de forma `(28, 28)`. ¿Qué forma tiene `np.stack(imagenes, axis=0)`?",
       "opciones": [
+        "`(28, 140)`",
         "`(140, 28)`",
         "`(5, 28, 28)`",
-        "`(28, 28, 5)`",
-        "`(28, 140)`"
+        "`(28, 28, 5)`"
       ],
-      "correcta": 1,
-      "explicacion": "`stack` **crea un eje nuevo**, aquí delante (`axis=0`), de tamaño 5: un lote de 5 imágenes, `(5, 28, 28)`. La primera opción es lo que daría `np.concatenate(imagenes, axis=0)`, que no crea ningún eje: alarga el que ya existe (5 × 28 = 140 filas). Con `axis=2` el eje nuevo iría al final, `(28, 28, 5)`."
+      "correcta": 2,
+      "explicacion": "`stack` **crea un eje nuevo**, aquí delante (`axis=0`), de tamaño 5: un lote de 5 imágenes, `(5, 28, 28)`. `(140, 28)` es lo que daría `np.concatenate(imagenes, axis=0)`, que no crea ningún eje: alarga el que ya existe (5 × 28 = 140 filas). Con `axis=2` el eje nuevo iría al final, `(28, 28, 5)`."
     },
     {
       "id": "randint-dado",
@@ -183,11 +183,11 @@
       "enunciado": "¿Qué valores pueden salir en `np.random.randint(1, 6, size=1000)`?",
       "opciones": [
         "Del 1 al 6",
-        "Del 1 al 5",
         "Del 0 al 5",
-        "Del 0 al 6"
+        "Del 0 al 6",
+        "Del 1 al 5"
       ],
-      "correcta": 1,
+      "correcta": 3,
       "explicacion": "En `randint(low, high)` el límite superior **no se incluye**, como en `range`: salen enteros del 1 al 5. Para simular un dado hay que escribir `randint(1, 7)`. (La función `random.randint` de la librería estándar, en cambio, sí incluye los dos extremos.)"
     },
     {

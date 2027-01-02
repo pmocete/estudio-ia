@@ -7,12 +7,12 @@
       "tipo": "unica",
       "enunciado": "Un modelo acierta el 99 % de los datos de entrenamiento y el 71 % de los de test. ¿Qué le pasa?",
       "opciones": [
-        "Subajuste: es demasiado simple",
         "Sobreajuste: se ha aprendido detalles y ruido del entrenamiento que no se repiten en datos nuevos",
         "Nada: el 99 % demuestra que es un modelo excelente",
+        "Subajuste: es demasiado simple",
         "Que el test está mal hecho: si acierta en entrenamiento, tiene que acertar en test"
       ],
-      "correcta": 1,
+      "correcta": 0,
       "explicacion": "Lo que delata el **sobreajuste** es la **diferencia** entre los dos: muy bien en los datos que ya ha visto y bastante peor en los nuevos. En el subajuste, los dos errores son altos y parecidos. La nota de entrenamiento, por sí sola, no dice nada de cómo generaliza."
     },
     {
@@ -29,12 +29,16 @@
       "tipo": "multiple",
       "enunciado": "¿Cuáles de estas prácticas son correctas al elegir hiperparámetros?",
       "opciones": [
-        "Elegir `max_depth` con `cross_val_score` sobre el entrenamiento",
         "Probar varios `alpha`, quedarse con el de mejor R² en test y presentar ese R² como la nota final del modelo",
-        "Meter el `StandardScaler` dentro de un pipeline para que en cada vuelta de la validación cruzada se ajuste solo con los trozos de entrenamiento",
-        "Medir el test una sola vez, al final, con el modelo ya elegido"
+        "Medir el test una sola vez, al final, con el modelo ya elegido",
+        "Elegir `max_depth` con `cross_val_score` sobre el entrenamiento",
+        "Meter el `StandardScaler` dentro de un pipeline para que en cada vuelta de la validación cruzada se ajuste solo con los trozos de entrenamiento"
       ],
-      "correcta": [0, 2, 3],
+      "correcta": [
+        1,
+        2,
+        3
+      ],
       "explicacion": "El **entrenamiento** ajusta los parámetros, la **validación** (o la validación cruzada) elige los hiperparámetros y el **test** mide una sola vez al final. Si eliges con el test, ese test ya no es imparcial: la nota saldrá optimista. Y el escalador ajustado con todos los datos antes de la validación cruzada mete información de los trozos de validación: dentro de un pipeline, no pasa."
     },
     {
@@ -43,12 +47,12 @@
       "tipo": "unica",
       "enunciado": "Entrenas el mismo tipo de modelo con muchos conjuntos de entrenamiento distintos. Sus predicciones para un caso salen siempre muy parecidas entre sí, pero todas lejos del valor real. En la analogía de la diana, ¿qué tiene ese modelo?",
       "opciones": [
-        "Sesgo bajo y varianza baja",
-        "Sesgo bajo y varianza alta",
+        "Sesgo alto y varianza alta",
         "Sesgo alto y varianza baja",
-        "Sesgo alto y varianza alta"
+        "Sesgo bajo y varianza alta",
+        "Sesgo bajo y varianza baja"
       ],
-      "correcta": 2,
+      "correcta": 1,
       "explicacion": "Dardos **juntos** = varianza baja: el modelo apenas cambia al cambiar los datos. Pero **desplazados** del centro = sesgo alto: se equivoca siempre de la misma manera. Es el perfil de un modelo demasiado simple, es decir, de **subajuste**."
     },
     {
@@ -57,13 +61,17 @@
       "tipo": "multiple",
       "enunciado": "Un modelo tiene varianza alta. ¿Qué cambios suelen **reducirla**?",
       "opciones": [
-        "Subir el `alpha` de Ridge",
         "Subir la `k` de KNN",
         "Subir el `max_depth` de un árbol",
-        "Conseguir más datos de entrenamiento",
-        "Subir el `gamma` de una SVM con kernel RBF"
+        "Subir el `alpha` de Ridge",
+        "Subir el `gamma` de una SVM con kernel RBF",
+        "Conseguir más datos de entrenamiento"
       ],
-      "correcta": [0, 1, 3],
+      "correcta": [
+        0,
+        2,
+        4
+      ],
       "explicacion": "Más `alpha`, más vecinos y más datos hacen que el modelo dependa menos de los detalles de cada conjunto de entrenamiento. Más profundidad y más `gamma` hacen lo contrario: modelos más flexibles, con menos sesgo y **más** varianza."
     },
     {
@@ -80,12 +88,12 @@
       "tipo": "unica",
       "enunciado": "¿Qué diferencia hay entre el efecto de Ridge y el de Lasso sobre los coeficientes?",
       "opciones": [
-        "Ridge los deja exactamente a 0 y Lasso solo los encoge",
-        "Ridge los encoge sin llegar a 0; Lasso puede dejar algunos exactamente a 0 y eliminar esas variables",
         "Los dos dejan a 0 los mismos coeficientes, pero Lasso es más rápido",
-        "Ninguno cambia los coeficientes: solo cambian el término independiente"
+        "Ninguno cambia los coeficientes: solo cambian el término independiente",
+        "Ridge los encoge sin llegar a 0; Lasso puede dejar algunos exactamente a 0 y eliminar esas variables",
+        "Ridge los deja exactamente a 0 y Lasso solo los encoge"
       ],
-      "correcta": 1,
+      "correcta": 2,
       "explicacion": "La penalización L2 ($w^2$) casi no empuja cuando el coeficiente ya es pequeño, así que **Ridge** encoge sin llegar a 0. La L1 ($\\lvert w \\rvert$) empuja con la misma fuerza hasta el final, y **Lasso** deja a 0 las variables que aportan poco: por eso sirve para seleccionarlas. El término independiente no se penaliza en ninguno de los dos."
     },
     {
@@ -112,11 +120,11 @@
       "enunciado": "En una SVM con margen blando, ¿qué pasa al subir mucho `C`?",
       "opciones": [
         "La calle se ensancha y se toleran más puntos dentro de ella: el modelo se vuelve más simple",
-        "Cada violación del margen sale más cara: la calle se estrecha, la frontera se ajusta más al entrenamiento y aumenta el riesgo de sobreajuste",
+        "Nada: `C` solo afecta a la velocidad de entrenamiento",
         "Cambia el kernel de RBF a lineal",
-        "Nada: `C` solo afecta a la velocidad de entrenamiento"
+        "Cada violación del margen sale más cara: la calle se estrecha, la frontera se ajusta más al entrenamiento y aumenta el riesgo de sobreajuste"
       ],
-      "correcta": 1,
+      "correcta": 3,
       "explicacion": "`C` es el **precio de cada violación**. Con `C` grande, violar sale caro y la SVM prefiere una calle estrecha que deje fuera a casi todos los puntos: menos sesgo, más varianza. Con `C` pequeño, la calle es ancha y la frontera más suave. Como en la regresión logística, `C` es el inverso de la fuerza de la regularización."
     },
     {
@@ -125,12 +133,15 @@
       "tipo": "multiple",
       "enunciado": "¿Qué afirmaciones sobre `SVC` de scikit-learn son ciertas?",
       "opciones": [
-        "Solo los vectores soporte determinan la frontera: mover otro punto sin que entre en la calle no la cambia",
         "Con kernel RBF, un `gamma` muy grande da fronteras que rodean a cada punto de entrenamiento",
-        "`predict_proba` está disponible con los parámetros por defecto",
-        "Como solo mira los vectores soporte, no hace falta escalar los datos"
+        "Solo los vectores soporte determinan la frontera: mover otro punto sin que entre en la calle no la cambia",
+        "Como solo mira los vectores soporte, no hace falta escalar los datos",
+        "`predict_proba` está disponible con los parámetros por defecto"
       ],
-      "correcta": [0, 1],
+      "correcta": [
+        0,
+        1
+      ],
       "explicacion": "La frontera depende solo de los **vectores soporte**. Un `gamma` grande hace que cada punto influya solo en su entorno inmediato: fronteras llenas de islas (sobreajuste). `predict_proba` solo existe con `probability=True`; si no, da un `AttributeError`. Y **hay que escalar**: qué puntos acaban siendo vectores soporte depende de distancias, que una columna con números grandes domina."
     },
     {
@@ -148,12 +159,12 @@
       "tipo": "unica",
       "enunciado": "En un problema con **dos** clases, ¿por qué se suele elegir una `k` impar para KNN?",
       "opciones": [
-        "Porque con k impar el algoritmo es más rápido",
         "Para que la votación entre los vecinos no pueda acabar en empate",
-        "Porque scikit-learn no admite k par",
-        "Para que la frontera sea siempre recta"
+        "Porque con k impar el algoritmo es más rápido",
+        "Para que la frontera sea siempre recta",
+        "Porque scikit-learn no admite k par"
       ],
-      "correcta": 1,
+      "correcta": 0,
       "explicacion": "Con dos clases y k impar, una clase siempre tiene más votos. Con k par puede haber empate (2 contra 2), y scikit-learn lo resolvería eligiendo la clase de etiqueta menor, algo que no tiene nada que ver con los datos. Con tres o más clases, un k impar ya no lo garantiza (5 vecinos pueden votar 2, 2 y 1)."
     },
     {
@@ -171,10 +182,10 @@
       "tipo": "unica",
       "enunciado": "Entrenas un árbol de decisión (`DecisionTreeClassifier`, con `random_state=0`) con los datos originales y otro igual con los datos estandarizados. ¿Qué ocurre?",
       "opciones": [
-        "El estandarizado acierta mucho más, como pasa con KNN",
-        "Los dos árboles hacen las mismas divisiones de los datos y aciertan lo mismo: solo cambian los umbrales",
         "El original no se puede entrenar con columnas en escalas distintas",
-        "El estandarizado tiene menos profundidad"
+        "Los dos árboles hacen las mismas divisiones de los datos y aciertan lo mismo: solo cambian los umbrales",
+        "El estandarizado tiene menos profundidad",
+        "El estandarizado acierta mucho más, como pasa con KNN"
       ],
       "correcta": 1,
       "explicacion": "Cada pregunta del árbol mira **una sola variable** y la compara con un umbral. Estandarizar mueve el umbral (de «≤ 30 000» a «≤ 0,4», por ejemplo) pero separa exactamente los mismos datos. Por eso los árboles **no necesitan escalar**."

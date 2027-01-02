@@ -7,12 +7,12 @@
       "tipo": "unica",
       "enunciado": "En Python, ¿qué indica qué líneas forman parte del bloque de un `if`?",
       "opciones": [
-        "Las llaves `{ }`",
         "El sangrado de las líneas que siguen a los dos puntos",
         "La palabra `end`",
-        "Un punto y coma al final"
+        "Un punto y coma al final",
+        "Las llaves `{ }`"
       ],
-      "correcta": 1,
+      "correcta": 0,
       "explicacion": "El bloque es todo lo que está sangrado tras los `:`. La primera línea que vuelve al margen anterior ya está fuera. Cambiar el sangrado cambia lo que hace el programa."
     },
     {
@@ -22,11 +22,11 @@
       "enunciado": "Con `x = 3`, ¿qué imprime esto?\n\n```python\nif x > 5:\n    print(\"A\")\nprint(\"B\")\n```",
       "opciones": [
         "A y B",
-        "Solo A",
         "Solo B",
+        "Solo A",
         "Nada"
       ],
-      "correcta": 2,
+      "correcta": 1,
       "explicacion": "`x > 5` es falso, así que no se ejecuta `print(\"A\")`. `print(\"B\")` no está sangrado: está fuera del `if` y se ejecuta siempre."
     },
     {
@@ -43,12 +43,12 @@
       "tipo": "unica",
       "enunciado": "Con `t = 35`, ¿qué imprime esto?\n\n```python\nif t > 10:\n    print(\"templado\")\nelif t > 30:\n    print(\"calor\")\nelse:\n    print(\"frío\")\n```",
       "opciones": [
-        "templado",
         "calor",
-        "templado y calor",
-        "frío"
+        "frío",
+        "templado",
+        "templado y calor"
       ],
-      "correcta": 0,
+      "correcta": 2,
       "explicacion": "Python entra en la **primera** rama que se cumple: `35 > 10` ya es verdadero, así que imprime «templado» y no mira las demás. Para que funcione, la condición más restrictiva (`t > 30`) tiene que ir antes."
     },
     {
@@ -57,12 +57,12 @@
       "tipo": "unica",
       "enunciado": "Con `nota = 9`, ¿qué vale `c` al final?\n\n```python\nif nota >= 5:\n    c = \"aprobado\"\nif nota >= 7:\n    c = \"notable\"\nif nota >= 9:\n    c = \"sobresaliente\"\n```",
       "opciones": [
-        "\"aprobado\"",
         "\"notable\"",
-        "\"sobresaliente\"",
-        "Da error"
+        "Da error",
+        "\"aprobado\"",
+        "\"sobresaliente\""
       ],
-      "correcta": 2,
+      "correcta": 3,
       "explicacion": "Son `if` sueltos: se evalúan los tres y los tres se cumplen, así que cada uno sobrescribe al anterior y queda el último. Aquí funciona por casualidad, porque el más restrictivo va al final. Con el orden contrario fallaría. Con `elif`, solo se ejecuta una rama."
     },
     {
@@ -71,12 +71,12 @@
       "tipo": "unica",
       "enunciado": "Con `mes = 5`, ¿qué da la condición `mes == 12 or 1 or 2`?",
       "opciones": [
-        "False, porque 5 no es 12, 1 ni 2",
         "Un valor verdadero (1), así que el if entraría",
+        "None",
         "Da error de sintaxis",
-        "None"
+        "False, porque 5 no es 12, 1 ni 2"
       ],
-      "correcta": 1,
+      "correcta": 0,
       "explicacion": "Python lo lee como `(mes == 12) or 1 or 2`. `mes == 12` es False, así que `or` pasa a `1`, que es verdadero y es lo que devuelve. Lo correcto es `mes in (12, 1, 2)`, o repetir `mes ==` en cada parte."
     },
     {
@@ -85,10 +85,10 @@
       "tipo": "unica",
       "enunciado": "¿Qué condición equivale a este anidamiento?\n\n```python\nif llueve:\n    if tengo_paraguas:\n        print(\"salgo\")\n```",
       "opciones": [
-        "`if llueve or tengo_paraguas:`",
+        "`if llueve and not tengo_paraguas:`",
         "`if llueve and tengo_paraguas:`",
-        "`if not llueve and tengo_paraguas:`",
-        "`if llueve and not tengo_paraguas:`"
+        "`if llueve or tengo_paraguas:`",
+        "`if not llueve and tengo_paraguas:`"
       ],
       "correcta": 1,
       "explicacion": "Solo se llega al `print` si se cumplen las dos condiciones a la vez: un `if` dentro de otro, sin `else`, equivale a unirlas con `and`."
@@ -99,12 +99,12 @@
       "tipo": "unica",
       "enunciado": "¿Cuál es la sintaxis correcta del operador ternario en Python?",
       "opciones": [
-        "`estado = edad >= 18 ? \"adulto\" : \"menor\"`",
-        "`estado = \"adulto\" if edad >= 18 else \"menor\"`",
         "`estado = if edad >= 18 \"adulto\" else \"menor\"`",
-        "`estado = (edad >= 18, \"adulto\", \"menor\")`"
+        "`estado = (edad >= 18, \"adulto\", \"menor\")`",
+        "`estado = \"adulto\" if edad >= 18 else \"menor\"`",
+        "`estado = edad >= 18 ? \"adulto\" : \"menor\"`"
       ],
-      "correcta": 1,
+      "correcta": 2,
       "explicacion": "En Python va primero el valor si se cumple, luego `if condición`, y luego `else` con el otro valor. La forma `? :` es de C, Java o JavaScript."
     },
     {
@@ -123,10 +123,10 @@
       "opciones": [
         "un café",
         "3 cafés",
-        "3 de té",
-        "No imprime nada"
+        "No imprime nada",
+        "3 de té"
       ],
-      "correcta": 2,
+      "correcta": 3,
       "explicacion": "Los dos primeros patrones exigen que el primer elemento sea \"café\", y es \"té\". El tercero encaja con cualquier lista de dos elementos: `producto` captura \"té\" y `n` captura 3. Se ejecuta solo ese caso."
     },
     {
@@ -135,15 +135,15 @@
       "tipo": "multiple",
       "enunciado": "¿Qué es cierto sobre `match-case`?",
       "opciones": [
-        "`case _:` encaja con cualquier valor y, si está, tiene que ser el último",
-        "Si ningún caso encaja, Python da un error",
         "`case 500 | 502:` encaja con 500 o con 502",
-        "Un patrón de diccionario como `{\"rol\": \"admin\"}` encaja aunque el diccionario tenga más claves"
+        "`case _:` encaja con cualquier valor y, si está, tiene que ser el último",
+        "Un patrón de diccionario como `{\"rol\": \"admin\"}` encaja aunque el diccionario tenga más claves",
+        "Si ningún caso encaja, Python da un error"
       ],
       "correcta": [
         0,
-        2,
-        3
+        1,
+        2
       ],
       "explicacion": "`_` es el comodín y, si está, tiene que ser el último. `|` separa alternativas. Los patrones de mapeo solo exigen las claves que nombran. Si ningún caso encaja, no pasa nada: simplemente no se ejecuta ningún bloque."
     },
@@ -153,12 +153,12 @@
       "tipo": "unica",
       "enunciado": "Con `LIMITE = 100` definido antes, ¿qué hace `case LIMITE:` dentro de un `match`?",
       "opciones": [
-        "Compara el valor con 100",
         "Encaja con cualquier valor y lo guarda en LIMITE (y si no es el último caso, da SyntaxError)",
-        "Da NameError",
-        "Solo encaja si el valor es el texto \"LIMITE\""
+        "Compara el valor con 100",
+        "Solo encaja si el valor es el texto \"LIMITE\"",
+        "Da NameError"
       ],
-      "correcta": 1,
+      "correcta": 0,
       "explicacion": "Un nombre suelto en un patrón es una **captura**, no una comparación: encaja con todo y sobrescribe la variable. Para comparar con una constante se usa un nombre con punto (`Config.LIMITE`), un literal o una guarda: `case x if x == LIMITE:`."
     },
     {
@@ -167,9 +167,9 @@
       "tipo": "unica",
       "enunciado": "Con `texto = \"doce\"`, ¿qué imprime esto?\n\n```python\ntry:\n    n = int(texto)\n    print(\"leído\", n)\nexcept ValueError:\n    print(\"no es un número\")\n```",
       "opciones": [
-        "leído doce",
-        "no es un número",
         "Se para con ValueError",
+        "no es un número",
+        "leído doce",
         "leído y no es un número"
       ],
       "correcta": 1,
@@ -181,13 +181,13 @@
       "tipo": "multiple",
       "enunciado": "¿Para cuáles de estos textos `texto.isdigit()` da `False` aunque `int(texto)` funcione?",
       "opciones": [
-        "`\"42\"`",
         "`\"-5\"`",
+        "`\"42\"`",
         "`\" 7 \"`",
         "`\"3.5\"`"
       ],
       "correcta": [
-        1,
+        0,
         2
       ],
       "explicacion": "`isdigit()` solo es cierto si **todos** los caracteres son cifras, así que rechaza el signo y los espacios, que `int()` sí acepta. `\"42\"` pasa las dos pruebas. `\"3.5\"` falla en las dos: `int()` no acepta decimales."

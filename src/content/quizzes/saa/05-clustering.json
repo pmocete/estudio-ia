@@ -7,12 +7,12 @@
       "tipo": "unica",
       "enunciado": "¿Qué diferencia principal hay entre el clustering y la clasificación?",
       "opciones": [
+        "La clasificación no usa distancias y el clustering sí",
         "El clustering solo funciona con dos variables",
         "En clustering los datos no tienen etiquetas: el algoritmo descubre los grupos por sí mismo",
-        "La clasificación no usa distancias y el clustering sí",
         "El clustering siempre necesita saber de antemano cuántos grupos hay"
       ],
-      "correcta": 1,
+      "correcta": 2,
       "explicacion": "El clustering es **no supervisado**: no hay `y`. La clasificación aprende de ejemplos etiquetados. Que haga falta fijar el número de grupos depende del algoritmo (K-means sí, DBSCAN no)."
     },
     {
@@ -21,12 +21,15 @@
       "tipo": "multiple",
       "enunciado": "¿Qué dos pasos repite K-means en cada iteración?",
       "opciones": [
-        "Asignar cada punto al grupo de su centroide más cercano",
         "Unir los dos grupos más cercanos",
-        "Mover cada centroide a la media de los puntos de su grupo",
-        "Marcar como ruido los puntos alejados"
+        "Asignar cada punto al grupo de su centroide más cercano",
+        "Marcar como ruido los puntos alejados",
+        "Mover cada centroide a la media de los puntos de su grupo"
       ],
-      "correcta": [0, 2],
+      "correcta": [
+        1,
+        3
+      ],
       "explicacion": "K-means alterna **asignar** y **mover centroides a la media**. Unir los grupos más cercanos es el clustering jerárquico aglomerativo, y marcar ruido es cosa de DBSCAN."
     },
     {
@@ -52,12 +55,12 @@
       "tipo": "unica",
       "enunciado": "Agrupas clientes por edad (18–90) y salario anual en euros (15 000–90 000) **sin escalar**. ¿Qué pasará?",
       "opciones": [
-        "Nada: K-means ajusta la escala por sí mismo",
         "La edad dominará la distancia porque varía más deprisa",
-        "El salario dominará la distancia y los grupos se harán casi solo por salario",
-        "K-means dará un error"
+        "K-means dará un error",
+        "Nada: K-means ajusta la escala por sí mismo",
+        "El salario dominará la distancia y los grupos se harán casi solo por salario"
       ],
-      "correcta": 2,
+      "correcta": 3,
       "explicacion": "La distancia euclídea suma diferencias al cuadrado. Las diferencias de salario (miles) aplastan a las de edad (decenas). Hay que estandarizar antes, por ejemplo con `StandardScaler`."
     },
     {
@@ -66,12 +69,12 @@
       "tipo": "unica",
       "enunciado": "¿Para qué sirve el parámetro `n_init=10` de `KMeans`?",
       "opciones": [
-        "Para hacer 10 iteraciones como máximo",
         "Para ejecutar el algoritmo 10 veces con distintos centroides iniciales y quedarse con la solución de menor inercia",
+        "Para hacer 10 iteraciones como máximo",
         "Para buscar 10 clusters",
         "Para descartar los 10 puntos más alejados"
       ],
-      "correcta": 1,
+      "correcta": 0,
       "explicacion": "Como el resultado depende de la inicialización, `n_init` repite todo el algoritmo varias veces y se queda con la mejor solución. Así reduce el riesgo de acabar en un mínimo local malo."
     },
     {
@@ -88,10 +91,10 @@
       "tipo": "unica",
       "enunciado": "Aplicas K-means (k=3) al dataset Iris. Al dibujarlos, los grupos se parecen bastante a las especies reales, pero `accuracy_score(y, etiquetas)` da 0,24. ¿Por qué?",
       "opciones": [
-        "Porque K-means ha fallado",
+        "Porque faltaba estandarizar",
         "Porque los números de cluster son arbitrarios: el grupo 0 de K-means no tiene por qué ser la clase 0. Hay que emparejarlos primero",
-        "Porque `accuracy_score` no funciona con 3 clases",
-        "Porque faltaba estandarizar"
+        "Porque K-means ha fallado",
+        "Porque `accuracy_score` no funciona con 3 clases"
       ],
       "correcta": 1,
       "explicacion": "Los clusters no tienen nombre. Hay que asignar a cada cluster su clase mayoritaria antes de medir la exactitud, o usar una métrica que no dependa de los nombres, como `adjusted_rand_score`."
@@ -101,8 +104,13 @@
       "concepto": "elegir-k-el-método-del-codo",
       "tipo": "unica",
       "enunciado": "Estas son las inercias de K-means para k = 1, 2, …, 7: `12387, 1884, 574, 491, 421, 362, 315`. Según el método del codo, ¿qué k elegirías?",
-      "opciones": ["k = 1", "k = 3", "k = 5", "k = 7, porque tiene la menor inercia"],
-      "correcta": 1,
+      "opciones": [
+        "k = 1",
+        "k = 7, porque tiene la menor inercia",
+        "k = 3",
+        "k = 5"
+      ],
+      "correcta": 2,
       "explicacion": "Hasta k=3 la inercia cae en picado (12387 → 1884 → 574). A partir de ahí apenas baja (574 → 491 → 421…). El codo está en **k = 3**."
     },
     {
@@ -128,12 +136,12 @@
       "tipo": "unica",
       "enunciado": "¿Qué indica que un punto tenga una silueta **negativa**?",
       "opciones": [
+        "Que hay que aumentar k",
         "Que es un punto de ruido",
-        "Que está más cerca, de media, del cluster vecino que del suyo: probablemente está mal asignado",
         "Que su cluster es muy compacto",
-        "Que hay que aumentar k"
+        "Que está más cerca, de media, del cluster vecino que del suyo: probablemente está mal asignado"
       ],
-      "correcta": 1,
+      "correcta": 3,
       "explicacion": "Si s < 0, entonces b < a: el punto encajaría mejor en el grupo vecino."
     },
     {
@@ -142,21 +150,30 @@
       "tipo": "multiple",
       "enunciado": "¿Qué ventajas tiene DBSCAN frente a K-means? (marca todas las correctas)",
       "opciones": [
-        "No hay que indicar el número de clusters",
-        "Encuentra grupos de cualquier forma",
+        "Funciona igual de bien aunque los grupos tengan densidades muy distintas",
         "Identifica los puntos de ruido",
-        "Funciona igual de bien aunque los grupos tengan densidades muy distintas"
+        "No hay que indicar el número de clusters",
+        "Encuentra grupos de cualquier forma"
       ],
-      "correcta": [0, 1, 2],
-      "explicacion": "Las tres primeras son sus puntos fuertes. La última es justo su debilidad: un único `eps` no sirve a la vez para grupos muy densos y muy dispersos."
+      "correcta": [
+        1,
+        2,
+        3
+      ],
+      "explicacion": "No pedir el número de clusters, encontrar grupos de cualquier forma e identificar el ruido son sus puntos fuertes. Las densidades muy distintas son justo su debilidad: un único `eps` no sirve a la vez para grupos muy densos y muy dispersos."
     },
     {
       "id": "ruido-etiqueta",
       "concepto": "dbscan",
       "tipo": "unica",
       "enunciado": "En scikit-learn, ¿qué etiqueta reciben los puntos que DBSCAN considera **ruido**?",
-      "opciones": ["0", "`None`", "-1", "El número del cluster más cercano"],
-      "correcta": 2,
+      "opciones": [
+        "-1",
+        "El número del cluster más cercano",
+        "0",
+        "`None`"
+      ],
+      "correcta": 0,
       "explicacion": "El ruido se marca con **-1**. Por eso, para contar clusters se hace `len(set(etiquetas) - {-1})`."
     },
     {
@@ -165,10 +182,10 @@
       "tipo": "unica",
       "enunciado": "En un dendrograma, ¿qué representa la altura a la que se unen dos ramas?",
       "opciones": [
-        "El número de puntos de cada rama",
+        "La silueta del grupo resultante",
         "La distancia entre esos dos grupos en el momento en que se unen",
-        "El orden en que se leyeron los datos",
-        "La silueta del grupo resultante"
+        "El número de puntos de cada rama",
+        "El orden en que se leyeron los datos"
       ],
       "correcta": 1,
       "explicacion": "La altura es la distancia de unión. Por eso se corta el árbol donde hay un gran salto vertical: esos grupos están muy separados."

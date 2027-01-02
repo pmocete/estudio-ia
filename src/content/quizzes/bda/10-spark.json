@@ -7,12 +7,12 @@
       "tipo": "unica",
       "enunciado": "En un clúster Hadoop con Spark, ¿qué hace cada pieza?",
       "opciones": [
-        "Spark guarda los datos y HDFS los procesa",
-        "HDFS guarda los datos, YARN reparte los recursos y Spark hace el cálculo",
+        "YARN guarda los datos y Spark los reparte",
         "Spark sustituye a HDFS y a YARN",
-        "YARN guarda los datos y Spark los reparte"
+        "Spark guarda los datos y HDFS los procesa",
+        "HDFS guarda los datos, YARN reparte los recursos y Spark hace el cálculo"
       ],
-      "correcta": 1,
+      "correcta": 3,
       "explicacion": "Spark es un motor de procesamiento: no almacena datos ni gestiona máquinas. Lee y escribe en HDFS y pide los recursos a YARN, igual que MapReduce."
     },
     {
@@ -29,12 +29,12 @@
       "tipo": "unica",
       "enunciado": "¿Cómo procesa Spark los datos que llegan sin parar?",
       "opciones": [
-        "Evento a evento, al instante",
         "En micro-lotes: junta lo que llega en intervalos cortos y procesa cada uno como un lote pequeño",
         "Guardándolo todo y procesándolo una vez al día",
+        "Evento a evento, al instante",
         "No puede: solo trabaja por lotes"
       ],
-      "correcta": 1,
+      "correcta": 0,
       "explicacion": "Spark Streaming (y hoy Structured Streaming) trabaja en micro-lotes, con retrasos de segundos: casi tiempo real."
     },
     {
@@ -43,12 +43,12 @@
       "tipo": "unica",
       "enunciado": "Has instalado la versión de Spark «sin Hadoop». ¿Para qué sirve `export SPARK_DIST_CLASSPATH=$(hadoop classpath)`?",
       "opciones": [
+        "Para formatear HDFS",
         "Para que Spark encuentre las librerías del Hadoop que ya tienes instalado",
         "Para cambiar el puerto de la interfaz web",
-        "Para que pyspark use Python 3",
-        "Para formatear HDFS"
+        "Para que pyspark use Python 3"
       ],
-      "correcta": 0,
+      "correcta": 1,
       "explicacion": "La versión sin Hadoop no trae sus librerías: con esa variable se las pasa el Hadoop instalado. Sin ella, Spark no arranca."
     },
     {
@@ -57,12 +57,12 @@
       "tipo": "unica",
       "enunciado": "Lanzas un programa con `spark-submit --master yarn --deploy-mode cluster`. ¿Dónde ves lo que imprime con `print`?",
       "opciones": [
-        "En tu terminal",
-        "En los registros de YARN del contenedor del driver",
         "En HDFS, en /user/spark",
-        "En ningún sitio"
+        "En ningún sitio",
+        "En los registros de YARN del contenedor del driver",
+        "En tu terminal"
       ],
-      "correcta": 1,
+      "correcta": 2,
       "explicacion": "En modo clúster el driver corre en un nodo, dentro del ApplicationMaster, así que su salida va a los registros de YARN (`yarn logs -applicationId …`). En modo cliente la verías en tu terminal."
     },
     {
@@ -88,15 +88,15 @@
       "tipo": "multiple",
       "enunciado": "¿Cuáles de estas operaciones son **acciones** (lanzan un trabajo)?",
       "opciones": [
-        "count()",
-        "map(f)",
-        "take(5)",
+        "saveAsTextFile(ruta)",
         "filter(f)",
-        "saveAsTextFile(ruta)"
+        "map(f)",
+        "count()",
+        "take(5)"
       ],
       "correcta": [
         0,
-        2,
+        3,
         4
       ],
       "explicacion": "Las acciones piden un resultado: contar, traer elementos o guardar. `map` y `filter` son transformaciones: solo apuntan qué hacer."
@@ -108,11 +108,11 @@
       "enunciado": "Escribes `r2 = r1.map(f)` con una `f` que falla con ciertos datos. ¿Cuándo aparece el error?",
       "opciones": [
         "Al escribir esa línea",
-        "Cuando se lanza la primera acción que necesita calcular r2",
+        "Al cerrar el SparkContext",
         "Nunca: Spark ignora los errores",
-        "Al cerrar el SparkContext"
+        "Cuando se lanza la primera acción que necesita calcular r2"
       ],
-      "correcta": 1,
+      "correcta": 3,
       "explicacion": "Las transformaciones son perezosas: `map` no ejecuta `f`. El error salta cuando una acción obliga a recorrer los datos."
     },
     {
@@ -130,16 +130,16 @@
       "tipo": "multiple",
       "enunciado": "¿Cuáles de estas transformaciones provocan un **shuffle**?",
       "opciones": [
-        "reduceByKey",
         "filter",
         "groupByKey",
-        "map",
-        "sortBy"
+        "sortBy",
+        "reduceByKey",
+        "map"
       ],
       "correcta": [
-        0,
+        1,
         2,
-        4
+        3
       ],
       "explicacion": "Las transformaciones anchas necesitan datos de muchas particiones y tienen que moverlos por la red. `map` y `filter` son estrechas: cada partición se transforma sola."
     },
@@ -158,12 +158,12 @@
       "tipo": "unica",
       "enunciado": "Para contar palabras, ¿por qué es mejor `reduceByKey(add)` que `groupByKey()` seguido de sumar?",
       "opciones": [
-        "Porque groupByKey no existe en PySpark",
         "Porque reduceByKey combina los valores dentro de cada partición antes del shuffle, y viajan muchos menos datos por la red",
+        "Porque groupByKey no existe en PySpark",
         "Porque reduceByKey no provoca shuffle",
         "Porque groupByKey da resultados distintos"
       ],
-      "correcta": 1,
+      "correcta": 0,
       "explicacion": "Las dos provocan shuffle y dan el mismo resultado, pero `reduceByKey` suma antes en cada partición (como el combiner de MapReduce): viaja un par por palabra y partición, no uno por aparición."
     },
     {
@@ -172,9 +172,9 @@
       "tipo": "unica",
       "enunciado": "Se cae un nodo y se pierde una partición de un RDD (sin caché ni réplicas). ¿Qué hace Spark?",
       "opciones": [
-        "Aborta el trabajo: los datos se han perdido",
-        "Usa el linaje para volver a calcular solo esa partición desde su origen",
         "Copia la partición de otro nodo, donde tenía una réplica",
+        "Usa el linaje para volver a calcular solo esa partición desde su origen",
+        "Aborta el trabajo: los datos se han perdido",
         "Reinicia el programa entero desde el principio"
       ],
       "correcta": 1,
@@ -186,12 +186,12 @@
       "tipo": "unica",
       "enunciado": "Un RDD caro de calcular se usa en tres acciones seguidas, sin `cache()`. ¿Cuántas veces se calcula?",
       "opciones": [
-        "Una: Spark guarda siempre los resultados",
-        "Tres: cada acción recalcula la cadena desde el principio",
         "Ninguna hasta que se llame a cache()",
-        "Dos"
+        "Dos",
+        "Tres: cada acción recalcula la cadena desde el principio",
+        "Una: Spark guarda siempre los resultados"
       ],
-      "correcta": 1,
+      "correcta": 2,
       "explicacion": "Los resultados intermedios no se guardan. Con `cache()` antes de la primera acción, se calcularía una vez y las otras dos lo leerían de memoria."
     }
   ]

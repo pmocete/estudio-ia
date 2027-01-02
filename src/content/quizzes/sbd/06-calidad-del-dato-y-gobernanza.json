@@ -16,12 +16,12 @@
       "tipo": "unica",
       "enunciado": "¿En qué fase de un ETL conviene detectar que una entrega es anterior a su salida?",
       "opciones": [
+        "En la carga",
         "En la extracción",
         "En la transformación, al validar",
-        "En la carga",
         "En el informe final, a mano"
       ],
-      "correcta": 1,
+      "correcta": 2,
       "explicacion": "La **transformación** es donde se limpia y se **valida**, antes de que el dato llegue al destino. Si se arregla a mano en el informe, el error sigue en los datos y vuelve a aparecer en el siguiente."
     },
     {
@@ -31,16 +31,16 @@
       "enunciado": "¿Cuáles son objetivos de la gobernanza de datos?",
       "opciones": [
         "Disponibilidad",
+        "Que los datos ocupen poco",
         "Integridad",
-        "Seguridad",
         "Cumplimiento normativo",
-        "Que los datos ocupen poco"
+        "Seguridad"
       ],
       "correcta": [
         0,
-        1,
         2,
-        3
+        3,
+        4
       ],
       "explicacion": "La gobernanza busca que los datos estén **disponibles** para quien los necesita, sean **correctos** y coherentes, estén **protegidos** y cumplan la **ley** (como el RGPD). Que ocupen poco es una cuestión de almacenamiento, no un objetivo de la gobernanza."
     },
@@ -58,12 +58,12 @@
       "tipo": "unica",
       "enunciado": "En FL Logistics, ¿quién decide que «una entrega anterior a la salida es inválida y hay que descartarla»?",
       "opciones": [
-        "El propietario del dato (la dirección de logística)",
+        "Nadie: lo decide el programa",
         "El custodio (el equipo de datos)",
         "El analista que hace el informe",
-        "Nadie: lo decide el programa"
+        "El propietario del dato (la dirección de logística)"
       ],
-      "correcta": 0,
+      "correcta": 3,
       "explicacion": "El **propietario** responde de que el dato sirva al negocio y decide qué es válido. El **custodio** convierte esa decisión en una regla automática y se ocupa del almacenamiento y los controles. El analista lo usa."
     },
     {
@@ -72,12 +72,12 @@
       "tipo": "unica",
       "enunciado": "«Los registros de GPS de los repartidores se borran a los 90 días.» ¿Qué tipo de política es?",
       "opciones": [
-        "De acceso",
-        "De uso",
         "De retención",
-        "De calidad"
+        "De calidad",
+        "De acceso",
+        "De uso"
       ],
-      "correcta": 2,
+      "correcta": 0,
       "explicacion": "Las políticas de **retención** dicen cuánto tiempo se guarda un dato y cuándo se archiva o se borra. Las de acceso dicen **quién** lo puede ver; las de uso, **para qué** se puede usar."
     },
     {
@@ -86,10 +86,10 @@
       "tipo": "unica",
       "enunciado": "El escáner mandó dos veces el mismo pedido. ¿Qué dimensión de la calidad falla?",
       "opciones": [
-        "Completitud",
-        "Unicidad",
         "Exactitud",
-        "Actualidad"
+        "Unicidad",
+        "Actualidad",
+        "Completitud"
       ],
       "correcta": 1,
       "explicacion": "La **unicidad** pide que cada hecho aparezca una sola vez. Un pedido duplicado se cuenta dos veces en cualquier suma o recuento."
@@ -100,12 +100,12 @@
       "tipo": "unica",
       "enunciado": "En la columna `estado` aparecen «Entregado», «entregado » y «ENTREGADO». ¿Qué dimensión falla?",
       "opciones": [
-        "Consistencia",
-        "Unicidad",
         "Completitud",
-        "Exactitud"
+        "Exactitud",
+        "Consistencia",
+        "Unicidad"
       ],
-      "correcta": 0,
+      "correcta": 2,
       "explicacion": "Es el mismo valor escrito de tres formas: falla la **consistencia**. Y tiene un efecto escondido: un filtro por `estado == \"entregado\"` se deja fuera las otras dos formas."
     },
     {
@@ -123,11 +123,11 @@
       "enunciado": "Un pedido **en ruta** no tiene retraso (es nulo). ¿Es un problema de calidad?",
       "opciones": [
         "Sí, de completitud: falta un valor",
-        "No: aún no se ha entregado, así que es correcto que no tenga retraso",
         "Sí, de exactitud",
-        "Sí, de unicidad"
+        "Sí, de unicidad",
+        "No: aún no se ha entregado, así que es correcto que no tenga retraso"
       ],
-      "correcta": 1,
+      "correcta": 3,
       "explicacion": "Un nulo no siempre es un error. El retraso solo existe cuando hay entrega, así que en un pedido en ruta el nulo es **correcto**. La regla de completitud es «un **entregado** sin retraso», no «cualquier fila sin retraso»."
     },
     {
@@ -136,12 +136,12 @@
       "tipo": "unica",
       "enunciado": "«La columna `retraso` está en horas, se calcula como entrega menos salida y la mantiene el equipo de datos.» ¿Qué es esa información?",
       "opciones": [
-        "Un dato",
         "Un metadato",
-        "Una política de retención",
-        "Un control"
+        "Un control",
+        "Un dato",
+        "Una política de retención"
       ],
-      "correcta": 1,
+      "correcta": 0,
       "explicacion": "Es información **sobre** el dato: su significado, su unidad, cómo se calcula y quién lo mantiene. Eso son **metadatos**, y reunidos para todas las tablas forman el catálogo de datos."
     },
     {
@@ -150,12 +150,12 @@
       "tipo": "unica",
       "enunciado": "El informe mensual da un retraso medio rarísimo. ¿Qué herramienta ayuda a encontrar en qué paso se estropeó?",
       "opciones": [
+        "Un SLA",
         "El linaje del dato",
         "Una política de acceso",
-        "Un SLA",
         "Comprimir las tablas"
       ],
-      "correcta": 0,
+      "correcta": 1,
       "explicacion": "El **linaje** registra de dónde viene cada dato y por qué transformaciones ha pasado. Recorriéndolo hacia atrás desde el informe se llega al paso (o a la fuente) que metió el error."
     },
     {
@@ -172,12 +172,12 @@
       "tipo": "unica",
       "enunciado": "¿Cuál de estos es un SLA de calidad bien planteado?",
       "opciones": [
-        "«Los datos de pedidos tienen que ser buenos»",
-        "«Al menos el 98 % de los pedidos entregados tienen el retraso informado; si no, se avisa a la dirección de logística»",
         "«Se revisarán los datos cuando haya tiempo»",
-        "«Los datos no pueden tener errores»"
+        "«Los datos no pueden tener errores»",
+        "«Al menos el 98 % de los pedidos entregados tienen el retraso informado; si no, se avisa a la dirección de logística»",
+        "«Los datos de pedidos tienen que ser buenos»"
       ],
-      "correcta": 1,
+      "correcta": 2,
       "explicacion": "Un SLA es un compromiso **medible**, con un umbral y una consecuencia (avisar al propietario). «Tienen que ser buenos» o «sin errores» no se pueden medir ni cumplir."
     },
     {
@@ -187,11 +187,11 @@
       "enunciado": "Para quitar retrasos imposibles escribes `lote[lote.retraso_horas.between(0, 240)]`. Los pedidos en ruta tienen el retraso nulo. ¿Qué les pasa?",
       "opciones": [
         "Se quedan, porque un nulo no es imposible",
-        "Desaparecen todos: `between` es falso para los nulos",
         "Da un error",
-        "Se les pone retraso 0"
+        "Se les pone retraso 0",
+        "Desaparecen todos: `between` es falso para los nulos"
       ],
-      "correcta": 1,
+      "correcta": 3,
       "explicacion": "Una comparación con un nulo no es verdadera, así que `between` los descarta **todos**, sin aviso. La regla correcta es `lote.retraso_horas.isna() | lote.retraso_horas.between(0, 240)`. Igual en PySpark."
     }
   ]

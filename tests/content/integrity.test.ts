@@ -46,3 +46,17 @@ describe('fórmulas de los cuestionarios', () => {
     });
   }
 });
+
+describe('posición de la respuesta correcta', () => {
+  for (const t of cargarTemas()) {
+    if (!t.quiz) continue;
+    it(`${t.tema}: la opción correcta no se concentra en una misma posición`, () => {
+      const unicas = t.quiz!.preguntas.filter((p: any) => p.opciones && !Array.isArray(p.correcta));
+      if (unicas.length < 5) return;
+      const cuenta = new Map<number, number>();
+      for (const p of unicas as any[]) cuenta.set(p.correcta, (cuenta.get(p.correcta) ?? 0) + 1);
+      const max = Math.max(...cuenta.values());
+      expect(max / unicas.length, `demasiadas respuestas correctas en la misma posición: ${JSON.stringify([...cuenta])}`).toBeLessThanOrEqual(0.5);
+    });
+  }
+});

@@ -15,12 +15,12 @@
       "tipo": "unica",
       "enunciado": "Un hospital quiere un modelo que necesite **pedir menos análisis** a cada paciente nuevo. ¿Qué tipo de reducción le sirve?",
       "opciones": [
+        "Cualquiera de las tres: todas reducen el número de columnas",
         "Selección de variables (por ejemplo, con Lasso o RFE), porque el modelo final solo usa algunas de las columnas originales",
-        "PCA, porque reduce mucho más el número de columnas",
         "LDA, porque es supervisado",
-        "Cualquiera de las tres: todas reducen el número de columnas"
+        "PCA, porque reduce mucho más el número de columnas"
       ],
-      "correcta": 0,
+      "correcta": 1,
       "explicacion": "Solo la **selección** se queda con un subconjunto de las columnas originales: los análisis descartados ya no hacen falta. PCA y LDA son **extracción**: cada componente nueva combina **todas** las columnas originales, así que para calcularla hay que seguir midiéndolas todas. Reducen las columnas con las que trabaja el modelo, no lo que hay que medir."
     },
     {
@@ -38,12 +38,12 @@
       "tipo": "unica",
       "enunciado": "En los pacientes de diabetes, `s1` y `s2` tienen una correlación de 0,90 entre sí. Con el objetivo, `s1` tiene 0,212 y `s2`, 0,174. Siguiendo el método de filtrado, ¿qué se hace?",
       "opciones": [
-        "Quitar `s2`, porque dice casi lo mismo que `s1` y se relaciona menos con el objetivo",
         "Quitar `s1`, porque tiene la correlación más alta con el objetivo y eso indica sobreajuste",
-        "Quitar las dos, porque una correlación de 0,90 entre variables invalida ambas",
-        "Nada: la correlación entre variables no importa, solo la correlación con el objetivo"
+        "Nada: la correlación entre variables no importa, solo la correlación con el objetivo",
+        "Quitar `s2`, porque dice casi lo mismo que `s1` y se relaciona menos con el objetivo",
+        "Quitar las dos, porque una correlación de 0,90 entre variables invalida ambas"
       ],
-      "correcta": 0,
+      "correcta": 2,
       "explicacion": "Dos variables tan correlacionadas son **redundantes** (multicolinealidad): con una casi se sabe la otra. Se conserva la que más se relaciona con el objetivo (`s1`, 0,212) y se quita la otra (`s2`). No se quitan las dos, porque la información que comparten sí puede ser útil. Ojo, de todos modos: este razonamiento mira las variables por pares, y RFE muestra que en este dataset `s1` y `s2` aportan **juntas** algo que ninguna aporta sola."
     },
     {
@@ -52,12 +52,12 @@
       "tipo": "unica",
       "enunciado": "En una regresión de statsmodels, el coeficiente de `bmi` tiene un p-valor de 0,001. ¿Qué significa?",
       "opciones": [
-        "Si `bmi` no influyera nada en el objetivo, sería muy raro obtener por puro azar un coeficiente tan alejado de 0 como el que ha salido",
-        "Hay un 0,1 % de probabilidad de que `bmi` no influya en el objetivo",
         "`bmi` explica el 0,1 % de la variabilidad del objetivo",
-        "El coeficiente de `bmi` tiene un error de ±0,001"
+        "Hay un 0,1 % de probabilidad de que `bmi` no influya en el objetivo",
+        "El coeficiente de `bmi` tiene un error de ±0,001",
+        "Si `bmi` no influyera nada en el objetivo, sería muy raro obtener por puro azar un coeficiente tan alejado de 0 como el que ha salido"
       ],
-      "correcta": 0,
+      "correcta": 3,
       "explicacion": "El p-valor se calcula **suponiendo** que el coeficiente verdadero es 0 y mide lo sorprendente que sería, en ese caso, el coeficiente obtenido. Un p-valor pequeño indica que los datos encajan mal con «`bmi` no influye». Pero no es la probabilidad de que la variable sea inútil: esa interpretación, muy extendida, es incorrecta. Tampoco mide cuánto explica la variable (eso se parece más a R²) ni el tamaño del error del coeficiente."
     },
     {
@@ -66,13 +66,17 @@
       "tipo": "multiple",
       "enunciado": "¿Qué afirmaciones sobre `RFE` y `RFECV` son correctas?",
       "opciones": [
-        "RFE entrena el modelo, quita la variable menos importante según el propio modelo y repite hasta quedarse con las que le pidas",
+        "Como no calculan p-valores, son mucho más baratos que un filtro por correlación",
         "Con una regresión lineal, RFE debería recibir los datos escalados",
+        "RFE entrena el modelo, quita la variable menos importante según el propio modelo y repite hasta quedarse con las que le pidas",
         "En `ranking_`, las variables elegidas tienen el número más alto",
-        "RFECV elige cuántas variables quedarse con validación cruzada",
-        "Como no calculan p-valores, son mucho más baratos que un filtro por correlación"
+        "RFECV elige cuántas variables quedarse con validación cruzada"
       ],
-      "correcta": [0, 1, 3],
+      "correcta": [
+        1,
+        2,
+        4
+      ],
       "explicacion": "RFE va hacia atrás usando la importancia que da el modelo (`coef_` o `feature_importances_`). Con un modelo lineal, el tamaño de un coeficiente depende de las unidades, así que sin escalar se quitan variables por sus unidades. En `ranking_`, las elegidas tienen un **1**; los números altos son las que se quitaron primero. RFECV prueba todos los tamaños con validación cruzada. Y los wrapper son **caros**: entrenan el modelo muchas veces, mientras que un filtro solo calcula una correlación por columna."
     },
     {
@@ -90,8 +94,8 @@
       "enunciado": "Con los datos de diabetes **sin estandarizar**, `Lasso(alpha=5)` anula el coeficiente de `s5`, una de las variables más útiles (va de 3,3 a 6,1). Estandarizando antes, la conserva. ¿Por qué?",
       "opciones": [
         "Como `s5` se mide en números pequeños, necesita un coeficiente grande para influir, y la penalización castiga los coeficientes grandes",
-        "Porque Lasso sin estandarizar elimina siempre las variables con más varianza",
         "Porque `StandardScaler` aumenta la correlación de `s5` con el objetivo",
+        "Porque Lasso sin estandarizar elimina siempre las variables con más varianza",
         "Porque sin estandarizar Lasso no converge y devuelve coeficientes al azar"
       ],
       "correcta": 0,
@@ -120,12 +124,12 @@
       "tipo": "unica",
       "enunciado": "Has reducido los vinos de 13 a 2 componentes con PCA. En `components_`, la PC1 tiene sus pesos más grandes en `flavanoids` y `total_phenols`. ¿Qué afirmación es correcta?",
       "opciones": [
-        "La PC1 es una combinación de las 13 variables, en la que los fenoles pesan más; para calcularla en un vino nuevo hacen falta sus 13 análisis",
         "PCA ha seleccionado `flavanoids` y `total_phenols` y ha descartado las demás variables",
+        "La PC1 es una combinación de las 13 variables, en la que los fenoles pesan más; para calcularla en un vino nuevo hacen falta sus 13 análisis",
         "La PC1 es la variable que mejor separa las tres variedades de vino",
         "Si cambiamos el signo de todos los pesos de la PC1, obtenemos una dirección distinta y peor"
       ],
-      "correcta": 0,
+      "correcta": 1,
       "explicacion": "Cada componente es una **combinación lineal** de todas las variables (estandarizadas), y los pesos de `components_` dicen cuánto contribuye cada una. Unos pesos grandes ayudan a interpretarla («la PC1 mide los fenoles»), pero PCA no descarta ninguna variable. Tampoco busca separar las variedades: no mira la `y`, busca máxima varianza (separar clases es lo que hace LDA). Y el signo es arbitrario: la PC1 con todos los signos cambiados es la misma recta."
     },
     {
@@ -146,10 +150,14 @@
         "Es supervisado: para ajustarlo hace falta la clase de cada fila",
         "Además de reducir dimensiones, puede clasificar directamente con `predict`",
         "En un problema de dos clases, puede reducir los datos a 2 dimensiones para dibujarlos",
-        "Busca direcciones en las que las medias de las clases queden lejos y cada clase quede apretada",
-        "Su `explained_variance_ratio_` mide lo mismo que el de PCA: la parte de la varianza total de los datos"
+        "Su `explained_variance_ratio_` mide lo mismo que el de PCA: la parte de la varianza total de los datos",
+        "Busca direcciones en las que las medias de las clases queden lejos y cada clase quede apretada"
       ],
-      "correcta": [0, 1, 3],
+      "correcta": [
+        0,
+        1,
+        4
+      ],
       "explicacion": "LDA se ajusta con `fit(X, y)` y busca las direcciones que mejor **separan las clases**: medias lejos y clases compactas (el criterio de Fisher). También es un clasificador, con fronteras rectas entre clases. Con dos clases solo puede dar **una** componente (2 − 1), una recta. Y su `explained_variance_ratio_` reparte la **separación entre clases** entre sus componentes, no la varianza total de los datos."
     },
     {
@@ -158,12 +166,12 @@
       "tipo": "unica",
       "enunciado": "Tienes datos de clientes **sin ninguna etiqueta** y quieres reducir 40 columnas numéricas a unas pocas para agruparlos después con K-means. ¿Qué técnica encaja?",
       "opciones": [
-        "PCA, porque no necesita etiquetas y tiene `transform` para aplicarlo a clientes nuevos",
         "LDA, porque es la que mejor separa los grupos",
-        "t-SNE, porque las distancias de su dibujo representan fielmente las del espacio original",
-        "Ninguna: la reducción de dimensionalidad solo se puede hacer antes de un modelo supervisado"
+        "Ninguna: la reducción de dimensionalidad solo se puede hacer antes de un modelo supervisado",
+        "PCA, porque no necesita etiquetas y tiene `transform` para aplicarlo a clientes nuevos",
+        "t-SNE, porque las distancias de su dibujo representan fielmente las del espacio original"
       ],
-      "correcta": 0,
+      "correcta": 2,
       "explicacion": "Sin etiquetas, LDA no se puede usar: necesita la clase de cada fila para saber qué separar. PCA no las necesita y, como tiene `transform`, se puede ajustar una vez y aplicar después a clientes nuevos. t-SNE da dibujos muy vistosos, pero las distancias entre grupos y sus tamaños no significan nada, y no tiene `transform`: sirve para mirar los datos, no para prepararlos para otro algoritmo."
     },
     {

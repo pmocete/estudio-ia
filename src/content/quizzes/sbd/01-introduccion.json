@@ -15,12 +15,12 @@
       "tipo": "unica",
       "enunciado": "¿Qué convierte un problema de datos en un problema de Big Data?",
       "opciones": [
+        "Que se usen técnicas de machine learning",
         "Que los datos ocupen más de 1 TB",
-        "Que los datos no se puedan guardar y procesar en un tiempo útil con las herramientas tradicionales, por su volumen, su velocidad o su variedad",
         "Que los datos estén en la nube",
-        "Que se usen técnicas de machine learning"
+        "Que los datos no se puedan guardar y procesar en un tiempo útil con las herramientas tradicionales, por su volumen, su velocidad o su variedad"
       ],
-      "correcta": 1,
+      "correcta": 3,
       "explicacion": "No hay un umbral en gigas: lo que define Big Data es que alguna característica de los datos (cuántos son, a qué ritmo llegan, en cuántos formatos) **rompe la forma clásica de trabajar** con un servidor y una base relacional. La nube y el machine learning se usan mucho con Big Data, pero no lo definen."
     },
     {
@@ -46,12 +46,12 @@
       "tipo": "unica",
       "enunciado": "Una conexión de **1 Gbit/s**, ¿cuántos megabytes por segundo puede descargar como mucho?",
       "opciones": [
-        "1000 MB/s",
         "125 MB/s",
+        "1000 MB/s",
         "1024 MB/s",
         "8 MB/s"
       ],
-      "correcta": 1,
+      "correcta": 0,
       "explicacion": "Las velocidades de red van en **bits** por segundo y los tamaños en **bytes**, y un byte son 8 bits: $10^{9} / 8 = 1{,}25 \\cdot 10^{8}$ bytes/s, es decir, **125 MB/s**. Confundir bits y bytes da un error de ocho veces."
     },
     {
@@ -68,12 +68,12 @@
       "tipo": "unica",
       "enunciado": "Un sensor de temperatura de una oficina averiado empieza a mandar lecturas de 300 °C. ¿Con qué V tiene que ver este problema?",
       "opciones": [
-        "Volumen",
-        "Velocidad",
+        "Variedad",
         "Veracidad",
-        "Variedad"
+        "Volumen",
+        "Velocidad"
       ],
-      "correcta": 2,
+      "correcta": 1,
       "explicacion": "La **veracidad** es cuánto te puedes fiar de los datos: valores imposibles, incompletos, duplicados o ruidosos. Un sistema Big Data tiene que detectarlos (en la capa de procesamiento; la calidad del dato se trata en el tema 6) antes de que estropeen los análisis: una media con lecturas de 300 °C no dice nada de la oficina."
     },
     {
@@ -82,12 +82,12 @@
       "tipo": "unica",
       "enunciado": "Una cadena de tiendas quiere analizar juntas sus ventas (en CSV), las reseñas de los clientes (texto libre) y las fotos de los productos devueltos. ¿Qué V describe mejor la dificultad?",
       "opciones": [
-        "Variedad",
         "Velocidad",
         "Volumen",
+        "Variedad",
         "Valor"
       ],
-      "correcta": 0,
+      "correcta": 2,
       "explicacion": "La **variedad** es la mezcla de formatos: estructurados (la tabla de ventas), no estructurados (texto, imágenes). El reto no es la cantidad, sino **combinar** datos que necesitan procesos distintos para poder analizarse juntos."
     },
     {
@@ -96,13 +96,13 @@
       "tipo": "multiple",
       "enunciado": "¿Qué situaciones son, sobre todo, un reto de **velocidad**?",
       "opciones": [
+        "Las facturas llegan en PDF y los pedidos en JSON",
         "Llegan 400 posiciones GPS por segundo y hay que pintarlas en un mapa en cuanto llegan",
-        "Hay que guardar diez años de pedidos de una tienda",
         "Un sistema procesa 300 mensajes por segundo y le llegan 500",
-        "Las facturas llegan en PDF y los pedidos en JSON"
+        "Hay que guardar diez años de pedidos de una tienda"
       ],
       "correcta": [
-        0,
+        1,
         2
       ],
       "explicacion": "La velocidad limita la **capacidad de cálculo por unidad de tiempo**: si llegan más mensajes por segundo de los que se procesan, la cola crece sin fin, aunque cada mensaje sea pequeño. Guardar diez años es **volumen**, y mezclar PDF y JSON es **variedad**."
@@ -130,12 +130,12 @@
       "tipo": "unica",
       "enunciado": "¿Qué tipo de fuente genera más **registros** (mensajes, eventos) y es la que más crece?",
       "opciones": [
+        "Los formularios que rellenan los clientes",
         "Las personas, con lo que escriben en redes sociales",
-        "Las máquinas: sensores, logs de servidores y eventos de aplicaciones",
         "Las bases de datos de facturación",
-        "Los formularios que rellenan los clientes"
+        "Las máquinas: sensores, logs de servidores y eventos de aplicaciones"
       ],
-      "correcta": 1,
+      "correcta": 3,
       "explicacion": "Una persona escribe unos pocos mensajes al día; un sensor manda uno **cada segundo, todos los días**, sin cansarse, y cada servidor registra cada petición que recibe. Por eso las máquinas (IoT, logs, eventos) son las que más registros aportan y más deprisa crecen. (Medido en bytes, el vídeo que suben las personas también pesa mucho.)"
     },
     {
@@ -144,12 +144,12 @@
       "tipo": "unica",
       "enunciado": "La app de una tienda reenvía a veces el mismo pedido si la red falla, y llegan duplicados. ¿En qué capa de un sistema Big Data se eliminan?",
       "opciones": [
-        "Ingesta",
-        "Almacenamiento",
         "Procesamiento",
-        "Análisis y visualización"
+        "Análisis y visualización",
+        "Ingesta",
+        "Almacenamiento"
       ],
-      "correcta": 2,
+      "correcta": 0,
       "explicacion": "La capa de **procesamiento** limpia, transforma e integra los datos: quita duplicados, descarta valores imposibles, unifica formatos, y después agrega. La ingesta solo los recibe tal cual, y si se saltara el procesamiento, el cuadro de mando contaría más ventas de las que hubo."
     },
     {
@@ -159,13 +159,13 @@
       "enunciado": "¿Qué afirmaciones sobre la arquitectura por capas son correctas?",
       "opciones": [
         "Un sistema Big Data es una cadena de etapas, no una única herramienta",
+        "A veces se guarda el dato en bruto y se transforma después",
         "Hadoop, por sí solo, ya es un sistema Big Data completo, de la ingesta a los cuadros de mando",
-        "Especializar cada capa permite repartir cada una entre muchas máquinas",
-        "A veces se guarda el dato en bruto y se transforma después"
+        "Especializar cada capa permite repartir cada una entre muchas máquinas"
       ],
       "correcta": [
         0,
-        2,
+        1,
         3
       ],
       "explicacion": "La arquitectura es un *pipeline* de capas (ingesta, almacenamiento, procesamiento, análisis) en el que cada una se especializa y se puede escalar por separado. Hadoop cubre almacenamiento (HDFS) y procesamiento (MapReduce), pero no la ingesta ni la visualización. Y guardar en bruto para transformar después es el enfoque **ELT** del tema 5."

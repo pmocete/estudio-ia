@@ -7,10 +7,10 @@
       "tipo": "unica",
       "enunciado": "En un mismo servidor MySQL hay una base `empresa` y otra `tienda`. ¿Qué es MySQL?",
       "opciones": [
-        "Una base de datos",
+        "Un lenguaje de consulta",
         "Un sistema gestor de bases de datos: el programa que define, construye y manipula las bases de datos",
-        "Una tabla",
-        "Un lenguaje de consulta"
+        "Una base de datos",
+        "Una tabla"
       ],
       "correcta": 1,
       "explicacion": "MySQL es un **SGBD**: el programa a través del cual se crean y usan las bases de datos. `empresa` y `tienda` son dos **bases de datos** distintas que gestiona el mismo MySQL. El lenguaje con el que se le habla es SQL."
@@ -21,15 +21,15 @@
       "tipo": "multiple",
       "enunciado": "¿Cuáles son tareas típicas del administrador de la base de datos?",
       "opciones": [
-        "Conceder y retirar permisos de acceso",
         "Planificar las copias de seguridad",
         "Investigar por qué el sistema responde lento",
-        "Registrar cada día las ventas de la caja"
+        "Registrar cada día las ventas de la caja",
+        "Conceder y retirar permisos de acceso"
       ],
       "correcta": [
         0,
         1,
-        2
+        3
       ],
       "explicacion": "El administrador se ocupa de la parte técnica: estructura, métodos de acceso, **seguridad y permisos**, **copias de seguridad** y el **buen funcionamiento** del sistema. Registrar ventas con una transacción ya programada es lo que hace un usuario final paramétrico."
     },
@@ -39,12 +39,12 @@
       "tipo": "unica",
       "enunciado": "En la librería, `libros.autor_id` guarda el `id` de un autor de la tabla `autores`. ¿Qué es `libros.autor_id`?",
       "opciones": [
+        "Un índice",
         "La clave primaria de libros",
         "Una clave foránea: una columna que apunta a la clave primaria de otra tabla",
-        "Un campo calculado",
-        "Un índice"
+        "Un campo calculado"
       ],
-      "correcta": 1,
+      "correcta": 2,
       "explicacion": "Una **clave foránea** relaciona dos tablas guardando en una la clave primaria de la otra. Así el nombre y el país del autor están una sola vez, en `autores`, y cada libro solo guarda a quién pertenece. La clave primaria de `libros` es `libros.id`."
     },
     {
@@ -53,12 +53,12 @@
       "tipo": "unica",
       "enunciado": "En una tabla `pedidos` se guarda, en cada pedido, el nombre, la dirección y el teléfono del cliente. ¿Qué problema de diseño hay?",
       "opciones": [
-        "Ninguno: así la consulta es más rápida",
-        "Los datos del cliente se repiten en cada pedido; si cambian, hay que actualizarlos en todos y es fácil que se contradigan. Deberían estar en una tabla `clientes` y el pedido guardar solo su clave",
+        "El teléfono debería ser un número",
         "Falta una columna de fecha",
-        "El teléfono debería ser un número"
+        "Ninguno: así la consulta es más rápida",
+        "Los datos del cliente se repiten en cada pedido; si cambian, hay que actualizarlos en todos y es fácil que se contradigan. Deberían estar en una tabla `clientes` y el pedido guardar solo su clave"
       ],
-      "correcta": 1,
+      "correcta": 3,
       "explicacion": "La **repetición** es la señal típica de un mal diseño: cuando el cliente cambie de dirección habrá que tocar todos sus pedidos, y si se olvida uno la base de datos dirá dos cosas distintas. Se separa en dos tablas y se relacionan con una clave foránea."
     },
     {
@@ -67,13 +67,13 @@
       "tipo": "unica",
       "enunciado": "¿Qué devuelve `SELECT nombre FROM socios WHERE ciudad = 'Elche' AND edad > 60 OR cuota = 0`?",
       "opciones": [
-        "Los socios de Elche mayores de 60 que no pagan cuota",
         "Los socios de Elche mayores de 60, más todos los que no pagan cuota, sean de donde sean",
-        "Los socios de Elche que son mayores de 60 o no pagan cuota",
-        "Un error de sintaxis"
+        "Un error de sintaxis",
+        "Los socios de Elche mayores de 60 que no pagan cuota",
+        "Los socios de Elche que son mayores de 60 o no pagan cuota"
       ],
-      "correcta": 1,
-      "explicacion": "`AND` se evalúa antes que `OR`: la condición es `(ciudad = 'Elche' AND edad > 60) OR cuota = 0`. Para la tercera opción habría que escribir `ciudad = 'Elche' AND (edad > 60 OR cuota = 0)`. Ante la duda, paréntesis."
+      "correcta": 0,
+      "explicacion": "`AND` se evalúa antes que `OR`: la condición es `(ciudad = 'Elche' AND edad > 60) OR cuota = 0`. Para obtener «los socios de Elche que son mayores de 60 o no pagan cuota» habría que escribir `ciudad = 'Elche' AND (edad > 60 OR cuota = 0)`. Ante la duda, paréntesis."
     },
     {
       "id": "igual-null",
@@ -92,8 +92,8 @@
       "opciones": [
         "Ordena por nombre y, si empatan, por país de la Z a la A",
         "Ordena por país de la Z a la A y, dentro de cada país, por nombre alfabéticamente",
-        "Ordena las dos columnas de la Z a la A",
-        "Da error: si una columna lleva DESC, la otra también tiene que llevar sentido"
+        "Da error: si una columna lleva DESC, la otra también tiene que llevar sentido",
+        "Ordena las dos columnas de la Z a la A"
       ],
       "correcta": 1,
       "explicacion": "Las columnas del `ORDER BY` se aplican **en orden**: la primera manda, y la segunda solo decide cuando hay empate en la primera. Cada una tiene su propio sentido, y si no se indica es `ASC`: el `DESC` solo afecta a `pais`."
@@ -104,12 +104,12 @@
       "tipo": "unica",
       "enunciado": "Quieres los géneros con más de 2 libros. ¿Por qué `... WHERE COUNT(*) > 2 GROUP BY genero` da error?",
       "opciones": [
+        "Porque hay que escribir COUNT(genero)",
         "Porque COUNT(*) solo funciona sin GROUP BY",
         "Porque WHERE se aplica a las filas antes de agrupar, cuando los grupos y sus recuentos aún no existen; el filtro sobre un agregado va en HAVING",
-        "Porque el WHERE tiene que ir después del GROUP BY",
-        "Porque hay que escribir COUNT(genero)"
+        "Porque el WHERE tiene que ir después del GROUP BY"
       ],
-      "correcta": 1,
+      "correcta": 2,
       "explicacion": "El gestor ejecuta `FROM` → `WHERE` → `GROUP BY` → `HAVING` → `SELECT` → `ORDER BY`. El `WHERE` filtra **filas** antes de agrupar y no puede usar agregados; el `HAVING` filtra **grupos** después de agrupar: `GROUP BY genero HAVING COUNT(*) > 2`."
     },
     {
@@ -135,12 +135,12 @@
       "tipo": "unica",
       "enunciado": "`clientes` tiene 6 clientes, de los que 2 nunca han comprado. `pedidos` tiene 10 pedidos, todos de clientes que existen. ¿Cuántas filas da `clientes LEFT JOIN pedidos ON pedidos.cliente_id = clientes.id`?",
       "opciones": [
-        "6",
         "10",
-        "12",
-        "60"
+        "60",
+        "6",
+        "12"
       ],
-      "correcta": 2,
+      "correcta": 3,
       "explicacion": "Cada pedido encuentra su cliente: 10 parejas. El `LEFT JOIN` añade una fila por cada cliente sin pedidos, con las columnas de `pedidos` a `NULL`: 10 + 2 = 12. Un `INNER JOIN` daría 10, y un `CROSS JOIN`, 6 × 10 = 60."
     },
     {
@@ -149,12 +149,12 @@
       "tipo": "unica",
       "enunciado": "Escribes `SELECT * FROM clientes, pedidos` (10 000 clientes y 50 000 pedidos) y olvidas el `WHERE clientes.id = pedidos.cliente_id`. ¿Cuántas filas salen?",
       "opciones": [
-        "50 000",
-        "60 000",
         "500 millones",
-        "Ninguna"
+        "50 000",
+        "Ninguna",
+        "60 000"
       ],
-      "correcta": 2,
+      "correcta": 0,
       "explicacion": "Sin condición que relacione las tablas, el resultado es el **producto cartesiano** (un `CROSS JOIN`): cada cliente con cada pedido, $10\\,000 \\cdot 50\\,000 = 500$ millones de filas. Es uno de los errores más caros en Big Data: con tablas grandes puede tumbar el clúster."
     },
     {
@@ -163,10 +163,10 @@
       "tipo": "unica",
       "enunciado": "Haces `autores a LEFT JOIN libros l ON l.autor_id = a.id WHERE l.genero = 'novela'`. ¿Qué pasa con los autores que no tienen novelas?",
       "opciones": [
-        "Salen con las columnas de libros a NULL, como en cualquier LEFT JOIN",
+        "La consulta da error",
         "Desaparecen: el WHERE descarta las filas con l.genero a NULL, y el LEFT JOIN se comporta como un INNER JOIN",
-        "Salen repetidos",
-        "La consulta da error"
+        "Salen con las columnas de libros a NULL, como en cualquier LEFT JOIN",
+        "Salen repetidos"
       ],
       "correcta": 1,
       "explicacion": "El `WHERE` se aplica después de unir. Las filas que el `LEFT JOIN` rellenó con `NULL` no cumplen `l.genero = 'novela'` y se descartan. Si quieres todos los autores, y solo sus novelas emparejadas, la condición va en el `ON`: `ON l.autor_id = a.id AND l.genero = 'novela'`."
@@ -177,12 +177,12 @@
       "tipo": "unica",
       "enunciado": "La cajera de un supermercado registra cientos de ventas al día desde la pantalla del terminal, sin escribir nunca una consulta. ¿Qué tipo de usuario final es?",
       "opciones": [
+        "Avanzado",
         "Ocasional",
         "Paramétrico",
-        "Avanzado",
         "Autónomo"
       ],
-      "correcta": 1,
+      "correcta": 2,
       "explicacion": "Los usuarios **paramétricos** hacen siempre las mismas operaciones a través de transacciones ya programadas (la pantalla de venta). Un ocasional haría consultas distintas de vez en cuando; un avanzado escribe sus propias consultas o programas; un autónomo lleva su propia base de datos personal."
     },
     {
@@ -191,15 +191,15 @@
       "tipo": "multiple",
       "enunciado": "¿Qué condiciones dejan pasar un libro titulado «La ciudad de sal» que cuesta 21 €?",
       "opciones": [
-        "`titulo LIKE 'La %'`",
         "`precio BETWEEN 15 AND 21`",
-        "`titulo LIKE '_a c%'`",
-        "`precio IN (20, 22)`"
+        "`titulo LIKE 'La %'`",
+        "`precio IN (20, 22)`",
+        "`titulo LIKE '_a c%'`"
       ],
       "correcta": [
         0,
         1,
-        2
+        3
       ],
       "explicacion": "`%` es cualquier texto, así que `'La %'` encaja. `BETWEEN` incluye los dos extremos, y 21 está dentro. `_` es exactamente un carácter: `'_a c%'` encaja con «La c…». `IN (20, 22)` solo acepta exactamente 20 o 22."
     }

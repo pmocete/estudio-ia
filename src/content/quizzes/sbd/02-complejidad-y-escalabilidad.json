@@ -16,12 +16,12 @@
       "tipo": "unica",
       "enunciado": "¿Por qué se mide la complejidad de un algoritmo en número de operaciones y no en segundos?",
       "opciones": [
-        "Porque los segundos son difíciles de medir con precisión",
-        "Porque el tiempo depende de la máquina, del lenguaje y del compilador, y el número de operaciones en función de n no",
+        "Porque así sale un número más pequeño",
         "Porque los algoritmos de Big Data siempre tardan más de un segundo",
-        "Porque así sale un número más pequeño"
+        "Porque los segundos son difíciles de medir con precisión",
+        "Porque el tiempo depende de la máquina, del lenguaje y del compilador, y el número de operaciones en función de n no"
       ],
-      "correcta": 1,
+      "correcta": 3,
       "explicacion": "Un mismo algoritmo tarda distinto en un portátil y en un servidor, en Python y en C. Contar operaciones como función del tamaño de los datos, $T(n)$, da una medida **independiente de la máquina**: permite comparar algoritmos y prever cómo crece el trabajo cuando crecen los datos."
     },
     {
@@ -29,8 +29,13 @@
       "concepto": "medir-el-trabajo-de-un-algoritmo",
       "tipo": "unica",
       "enunciado": "La burbuja hace 44 850 comparaciones para ordenar 300 elementos en el peor caso. Aproximadamente, ¿cuántas hará con 600?",
-      "opciones": ["Unas 89 700 (el doble)", "Unas 180 000 (el cuádruple)", "Unas 45 150 (300 más)", "Unas 2 000 000 (al cuadrado)"],
-      "correcta": 1,
+      "opciones": [
+        "Unas 180 000 (el cuádruple)",
+        "Unas 45 150 (300 más)",
+        "Unas 89 700 (el doble)",
+        "Unas 2 000 000 (al cuadrado)"
+      ],
+      "correcta": 0,
       "explicacion": "La burbuja es $O(n^2)$: hace $n(n-1)/2$ comparaciones. Con $n = 600$ son $600 \\cdot 599 / 2 = 179\\,700$, unas **cuatro veces** más. Duplicar los datos de un algoritmo cuadrático cuadruplica el trabajo."
     },
     {
@@ -54,7 +59,12 @@
       "concepto": "polinómico-frente-a-exponencial",
       "tipo": "unica",
       "enunciado": "Un algoritmo es $O(2^n)$. Si pasas de $n = 30$ a $n = 31$, ¿qué le pasa al trabajo?",
-      "opciones": ["Sube un 3 %", "Se duplica", "Se multiplica por 31", "Se eleva al cuadrado"],
+      "opciones": [
+        "Se eleva al cuadrado",
+        "Se duplica",
+        "Se multiplica por 31",
+        "Sube un 3 %"
+      ],
       "correcta": 1,
       "explicacion": "Con $2^n$, cada elemento más **duplica** el trabajo: $2^{31} = 2 \\cdot 2^{30}$. Por eso duplicar la potencia de la máquina solo permite resolver **un** elemento más en el mismo tiempo. (Elevarse al cuadrado es lo que pasa al **duplicar** $n$: $2^{2n} = (2^n)^2$.)"
     },
@@ -65,9 +75,9 @@
       "enunciado": "Con el modelo de los apuntes, un Roadrunner factoriza en un año números de hasta 217 cifras. ¿Qué pasa con dos Roadrunner?",
       "opciones": [
         "Llegan a 434 cifras, el doble",
-        "Llegan a unas 307 cifras (×√2)",
+        "No cambia nada",
         "Llegan a 222 cifras: solo cinco más",
-        "No cambia nada"
+        "Llegan a unas 307 cifras (×√2)"
       ],
       "correcta": 2,
       "explicacion": "El coste de factorizar crece más deprisa que cualquier polinomio, así que duplicar las operaciones disponibles apenas mueve el tamaño máximo: **222 cifras**. Ni con un millón de Roadrunner se pasa de 324, y las claves RSA actuales tienen más de 600. Un ordenador más potente no salva un algoritmo complejo."
@@ -78,12 +88,16 @@
       "tipo": "multiple",
       "enunciado": "¿Qué límites tiene seguir mejorando un único servidor central?",
       "opciones": [
-        "Físico: llega un punto en que no existen piezas más potentes",
         "Económico: cada mejora cuesta más que la anterior",
         "Matemático: con algoritmos de complejidad alta, más potencia da muy poco más tamaño",
+        "Físico: llega un punto en que no existen piezas más potentes",
         "Ninguno: con dinero suficiente se puede resolver cualquier problema"
       ],
-      "correcta": [0, 1, 2],
+      "correcta": [
+        0,
+        1,
+        2
+      ],
       "explicacion": "Los tres techos son reales: el **físico** (las piezas tienen un máximo), el **económico** (el hardware de gama alta cuesta más que proporcionalmente) y el **matemático** (la complejidad del algoritmo se come la mejora). Por eso el escalado vertical es ineficiente o inviable para Big Data."
     },
     {
@@ -92,12 +106,16 @@
       "tipo": "multiple",
       "enunciado": "¿Qué características son del **escalado horizontal** (*scale-out*)?",
       "opciones": [
+        "Si falla un nodo, los demás pueden asumir su trabajo",
         "Se añaden ordenadores estándar que trabajan en red",
         "Tiene un punto único de fallo",
-        "Si falla un nodo, los demás pueden asumir su trabajo",
         "Su coste crece casi de forma lineal"
       ],
-      "correcta": [0, 2, 3],
+      "correcta": [
+        0,
+        1,
+        3
+      ],
       "explicacion": "El escalado horizontal añade **nodos baratos** (*commodity*) en red: el coste crece casi linealmente y hay **tolerancia a fallos**. El punto único de fallo es del **vertical**: si el servidor central se cae, se para todo. A cambio, el horizontal exige repartir el trabajo y coordinar las máquinas."
     },
     {
@@ -131,8 +149,13 @@
       "concepto": "repartir-el-cálculo-la-media-distribuida",
       "tipo": "unica",
       "enunciado": "¿Cuál de estos cálculos **no** se puede obtener simplemente combinando un resultado parcial de cada nodo (como la suma y la cuenta en la media)?",
-      "opciones": ["El máximo", "La suma", "La mediana", "El número de filas"],
-      "correcta": 2,
+      "opciones": [
+        "La suma",
+        "El número de filas",
+        "El máximo",
+        "La mediana"
+      ],
+      "correcta": 3,
       "explicacion": "El máximo es el máximo de los máximos; la suma, la suma de las sumas; la cuenta, la suma de las cuentas. La **mediana** no: la mediana de las medianas de cada nodo no es, en general, la mediana de todos los datos. Hace falta otro planteamiento (ordenar o repartir los datos por rangos)."
     },
     {
@@ -141,12 +164,12 @@
       "tipo": "unica",
       "enunciado": "¿Cuál es la definición de sistema distribuido?",
       "opciones": [
-        "Un servidor muy potente con muchos procesadores",
         "Un conjunto de ordenadores independientes que aparecen ante el usuario como un único sistema coherente",
         "Cualquier aplicación que se ejecuta en la nube",
-        "Un conjunto de copias de seguridad en distintos discos"
+        "Un conjunto de copias de seguridad en distintos discos",
+        "Un servidor muy potente con muchos procesadores"
       ],
-      "correcta": 1,
+      "correcta": 0,
       "explicacion": "Lo que lo define es que son **máquinas independientes** (cada una con su CPU, memoria y disco, unidas por la red) coordinadas para que el usuario vea **un solo sistema**. Un servidor con muchos procesadores es escalado vertical; la nube es una forma de alquilar máquinas, distribuidas o no."
     }
   ]

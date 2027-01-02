@@ -17,11 +17,11 @@
       "enunciado": "¿Qué dan `13 / 2` y `13 // 2`?",
       "opciones": [
         "6.5 y 6.5",
-        "6.5 y 6",
         "6 y 6",
-        "6.5 y 7"
+        "6.5 y 7",
+        "6.5 y 6"
       ],
-      "correcta": 1,
+      "correcta": 3,
       "explicacion": "`/` es la división normal y siempre da un float (6.5). `//` da el cociente entero, redondeando hacia abajo (6)."
     },
     {
@@ -30,12 +30,12 @@
       "tipo": "unica",
       "enunciado": "¿Qué devuelve `-7 // 2` en Python?",
       "opciones": [
-        "-3",
         "-4",
-        "-3.5",
-        "3"
+        "3",
+        "-3",
+        "-3.5"
       ],
-      "correcta": 1,
+      "correcta": 0,
       "explicacion": "`//` redondea hacia abajo (hacia menos infinito), no hacia el cero: −3,5 baja a **−4**. Por eso `-7 % 2` es 1, para que siga cumpliéndose `2 * (-4) + 1 == -7`. En C o Java el resultado sería −3."
     },
     {
@@ -83,12 +83,12 @@
       "tipo": "unica",
       "enunciado": "¿A qué equivale `0 < x <= 10`?",
       "opciones": [
+        "`0 < x or x <= 10`",
         "`(0 < x) <= 10`",
         "`0 < x and x <= 10`",
-        "`0 < x or x <= 10`",
         "Da error de sintaxis"
       ],
-      "correcta": 1,
+      "correcta": 2,
       "explicacion": "Python encadena las comparaciones como en matemáticas: cada tramo se une con `and`, y `x` se evalúa una sola vez. No es `(0 < x) <= 10`, que compararía un booleano con 10."
     },
     {
@@ -97,12 +97,12 @@
       "tipo": "unica",
       "enunciado": "Con `d = 0`, ¿qué pasa al evaluar `d != 0 and 10 / d > 1`?",
       "opciones": [
-        "ZeroDivisionError",
-        "Devuelve False sin llegar a dividir",
+        "Devuelve None",
         "Devuelve True",
-        "Devuelve None"
+        "ZeroDivisionError",
+        "Devuelve False sin llegar a dividir"
       ],
-      "correcta": 1,
+      "correcta": 3,
       "explicacion": "Cortocircuito: `d != 0` es False, así que el `and` ya es falso y Python no evalúa la parte derecha. Por eso se pone primero la comprobación que protege a la segunda."
     },
     {
@@ -111,12 +111,12 @@
       "tipo": "unica",
       "enunciado": "¿Qué devuelve `\"\" or \"invitado\"`?",
       "opciones": [
-        "True",
-        "False",
         "'invitado'",
-        "''"
+        "''",
+        "False",
+        "True"
       ],
-      "correcta": 2,
+      "correcta": 0,
       "explicacion": "`or` devuelve el primer operando verdadero o, si ninguno lo es, el último. `\"\"` cuenta como falso, así que devuelve `\"invitado\"`. Es un atajo habitual para poner un valor por defecto."
     },
     {
@@ -125,17 +125,17 @@
       "tipo": "multiple",
       "enunciado": "¿Cuáles de estas expresiones dan `True`?",
       "opciones": [
-        "`\"IA\" in \"Programación de IA\"`",
         "`3 in [1, 2, 3]`",
+        "`\"edad\" in {\"nombre\": \"Ana\", \"edad\": 20}`",
         "`\"ana\" not in [\"ana\", \"luis\"]`",
-        "`\"edad\" in {\"nombre\": \"Ana\", \"edad\": 20}`"
+        "`\"IA\" in \"Programación de IA\"`"
       ],
       "correcta": [
         0,
         1,
         3
       ],
-      "explicacion": "`in` busca un trozo dentro de un texto, un elemento en una lista y una **clave** en un diccionario (por eso la cuarta es `True`). La tercera es `False`, porque \"ana\" sí está en la lista."
+      "explicacion": "`in` busca un trozo dentro de un texto, un elemento en una lista y una **clave** en un diccionario (por eso `\"edad\" in {...}` es `True`). `\"ana\" not in [...]` es `False`, porque \"ana\" sí está en la lista."
     },
     {
       "id": "is-none",
@@ -145,8 +145,8 @@
       "opciones": [
         "`resultado == None`",
         "`resultado is None`",
-        "`resultado = None`",
-        "`not resultado`"
+        "`not resultado`",
+        "`resultado = None`"
       ],
       "correcta": 1,
       "explicacion": "`None` es un objeto único, así que se compara su identidad con `is`. `== None` suele funcionar, pero es menos fiable. `not resultado` también sería cierto con 0 o \"\", que sí son valores. Y `= None` es una asignación."
@@ -157,12 +157,12 @@
       "tipo": "unica",
       "enunciado": "¿Qué da `True or True and False`?",
       "opciones": [
-        "True",
-        "False",
+        "None",
         "Da error",
-        "None"
+        "True",
+        "False"
       ],
-      "correcta": 0,
+      "correcta": 2,
       "explicacion": "`and` tiene más prioridad que `or`, así que es `True or (True and False)`. Además, por cortocircuito, el primer `True` ya decide el `or` y la parte derecha ni se evalúa."
     },
     {
@@ -180,8 +180,8 @@
       "tipo": "multiple",
       "enunciado": "Con `from datetime import date, timedelta`, ¿qué es cierto?",
       "opciones": [
-        "`date(2027, 1, 6) - date(2026, 12, 29)` da un timedelta de 8 días",
         "`date(2026, 12, 29) + timedelta(days=3)` es el 1 de enero de 2027",
+        "`date(2027, 1, 6) - date(2026, 12, 29)` da un timedelta de 8 días",
         "`%M` en strftime es el mes",
         "Hay que instalar datetime con pip antes de usarlo"
       ],

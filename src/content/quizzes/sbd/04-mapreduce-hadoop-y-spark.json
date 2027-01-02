@@ -7,10 +7,10 @@
       "tipo": "unica",
       "enunciado": "¿Por qué se dice que en MapReduce «el cálculo va a los datos»?",
       "opciones": [
-        "Porque los datos se copian a una máquina central antes de calcular",
+        "Porque los datos se calculan solos al guardarse",
         "Porque se manda el programa, que ocupa poco, a los nodos que ya tienen los datos, en vez de mover los datos por la red",
-        "Porque el cálculo se hace en la nube",
-        "Porque los datos se calculan solos al guardarse"
+        "Porque los datos se copian a una máquina central antes de calcular",
+        "Porque el cálculo se hace en la nube"
       ],
       "correcta": 1,
       "explicacion": "Los datos ya están repartidos por los discos de los nodos. Mover terabytes por la red es lentísimo; mover el programa, unos kilobytes, no. Por eso cada nodo ejecuta el Map sobre **sus** datos, sin moverlos. Los datos solo viajan en el Shuffle, y ya transformados en pares."
@@ -30,11 +30,11 @@
       "enunciado": "Quieres el **retraso medio por almacén** con MapReduce. ¿Qué par debe emitir el Map por cada envío?",
       "opciones": [
         "(id_envio, retraso)",
+        "(\"total\", retraso)",
         "(almacen, (retraso, 1))",
-        "(retraso, almacen)",
-        "(\"total\", retraso)"
+        "(retraso, almacen)"
       ],
-      "correcta": 1,
+      "correcta": 2,
       "explicacion": "La **clave decide cómo se agrupa**: para tener un resultado por almacén, la clave es el almacén. El valor `(retraso, 1)` permite que el Reduce sume retrasos y cuentas y divida al final (como la media distribuida). Con el id del envío cada grupo tendría un solo elemento, y con `\"total\"` saldría una sola media para todos."
     },
     {
@@ -43,14 +43,14 @@
       "tipo": "multiple",
       "enunciado": "¿Qué etapas de MapReduce escribe el programador?",
       "opciones": [
-        "Map",
         "Shuffle",
+        "Ninguna: todas son automáticas",
         "Reduce",
-        "Ninguna: todas son automáticas"
+        "Map"
       ],
       "correcta": [
-        0,
-        2
+        2,
+        3
       ],
       "explicacion": "El programador escribe la función **Map** (cómo convertir cada dato en pares) y la **Reduce** (cómo combinar los valores de cada clave). El **Shuffle** (agrupar por clave y mandar cada grupo a su nodo) lo hace el sistema solo, junto con la escritura, ordenación y reintentos que no se ven."
     },
@@ -60,12 +60,12 @@
       "tipo": "unica",
       "enunciado": "¿Qué etapa suele ser la más costosa de un trabajo MapReduce, y por qué?",
       "opciones": [
-        "El Map, porque lee todos los datos",
-        "El Shuffle, porque mueve los pares entre nodos por la red",
         "El Reduce, porque hace las sumas",
-        "Todas cuestan lo mismo"
+        "Todas cuestan lo mismo",
+        "El Map, porque lee todos los datos",
+        "El Shuffle, porque mueve los pares entre nodos por la red"
       ],
-      "correcta": 1,
+      "correcta": 3,
       "explicacion": "En el Map, cada nodo trabaja con lo que tiene en su disco, en paralelo. En el **Shuffle**, cada nodo manda pares a todos los demás: los escribe, los ordena por clave y los envía por una red que comparten todos a la vez. Por eso suele ser la etapa más cara, y se intenta mover lo mínimo, por ejemplo con un combinador."
     },
     {
@@ -91,12 +91,12 @@
       "tipo": "unica",
       "enunciado": "En Hadoop, ¿qué es HDFS?",
       "opciones": [
-        "El motor que ejecuta los Map y los Reduce",
         "El sistema de ficheros distribuido que guarda los datos en bloques repartidos y con copias entre muchos nodos",
+        "El motor que ejecuta los Map y los Reduce",
         "Un lenguaje para escribir consultas",
         "La versión de Hadoop para la nube"
       ],
-      "correcta": 1,
+      "correcta": 0,
       "explicacion": "Hadoop tiene dos piezas: **HDFS**, el almacenamiento (ficheros partidos en bloques, repartidos y replicados), y **MapReduce**, el procesamiento. Hoy el motor MapReduce se usa poco, sustituido por Spark, pero HDFS sigue presente en muchas empresas."
     },
     {
@@ -129,13 +129,13 @@
       "enunciado": "¿Qué afirmaciones sobre Spark son correctas?",
       "opciones": [
         "Encadena los pasos en memoria y puede guardar en ella una tabla que se usa varias veces",
-        "Puede procesar datos que llegan sin parar (streaming), no solo lotes",
         "Sustituye a HDFS como sistema de almacenamiento",
+        "Puede procesar datos que llegan sin parar (streaming), no solo lotes",
         "Se programa con tablas (DataFrames) y operaciones, en Python, SQL o Scala"
       ],
       "correcta": [
         0,
-        1,
+        2,
         3
       ],
       "explicacion": "Spark es un motor de **procesamiento**: trabaja en memoria, hace batch y streaming y se programa con DataFrames. **No almacena**: lee los datos de donde estén (HDFS, S3, un volumen de Databricks…)."
@@ -155,11 +155,11 @@
       "enunciado": "¿Qué relación hay entre Spark y Databricks?",
       "opciones": [
         "Son el mismo programa con dos nombres",
-        "Spark es el motor de procesamiento; Databricks, una plataforma en la nube construida alrededor (cuadernos, almacenamiento, SQL, usuarios)",
         "Databricks es el motor y Spark su interfaz gráfica",
+        "Spark es el motor de procesamiento; Databricks, una plataforma en la nube construida alrededor (cuadernos, almacenamiento, SQL, usuarios)",
         "Databricks es la versión de Spark para Java"
       ],
-      "correcta": 1,
+      "correcta": 2,
       "explicacion": "**Spark** hace el trabajo de procesar; **Databricks**, empresa fundada por los creadores de Spark, pone alrededor lo necesario para usarlo cómodamente (cuadernos, almacenamiento, SQL, permisos). Spark se puede usar sin Databricks."
     },
     {
@@ -169,11 +169,11 @@
       "enunciado": "¿Cuál es la forma correcta de filtrar en PySpark los envíos entregados **a Valencia**?",
       "opciones": [
         "df.filter(df.estado == \"entregado\" and df.ciudad == \"Valencia\")",
-        "df.filter((df.estado == \"entregado\") & (df.ciudad == \"Valencia\"))",
         "df.filter(df.estado = \"entregado\" & df.ciudad = \"Valencia\")",
-        "df.filter(df.estado == \"entregado\" & df.ciudad == \"Valencia\")"
+        "df.filter(df.estado == \"entregado\" & df.ciudad == \"Valencia\")",
+        "df.filter((df.estado == \"entregado\") & (df.ciudad == \"Valencia\"))"
       ],
-      "correcta": 1,
+      "correcta": 3,
       "explicacion": "Las condiciones sobre columnas se combinan con `&`, `|` y `~`, **cada una entre paréntesis**: `&` tiene más prioridad que `==` y, sin paréntesis, Python intentaría calcular `\"entregado\" & df.ciudad` primero. Con `and` da error, y con `=` (asignación) ni siquiera es Python válido. Igual en pandas."
     },
     {

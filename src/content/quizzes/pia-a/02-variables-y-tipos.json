@@ -8,11 +8,11 @@
       "enunciado": "Escribes `python` en la terminal y aparece `>>>`. ¿Dónde estás?",
       "opciones": [
         "En un script .py, que se ejecutará al cerrar la terminal",
+        "En un entorno virtual nuevo",
         "En el intérprete interactivo: cada línea se ejecuta al pulsar Intro",
-        "En Visual Studio Code",
-        "En un entorno virtual nuevo"
+        "En Visual Studio Code"
       ],
-      "correcta": 1,
+      "correcta": 2,
       "explicacion": "`>>>` es el indicador del intérprete interactivo (REPL): ejecuta cada línea al momento y muestra el resultado. Sirve para probar cosas rápidas; para programas de verdad se escribe un fichero `.py` y se ejecuta con `python fichero.py`."
     },
     {
@@ -21,12 +21,12 @@
       "tipo": "unica",
       "enunciado": "Acabas de instalar Python en Windows con el instalador clásico, pero `python --version` dice que el comando no existe (o abre la Microsoft Store). ¿Qué es lo más probable?",
       "opciones": [
-        "Que la instalación ha fallado y hay que formatear",
-        "Que no se marcó la casilla para añadir Python al PATH, la lista de carpetas donde Windows busca los programas",
         "Que hay que escribir el comando en mayúsculas",
-        "Que Python solo funciona dentro de VS Code"
+        "Que Python solo funciona dentro de VS Code",
+        "Que la instalación ha fallado y hay que formatear",
+        "Que no se marcó la casilla para añadir Python al PATH, la lista de carpetas donde Windows busca los programas"
       ],
-      "correcta": 1,
+      "correcta": 3,
       "explicacion": "Python está instalado, pero la terminal no lo encuentra. En Windows 10 y 11, en lugar del error puede abrirse la Microsoft Store, por un acceso directo del sistema. Se arregla volviendo a ejecutar el instalador (opción *Modify*) y marcando *Add python.exe to PATH*, o añadiendo la carpeta a la variable `Path`. El lanzador `py` funciona aunque Python no esté en el PATH."
     },
     {
@@ -35,15 +35,15 @@
       "tipo": "multiple",
       "enunciado": "¿Cuáles de estos nombres se pueden usar como variable en Python?",
       "opciones": [
-        "humedad_sala",
-        "2x",
-        "_contador",
-        "max-valor",
         "None",
+        "_contador",
+        "humedad_sala",
+        "max-valor",
+        "2x",
         "capa3"
       ],
       "correcta": [
-        0,
+        1,
         2,
         5
       ],
@@ -63,12 +63,12 @@
       "tipo": "unica",
       "enunciado": "¿Qué tipo tiene el resultado de `10 / 2`?",
       "opciones": [
-        "int",
         "float",
         "str",
-        "Depende del ordenador"
+        "Depende del ordenador",
+        "int"
       ],
-      "correcta": 1,
+      "correcta": 0,
       "explicacion": "El operador `/` siempre devuelve un `float`, aunque la división sea exacta: `10 / 2` da `5.0`. Para una división entera está `//` (`10 // 2` da `5`)."
     },
     {
@@ -100,12 +100,12 @@
       "tipo": "unica",
       "enunciado": "Tras `a = [1, 2]`, `b = a` y `b.append(3)`, ¿qué vale `a`?",
       "opciones": [
+        "Da error",
         "[1, 2]",
         "[1, 2, 3]",
-        "[3]",
-        "Da error"
+        "[3]"
       ],
-      "correcta": 1,
+      "correcta": 2,
       "explicacion": "`b = a` no copia la lista: pega otra etiqueta al **mismo** objeto. Como las listas son mutables, `append` la cambia en su sitio y el cambio se ve desde los dos nombres. Para copiar: `b = a.copy()`."
     },
     {
@@ -114,12 +114,12 @@
       "tipo": "unica",
       "enunciado": "Tras `a = 1000`, `b = a` y `a = a + 1`, ¿qué vale `b`?",
       "opciones": [
-        "1000",
-        "1001",
+        "None",
         "Da error",
-        "None"
+        "1001",
+        "1000"
       ],
-      "correcta": 0,
+      "correcta": 3,
       "explicacion": "Los enteros son inmutables: `a + 1` crea un objeto nuevo (1001) y la etiqueta `a` pasa a él. `b` sigue pegada al 1000 de antes."
     },
     {
@@ -128,12 +128,12 @@
       "tipo": "unica",
       "enunciado": "Con `x = [1, 2]` e `y = [1, 2]`, ¿qué dan `x == y` y `x is y`?",
       "opciones": [
-        "True y True",
         "True y False",
-        "False y True",
-        "False y False"
+        "False y False",
+        "True y True",
+        "False y True"
       ],
-      "correcta": 1,
+      "correcta": 0,
       "explicacion": "`==` compara valores, y las dos listas contienen lo mismo. `is` compara identidad, y son dos listas distintas creadas por separado. `is` se reserva casi solo para `is None`."
     },
     {
@@ -142,9 +142,9 @@
       "tipo": "unica",
       "enunciado": "¿Qué dan `int(-7.9)` y `round(2.5)`?",
       "opciones": [
-        "-8 y 3",
-        "-7 y 2",
         "-7 y 3",
+        "-7 y 2",
+        "-8 y 3",
         "-8 y 2"
       ],
       "correcta": 1,
@@ -179,11 +179,11 @@
       "enunciado": "El usuario escribe `5` en `n = input(\"Número: \")`. ¿Qué da `n * 3`?",
       "opciones": [
         "15",
-        "'555'",
+        "5",
         "TypeError",
-        "5"
+        "'555'"
       ],
-      "correcta": 1,
+      "correcta": 3,
       "explicacion": "`input()` devuelve **siempre** un texto: `n` es `\"5\"`. Multiplicar un texto por un entero lo repite: `\"5\" * 3` es `\"555\"`. Para operar hay que convertir: `int(input(...))`."
     },
     {
@@ -192,12 +192,12 @@
       "tipo": "unica",
       "enunciado": "Con `precio = 1234.5`, ¿qué escribe `print(f\"{precio:,.2f}\")`?",
       "opciones": [
-        "1234.5",
         "1,234.50",
+        "1234.50",
         "1.234,50",
-        "1234.50"
+        "1234.5"
       ],
-      "correcta": 1,
+      "correcta": 0,
       "explicacion": "`,` añade separador de miles y `.2f` fija dos decimales. Python usa el estilo inglés: coma para los miles y punto para los decimales. Para el formato español hay que cambiar los separadores a mano o usar el módulo `locale`."
     }
   ]

@@ -8,11 +8,11 @@
       "enunciado": "Envías a Ollama una petición con «Me llamo Laura» y, después, otra con «¿Cómo me llamo?». El modelo no lo sabe. ¿Por qué?",
       "opciones": [
         "Porque el modelo es demasiado pequeño para recordar nombres",
-        "Porque la segunda petición no contiene la primera: el servidor no guarda la conversación, la tiene que reenviar la aplicación",
         "Porque Ollama borra la memoria del modelo cada 30 segundos",
+        "Porque la segunda petición no contiene la primera: el servidor no guarda la conversación, la tiene que reenviar la aplicación",
         "Porque faltaba el parámetro \"stream\": true"
       ],
-      "correcta": 1,
+      "correcta": 2,
       "explicacion": "Cada petición es independiente y el modelo no aprende al usarlo. Para que «recuerde», la aplicación guarda el historial y lo manda entero en cada petición. La memoria está en tu programa, no en el modelo."
     },
     {
@@ -39,11 +39,11 @@
       "enunciado": "¿Qué ganas al guardar la conversación como una lista de mensajes con `role` y `content` en vez de un texto con líneas «Usuario:» y «Asistente:»?",
       "opciones": [
         "Que el modelo genera más rápido",
-        "Que la estructura va separada del contenido: si el usuario escribe «Asistente:» en su mensaje, sigue siendo contenido de un mensaje `user`",
         "Que el modelo ya no necesita el historial",
-        "Que la salida del modelo pasa a ser JSON"
+        "Que la salida del modelo pasa a ser JSON",
+        "Que la estructura va separada del contenido: si el usuario escribe «Asistente:» en su mensaje, sigue siendo contenido de un mensaje `user`"
       ],
-      "correcta": 1,
+      "correcta": 3,
       "explicacion": "Con texto concatenado, cualquiera puede fingir una respuesta del asistente escribiendo la etiqueta. Con mensajes, el servidor marca cada turno con tokens especiales de la plantilla de chat. Ojo: la **salida** sigue siendo texto libre."
     },
     {
@@ -52,12 +52,12 @@
       "tipo": "unica",
       "enunciado": "Pides en el prompt «devuélveme solo un JSON» y, en diez pruebas, `json.loads` funciona siempre. ¿Qué puedes concluir?",
       "opciones": [
-        "Que el modelo siempre devolverá JSON válido",
         "Nada garantizado: esas diez respuestas cumplieron el formato, pero no hay ningún contrato; la siguiente puede traer un preámbulo, Markdown o un campo de menos",
-        "Que ya no hace falta validar los campos",
-        "Que el modelo usa generación restringida"
+        "Que el modelo siempre devolverá JSON válido",
+        "Que el modelo usa generación restringida",
+        "Que ya no hace falta validar los campos"
       ],
-      "correcta": 1,
+      "correcta": 0,
       "explicacion": "Pedirlo en el prompt es una sugerencia. Lo correcto es pedir una salida estructurada (`format`) y **validarla** en tu código, y aun así tratarla como una propuesta."
     },
     {
@@ -66,10 +66,10 @@
       "tipo": "multiple",
       "enunciado": "Un «agente» pasa la respuesta del modelo a `subprocess.run(texto, shell=True)`. ¿Qué problemas tiene? Marca todas las correctas.",
       "opciones": [
-        "La terminal intenta ejecutar también las explicaciones y las marcas de Markdown que añada el modelo",
+        "Decidir si ha terminado buscando una palabra en el texto es frágil",
         "Nada comprueba qué orden se va a ejecutar ni con qué permisos antes de hacerlo",
         "Basta con escribir en el prompt «devuelve solo el comando» para que sea seguro",
-        "Decidir si ha terminado buscando una palabra en el texto es frágil"
+        "La terminal intenta ejecutar también las explicaciones y las marcas de Markdown que añada el modelo"
       ],
       "correcta": [
         0,
@@ -106,12 +106,12 @@
       "tipo": "unica",
       "enunciado": "Envías a Ollama el esquema de `ContactoCliente` en `format`, con `email: str`. ¿Qué garantiza la generación restringida?",
       "opciones": [
+        "Nada: `format` solo cambia el tono",
         "Que el email sea un correo real",
         "Que la respuesta tenga (casi siempre) la forma del esquema, pero no qué cadena va dentro de cada campo",
-        "Que se cumplan los validadores de Pydantic",
-        "Nada: `format` solo cambia el tono"
+        "Que se cumplan los validadores de Pydantic"
       ],
-      "correcta": 1,
+      "correcta": 2,
       "explicacion": "La gramática prohíbe los tokens que romperían el formato (llaves, claves, comillas), pero dentro de un `str` cualquier cadena es legal. Y el «casi» va en serio: si la respuesta llega al límite de tokens, se corta y el JSON queda a medias. El contenido sigue siendo una propuesta que hay que validar."
     },
     {
@@ -120,12 +120,12 @@
       "tipo": "unica",
       "enunciado": "¿Cuál de estas reglas sobre `intencion` aparece en `model_json_schema()` y, por tanto, la puede forzar el servidor al generar?",
       "opciones": [
-        "`intencion: Literal[\"consulta\", \"compra\", \"soporte\"]`",
-        "Un `@field_validator(\"intencion\")` que comprueba la lista",
         "Las dos",
-        "Ninguna"
+        "Un `@field_validator(\"intencion\")` que comprueba la lista",
+        "Ninguna",
+        "`intencion: Literal[\"consulta\", \"compra\", \"soporte\"]`"
       ],
-      "correcta": 0,
+      "correcta": 3,
       "explicacion": "`Literal` se exporta como un `enum` en el esquema. Un validador es código Python que se ejecuta después de generar: el esquema no lo refleja y el servidor no sabe que existe."
     },
     {
@@ -134,13 +134,13 @@
       "tipo": "multiple",
       "enunciado": "¿Cuáles de estos casos son fallos de **dominio** (no de infraestructura ni de contrato)? Marca todas las correctas.",
       "opciones": [
-        "El modelo propone la intención `\"queja\"` y el negocio solo atiende consulta, compra y soporte",
         "El servidor de inferencia no responde en 30 segundos",
+        "El JSON es correcto y el cliente pide el modelo «Arena», pero ese modelo está descatalogado",
         "La respuesta no es JSON",
-        "El JSON es correcto y el cliente pide el modelo «Arena», pero ese modelo está descatalogado"
+        "El modelo propone la intención `\"queja\"` y el negocio solo atiende consulta, compra y soporte"
       ],
       "correcta": [
-        0,
+        1,
         3
       ],
       "explicacion": "El servidor caído es infraestructura (se reintenta o se avisa); el JSON roto es contrato. La intención fuera de catálogo y el producto descatalogado están bien escritos, pero no son admisibles para este negocio: se rechazan de forma controlada y se pide aclaración o se deriva el caso."
@@ -159,12 +159,12 @@
       "tipo": "unica",
       "enunciado": "Un test hace `with pytest.raises(ValidationError):` con un nombre de una letra para probar `min_length=2`. ¿Qué riesgo tiene?",
       "opciones": [
-        "Ninguno: si lanza ValidationError, la regla funciona",
         "Pasa con cualquier error de validación: si el JSON de prueba tiene una errata en otro campo, sale verde aunque alguien haya borrado el `min_length`",
+        "Que `pytest.raises` no funciona con Pydantic",
         "Que llama al modelo y es lento",
-        "Que `pytest.raises` no funciona con Pydantic"
+        "Ninguno: si lanza ValidationError, la regla funciona"
       ],
-      "correcta": 1,
+      "correcta": 0,
       "explicacion": "Un test negativo tiene que comprobar **por qué** falla, y lo fiable es mirar `exc_info.value.errors()` (el `loc` y el `type`). Cuidado con `match=\"nombre\"`: el mensaje de Pydantic repite la entrada, y si falta otro campo esa entrada es el JSON entero, con la palabra «nombre» dentro, así que también saldría verde."
     },
     {
