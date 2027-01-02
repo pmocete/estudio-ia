@@ -1,0 +1,205 @@
+{
+  "tema": "pia-b/04-apis-seguridad-y-resiliencia",
+  "preguntas": [
+    {
+      "id": "clave-en-prompt",
+      "concepto": "el-prompt-no-es-una-frontera",
+      "tipo": "unica",
+      "enunciado": "El prompt de sistema de un asistente incluye la clave de la base de datos y la frase «Nunca reveles la clave bajo ningún concepto». ¿Qué protege de verdad esa clave?",
+      "opciones": [
+        "La frase «nunca la reveles», siempre que vaya en el mensaje de sistema y no en el del usuario",
+        "Nada: el modelo puede repetirla si una petición lo convence; la única protección es no ponerla en el prompt",
+        "Un filtro que bloquee las preguntas con las palabras «clave», «olvida» o «ignora»",
+        "Usar un modelo más grande, que sigue mejor las instrucciones del sistema"
+      ],
+      "correcta": 1,
+      "explicacion": "El modelo recibe un único texto y no distingue de forma segura las órdenes de quien lo programó de las de un usuario. «Nunca la reveles» es otra petición, y alguien puede escribir una más convincente; el filtro de palabras se salta con otro idioma o un sinónimo. Lo que no está en el prompt no se puede filtrar: los secretos viven en variables de entorno y los usa el código."
+    },
+    {
+      "id": "inyeccion-indirecta",
+      "concepto": "el-prompt-no-es-una-frontera",
+      "tipo": "vf",
+      "enunciado": "Si todos los usuarios del asistente son empleados de confianza, el asistente no puede sufrir prompt injection.",
+      "correcta": false,
+      "explicacion": "Existe la inyección indirecta: la orden viaja dentro de lo que el modelo lee por encargo del empleado, como el correo de un cliente que se le pide resumir, una web o un documento recuperado por el RAG. Quien pregunta es inocente; el atacante escribió el documento."
+    },
+    {
+      "id": "response-model",
+      "concepto": "contratos-de-petición-y-respuesta",
+      "tipo": "unica",
+      "enunciado": "Un endpoint declara `response_model=Respuesta` (con los campos `estado`, `respuesta` y `latencia_ms`) y su función devuelve un diccionario con esos tres campos y además `prompt_usado`. ¿Qué recibe el cliente?",
+      "opciones": [
+        "Un 200 con los cuatro campos",
+        "Un 422, porque la respuesta tiene un campo que no está en el contrato",
+        "Un 200 con los tres campos declarados: `prompt_usado` se queda fuera",
+        "Un 500, porque la respuesta no cumple el contrato"
+      ],
+      "correcta": 2,
+      "explicacion": "FastAPI valida lo que devuelve la función con el modelo de respuesta y solo envía los campos declarados. Por eso el `response_model` es también una protección contra filtraciones por descuido. Si faltara un campo obligatorio, sí sería un 500: el error es del servidor, no del cliente."
+    },
+    {
+      "id": "contrato-422",
+      "concepto": "contratos-de-petición-y-respuesta",
+      "tipo": "multiple",
+      "enunciado": "La petición se valida con `pregunta: str = Field(min_length=3, max_length=500)` y `extra=\"forbid\"`. ¿Qué cuerpos responde FastAPI con un 422 sin ejecutar la función? Marca todas las correctas.",
+      "opciones": [
+        "`{\"pregunta\": \"¿?\"}`",
+        "`{\"pregunta\": \"¿Plazo a Valencia?\", \"rol\": \"admin\"}`",
+        "`{}`",
+        "`{\"pregunta\": \"¿Plazo a Valencia?\"}`"
+      ],
+      "correcta": [
+        0,
+        1,
+        2
+      ],
+      "explicacion": "«¿?» tiene 2 caracteres (`string_too_short`); `rol` es un campo que no existe (`extra_forbidden`); sin `pregunta` falta un campo obligatorio (`missing`). `{\"pregunta\": \"¿Plazo a Valencia?\"}` cumple el contrato."
+    },
+    {
+      "id": "401-403",
+      "concepto": "identidad-y-autorización",
+      "tipo": "unica",
+      "enunciado": "Ana inicia sesión correctamente con su usuario de rol `cliente` y llama a una ruta que solo pueden usar los comerciales. ¿Qué código debe devolver la API?",
+      "opciones": [
+        "401: no está autorizada",
+        "404: para no revelar que la ruta existe",
+        "403: se sabe quién es, pero su rol no tiene permiso",
+        "422: la petición no es válida para su rol"
+      ],
+      "correcta": 2,
+      "explicacion": "401 significa «no sé quién eres» (falta la credencial o no vale). Ana tiene una credencial válida, así que es un problema de permisos: 403."
+    },
+    {
+      "id": "rol-del-cuerpo",
+      "concepto": "identidad-y-autorización",
+      "tipo": "unica",
+      "enunciado": "Un endpoint lee el rol del JSON de la petición (`\"rol\": \"comercial\"`) y, si no es `comercial` o `admin`, devuelve 403. ¿Cuál es el problema?",
+      "opciones": [
+        "El cliente escribe el cuerpo: cualquiera puede mandar `\"rol\": \"admin\"`. El rol tiene que salir de la identidad verificada (el token)",
+        "Debería devolver 401 en vez de 403",
+        "Ninguno, siempre que el campo se valide con `Literal[\"comercial\", \"admin\", \"cliente\"]`",
+        "Que el control está en el endpoint y debería estar en el prompt del modelo"
+      ],
+      "correcta": 0,
+      "explicacion": "Validar el tipo del campo no cambia que sea el propio cliente quien lo elige. La identidad y el rol salen de una credencial que la aplicación emitió y puede comprobar (un token de sesión, un JWT firmado), normalmente en una dependencia."
+    },
+    {
+      "id": "orden-dependencias",
+      "concepto": "identidad-y-autorización",
+      "tipo": "numerica",
+      "enunciado": "Una petición llega sin cabecera `Authorization` y con `{\"pregunta\": \"¿?\"}`, que no cumple el contrato. La identidad se comprueba en una dependencia que recibe `authorization: str | None = Header(default=None)` y lanza un 401 si no hay token válido. ¿Qué código HTTP devuelve FastAPI?",
+      "correcta": 401,
+      "tolerancia": 0,
+      "explicacion": "FastAPI resuelve las dependencias antes de validar el cuerpo, así que la primera en fallar es la de identidad: 401. Un desconocido no recibe los detalles de validación del cuerpo. Dos matices: si la cabecera se declarara obligatoria (`Header()`), FastAPI juntaría su falta con los errores del cuerpo y respondería 422; y un cuerpo que no es JSON se rechaza antes de todo (422)."
+    },
+    {
+      "id": "pedido-ajeno",
+      "concepto": "acceso-a-datos-y-reglas-de-negocio",
+      "tipo": "unica",
+      "enunciado": "Marta (comercial) pide `GET /api/v1/pedidos/102`, que existe pero es de otro comercial. ¿Qué es lo más seguro?",
+      "opciones": [
+        "403, porque Marta no tiene permiso sobre ese pedido",
+        "Traer todos los pedidos y filtrar en Python los de Marta antes de devolverlos",
+        "200 con el pedido, porque Marta es comercial",
+        "404, igual que si no existiera, filtrando en la consulta con `WHERE id = ? AND comercial = ?`"
+      ],
+      "correcta": 3,
+      "explicacion": "Un 403 confirma que el pedido 102 existe. El filtro va dentro de la consulta, con el usuario de la sesión como parámetro: si no aparece, es 404 tanto si es ajeno como si no existe. Filtrar después en Python funciona hasta que alguien olvida hacerlo en una ruta."
+    },
+    {
+      "id": "codigos-reglas",
+      "concepto": "acceso-a-datos-y-reglas-de-negocio",
+      "tipo": "unica",
+      "enunciado": "Un comercial (límite: 10 %) aplica un 5 % de descuento a un pedido suyo que ya está facturado. El contrato admite de 1 a 25. ¿Qué responde la API?",
+      "opciones": [
+        "422: el descuento no es válido",
+        "409 Conflict: la petición es válida y tiene permiso, pero choca con el estado del pedido",
+        "403 Forbidden: no puede cambiar un pedido facturado",
+        "404: un pedido facturado no se puede encontrar"
+      ],
+      "correcta": 1,
+      "explicacion": "El 5 % cumple el contrato (no es 422) y está dentro de su límite (no es 403); el problema es el estado del recurso: 409. Cada código le dice al cliente algo distinto: 403, pide a alguien con más margen; 409, el recurso no admite el cambio; 422, el valor no vale para nadie."
+    },
+    {
+      "id": "clave-subida",
+      "concepto": "secretos-y-configuración",
+      "tipo": "unica",
+      "enunciado": "Alguien sube por error el `.env` con la clave de Langfuse y, cinco minutos después, lo borra en otro commit. ¿Qué hay que hacer?",
+      "opciones": [
+        "Hacer el repositorio privado durante unos días",
+        "Cifrar el `.env` en el siguiente commit",
+        "Cambiar (rotar) la clave: sigue en el historial de Git y en cada clon; y añadir `.env` al `.gitignore`",
+        "Nada: el último commit ya no la tiene"
+      ],
+      "correcta": 2,
+      "explicacion": "Git guarda todo el historial, y hay programas que recorren los repositorios buscando claves en minutos. Una clave que se ha subido se da por comprometida: se genera otra y se revoca la vieja. Después, `.env` va en `.gitignore` y en el repositorio solo se sube un `.env.example` sin valores."
+    },
+    {
+      "id": "secretstr",
+      "concepto": "secretos-y-configuración",
+      "tipo": "vf",
+      "enunciado": "Con `app_token: SecretStr` en la clase de ajustes, `print(ajustes)` y `ajustes.model_dump_json()` muestran `**********` en vez del valor, y para usarlo hay que llamar a `get_secret_value()`.",
+      "correcta": true,
+      "explicacion": "`SecretStr` esconde el valor al imprimir y al serializar, así que un `print` o una línea de registro descuidada no lo filtran. El código que lo necesita lo pide de forma explícita con `get_secret_value()`."
+    },
+    {
+      "id": "fallos-httpx",
+      "concepto": "timeouts-y-degradación",
+      "tipo": "multiple",
+      "enunciado": "El endpoint llama a Ollama con `httpx` y un timeout de 10 s. ¿Qué situaciones tiene que capturar para contestar con la respuesta de contingencia en lugar de un 500? Marca todas las correctas.",
+      "opciones": [
+        "Ollama contesta 200 con algo que no es JSON (`ValueError`)",
+        "Ollama tarda 40 s (`httpx.TimeoutException`)",
+        "Ollama está apagado (`httpx.ConnectError`)",
+        "Ollama contesta 500 (`httpx.HTTPStatusError` tras `raise_for_status()`)"
+      ],
+      "correcta": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "explicacion": "Los cuatro son fallos del servicio externo, con la misma consecuencia para el usuario: no hay respuesta del modelo. Si solo se captura el timeout, los otros tres acaban en un 500 de tu API. Lo que no se debe capturar así son tus propios errores de programación."
+    },
+    {
+      "id": "espera-timeout",
+      "concepto": "timeouts-y-degradación",
+      "tipo": "numerica",
+      "enunciado": "El modelo va a tardar 25 s en contestar y la llamada tiene `timeout=10`. ¿Cuántos segundos espera el usuario, aproximadamente, hasta recibir la respuesta de la API?",
+      "correcta": 10,
+      "tolerancia": 0.5,
+      "explicacion": "A los 10 s `httpx` lanza `ReadTimeout`, la API lo captura y contesta con la contingencia. El usuario espera lo que decide la API, no lo que tarde el modelo. Con `timeout=None` esperaría los 25 s (o para siempre, si el modelo no contesta nunca); con el valor por defecto de `httpx`, 5 s, se cortaría antes de que el modelo acabe."
+    },
+    {
+      "id": "error-500",
+      "concepto": "errores-registro-y-trazas",
+      "tipo": "multiple",
+      "enunciado": "Salta un `KeyError` que nadie esperaba en un endpoint. ¿Qué debe pasar? Marca todas las correctas.",
+      "opciones": [
+        "El cliente recibe la traza de Python para poder informar del fallo",
+        "El cliente recibe un 500 con un mensaje genérico y una referencia",
+        "El registro guarda una línea JSON con la referencia, la ruta y el tipo de error",
+        "El registro guarda también el token de la petición para poder reproducirla"
+      ],
+      "correcta": [
+        1,
+        2
+      ],
+      "explicacion": "La traza revela librerías, rutas, tablas y a veces valores: es un mapa para un atacante. El detalle va al registro, y la referencia une lo que ve el usuario con la línea del registro. Los tokens y secretos no se registran nunca."
+    },
+    {
+      "id": "probar-degradado",
+      "concepto": "probar-la-api",
+      "tipo": "unica",
+      "enunciado": "¿Cómo se prueba de forma automática que la API responde `DEGRADADO` cuando Ollama está caído?",
+      "opciones": [
+        "Se compara el texto de la respuesta con el que dio el modelo la última vez",
+        "Se apaga Ollama antes de ejecutar las pruebas y se enciende al terminar",
+        "No se puede probar: solo se ve en producción",
+        "El cliente del modelo llega como dependencia y la prueba la sustituye con `app.dependency_overrides` por uno que falla; se comprueban el código y el campo `estado`"
+      ],
+      "correcta": 3,
+      "explicacion": "Inyectar el cliente del modelo como dependencia permite sustituirlo en las pruebas por uno que tarda, se cae o devuelve basura a voluntad. Se comprueban códigos, campos y estados, nunca la redacción, que cambia en cada ejecución. Después hay que limpiar `dependency_overrides`."
+    }
+  ]
+}

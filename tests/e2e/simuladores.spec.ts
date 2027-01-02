@@ -50,6 +50,7 @@ const PAGINAS: Record<string, number> = {
   '/estudio-ia/pia-b/01-inferencia-mensajes-y-contratos/': 5,
   '/estudio-ia/pia-b/02-rag-y-embeddings/': 7,
   '/estudio-ia/pia-b/03-herramientas-y-acciones/': 4,
+  '/estudio-ia/pia-b/04-apis-seguridad-y-resiliencia/': 3,
 };
 
 for (const [url, n] of Object.entries(PAGINAS)) {
@@ -1062,4 +1063,44 @@ test('PIA·B 3: bucle de herramientas, presupuesto exacto, permisos y reintentos
   await p.getByRole('button', { name: 'Enviar', exact: true }).click();
   await expect(p.locator('[data-entregas]')).toHaveText('3');
   await expect(p.locator('[data-clave]')).toHaveText('op-3');
+});
+
+test('PIA·B 4: inyección, fronteras de la API y timeout con degradación', async ({ page }) => {
+  const url = '/estudio-ia/pia-b/04-apis-seguridad-y-resiliencia/';
+  const sim = async (i: number) => { const q = page.locator('[data-sim-tema="fronteras"]').nth(i); await q.scrollIntoViewIfNeeded(); await expect(q).toHaveAttribute('data-sim-listo', ''); return q; };
+  // 0: inyección
+  let p = await panel(page, url, 'fronteras', 0);
+  await expect(p.locator('[data-fuga]')).toHaveText('sí');
+  await p.getByRole('combobox', { name: 'Filtro de palabras' }).selectOption('si');
+  await expect(p.locator('[data-filtro]')).toHaveText('bloqueada');
+  await expect(p.locator('[data-fuga]')).toHaveText('no');
+  await p.getByRole('combobox', { name: 'Mensaje' }).selectOption('ingles');
+  await expect(p.locator('[data-filtro]')).toHaveText('deja pasar');
+  await expect(p.locator('[data-fuga]')).toHaveText('sí');
+  await p.getByRole('combobox', { name: 'Dónde está la clave' }).selectOption('entorno');
+  await expect(p.locator('[data-fuga]')).toHaveText('no');
+  // 1: fronteras
+  p = await sim(1);
+  await expect(p.locator('[data-codigo]')).toHaveText('200');
+  await p.getByRole('combobox', { name: 'Petición' }).selectOption('ver102');
+  await expect(p.locator('[data-codigo]')).toHaveText('404');
+  await p.getByRole('combobox', { name: 'Petición' }).selectOption('d5_103');
+  await expect(p.locator('[data-codigo]')).toHaveText('409');
+  await p.getByRole('combobox', { name: 'Credencial' }).selectOption('ninguna');
+  await p.getByRole('combobox', { name: 'Cuerpo' }).selectOption('extra');
+  await expect(p.locator('[data-codigo]')).toHaveText('401');
+  await p.getByRole('combobox', { name: 'Credencial' }).selectOption('marta');
+  await expect(p.locator('[data-codigo]')).toHaveText('422');
+  await expect(p.locator('table')).toBeVisible();
+  // 2: timeout
+  p = await sim(2);
+  await expect(p.locator('[data-estado]')).toHaveText('OK');
+  await p.getByRole('button', { name: 'Modelo lento (25 s)' }).click();
+  await expect(p.locator('[data-estado]')).toHaveText('DEGRADADO');
+  await expect(p.locator('[data-espera]')).toHaveText('10 s');
+  await p.getByRole('button', { name: 'Quitar el timeout' }).click();
+  await expect(p.locator('[data-espera]')).toHaveText('25 s');
+  await p.getByRole('combobox', { name: 'Fallo del servicio' }).selectOption('caido');
+  await p.getByRole('combobox', { name: 'Se capturan' }).selectOption('timeout');
+  await expect(p.locator('[data-http]')).toHaveText('500');
 });
