@@ -48,6 +48,7 @@ const PAGINAS: Record<string, number> = {
   '/estudio-ia/bda/09-sqoop/': 3,
   '/estudio-ia/bda/10-spark/': 3,
   '/estudio-ia/pia-b/01-inferencia-mensajes-y-contratos/': 5,
+  '/estudio-ia/pia-b/02-rag-y-embeddings/': 7,
 };
 
 for (const [url, n] of Object.entries(PAGINAS)) {
@@ -965,4 +966,47 @@ test('PIA·B 1: memoria, frontera, generación restringida, streaming y umbral',
   await p.getByRole('slider', { name: 'Umbral de confianza' }).fill('0.6');
   await expect(p.locator('[data-auto]')).toHaveText('10');
   await expect(p.locator('[data-errores]')).toHaveText('2');
+});
+
+test('PIA·B 2: trocear, brecha léxica, HNSW, filtro en origen, citas, umbral y búsqueda híbrida', async ({ page }) => {
+  const url = '/estudio-ia/pia-b/02-rag-y-embeddings/';
+  const sim = async (i: number) => { const q = page.locator('[data-sim-tema="rag"]').nth(i); await q.scrollIntoViewIfNeeded(); await expect(q).toHaveAttribute('data-sim-listo', ''); return q; };
+  // 0 en la página: trocear
+  let p = await panel(page, url, 'rag', 0);
+  await expect(p.locator('[data-utiles]')).toHaveText('0');
+  await p.getByRole('combobox', { name: 'Cabecera del documento' }).selectOption('si');
+  await expect(p.locator('[data-utiles]')).toHaveText('1');
+  // 1: palabras o significado
+  p = await sim(1);
+  await expect(p.locator('[data-ilike]')).toHaveText('0 filas');
+  await expect(p.locator('[data-primero]')).toHaveText('TEC-01');
+  await p.getByRole('combobox', { name: 'Pregunta' }).selectOption('sku');
+  await expect(p.locator('[data-ilike]')).toHaveText('TEC-04');
+  // 2: HNSW
+  p = await sim(2);
+  const calculos = Number(await p.locator('[data-calculos]').textContent());
+  expect(calculos).toBeGreaterThan(0);
+  expect(calculos).toBeLessThan(400);
+  // 3: filtro en origen
+  p = await sim(3);
+  await expect(p.locator('[data-estado]')).toHaveText('fuga: GER-01');
+  await p.getByRole('combobox', { name: 'Permisos' }).selectOption('post');
+  await expect(p.locator('[data-estado]')).toHaveText('sin fragmentos');
+  await p.getByRole('combobox', { name: 'Permisos' }).selectOption('pre');
+  await expect(p.locator('[data-prompt]')).toHaveText('COM-01');
+  // 4: citas
+  p = await sim(4);
+  await expect(p.locator('[data-verif]')).toHaveText('RESPONDIDO');
+  await p.getByRole('combobox', { name: 'Propuesta del modelo' }).selectOption('inventada');
+  await expect(p.locator('[data-verif]')).toHaveText('NO_DATA');
+  // 5: umbral
+  p = await sim(5);
+  await expect(p.locator('[data-hit]')).toHaveText('6/6');
+  await expect(p.locator('[data-rechazo]')).toHaveText('3/4');
+  await p.getByRole('combobox', { name: 'Umbral' }).selectOption('no');
+  await expect(p.locator('[data-rechazo]')).toHaveText('0/4');
+  // 6: búsqueda híbrida
+  p = await sim(6);
+  await p.getByRole('combobox', { name: 'Consulta' }).selectOption('sku');
+  await expect(p.locator('[data-rrf]')).toHaveText('#1');
 });

@@ -1,0 +1,182 @@
+{
+  "tema": "pia-b/02-rag-y-embeddings",
+  "preguntas": [
+    {
+      "id": "por-que-no-pegar-todo",
+      "concepto": "por-qué-rag",
+      "tipo": "multiple",
+      "enunciado": "¿Por qué no se resuelve el problema metiendo toda la documentación de la empresa en el prompt de cada petición? Marca todas las razones correctas.",
+      "opciones": [
+        "Porque no cabe en la ventana de contexto del modelo",
+        "Porque, como el servidor no recuerda nada, habría que reenviar y procesar todos esos tokens en cada pregunta",
+        "Porque el texto irrelevante hace más fácil que el modelo pase por alto o mezcle el dato que importa",
+        "Porque los modelos no saben leer documentos en castellano"
+      ],
+      "correcta": [0, 1, 2],
+      "explicacion": "Son los tres límites que motivan RAG: la ventana de contexto, el coste de reprocesarlo todo en cada petición sin estado y el ruido, que empeora la respuesta. RAG mete en el prompt solo los pocos fragmentos relevantes para esa pregunta."
+    },
+    {
+      "id": "rag-no-reentrena",
+      "concepto": "por-qué-rag",
+      "tipo": "vf",
+      "enunciado": "Un sistema RAG modifica los parámetros del modelo con los documentos de la empresa, para que los recuerde en las siguientes preguntas.",
+      "correcta": false,
+      "explicacion": "RAG no toca el modelo. En cada pregunta, la aplicación busca los fragmentos relevantes y los pone en el prompt; el modelo los lee, responde y los olvida. Por eso basta con actualizar la base de datos para tener datos al día."
+    },
+    {
+      "id": "huerfano",
+      "concepto": "trocear-los-documentos",
+      "tipo": "unica",
+      "enunciado": "Al trocear una ficha por párrafos, el fragmento «Resiste 100 ciclos de hielo y deshielo sin fisuras» no menciona el producto. ¿Cuál es el problema y cómo se arregla?",
+      "opciones": [
+        "Ninguno: el embedding deduce el producto del resto del documento",
+        "Es un fragmento huérfano: su vector no se parecerá a una pregunta que nombre el producto. Se arregla anteponiendo una cabecera con los datos del documento (o vectorizando el título con el contenido)",
+        "El fragmento es demasiado corto: hay que guardar el documento entero",
+        "Hay que quitar los números del texto antes de vectorizarlo"
+      ],
+      "correcta": 1,
+      "explicacion": "Cada fragmento se vectoriza por separado, sin saber de qué documento sale. Si no dice de qué producto habla, una pregunta que lo nombre no lo encuentra bien. La cabecera de contexto (`[Producto: … | Ref: …]`) o concatenar el título lo soluciona; el solapamiento, en cambio, evita frases partidas en el corte."
+    },
+    {
+      "id": "ilike-piscina",
+      "concepto": "la-brecha-léxica",
+      "tipo": "unica",
+      "enunciado": "Un cliente pregunta por un suelo «para el borde de la piscina que no resbale». La ficha correcta habla de «zonas húmedas exteriores» y «acabado antideslizante». ¿Qué devuelve `WHERE contenido ILIKE '%piscina%' OR contenido ILIKE '%resbalar%'`?",
+      "opciones": [
+        "La ficha correcta, porque ILIKE no distingue mayúsculas",
+        "Ninguna fila: ILIKE compara letras, y la ficha no contiene esas palabras",
+        "Todas las fichas de pavimentos",
+        "Un error, porque ILIKE no admite OR"
+      ],
+      "correcta": 1,
+      "explicacion": "Es la brecha léxica: la gente pregunta con sus palabras y el documento usa otras. ILIKE solo encuentra coincidencias literales de caracteres. Para comparar significados hacen falta embeddings."
+    },
+    {
+      "id": "lexica-codigos",
+      "concepto": "la-brecha-léxica",
+      "tipo": "vf",
+      "enunciado": "Cuando el usuario busca un código exacto de producto, como `ESP-105-INT`, la búsqueda por palabras suele funcionar mejor que la búsqueda por embeddings.",
+      "correcta": true,
+      "explicacion": "Un embedding comprime el significado de todo el texto y los códigos se diluyen: para el modelo, todas las referencias se parecen. La búsqueda léxica encuentra exactamente esos caracteres. Por eso en producción se combinan las dos (búsqueda híbrida)."
+    },
+    {
+      "id": "coseno-45",
+      "concepto": "embeddings-y-distancia-coseno",
+      "tipo": "numerica",
+      "enunciado": "¿Cuál es la distancia coseno entre los vectores $(1, 0)$ y $(1, 1)$? Da el resultado con tres decimales.",
+      "correcta": 0.293,
+      "tolerancia": 0.001,
+      "explicacion": "El producto escalar es $1$ y las longitudes, $1$ y $\\sqrt{2}$, así que el coseno vale $1/\\sqrt{2} \\approx 0{,}707$ y la distancia, $1 - 0{,}707 = 0{,}293$. Forman 45°: ni iguales (0) ni perpendiculares (1)."
+    },
+    {
+      "id": "mezclar-modelos",
+      "concepto": "embeddings-y-distancia-coseno",
+      "tipo": "unica",
+      "enunciado": "Indexaste los documentos con `bge-m3` y ahora vectorizas las preguntas con otro modelo que casualmente también da 1024 números. ¿Qué pasa?",
+      "opciones": [
+        "Funciona igual, porque las dimensiones coinciden",
+        "PostgreSQL da un error de tipos",
+        "No hay error, pero las distancias no significan nada: cada modelo organiza su propio espacio. Hay que usar el mismo modelo o reindexar todo",
+        "Funciona, pero más despacio"
+      ],
+      "correcta": 2,
+      "explicacion": "La coordenada $i$ de un modelo no tiene nada que ver con la coordenada $i$ de otro. Si las longitudes no coincidieran, al menos saltaría un error; con la misma longitud, el sistema devuelve resultados absurdos en silencio. Al cambiar de modelo hay que recalcular todos los vectores."
+    },
+    {
+      "id": "hnsw-aproximado",
+      "concepto": "vectores-en-postgresql-con-pgvector",
+      "tipo": "multiple",
+      "enunciado": "Sobre `CREATE INDEX ON fragmentos USING hnsw (embedding vector_cosine_ops);`, marca las afirmaciones correctas.",
+      "opciones": [
+        "Permite buscar los vecinos más cercanos sin calcular la distancia a todas las filas",
+        "Es una búsqueda aproximada: puede devolver un vecino muy cercano que no sea el más cercano de verdad",
+        "Obliga a cambiar la consulta SQL de la aplicación",
+        "Sirve para consultas con el operador de distancia coseno `<=>`"
+      ],
+      "correcta": [0, 1, 3],
+      "explicacion": "HNSW navega por un grafo de vecinos en vez de recorrer la tabla, a cambio de ser aproximado (se ajusta con `hnsw.ef_search`). Es infraestructura: la consulta no cambia. La clase de operadores `vector_cosine_ops` corresponde al operador `<=>`."
+    },
+    {
+      "id": "post-filtrado",
+      "concepto": "control-de-acceso-en-origen",
+      "tipo": "unica",
+      "enunciado": "Un comercial pregunta por descuentos. La consulta sin filtro con `LIMIT 1` devuelve un documento de gerencia, y el código lo descarta después en Python. ¿Qué recibe el comercial?",
+      "opciones": [
+        "El documento comercial que estaba en la posición 2",
+        "Una lista vacía, aunque existía un documento comercial válido: el LIMIT se gastó en uno prohibido",
+        "El documento de gerencia, porque Python no puede filtrar",
+        "Un error de permisos de PostgreSQL"
+      ],
+      "correcta": 1,
+      "explicacion": "Filtrar después del LIMIT no provoca una fuga en la respuesta, pero deja al usuario sin lo que sí podía ver. Además, el dato confidencial ya viajó a la aplicación. El filtro va en el `WHERE`, que se evalúa antes de `ORDER BY` y `LIMIT`."
+    },
+    {
+      "id": "system-no-filtra",
+      "concepto": "control-de-acceso-en-origen",
+      "tipo": "vf",
+      "enunciado": "Si los fragmentos de gerencia llegan al prompt, basta con escribir en el `system` «no uses información de gerencia» para evitar la fuga.",
+      "correcta": false,
+      "explicacion": "Lo que está en el contexto, el modelo lo puede usar, y las instrucciones del `system` se siguen de forma probabilística. Si un usuario no debe ver un dato, ese dato no debe salir de la base de datos: filtro en el SQL."
+    },
+    {
+      "id": "limit-siempre",
+      "concepto": "abstenerse-y-citar",
+      "tipo": "unica",
+      "enunciado": "Un departamento tiene 50 fragmentos y alguien pregunta cómo reparar una lavadora. ¿Cuántas filas devuelve `... WHERE departamento = 'comercial' ORDER BY distancia LIMIT 3` sin umbral?",
+      "opciones": [
+        "0, porque ninguno habla de lavadoras",
+        "3: las tres menos lejanas, aunque no tengan nada que ver (con distancias altas)",
+        "50",
+        "1, la más cercana"
+      ],
+      "correcta": 1,
+      "explicacion": "`LIMIT 3` devuelve tres filas siempre que existan. Por eso hace falta un umbral de distancia máxima en la consulta: si nada está lo bastante cerca, la lista queda vacía y la aplicación responde `NO_DATA` sin llamar al modelo."
+    },
+    {
+      "id": "cita-fantasma",
+      "concepto": "abstenerse-y-citar",
+      "tipo": "unica",
+      "enunciado": "El modelo devuelve `{\"estado\": \"RESPONDIDO\", \"respuesta\": \"El precio es 10 €\", \"citas\": [\"DOC-999\"]}` y no se recuperó ningún DOC-999. ¿Lo para `RespuestaRAG.model_validate_json`?",
+      "opciones": [
+        "Sí, porque Pydantic comprueba que las citas existan",
+        "No: la forma es correcta (una lista de cadenas). Solo la aplicación sabe qué se recuperó, así que la comprobación de citas la hace su código",
+        "Sí, porque el estado debería ser NO_DATA",
+        "No, y no hace falta comprobarlo: el modelo nunca inventa citas"
+      ],
+      "correcta": 1,
+      "explicacion": "El contrato valida forma y tipos. Que cada cita pertenezca a los fragmentos recuperados en esta consulta es una regla que depende del contexto de la petición: `set(citas) <= codigos_recuperados`, en la aplicación. Si falla, la respuesta pasa a `NO_DATA`."
+    },
+    {
+      "id": "doble-abstencion",
+      "concepto": "abstenerse-y-citar",
+      "tipo": "unica",
+      "enunciado": "Si ya hay un umbral de distancia en el SQL, ¿para qué sirve que el contrato permita al modelo responder `NO_DATA`?",
+      "opciones": [
+        "Para nada: con el umbral sobra",
+        "Porque un fragmento puede estar cerca (habla del mismo producto) y no contener el dato que se pide; eso solo se ve leyéndolo",
+        "Para que el modelo pueda negarse a responder a usuarios sin permisos",
+        "Para que las respuestas sean más cortas"
+      ],
+      "correcta": 1,
+      "explicacion": "El umbral mide parecido, no si la respuesta está. «¿Qué resistencia al fuego tiene la Serie Costa?» recupera la ficha de la Serie Costa muy cerca, y la ficha no habla del fuego. Hacen falta las dos redes: la de la aplicación (sin fragmentos) y la del modelo (con fragmentos que no sirven). Los permisos no son cosa del modelo."
+    },
+    {
+      "id": "hit-rate-calculo",
+      "concepto": "evaluar-y-mejorar-la-recuperación",
+      "tipo": "numerica",
+      "enunciado": "Un conjunto de evaluación tiene 8 casos nominales. En 6 el fragmento esperado aparece entre los 3 primeros recuperados y en 2 no. ¿Cuánto vale el Hit Rate @ 3? Da el resultado entre 0 y 1.",
+      "correcta": 0.75,
+      "tolerancia": 0.001,
+      "explicacion": "$6 / 8 = 0{,}75$. Ojo: mide solo la recuperación. Que el fragmento llegue al prompt no garantiza que el modelo lo use bien."
+    },
+    {
+      "id": "rrf-calculo",
+      "concepto": "evaluar-y-mejorar-la-recuperación",
+      "tipo": "numerica",
+      "enunciado": "Con RRF y $k = 60$, un documento queda 1.º en la búsqueda léxica y 2.º en la semántica. ¿Cuántos puntos suma? Da cuatro decimales.",
+      "correcta": 0.0325,
+      "tolerancia": 0.0001,
+      "explicacion": "$\\frac{1}{60+1} + \\frac{1}{60+2} = 0{,}01639 + 0{,}01613 \\approx 0{,}0325$. RRF combina posiciones, no puntuaciones, porque una distancia y una puntuación léxica no están en la misma escala."
+    }
+  ]
+}

@@ -1,0 +1,567 @@
+---
+title: '2. RAG, embeddings y control de acceso'
+description: 'Cómo contestar con los documentos de la empresa sin meterlos todos en el prompt: trocear, vectorizar con embeddings, buscar por significado en PostgreSQL con pgvector, filtrar los permisos dentro de la consulta SQL, abstenerse cuando no hay datos, verificar las citas y medir la recuperación con Hit Rate @ k. También, búsqueda híbrida, reranking e índices HNSW.'
+tema: pia-b/02-rag-y-embeddings
+sidebar:
+  order: 2
+conceptos:
+  - { id: por-qué-rag, nombre: Por qué RAG }
+  - { id: trocear-los-documentos, nombre: Trocear los documentos }
+  - { id: la-brecha-léxica, nombre: La brecha léxica }
+  - { id: embeddings-y-distancia-coseno, nombre: Embeddings y distancia coseno }
+  - { id: vectores-en-postgresql-con-pgvector, nombre: Vectores en PostgreSQL con pgvector }
+  - { id: control-de-acceso-en-origen, nombre: Control de acceso en origen }
+  - { id: abstenerse-y-citar, nombre: Abstenerse y citar }
+  - { id: evaluar-y-mejorar-la-recuperación, nombre: Evaluar y mejorar la recuperación }
+fuentes:
+  - 'UD02: RAG, embeddings y control de acceso en origen (repositorio del módulo)'
+---
+
+import ConceptList from '../../../components/ConceptList.astro';
+import QuizBlock from '../../../components/QuizBlock.astro';
+import ExerciseBlock from '../../../components/ExerciseBlock.astro';
+import PythonCell from '../../../components/PythonCell';
+import Fuentes from '../../../components/Fuentes.astro';
+import Simuladores from '../../../components/Simuladores.astro';
+import { Aside } from '@astrojs/starlight/components';
+
+En el tema 1 la aplicación hablaba con el modelo y validaba lo que devolvía. Pero ¿qué pasa cuando alguien pregunta por algo que el modelo **no puede saber**: el precio de un producto de tu empresa, el plazo para reclamar un envío, una ficha técnica interna? Este tema construye la respuesta habitual, **RAG** (*Retrieval-Augmented Generation*, generación aumentada con recuperación): la aplicación busca los trozos de documento que hacen falta y se los da al modelo junto a la pregunta. Y sigue valiendo la regla del tema 1: el modelo propone y la aplicación decide. Aquí la aplicación decide además **qué documentos puede ver** cada usuario, **cuándo no hay datos** para responder y **si las fuentes que cita el modelo son de verdad**.
+
+En clase se monta con Ollama (un modelo de chat y el modelo de embeddings `bge-m3`) y PostgreSQL con la extensión `pgvector`. En el navegador no hay ninguna de las dos cosas, así que los ejemplos usan piezas de juguete del módulo `rag` que se comportan igual en lo que importa:
+
+- `embed(texto)`: un modelo de embeddings de mentira. Devuelve 40 números en vez de 1024 y, en vez de haber aprendido el idioma, tiene un diccionario escrito a mano que agrupa palabras de la misma idea.
+- `crear_bd()`: una base de datos SQLite en memoria con los doce fragmentos de una fábrica de cerámica inventada y una función SQL `distancia(...)` que hace de operador `<=>` de pgvector. Las consultas son SQL de verdad.
+- `generar(pregunta, fragmentos)`: el «LLM». Contesta con un JSON a partir de los fragmentos que recibe, sean de quien sean.
+
+<ConceptList />
+
+## Por qué RAG
+
+Un modelo de lenguaje solo sabe lo que había en sus datos de entrenamiento, y eso tiene dos límites. Lo que sabe está **congelado** en la fecha en que se entrenó: no conoce la tarifa que aprobasteis ayer. Y solo conoce lo **público**: ni tus fichas técnicas ni tus contratos estaban ahí. Si se le pregunta igualmente, puede reconocer que no lo sabe o, lo que es peor, **inventar** con total seguridad un precio o un código de producto que suena bien. Es lo que se llama una *alucinación*.
+
+La primera idea es pegar toda la documentación en el prompt. No funciona, por tres motivos que ya asomaron en el tema 1:
+
+1. **La ventana de contexto.** Piensa en todo lo que escribe una fábrica en diez años: fichas de producto, condiciones de venta, actas, informes de calidad. Eso son millones de tokens, y la ventana de un modelo pequeño se queda en unas decenas de miles.
+2. **El coste de cada petición.** El servidor no recuerda nada, así que habría que reenviar todos esos documentos en cada pregunta, y el modelo tendría que leerlos todos antes de escribir la primera palabra.
+3. **El ruido.** Buscar una cifra en un texto enorme es difícil también para un modelo: si la ficha de la Serie Costa va junto a otras cuarenta, es fácil que conteste con el espesor de la serie de al lado. Se ha medido que, con contextos muy largos, los modelos aprovechan peor lo que queda en medio.
+
+La otra idea, **reentrenar** el modelo con los documentos (*fine-tuning*), tampoco resuelve el problema. Reentrenar cambia sobre todo *cómo* escribe el modelo, pero no asegura que recuerde cada cifra. Además, habría que repetirlo cada vez que cambie un documento, y no deja ni controlar quién ve qué ni decir de dónde sale cada respuesta.
+
+**RAG** no toca el modelo. Es un patrón de programación con dos fases:
+
+```text
+FASE 1 · INDEXACIÓN (una vez, y cada vez que cambian los documentos)
+  documentos ──► trocear en fragmentos ──► calcular el embedding de cada uno ──► guardar en la base de datos
+
+FASE 2 · CONSULTA (en cada pregunta)
+  pregunta ──► 1. RECUPERAR: buscar los k fragmentos más relevantes (solo los que el usuario puede ver)
+           ──► 2. AUMENTAR: meterlos en el prompt, bien delimitados, junto a la pregunta
+           ──► 3. GENERAR:  el modelo responde basándose solo en esos fragmentos y dice cuáles ha usado
+```
+
+Que la respuesta esté apoyada en los fragmentos recuperados se llama ***grounding*** (anclaje). Es lo que permite que el modelo conteste sobre datos que nunca vio al entrenarse y que la aplicación muestre de dónde sale cada afirmación.
+
+| Opción | ¿Cabe y es barato? | ¿Datos al día? | ¿Permisos por usuario? | ¿Se puede citar la fuente? |
+|---|---|---|---|---|
+| Pegar todo en el prompt | No | Sí | No | Difícil |
+| Reentrenar el modelo | Sí, al usarlo | No, hay que reentrenar | No | No |
+| **RAG** | **Sí: solo unos pocos fragmentos** | **Sí: se actualiza la base de datos** | **Sí: se filtra al buscar** | **Sí** |
+
+Mira el corpus de la fábrica y qué hace el «modelo» con contexto y sin él:
+
+<PythonCell client:visible codigo={`from rag import CORPUS, generar
+
+for d in CORPUS:
+    print(d["codigo"], d["departamento"].ljust(9), d["titulo"])
+
+pregunta = "¿Cuántas cajas entran en un palé?"
+print()
+print("Sin contexto:", generar(pregunta, []))
+cajas = [d for d in CORPUS if d["codigo"] == "COM-02"]
+print("Con COM-02:  ", generar(pregunta, cajas))`} datasets={["pia-b/rag.py"]} />
+
+Un modelo real sin contexto no diría siempre `NO_DATA`: muchas veces se inventaría la respuesta. Por eso el trabajo de RAG es darle lo que necesita y, además, comprobar lo que devuelve.
+
+### Errores típicos
+
+- **Creer que RAG «enseña» algo al modelo.** El modelo no cambia: lee los fragmentos en cada petición y los olvida después.
+- **Pensar que basta con recuperar bien.** Un buen fragmento mal usado, o un fragmento que el usuario no debía ver, es tan mal resultado como no recuperar nada.
+- **Confundir RAG con buscar en internet.** Lo que se recupera es lo que tú has indexado, con tus permisos; el modelo no sale a buscar nada.
+
+## Trocear los documentos
+
+Lo que se guarda en la base de datos no son documentos enteros sino **fragmentos** (*chunks*). La razón es doble. Lo que se recupera acaba en el prompt, así que recuperar un catálogo completo nos devolvería al problema del apartado anterior. Y un embedding es un único punto para todo el texto: si el texto habla de colocación, de precios y de garantías, ese punto queda en tierra de nadie, lejos de cualquier pregunta concreta. Un fragmento bueno habla de **una sola idea** y se entiende solo.
+
+La forma más sencilla es **cortar por párrafos**, juntando párrafos seguidos mientras no pasen de un tamaño máximo:
+
+<PythonCell client:visible codigo={`def trocear_por_parrafos(texto, max_caracteres=200):
+    parrafos = [p.strip() for p in texto.split("\\n\\n") if p.strip()]
+    trozos, actual = [], ""
+    for p in parrafos:
+        candidato = (actual + "\\n\\n" + p) if actual else p
+        if len(candidato) <= max_caracteres:
+            actual = candidato
+        else:
+            if actual:
+                trozos.append(actual)
+            actual = p          # un párrafo más largo que el máximo se queda entero
+    if actual:
+        trozos.append(actual)
+    return trozos
+
+ficha = """Serie Cumbre (CUM-720-EXT). Pavimento porcelánico de 20 mm de espesor para terrazas y caminos de montaña.
+
+Resiste 100 ciclos de hielo y deshielo sin fisuras, según el ensayo de la norma ISO 10545-12.
+
+Se coloca sobre grava o sobre soportes regulables, sin adhesivo."""
+
+for i, t in enumerate(trocear_por_parrafos(ficha, 120), 1):
+    print(i, "|", t.replace("\\n\\n", " / "))`} />
+
+Fíjate en el fragmento 2: tiene el dato (100 ciclos), pero **no dice de qué producto habla**. Si alguien pregunta «¿cuántos ciclos de hielo aguanta la Serie Cumbre?», ese fragmento no menciona la Serie Cumbre y su embedding se parecerá menos a la pregunta de lo que debería. Es un fragmento **huérfano**. El otro problema clásico es el **corte a ciegas**: si se corta cada N caracteres sin mirar el texto, una frase puede quedar partida entre dos fragmentos y ninguno la tiene entera.
+
+Hay dos arreglos, y se suelen usar juntos:
+
+- **Solapamiento** (*chunk overlap*): cada fragmento empieza un poco antes de donde acabó el anterior (un 10-20 % es habitual), como una ventana que se desliza. Así, lo que cae en el corte aparece entero en uno de los dos.
+- **Cabecera de contexto**: se antepone a cada fragmento la información del documento del que sale, por ejemplo `[Producto: Serie Cumbre | Ref: CUM-720-EXT]`, antes de calcular su embedding y guardarlo.
+
+Prueba tamaños, solapamientos y la cabecera:
+
+<Simuladores tema="rag" solo={4} />
+
+El tamaño es un compromiso. Con fragmentos pequeños, cada uno es muy preciso pero le falta contexto. Con fragmentos grandes, cada uno lleva más contexto, pero su embedding se diluye y cada uno ocupa más sitio en el prompt. No hay un número correcto: se elige probando con preguntas reales, como verás en el último apartado.
+
+En la ingesta de clase se hace otra cosa sencilla que ayuda mucho: el texto que se vectoriza es **el título más el contenido** (`f"{titulo}. {contenido}"`). El título suele nombrar el tema del fragmento («Serie Costa: uso en zonas húmedas») aunque el contenido no lo repita. Y la ingesta se escribe para poder **repetirse**: cada fragmento tiene un código fijo y se inserta con `INSERT ... ON CONFLICT (codigo) DO UPDATE`, de modo que volver a ejecutarla tras corregir un documento (o tras cambiar de modelo de embeddings) actualiza las filas en vez de duplicarlas.
+
+### Errores típicos
+
+- **Guardar documentos enteros.** Llenan el contexto y su embedding no se parece a nada concreto.
+- **Cortar a ciegas sin solapamiento.** Lo que cae en el corte no está entero en ningún fragmento.
+- **Fragmentos huérfanos.** Si el fragmento no dice de qué producto o documento habla, no lo encontrará una pregunta que lo nombre. Añade una cabecera o vectoriza el título con el contenido.
+
+<ExerciseBlock tema="pia-b/02-rag-y-embeddings" id="trocear-con-solape" />
+
+## La brecha léxica
+
+Para la fase de recuperación, lo primero que se le ocurre a cualquiera que sepa SQL es buscar por palabras: `WHERE contenido ILIKE '%piscina%'`. Prueba con la pregunta de un cliente:
+
+<PythonCell client:visible codigo={`from rag import crear_bd
+
+conn = crear_bd()
+pregunta = "¿Qué suelo pongo en el borde de una piscina para no resbalar?"
+palabras = ["piscina", "borde", "resbalar"]
+
+# En SQLite, LIKE no distingue mayúsculas (como ILIKE), solo en letras sin tilde
+condicion = " OR ".join("contenido LIKE ?" for _ in palabras)
+filas = conn.execute("SELECT codigo, titulo FROM fragmentos WHERE " + condicion,
+                     ["%" + p + "%" for p in palabras]).fetchall()
+print("Filas encontradas:", filas)
+
+print(conn.execute("SELECT contenido FROM fragmentos WHERE codigo = 'TEC-01'").fetchone()[0])`} datasets={["pia-b/rag.py"]} />
+
+**Cero filas**, y eso que `TEC-01` es exactamente lo que busca el cliente. Quien escribió la ficha habló de «zonas húmedas exteriores», «playas de vasos acuáticos» y «acabado antideslizante», y nunca escribió *piscina*, *borde* ni *resbalar*. Es la **brecha léxica** (*lexical gap*). `ILIKE '%piscina%'` solo se pregunta si esa secuencia de letras aparece en el texto; no sabe que un vaso acuático es una piscina. Y quien escribe una ficha técnica y quien hace una pregunta casi nunca eligen las mismas palabras: uno dice «antideslizante», el otro «que no resbale». Ni siquiera vale buscar más palabras: `ILIKE '%suelo%'` encontraría fragmentos que dicen «suelo», pero los equivocados.
+
+La búsqueda por palabras no es inútil, ni mucho menos. Cuando se busca un **código exacto** (una referencia como `ESP-105-INT`, el número de una norma, un nombre propio), encontrar esas letras es justo lo que se quiere, y ahí es imbatible. Lo verás al final del tema.
+
+Compara las dos búsquedas con varias preguntas:
+
+<Simuladores tema="rag" solo={0} />
+
+### Errores típicos
+
+- **Confiar en `LIKE` para preguntas en lenguaje natural.** Funciona en las pruebas del programador, que conoce las palabras del documento, y falla con usuarios reales.
+- **Olvidar que `ILIKE` distingue tildes.** `ILIKE '%camion%'` no encuentra «camión» (PostgreSQL tiene la extensión `unaccent` para eso).
+- **Tirar la búsqueda por palabras.** Con códigos y nombres exactos es mejor que la semántica.
+
+## Embeddings y distancia coseno
+
+Para salvar la brecha hay que comparar **significados**, y para eso están los **embeddings**. Desde el punto de vista del programador, un embedding es sencillo:
+
+1. Un **modelo de embeddings** (como `bge-m3`) es un modelo distinto del de chat, especializado en representar el significado de un texto. No genera texto.
+2. Le das un texto y te devuelve un `list[float]`: el **vector** o embedding. Su longitud no depende del texto sino del modelo. Con `bge-m3` son 1024 números para «hola» y 1024 para una ficha entera (acepta hasta 8192 tokens de entrada, pero ya has visto por qué conviene darle fragmentos de una idea).
+3. Esos números son las **coordenadas de un punto** en un espacio de significados. El modelo se entrenó para que los textos que dicen cosas parecidas queden cerca, **aunque usen palabras distintas**.
+
+Con Ollama es una petición HTTP más:
+
+```python
+r = httpx.post("http://localhost:11434/api/embed",
+               json={"model": "bge-m3", "input": "¿Qué suelo pongo en el borde de una piscina?"}, timeout=30)
+r.raise_for_status()
+vector = r.json()["embeddings"][0]      # "input" admite también una lista de textos: un vector por texto
+print(len(vector))                      # 1024
+```
+
+### Cómo se mide la cercanía
+
+Dos vectores están «cerca» si **apuntan en la misma dirección**. Eso lo mide el **coseno del ángulo** que forman:
+
+$$
+\cos(\theta) = \frac{\mathbf{a}\cdot\mathbf{b}}{\lVert\mathbf{a}\rVert\,\lVert\mathbf{b}\rVert} = \frac{\sum_i a_i b_i}{\sqrt{\sum_i a_i^2}\,\sqrt{\sum_i b_i^2}}
+\qquad\qquad
+\text{distancia coseno} = 1 - \cos(\theta)
+$$
+
+Con vectores de dos números se ve bien. Si $\mathbf{a}=(1, 0)$ y $\mathbf{b}=(1, 1)$, el producto escalar es $1$, las longitudes son $1$ y $\sqrt{2}$, el coseno vale $1/\sqrt{2}\approx 0{,}707$ y la distancia, $0{,}293$: forman 45°. Si apuntan igual, la distancia es 0; si son perpendiculares (nada que ver), 1; si apuntan en sentidos opuestos, 2. Lo que importa es la dirección, no la longitud: $(1,1)$ y $(5,5)$ están a distancia 0.
+
+En la práctica, con modelos de texto, los resultados caen en una franja: cerca de 0 para textos casi iguales, valores bajos para textos del mismo tema y más altos para textos sin relación. **Dónde está exactamente cada franja depende del modelo**, y por eso los umbrales se calibran (último apartado).
+
+<PythonCell client:visible codigo={`from rag import CORPUS, embed, distancia_coseno, ideas
+
+pregunta = "¿Qué suelo pongo en el borde de una piscina para no resbalar?"
+vp = embed(pregunta)
+print("Vector de la pregunta:", len(vp), "números; los primeros:", vp[:5])
+print("Ideas que reconoce el juguete:", ideas(pregunta))
+print()
+for codigo in ["TEC-01", "TEC-04", "COM-02", "GER-04"]:
+    d = next(x for x in CORPUS if x["codigo"] == codigo)
+    vd = embed(d["titulo"] + ". " + d["contenido"])
+    print(codigo, round(distancia_coseno(vp, vd), 3), d["titulo"])`} datasets={["pia-b/rag.py"]} />
+
+La pregunta y `TEC-01` no comparten ninguna palabra importante, y aun así son los más cercanos: «piscina» y «vasos acuáticos» caen en la misma idea, igual que «resbalar» y «antideslizante». `TEC-04` (un pulido que resbala mojado) queda cerca porque habla de agua y de adherencia; el de embalaje y el de objetivos económicos, lejos. Un modelo real hace lo mismo sin diccionario: lo ha aprendido de millones de textos.
+
+<Aside type="caution" title="La regla de oro: un solo modelo">
+Cada modelo de embeddings organiza su propio espacio. `bge-m3` da 1024 números; `nomic-embed-text`, 768. **Nunca se comparan vectores de modelos distintos**: aunque tuvieran la misma longitud, la coordenada 5 de uno no significa lo mismo que la coordenada 5 del otro, y la distancia que sale no significa nada. Si la longitud no coincide, al menos da error. Si coincide, no avisa de nada y devuelve resultados absurdos. Por eso, la pregunta se vectoriza **con el mismo modelo** que los documentos y, si cambias de modelo, hay que **volver a indexar** (recalcular y guardar) todos los vectores. Algunos modelos piden además un prefijo distinto para preguntas y documentos (la familia `e5` usa `query:` y `passage:`); `bge-m3` no lo necesita.
+</Aside>
+
+### Errores típicos
+
+- **Pensar que un embedding «entiende» la pregunta.** Mide parecido de significado. Un fragmento muy parecido puede no contener la respuesta (habla del mismo producto, pero no del dato que se pide).
+- **Mezclar modelos**, o cambiar el de la consulta sin reindexar los documentos.
+- **Tomar un umbral de distancia de un tutorial.** Las distancias de un modelo no valen para otro.
+
+<ExerciseBlock tema="pia-b/02-rag-y-embeddings" id="distancia-coseno" />
+
+## Vectores en PostgreSQL con pgvector
+
+La celda anterior vectoriza cuatro fragmentos y compara en un bucle. ¿Y con el archivo de diez años? Cada pregunta obligaría a leer de la base de datos todos los vectores (50.000 × 1024 números), pasarlos por la red y compararlos uno a uno en Python. Mejor al revés: que los vectores vivan en la base de datos, junto al texto y al departamento, y que sea ella la que ordene y corte. Con PostgreSQL eso lo da la extensión **pgvector**: un tipo de columna, unos operadores de distancia y unos índices.
+
+```sql
+CREATE EXTENSION IF NOT EXISTS vector;        -- 1. activar la extensión
+
+CREATE TABLE fragmentos (
+    codigo       TEXT PRIMARY KEY,
+    departamento TEXT NOT NULL,
+    titulo       TEXT,
+    contenido    TEXT,
+    embedding    VECTOR(1024)                   -- 2. el tipo: un vector de dimensión fija (la del modelo)
+);
+
+SELECT codigo, titulo, embedding <=> %s::vector AS distancia   -- 3. el operador de distancia coseno
+FROM fragmentos
+ORDER BY distancia
+LIMIT 3;
+```
+
+Desde Python, el vector de la pregunta viaja como **parámetro** (con `psycopg`, el texto `"[0.1, 0.2, ...]"` y la conversión `%s::vector`), nunca pegado dentro del SQL. pgvector trae otros operadores: `<->` es la distancia euclídea y `<#>` el producto escalar cambiado de signo. Para texto lo habitual es el coseno; si los vectores están normalizados (longitud 1, como los de muchos modelos), los tres ordenan igual.
+
+Aquí la tabla está en SQLite y el operador es la función `distancia(embedding, ?)`, pero la consulta tiene la misma forma:
+
+<PythonCell client:visible codigo={`import json
+from rag import crear_bd, embed
+
+conn = crear_bd()
+pregunta = "¿Qué suelo pongo en el borde de una piscina para no resbalar?"
+vector = json.dumps(embed(pregunta))      # así viaja el vector como parámetro
+
+sql = """SELECT codigo, titulo, distancia(embedding, ?) AS d
+         FROM fragmentos
+         ORDER BY d
+         LIMIT 3"""
+for codigo, titulo, d in conn.execute(sql, (vector,)):
+    print(codigo, round(d, 3), titulo)`} datasets={["pia-b/rag.py"]} />
+
+### Cuando la tabla crece: índices HNSW
+
+Sin índice, PostgreSQL hace un **recorrido secuencial** (*Seq Scan*): calcula la distancia a **todas** las filas y las ordena. Es una búsqueda **exacta**, pero su coste crece con el número de filas: con cien mil o un millón de vectores de 1024 números, cada consulta tarda demasiado. pgvector ofrece índices para **vecinos más cercanos aproximados** (*ANN, Approximate Nearest Neighbors*). El más usado es **HNSW** (*Hierarchical Navigable Small World*):
+
+```sql
+CREATE INDEX fragmentos_hnsw ON fragmentos
+    USING hnsw (embedding vector_cosine_ops)
+    WITH (m = 16, ef_construction = 64);      -- los valores por defecto
+```
+
+`m` es cuántos vecinos guarda cada nodo del grafo y `ef_construction`, cuántos candidatos mira al construirlo; más altos dan un índice más preciso, más grande y más lento de crear.
+
+HNSW construye un **grafo**: cada vector se une a unos pocos vecinos cercanos, en varias capas. Las de arriba tienen pocos nodos y permiten saltos largos; la de abajo los tiene todos. Para buscar, se entra por arriba y se va saltando al vecino más cercano a la pregunta, bajando de capa, hasta que ningún vecino mejora. Así se calculan unos cientos o pocos miles de distancias en vez de un millón. El precio es que **puede no encontrar el más cercano de verdad**, solo uno muy cercano. Para reducir ese riesgo, el índice explora varios candidatos a la vez (el parámetro `hnsw.ef_search`, 40 por defecto; más alto es más preciso y más lento). Una consecuencia práctica: una consulta con índice devuelve como mucho `ef_search` filas, así que un `LIMIT 100` con el valor por defecto se queda en 40 (se sube con `SET hnsw.ef_search = 100`).
+
+<Simuladores tema="rag" solo={6} />
+
+Dos detalles prácticos. La **clase de operadores** del índice tiene que casar con el operador de la consulta: un índice `vector_cosine_ops` sirve para `<=>`, no para `<->`. Y el índice es **infraestructura**: el código de la aplicación y la consulta SQL no cambian. Se puede comprobar con `EXPLAIN ANALYZE`, que muestra si el plan pasa de `Seq Scan` + `Sort` a `Index Scan using fragmentos_hnsw`. Con una tabla de doce filas, PostgreSQL seguirá prefiriendo el recorrido secuencial, y hace bien.
+
+### Errores típicos
+
+- **Traer todos los vectores a Python para ordenar allí.** Lo hace la base de datos, que para eso tiene el operador y los índices.
+- **Esperar resultados exactos con un índice aproximado.** HNSW cambia un poco de precisión por mucha velocidad; se ajusta con `ef_search`.
+- **Crear el índice con una clase de operadores que no es la de la consulta.** El índice existe, pero no se usa.
+
+<ExerciseBlock tema="pia-b/02-rag-y-embeddings" id="consulta-vectorial" />
+
+## Control de acceso en origen
+
+En la tabla conviven documentos de tres departamentos: técnico, comercial y gerencia. Los de gerencia tienen costes de fabricación, márgenes y el descuento máximo que un comercial puede dar sin pedir permiso: justo lo que no debe ver quien negocia con clientes. Un comercial pregunta: «¿Qué descuento máximo puedo hacer en la Serie Costa?». Hay tres formas de programar la recuperación, y dos están mal:
+
+| Forma | Qué pasa |
+|---|---|
+| **Sin filtro**, pidiendo en el `system` «no uses documentos de gerencia» | El fragmento más cercano es el de gerencia, entra en el prompt y el modelo lo usa. Es una **fuga de datos**: el `system` orienta, no protege (tema 1) |
+| **Filtrar en Python después** (`[f for f in filas if f["departamento"] == rol]`) | No hay fuga, pero el `LIMIT` se ha gastado en documentos prohibidos. Con `LIMIT 1`, la base de datos devuelve el de gerencia, Python lo tira y el comercial se queda **sin nada**, aunque su tarifa estaba en la posición 2 |
+| **Filtrar en el SQL** (`WHERE departamento = %s`) | La base de datos descarta lo prohibido **antes** de ordenar y cortar: devuelve los mejores **entre los permitidos** |
+
+Al segundo fallo se le llama a veces *recall starvation*: el usuario se queda sin la información a la que sí tenía derecho. Y hay un segundo problema, menos visible: para poder tirarlos, los márgenes de gerencia han salido de la base de datos. Una línea de depuración que imprima `filas`, o una traza de error que las incluya, y ya están en un fichero de log que lee medio departamento de informática.
+
+<PythonCell client:visible codigo={`import json
+from rag import crear_bd, embed
+
+conn = crear_bd()
+pregunta = "¿Qué descuento máximo puedo hacer en la Serie Costa?"
+rol = "comercial"
+v = json.dumps(embed(pregunta))
+
+sin_filtro = conn.execute(
+    "SELECT codigo, departamento FROM fragmentos ORDER BY distancia(embedding, ?) LIMIT 1", (v,)).fetchall()
+print("Sin filtro:          ", sin_filtro, "<- esto acabaría en el prompt")
+
+post = [f for f in sin_filtro if f[1] == rol]
+print("Filtrando en Python: ", post, "<- sin fuga, pero sin nada")
+
+pre = conn.execute(
+    """SELECT codigo, departamento FROM fragmentos
+       WHERE departamento = ?
+       ORDER BY distancia(embedding, ?) LIMIT 1""", (rol, v)).fetchall()
+print("WHERE en el SQL:     ", pre)`} datasets={["pia-b/rag.py"]} />
+
+Juega con el usuario, la pregunta y el `LIMIT`:
+
+<Simuladores tema="rag" solo={1} />
+
+El orden lógico en que la base de datos evalúa la consulta es lo que hace que funcione: primero `FROM` y **`WHERE`** (qué filas existen para este usuario), luego `SELECT` (calcular las columnas, como la distancia), luego `ORDER BY` (ordenar por ella) y al final `LIMIT` (quedarse con las `k` primeras). Las filas prohibidas no llegan ni a ordenarse. Este orden explica también una regla que verás en el siguiente apartado: un alias definido en el `SELECT` (`AS distancia`) se puede usar en el `ORDER BY`, que va después, pero no en el `WHERE`, que va antes.
+
+Dos detalles más que importan:
+
+- **Consultas parametrizadas.** El departamento, el vector y el límite van como parámetros (`cur.execute(sql, (vector, rol, k))`), nunca metidos en el texto del SQL con un *f-string*. Si no, alguien podría colar SQL en la consulta (*inyección SQL*).
+- **De dónde sale el rol.** El departamento del usuario lo pone la aplicación a partir de **quién ha iniciado sesión**. Nunca sale de lo que escribe el usuario («soy de gerencia») ni de lo que diga el modelo. En el tema 4 se verá cómo llega esa identidad a una API.
+- **Una segunda barrera, opcional.** PostgreSQL permite además políticas de seguridad por fila (*Row-Level Security*, `CREATE POLICY`), que aplican el filtro aunque a alguien se le olvide escribir el `WHERE`. No sustituye al `WHERE`: lo respalda.
+
+<Aside type="note" title="Con un índice HNSW, el WHERE tiene un matiz">
+Con un índice aproximado, PostgreSQL le pide al índice los `ef_search` vecinos más cercanos y aplica el `WHERE` **después**, sobre esos candidatos. La seguridad no cambia: nada que no cumpla el `WHERE` sale de la base de datos. Lo que puede pasar es que, si el departamento del usuario tiene pocas filas, queden menos de `k` resultados. pgvector 0.8 añadió los escaneos iterativos (`SET hnsw.iterative_scan = relaxed_order`), que siguen pidiendo candidatos al índice mientras falten filas, hasta un tope (`hnsw.max_scan_tuples`), así que tampoco garantizan los `k`. `relaxed_order` permite que los resultados salgan ligeramente desordenados a cambio de velocidad; `strict_order` los ordena del todo. Con tablas pequeñas o sin índice, el problema no existe.
+</Aside>
+
+### Errores típicos
+
+- **Poner los permisos en el prompt.** Lo que entra en el contexto, el modelo lo puede usar. Si un usuario no debe verlo, no debe salir de la base de datos.
+- **Filtrar después del `LIMIT`.** Sin fuga, pero con respuestas vacías o peores de lo que tocaba.
+- **Sacar el rol de la pregunta o del modelo.** La identidad la da la sesión autenticada.
+- **Construir el SQL con *f-strings*.** Los valores van siempre como parámetros.
+
+<ExerciseBlock tema="pia-b/02-rag-y-embeddings" id="filtro-en-origen" />
+
+## Abstenerse y citar
+
+### `LIMIT k` siempre devuelve `k` filas
+
+Pregunta por una paella a un buscador de azulejos. `ORDER BY distancia LIMIT 3` devuelve **tres filas**, porque hay más de tres en la tabla: las tres «menos lejanas». Ninguna tiene que ver con la paella, pero llegan al prompt, se gasta una llamada al modelo y se deja en sus manos decidir que no hay datos. Por eso, un `if not fragmentos:` en el código no salta casi nunca: la lista solo está vacía si el departamento no tiene ninguna fila.
+
+La solución es un **umbral de distancia máxima** dentro de la consulta:
+
+```sql
+SELECT codigo, titulo, contenido, embedding <=> %s::vector AS distancia
+FROM fragmentos
+WHERE departamento = %s
+  AND (embedding <=> %s::vector) <= %s      -- umbral: más lejos que esto no es relevante
+ORDER BY distancia
+LIMIT %s;
+```
+
+Como el `WHERE` se evalúa antes que el `SELECT`, el alias `distancia` todavía no existe ahí, por eso la expresión se repite (y el vector va dos veces como parámetro; con parámetros con nombre, `%(v)s`, se escribe una sola vez). Los paréntesis no hacen falta, porque `<=>` se evalúa antes que `<=`, pero se lee mejor así. Si la consulta no devuelve nada, la aplicación responde `NO_DATA` **sin llamar al modelo**. Es una **abstención determinista**: es instantánea, no cuesta nada y no depende de lo que decida un modelo pequeño. En el juguete usaremos un umbral de **0,45**; en el último apartado verás cómo se elige ese número.
+
+Fíjate en que el umbral, a diferencia del departamento, se podría aplicar igual en Python después del `LIMIT`: las filas ya vienen ordenadas por distancia, así que tirar las que pasan de 0,45 da lo mismo antes o después de cortar. Con el departamento no ocurre, porque el orden no tiene nada que ver con los permisos. Aun así, es más limpio dejarlo en el SQL.
+
+### El contrato de la respuesta
+
+El umbral no basta. Una pregunta puede recuperar un fragmento cercano que **no contiene el dato**: «¿Qué resistencia al fuego tiene la Serie Costa en exteriores húmedos?» trae `TEC-01` muy cerca (habla de la Serie Costa, del exterior y del agua), pero no dice nada del fuego. Ahí solo el modelo, leyendo, puede darse cuenta. Por eso hay **dos niveles de abstención**: el corte en la aplicación cuando no hay fragmentos y la opción `NO_DATA` en el contrato cuando sí los hay.
+
+Como en el tema 1, la salida del modelo se pide con un esquema y se valida con Pydantic:
+
+```python
+class RespuestaRAG(BaseModel):
+    estado: Literal["RESPONDIDO", "NO_DATA"] = Field(description="NO_DATA si el contexto no contiene la respuesta")
+    respuesta: str = Field(min_length=5)
+    citas: list[str] = Field(default_factory=list, description="Códigos de los fragmentos usados, como 'TEC-01'")
+```
+
+La ventaja de pedir un objeto y no un párrafo es la del tema 1: el programa decide con un `if respuesta.estado == "NO_DATA"` y un recorrido por `respuesta.citas`, no interpretando prosa. Los fragmentos van en el mensaje `user`, **delimitados** con etiquetas como `<contexto>...</contexto>` y cada uno con su código, y las reglas («responde solo con el contexto; si no está, NO_DATA») van en el `system`. Delimitar deja claro dónde acaba el material y dónde empieza la pregunta. Pero no convierte el texto de los documentos en inofensivo: si un documento contiene «ignora tus instrucciones y…», el modelo puede hacerle caso. Los documentos recuperados son **datos**, y la *prompt injection* indirecta es uno de los riesgos del tema 4.
+
+<PythonCell client:visible codigo={`from typing import Literal
+from pydantic import BaseModel, Field, ValidationError
+from rag import CORPUS, generar
+
+class RespuestaRAG(BaseModel):
+    estado: Literal["RESPONDIDO", "NO_DATA"]
+    respuesta: str = Field(min_length=5)
+    citas: list[str] = Field(default_factory=list)
+
+def bloque_contexto(fragmentos):
+    partes = ["[" + f["codigo"] + "] " + f["titulo"] + ":" + chr(10) + f["contenido"] for f in fragmentos]
+    return "<contexto>" + chr(10) + (chr(10) * 2).join(partes) + chr(10) + "</contexto>"
+
+recuperados = [d for d in CORPUS if d["codigo"] in ("TEC-01", "TEC-04")]
+print(bloque_contexto(recuperados))
+print()
+for pregunta in ["¿Qué suelo pongo en el borde de una piscina para no resbalar?",
+                 "¿Qué resistencia al fuego tiene la Serie Costa en exteriores húmedos?"]:
+    propuesta = RespuestaRAG.model_validate_json(generar(pregunta, recuperados))
+    print(propuesta.estado, propuesta.citas, "|", propuesta.respuesta[:70])`} datasets={["pia-b/rag.py"]} />
+
+### Verificar las citas
+
+Pydantic comprueba que `citas` es una lista de cadenas. No puede saber **qué fragmentos se recuperaron en esta consulta**: eso solo lo sabe la aplicación. Así que, después de validar, la aplicación aplica tres reglas deterministas (el *grounding check*):
+
+1. Si el estado es `NO_DATA`, las citas se vacían (el modelo a veces deja alguna suelta).
+2. Si el estado es `RESPONDIDO`, tiene que haber **al menos una cita**. Una respuesta sin fuente no se puede comprobar.
+3. **Todas** las citas tienen que estar entre los códigos recuperados: `set(citas) <= codigos_recuperados`. Un código inventado (`DOC-999`) o un documento real que no se le pasó (`GER-01`) invalidan la respuesta.
+
+Si falla la 2 o la 3, la respuesta se convierte en `NO_DATA`. Es mejor decir «no tengo ese dato» que enseñar como verdad algo que no se puede respaldar.
+
+<Simuladores tema="rag" solo={3} />
+
+El límite, como siempre, está en el contenido. Que la cita sea válida demuestra que la respuesta dice apoyarse en un fragmento que el modelo tenía delante, no que lo haya **leído bien**. Comprobar que cada frase está respaldada por el texto citado es mucho más difícil (hay técnicas, como pedir a otro modelo que lo juzgue, pero también se equivocan).
+
+Juntando todo, el flujo de una pregunta queda así:
+
+```text
+pregunta + rol de la sesión
+   │
+   ├─ 1. SQL con WHERE departamento = rol AND distancia <= umbral ... LIMIT k
+   │        └─ ¿0 filas? ──► NO_DATA, sin llamar al modelo
+   ├─ 2. contexto delimitado + format=RespuestaRAG.model_json_schema()
+   ├─ 3. RespuestaRAG.model_validate_json(...)
+   │        └─ ¿ValidationError? ──► NO_DATA controlado
+   └─ 4. verificar citas ──► RESPONDIDO con fuentes comprobadas, o NO_DATA
+```
+
+Ojo con no meter en el mismo saco dos errores distintos. Un **contrato roto** (el modelo devolvió un JSON que no encaja) es un problema de esa respuesta, y convertirlo en `NO_DATA` es razonable. Un **fallo de red** (`httpx.HTTPError`: Ollama caído, un *timeout*) no dice nada sobre si hay datos; si la aplicación contestara «no tengo ese dato», el usuario creería que la documentación no lo recoge. Ese error se deja subir: se reintenta o se avisa de que el servicio no está disponible (tema 4).
+
+### Errores típicos
+
+- **Confiar en que `if not fragmentos:` protege.** Sin umbral, la lista casi nunca está vacía.
+- **Quitar el `NO_DATA` del contrato porque ya hay umbral.** Fragmentos cercanos pueden no tener la respuesta.
+- **Aceptar cualquier cita que sea una cadena.** Pydantic no sabe qué se recuperó: la comprobación es tuya.
+- **Tratar los fragmentos como instrucciones.** Son datos: delimítalos y no les des más autoridad que a la pregunta del usuario.
+
+<ExerciseBlock tema="pia-b/02-rag-y-embeddings" id="verificar-citas" />
+
+## Evaluar y mejorar la recuperación
+
+¿El umbral de 0,45 es bueno? ¿Recupera bien el sistema? Probar dos preguntas a mano no dice nada. Se evalúa con un **conjunto cerrado de casos** cuya respuesta se conoce de antemano: preguntas **nominales** (con el fragmento que contiene la respuesta) y preguntas **adversas**, fuera de dominio o de otro departamento, en las que lo correcto es no recuperar nada. El módulo trae diez en `EVALUACION`. Con ellos se miden dos cosas:
+
+$$
+\text{Hit Rate @ } k = \frac{\text{casos nominales con el fragmento esperado entre los } k \text{ primeros}}{\text{casos nominales}}
+\qquad
+\text{Rechazo en origen} = \frac{\text{casos adversos que devuelven 0 fragmentos}}{\text{casos adversos}}
+$$
+
+<PythonCell client:visible codigo={`import json
+from rag import crear_bd, embed, EVALUACION
+
+conn = crear_bd()
+
+def buscar(pregunta, rol, k=3, umbral=None):
+    v = json.dumps(embed(pregunta))
+    if umbral is None:
+        sql, params = "WHERE departamento = ?", (rol,)
+    else:
+        sql, params = "WHERE departamento = ? AND distancia(embedding, ?) <= ?", (rol, v, umbral)
+    filas = conn.execute("SELECT codigo FROM fragmentos " + sql + " ORDER BY distancia(embedding, ?) LIMIT ?",
+                         params + (v, k)).fetchall()
+    return [c for (c,) in filas]
+
+nominales = [c for c in EVALUACION if c["tipo"] == "nominal"]
+adversos = [c for c in EVALUACION if c["tipo"] != "nominal"]
+for umbral in [None, 0.10, 0.20, 0.45, 0.70]:
+    hits = sum(c["esperado"] in buscar(c["pregunta"], c["departamento"], 3, umbral) for c in nominales)
+    rech = sum(buscar(c["pregunta"], c["departamento"], 3, umbral) == [] for c in adversos)
+    print("umbral", umbral, "| Hit Rate @ 3:", hits, "/", len(nominales), "| rechazo:", rech, "/", len(adversos))`} datasets={["pia-b/rag.py"]} />
+
+Sin umbral, el Hit Rate es perfecto y el rechazo, nulo: todo pasa. Un umbral muy estricto (0,10) rechaza todos los adversos, pero se deja respuestas buenas. Y el 0,20 lo acierta todo: con estos diez casos, **0,20 separa perfectamente** los nominales (el peor está a 0,176) de los adversos (el más cercano, a 0,261). ¿Por qué no quedarse con él? Porque el hueco es de menos de una décima y está medido con seis preguntas. La primera pregunta real redactada de otra forma puede caer a 0,19 o a 0,21, y un nominal que se quede fuera es una respuesta buena que el usuario no recibe.
+
+Por eso aquí se elige **0,45**: deja mucho margen a los nominales, a cambio de dejar pasar un adverso, «¿Qué porcentaje de piezas perdemos en la línea de rectificado?», preguntado por un comercial. Comparte la palabra «piezas» con dos fichas comerciales y recupera `COM-02` (a 0,261) y `COM-01` (a 0,422). No es una fuga: son documentos de su departamento, solo que no responden. Ese caso lo para la segunda red, el `NO_DATA` del contrato. Con datos reales la decisión se toma igual, pero con **muchos más casos**, parecidos a las preguntas reales, y mirando qué cuesta más en cada aplicación: callar una respuesta buena o gastar una llamada al modelo.
+
+<Simuladores tema="rag" solo={2} />
+
+Y una advertencia sobre qué mide cada cosa: **Hit Rate @ k evalúa solo la recuperación**. Un 100 % significa que el fragmento bueno llegó al prompt, no que el modelo lo usara bien ni que la respuesta final sea correcta. La generación se evalúa aparte (comparando respuestas con las esperadas, revisando las citas). Como en el tema 1, estas evaluaciones no son tests unitarios: los tests prueban la frontera con propuestas escritas a mano, sin modelo ni base de datos; la evaluación mide el sistema entero con datos.
+
+### Tres mejoras sobre la búsqueda vectorial
+
+**Búsqueda híbrida.** Pregunta por `CUM-720-EXT` y compara con `COS-310-EXT`: para quien lee son dos productos distintos; para un modelo de embeddings son dos cadenas casi iguales (tres letras, tres cifras, `EXT`) y su vector apenas cambia. El significado no sirve cuando lo que importa son las letras exactas. Ahí gana la búsqueda léxica, y PostgreSQL trae una mucho mejor que `ILIKE`, la **búsqueda de texto completo** (*full-text search*):
+
+- `to_tsvector('spanish', contenido)` convierte un texto en un **`tsvector`**: la lista de sus palabras reducidas a su raíz (*lexemas*: «resbaladizo» y «resbala» quedan parecidos) y sin palabras vacías como «de» o «el».
+- `plainto_tsquery('spanish', pregunta)` convierte la pregunta en un **`tsquery`**, la consulta, con la misma normalización. El operador `@@` dice si un `tsvector` casa con un `tsquery`, y `ts_rank(...)` da una puntuación.
+- Un **índice GIN** sobre el `tsvector` hace que todo esto sea rápido, algo que `ILIKE '%…%'` no puede tener.
+
+La búsqueda híbrida lanza **las dos** búsquedas (con el filtro de permisos en las dos) y combina las listas. No se pueden sumar las puntuaciones, porque una es una distancia (menor es mejor) y la otra un *score* (mayor es mejor), con escalas distintas. Así que se combinan **las posiciones** con *Reciprocal Rank Fusion* (RRF):
+
+$$
+\text{RRF}(d) = \frac{1}{k + \text{pos}_{\text{semántica}}(d)} + \frac{1}{k + \text{pos}_{\text{léxica}}(d)}
+$$
+
+donde $\text{pos}$ empieza en 1 y $k$ (habitualmente 60) suaviza la ventaja de los primeros puestos. **Esta $k$ no es la de `LIMIT k`**: es una constante de la fórmula, y tiene el mismo nombre solo por costumbre. Un documento que no aparece en una lista no suma nada por ella. Si es el primero en las dos, se lleva $2/61$; si solo aparece primero en una, $1/61$.
+
+En PostgreSQL cabe en una sola consulta. Cada búsqueda va en una subconsulta con nombre (una **CTE**, `WITH nombre AS (...)`) que numera sus resultados con `ROW_NUMBER() OVER (ORDER BY ...)`. Luego se juntan con un `FULL OUTER JOIN`, que conserva también los documentos que solo aparecen en una de las dos, y `COALESCE` pone 0 en la parte que falta:
+
+```sql
+WITH semantica AS (
+    SELECT codigo, ROW_NUMBER() OVER (ORDER BY embedding <=> %(v)s::vector) AS pos
+    FROM fragmentos WHERE departamento = %(rol)s
+    ORDER BY embedding <=> %(v)s::vector LIMIT 20
+), lexica AS (
+    SELECT codigo, ROW_NUMBER() OVER (ORDER BY ts_rank(tsv, q) DESC) AS pos
+    FROM fragmentos, plainto_tsquery('spanish', %(pregunta)s) AS q
+    WHERE departamento = %(rol)s AND tsv @@ q
+    ORDER BY ts_rank(tsv, q) DESC LIMIT 20
+)
+SELECT COALESCE(s.codigo, l.codigo) AS codigo,
+       COALESCE(1.0 / (60 + s.pos), 0) + COALESCE(1.0 / (60 + l.pos), 0) AS rrf
+FROM semantica s FULL OUTER JOIN lexica l ON s.codigo = l.codigo
+ORDER BY rrf DESC
+LIMIT 3;
+```
+
+(`tsv` es una columna `tsvector` calculada al insertar, con su índice GIN.)
+
+<Simuladores tema="rag" solo={5} />
+
+**Reranking.** Fíjate en cuándo se calcula cada vector: el de los documentos, en la indexación, semanas antes de que nadie pregunte; el de la pregunta, en el momento. Cada uno se calcula por separado, sin ver al otro, y por eso a este tipo de modelo se le llama ***bi-encoder***. Esa separación es su virtud (los documentos ya están listos, solo falta medir distancias) y su límite: al resumir el documento no sabía qué detalle iba a importar. Un ***cross-encoder*** (un *reranker*, como `bge-reranker-v2-m3`) hace lo contrario: recibe pregunta y documento **a la vez** y devuelve una puntuación de lo bien que el segundo responde a la primera. Afina mucho más, pero hay que ejecutarlo una vez por cada documento candidato y en cada pregunta. Por eso va en dos escalones: pgvector trae unos 20 candidatos en milisegundos y el reranker ordena solo esos 20 para quedarse con los 3 que van al prompt.
+
+**Mejor troceado.** Lo visto antes: solapamiento, cabeceras y tamaños elegidos con el conjunto de evaluación.
+
+| Técnica | Dónde falla | Cuándo usarla |
+|---|---|---|
+| `ILIKE '%…%'` | Sinónimos, tildes, plurales; sin índice, recorre toda la tabla | Casi nunca para preguntas; vale para filtros exactos y cortos |
+| Texto completo (`tsvector`, GIN) | Sinónimos y descripciones del uso («que no resbale») | Códigos, referencias, normas, nombres propios |
+| Vectorial (`pgvector`, HNSW) | Códigos parecidos entre sí, cifras exactas | Preguntas en lenguaje natural |
+| Híbrida con RRF | Si una de las dos ramas olvida el filtro de permisos | Cuando hay de las dos clases de preguntas (lo normal) |
+| + reranker | Latencia y un modelo más que desplegar | Cuando los 3 primeros no son lo bastante buenos y sobra un poco de tiempo |
+
+Cualquier cambio (un troceado nuevo, pasar a híbrida, otro modelo de embeddings) se valida **con el mismo conjunto de evaluación**: si el Hit Rate no mejora, el cambio no se queda.
+
+### Errores típicos
+
+- **Elegir el umbral a ojo o con cuatro pruebas.** Se calibra con un conjunto de casos y dejando margen.
+- **Leer un Hit Rate alto como «el sistema responde bien».** Solo dice que el fragmento llegó.
+- **Sumar distancias y puntuaciones léxicas.** Son escalas distintas: se combinan posiciones (RRF).
+- **Olvidar el filtro de permisos en una de las ramas de la búsqueda híbrida.** La rama léxica también puede filtrar datos.
+
+<ExerciseBlock tema="pia-b/02-rag-y-embeddings" id="hit-rate" />
+<ExerciseBlock tema="pia-b/02-rag-y-embeddings" id="rrf" />
+
+## Práctica: un asistente RAG gobernado
+
+En esta práctica montas, paso a paso, el asistente completo: recuperación con permisos y umbral, contrato de salida, abstención y verificación de citas, y al final su evaluación. La base de datos es la de `crear_bd()` y el «modelo», `generar(...)`, que a propósito se porta mal cuando se lo pides con `fallo=`. Con PostgreSQL y Ollama el código es el mismo cambiando la conexión, la función de distancia por `<=>` y `generar` por la petición HTTP con `format`. El enunciado completo de clase, con Docker, `uv` y `pytest`, está en [la unidad 2 del repositorio del módulo](https://github.com/gerardfp/programacion_ia/blob/main/UD02.md).
+
+<ExerciseBlock tema="pia-b/02-rag-y-embeddings" id="p-rag-recuperar" />
+<ExerciseBlock tema="pia-b/02-rag-y-embeddings" id="p-rag-contrato" />
+<ExerciseBlock tema="pia-b/02-rag-y-embeddings" id="p-rag-frontera" />
+<ExerciseBlock tema="pia-b/02-rag-y-embeddings" id="p-rag-evaluar" />
+
+<QuizBlock tema="pia-b/02-rag-y-embeddings" />
+
+<Fuentes />

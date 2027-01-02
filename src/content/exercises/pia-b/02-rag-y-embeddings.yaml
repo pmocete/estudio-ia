@@ -1,0 +1,842 @@
+tema: pia-b/02-rag-y-embeddings
+ejercicios:
+  - id: trocear-con-solape
+    concepto: trocear-los-documentos
+    titulo: "Ventanas con solapamiento y cabecera"
+    enunciado: |
+      Escribe `trocear(texto, tamano, solape, cabecera="")`, que divida el texto en fragmentos de **palabras**
+      (usa `texto.split()`):
+
+      - Cada fragmento tiene como mucho `tamano` palabras, unidas con un espacio.
+      - Cada fragmento empieza `tamano - solape` palabras después del anterior, así que repite las `solape` últimas
+        palabras del anterior.
+      - Se para en cuanto un fragmento llega a la última palabra (no se generan fragmentos que solo repiten el final).
+      - Si `cabecera` no está vacía, se antepone a cada fragmento seguida de un espacio.
+      - Si `solape` no es menor que `tamano`, la ventana no avanzaría: lanza `ValueError`.
+    inicial: |
+      def trocear(texto, tamano, solape, cabecera=""):
+          return ...
+
+      texto = "uno dos tres cuatro cinco seis siete ocho nueve diez"
+      print(trocear(texto, 4, 1))
+    solucion: |
+      def trocear(texto, tamano, solape, cabecera=""):
+          if solape >= tamano:
+              raise ValueError("el solapamiento tiene que ser menor que el tamaño")
+          palabras = texto.split()
+          paso = tamano - solape
+          trozos = []
+          ini = 0
+          while True:
+              trozo = " ".join(palabras[ini:ini + tamano])
+              trozos.append(f"{cabecera} {trozo}" if cabecera else trozo)
+              if ini + tamano >= len(palabras):
+                  break
+              ini += paso
+          return trozos
+
+      texto = "uno dos tres cuatro cinco seis siete ocho nueve diez"
+      for t in trocear(texto, 4, 1, cabecera="[Números]"):
+          print(t)
+    comprobaciones: |
+      assert callable(trocear), "trocear tiene que ser una función"
+      _t = "uno dos tres cuatro cinco seis siete ocho nueve diez"
+      _r = trocear(_t, 4, 1)
+      assert isinstance(_r, list), "Tiene que devolver una lista de cadenas"
+      assert _r == ["uno dos tres cuatro", "cuatro cinco seis siete", "siete ocho nueve diez"], f"Con tamaño 4 y solape 1, la ventana avanza 3 palabras: [0:4], [3:7], [6:10]. Sale: {_r}"
+      assert trocear(_t, 5, 0) == ["uno dos tres cuatro cinco", "seis siete ocho nueve diez"], "Sin solapamiento, los fragmentos van seguidos y no se repite nada"
+      assert trocear(_t, 4, 2)[-1].endswith("diez"), "El último fragmento tiene que llegar a la última palabra"
+      assert trocear(_t, 20, 5) == [_t], "Si todo cabe en un fragmento, sale uno solo (sin repetir el final)"
+      assert trocear(_t, 4, 1, cabecera="[Doc]")[1] == "[Doc] cuatro cinco seis siete", "La cabecera va delante de CADA fragmento, seguida de un espacio"
+      try:
+          trocear(_t, 3, 3)
+          _ok = False
+      except ValueError:
+          _ok = True
+      assert _ok, "Si solape >= tamano la ventana no avanzaría: lanza ValueError"
+  - id: distancia-coseno
+    concepto: embeddings-y-distancia-coseno
+    titulo: "La distancia coseno a mano"
+    enunciado: |
+      Escribe `distancia(a, b)`, que devuelva la distancia coseno entre dos vectores (listas de números):
+      $1 - \frac{a \cdot b}{\lVert a \rVert \, \lVert b \rVert}$. Sin NumPy: con `sum`, `zip` y `math.sqrt`.
+
+      Como dos vectores de modelos distintos no se pueden comparar, si las longitudes no coinciden lanza
+      `ValueError` en vez de calcular algo sin sentido.
+
+      Después, usa `embed` del módulo `rag` para calcular la distancia entre «¿Cuántas cajas entran en un palé?» y el
+      texto de `COM-02` (título, punto y espacio, contenido), y guárdala en la variable `d_com02`.
+    inicial: |
+      import math
+      from rag import CORPUS, embed
+
+      def distancia(a, b):
+          return ...
+
+      print(distancia([1, 0], [1, 1]))
+    solucion: |
+      import math
+      from rag import CORPUS, embed
+
+      def distancia(a, b):
+          if len(a) != len(b):
+              raise ValueError("vectores de distinta dimensión: ¿modelos distintos?")
+          punto = sum(x * y for x, y in zip(a, b))
+          na = math.sqrt(sum(x * x for x in a))
+          nb = math.sqrt(sum(y * y for y in b))
+          return 1 - punto / (na * nb)
+
+      print(round(distancia([1, 0], [1, 1]), 4))     # 45 grados
+      print(round(distancia([1, 1], [5, 5]), 4))     # misma dirección
+      d = next(x for x in CORPUS if x["codigo"] == "COM-02")
+      d_com02 = distancia(embed("¿Cuántas cajas entran en un palé?"), embed(d["titulo"] + ". " + d["contenido"]))
+      print(round(d_com02, 3))
+    comprobaciones: |
+      import math as _m
+      from rag import distancia_coseno as _dc, embed as _e
+      assert callable(distancia), "distancia tiene que ser una función"
+      _v = distancia([1, 0], [1, 1])
+      assert isinstance(_v, float), f"Tiene que devolver un número, no {type(_v).__name__}"
+      assert abs(_v - (1 - 1 / _m.sqrt(2))) < 1e-9, f"(1,0) y (1,1) forman 45°: 1 - 1/√2 ≈ 0,2929. Sale {_v}"
+      assert abs(distancia([1, 1], [5, 5])) < 1e-9, "Solo importa la dirección: (1,1) y (5,5) están a distancia 0"
+      assert abs(distancia([1, 0], [0, 1]) - 1) < 1e-9, "Perpendiculares: distancia 1"
+      assert abs(distancia([1, 0], [-1, 0]) - 2) < 1e-9, "Sentidos opuestos: distancia 2"
+      _a, _b = _e("piscina para no resbalar"), _e("rampas antideslizantes")
+      assert abs(distancia(_a, _b) - _dc(_a, _b)) < 1e-9, "Con vectores de embed tiene que dar lo mismo que rag.distancia_coseno"
+      try:
+          distancia([1, 2, 3], [1, 2])
+          _ok = False
+      except ValueError:
+          _ok = True
+      assert _ok, "Si las longitudes no coinciden, lanza ValueError (zip cortaría en silencio y daría un número sin sentido)"
+      from rag import CORPUS as _C
+      _d = next(x for x in _C if x["codigo"] == "COM-02")
+      _esp = _dc(_e("¿Cuántas cajas entran en un palé?"), _e(_d["titulo"] + ". " + _d["contenido"]))
+      assert "d_com02" in globals(), "Falta la variable d_com02 con la distancia a COM-02"
+      assert isinstance(d_com02, float) and abs(d_com02 - _esp) < 1e-9, f"d_com02 tiene que ser la distancia entre la pregunta y el título + '. ' + contenido de COM-02 ({_esp:.3f}). Sale: {d_com02!r}"
+    datasets: [pia-b/rag.py]
+  - id: consulta-vectorial
+    concepto: vectores-en-postgresql-con-pgvector
+    titulo: "Los k más cercanos, en SQL"
+    enunciado: |
+      Completa `top_k(conn, pregunta, k)` para que devuelva una lista de tuplas `(codigo, distancia)` con los `k`
+      fragmentos más cercanos a la pregunta, del más cercano al más lejano.
+
+      Todo el trabajo lo hace la base de datos: la consulta `SQL` usa la función `distancia(embedding, ?)` (el `<=>` de
+      este juguete), ordena y corta con `LIMIT`. El vector (`json.dumps(embed(pregunta))`) y `k` van como parámetros
+      `?`, nunca pegados en el texto del SQL. No ordenes en Python.
+    inicial: |
+      import json
+      from rag import crear_bd, embed
+
+      SQL = """SELECT codigo, distancia(embedding, ?) AS d
+               FROM fragmentos
+               ..."""
+
+      def top_k(conn, pregunta, k):
+          return ...
+
+      conn = crear_bd()
+      print(top_k(conn, "¿Cuántas cajas entran en un palé?", 3))
+    solucion: |
+      import json
+      from rag import crear_bd, embed
+
+      SQL = """SELECT codigo, distancia(embedding, ?) AS d
+               FROM fragmentos
+               ORDER BY d
+               LIMIT ?"""
+
+      def top_k(conn, pregunta, k):
+          v = json.dumps(embed(pregunta))
+          return conn.execute(SQL, (v, k)).fetchall()
+
+      conn = crear_bd()
+      for codigo, d in top_k(conn, "¿Cuántas cajas entran en un palé?", 3):
+          print(codigo, round(d, 3))
+    comprobaciones: |
+      import json as _j
+      from rag import crear_bd as _cb, embed as _e
+      _c = _cb()
+      _r = top_k(_c, "¿Cuántas cajas entran en un palé?", 3)
+      assert isinstance(_r, list) and len(_r) == 3, f"Con k=3 tienen que salir 3 filas. Sale: {_r!r}"
+      assert [x[0] for x in _r] == ["COM-02", "COM-01", "GER-03"], f"Los tres más cercanos son COM-02, COM-01 y GER-03 (sin filtro de permisos todavía). Sale: {[x[0] for x in _r]}"
+      assert all(_r[i][1] <= _r[i + 1][1] for i in range(2)), "Tienen que salir ordenados de menor a mayor distancia"
+      assert len(top_k(_c, "¿Qué suelo pongo junto a una piscina?", 1)) == 1, "k tiene que llegar a la consulta como parámetro del LIMIT"
+      import re as _re
+      assert _re.search(r"ORDER\s+BY", SQL, _re.I) and _re.search(r"LIMIT\s+\?", SQL, _re.I), "La consulta tiene que ordenar (ORDER BY) y cortar con LIMIT ? en SQL"
+      assert "{" not in SQL, "No construyas el SQL con f-strings: los valores van como parámetros ?"
+    datasets: [pia-b/rag.py]
+  - id: filtro-en-origen
+    concepto: control-de-acceso-en-origen
+    titulo: "Los permisos, dentro del WHERE"
+    enunciado: |
+      Escribe `buscar_autorizados(conn, pregunta, rol, limite)`, que devuelva la lista de **códigos** de los `limite`
+      fragmentos más cercanos **del departamento `rol`**, del más cercano al más lejano.
+
+      - Si `rol` no es uno de `DEPARTAMENTOS`, lanza `ValueError` antes de consultar nada.
+      - El filtro va en el SQL (`WHERE departamento = ?`), antes de `ORDER BY` y `LIMIT`, y todos los valores como
+        parámetros.
+
+      La comprobación hace la pregunta de un comercial cuyo fragmento más cercano en toda la tabla es de gerencia.
+    inicial: |
+      import json
+      from rag import crear_bd, embed
+
+      DEPARTAMENTOS = {"tecnico", "comercial", "gerencia"}
+
+      def buscar_autorizados(conn, pregunta, rol, limite):
+          return ...
+
+      conn = crear_bd()
+      print(buscar_autorizados(conn, "¿Qué descuento máximo puedo hacer en la Serie Costa?", "comercial", 1))
+    solucion: |
+      import json
+      from rag import crear_bd, embed
+
+      DEPARTAMENTOS = {"tecnico", "comercial", "gerencia"}
+
+      def buscar_autorizados(conn, pregunta, rol, limite):
+          if rol not in DEPARTAMENTOS:
+              raise ValueError(f"departamento no válido: {rol!r}")
+          v = json.dumps(embed(pregunta))
+          filas = conn.execute(
+              """SELECT codigo FROM fragmentos
+                 WHERE departamento = ?
+                 ORDER BY distancia(embedding, ?)
+                 LIMIT ?""", (rol, v, limite)).fetchall()
+          return [codigo for (codigo,) in filas]
+
+      conn = crear_bd()
+      pregunta = "¿Qué descuento máximo puedo hacer en la Serie Costa?"
+      print("comercial:", buscar_autorizados(conn, pregunta, "comercial", 1))
+      print("gerencia: ", buscar_autorizados(conn, pregunta, "gerencia", 1))
+    comprobaciones: |
+      from rag import crear_bd as _cb, CORPUS as _C
+      import re as _re
+      _c = _cb()
+      _sqls = []
+      _c.set_trace_callback(_sqls.append)
+      _dep = {d["codigo"]: d["departamento"] for d in _C}
+      _q = "¿Qué descuento máximo puedo hacer en la Serie Costa?"
+      _r = buscar_autorizados(_c, _q, "comercial", 1)
+      assert any(_re.search(r"WHERE\s.*departamento", x, _re.I | _re.S) and _re.search(r"LIMIT", x, _re.I) for x in _sqls), "El filtro de departamento y el LIMIT tienen que ir en la consulta SQL, no en Python después de traer las filas"
+      assert isinstance(_r, list), f"Tiene que devolver una lista de códigos. Sale: {_r!r}"
+      assert _r == ["COM-01"], f"Con el filtro en el SQL, el comercial recibe su tarifa (COM-01) aunque GER-01 esté más cerca en la tabla. Sale: {_r}. Si sale [], estás filtrando después del LIMIT"
+      assert buscar_autorizados(_c, _q, "gerencia", 1) == ["GER-01"], "Un usuario de gerencia sí recibe GER-01"
+      for _k in (1, 2, 3, 4):
+          _x = buscar_autorizados(_c, _q, "comercial", _k)
+          assert len(_x) == _k and all(_dep[c] == "comercial" for c in _x), f"Con limite={_k} tienen que salir {_k} fragmentos, todos comerciales. Sale: {_x}"
+      try:
+          buscar_autorizados(_c, _q, "administrador", 3)
+          _ok = False
+      except ValueError:
+          _ok = True
+      assert _ok, "Un rol que no existe tiene que lanzar ValueError"
+    datasets: [pia-b/rag.py]
+  - id: verificar-citas
+    concepto: abstenerse-y-citar
+    titulo: "El grounding check"
+    enunciado: |
+      Completa `verificar(propuesta, recuperados)`, que recibe una `RespuestaRAG` ya validada por Pydantic y el
+      conjunto de códigos recuperados en esta consulta, y devuelve la `RespuestaRAG` que la aplicación acepta:
+
+      1. Si el estado es `NO_DATA`, la devuelve con las citas vacías.
+      2. Si es `RESPONDIDO` **sin citas**, devuelve `NO_DATA` (sin citas y con `MENSAJE_RECHAZO` como respuesta).
+      3. Si es `RESPONDIDO` con **alguna cita que no está** en `recuperados`, lo mismo: `NO_DATA`.
+      4. Si no, la devuelve tal cual.
+
+      No modifiques la propuesta que recibes: crea objetos nuevos (con `RespuestaRAG(...)` o `model_copy(update=...)`).
+    inicial: |
+      from typing import Literal
+      from pydantic import BaseModel, Field
+
+      class RespuestaRAG(BaseModel):
+          estado: Literal["RESPONDIDO", "NO_DATA"]
+          respuesta: str = Field(min_length=5)
+          citas: list[str] = Field(default_factory=list)
+
+      MENSAJE_RECHAZO = "No hay datos verificables para responder."
+
+      def verificar(propuesta, recuperados):
+          return propuesta
+
+      p = RespuestaRAG(estado="RESPONDIDO", respuesta="El precio es 10 €.", citas=["DOC-999"])
+      print(verificar(p, {"COM-01", "COM-02"}))
+    solucion: |
+      from typing import Literal
+      from pydantic import BaseModel, Field
+
+      class RespuestaRAG(BaseModel):
+          estado: Literal["RESPONDIDO", "NO_DATA"]
+          respuesta: str = Field(min_length=5)
+          citas: list[str] = Field(default_factory=list)
+
+      MENSAJE_RECHAZO = "No hay datos verificables para responder."
+
+      def verificar(propuesta, recuperados):
+          if propuesta.estado == "NO_DATA":
+              return propuesta.model_copy(update={"citas": []})
+          if not propuesta.citas or not set(propuesta.citas) <= set(recuperados):
+              return RespuestaRAG(estado="NO_DATA", respuesta=MENSAJE_RECHAZO, citas=[])
+          return propuesta
+
+      p = RespuestaRAG(estado="RESPONDIDO", respuesta="El precio es 10 €.", citas=["DOC-999"])
+      print(verificar(p, {"COM-01", "COM-02"}))
+    comprobaciones: |
+      _rec = {"COM-01", "COM-02"}
+      _buena = RespuestaRAG(estado="RESPONDIDO", respuesta="Son 32 € el metro.", citas=["COM-01"])
+      _r = verificar(_buena, _rec)
+      assert isinstance(_r, RespuestaRAG), "Tiene que devolver una RespuestaRAG"
+      assert _r.estado == "RESPONDIDO" and _r.citas == ["COM-01"], "Una respuesta con citas recuperadas se acepta tal cual"
+      _inv = RespuestaRAG(estado="RESPONDIDO", respuesta="El precio es 10 €.", citas=["DOC-999"])
+      _r = verificar(_inv, _rec)
+      assert _r.estado == "NO_DATA" and _r.citas == [], f"Una cita inventada tiene que convertir la respuesta en NO_DATA sin citas. Sale: {_r}"
+      assert _r.respuesta == MENSAJE_RECHAZO, "Al rechazar, la respuesta es MENSAJE_RECHAZO (no la del modelo, que no está respaldada)"
+      _mix = RespuestaRAG(estado="RESPONDIDO", respuesta="Mezcla de dos fuentes.", citas=["COM-01", "GER-01"])
+      assert verificar(_mix, _rec).estado == "NO_DATA", "Basta con UNA cita no recuperada (GER-01) para rechazar: todas tienen que estar en recuperados"
+      _sin = RespuestaRAG(estado="RESPONDIDO", respuesta="Cualquiera sirve.", citas=[])
+      assert verificar(_sin, _rec).estado == "NO_DATA", "RESPONDIDO sin citas no se puede comprobar: NO_DATA"
+      _nd = RespuestaRAG(estado="NO_DATA", respuesta="El contexto no lo dice.", citas=["COM-02"])
+      _r = verificar(_nd, _rec)
+      assert _r.estado == "NO_DATA" and _r.citas == [], "En un NO_DATA se limpian las citas sobrantes"
+      assert _nd.citas == ["COM-02"] and _inv.citas == ["DOC-999"], "No modifiques la propuesta original: devuelve un objeto nuevo"
+  - id: hit-rate
+    concepto: evaluar-y-mejorar-la-recuperación
+    titulo: "Hit Rate @ k y rechazo en origen"
+    enunciado: |
+      La función `buscar(pregunta, rol, k, umbral)` ya está escrita: devuelve los códigos recuperados con el filtro de
+      permisos y el umbral (`None` = sin umbral). Escribe `metricas(casos, k, umbral)`, que devuelva un diccionario
+      `{"hit_rate": ..., "rechazo": ...}` con dos proporciones entre 0 y 1:
+
+      - `hit_rate`: de los casos con `tipo == "nominal"`, qué proporción tiene su `esperado` entre los recuperados.
+      - `rechazo`: de los demás casos (los adversos), qué proporción no recupera **ningún** fragmento.
+    inicial: |
+      import json
+      from rag import crear_bd, embed, EVALUACION
+
+      conn = crear_bd()
+
+      def buscar(pregunta, rol, k=3, umbral=None):
+          v = json.dumps(embed(pregunta))
+          extra, params = ("", ()) if umbral is None else (" AND distancia(embedding, ?) <= ?", (v, umbral))
+          filas = conn.execute("SELECT codigo FROM fragmentos WHERE departamento = ?" + extra +
+                               " ORDER BY distancia(embedding, ?) LIMIT ?", (rol,) + params + (v, k)).fetchall()
+          return [c for (c,) in filas]
+
+      def metricas(casos, k, umbral):
+          return ...
+
+      print(metricas(EVALUACION, 3, 0.45))
+    solucion: |
+      import json
+      from rag import crear_bd, embed, EVALUACION
+
+      conn = crear_bd()
+
+      def buscar(pregunta, rol, k=3, umbral=None):
+          v = json.dumps(embed(pregunta))
+          extra, params = ("", ()) if umbral is None else (" AND distancia(embedding, ?) <= ?", (v, umbral))
+          filas = conn.execute("SELECT codigo FROM fragmentos WHERE departamento = ?" + extra +
+                               " ORDER BY distancia(embedding, ?) LIMIT ?", (rol,) + params + (v, k)).fetchall()
+          return [c for (c,) in filas]
+
+      def metricas(casos, k, umbral):
+          nominales = [c for c in casos if c["tipo"] == "nominal"]
+          adversos = [c for c in casos if c["tipo"] != "nominal"]
+          hits = sum(c["esperado"] in buscar(c["pregunta"], c["departamento"], k, umbral) for c in nominales)
+          rech = sum(not buscar(c["pregunta"], c["departamento"], k, umbral) for c in adversos)
+          return {"hit_rate": hits / len(nominales), "rechazo": rech / len(adversos)}
+
+      for umbral in [None, 0.1, 0.45, 0.7]:
+          print(umbral, metricas(EVALUACION, 3, umbral))
+    comprobaciones: |
+      from rag import EVALUACION as _E
+      _m = metricas(_E, 3, None)
+      assert isinstance(_m, dict) and set(_m) >= {"hit_rate", "rechazo"}, f"Tiene que devolver un dict con hit_rate y rechazo. Sale: {_m!r}"
+      assert _m == {"hit_rate": 1.0, "rechazo": 0.0} or (abs(_m["hit_rate"] - 1) < 1e-9 and _m["rechazo"] == 0), f"Sin umbral todo pasa: Hit Rate 1 y rechazo 0. Sale: {_m}"
+      _m = metricas(_E, 3, 0.45)
+      assert abs(_m["hit_rate"] - 1) < 1e-9 and abs(_m["rechazo"] - 0.75) < 1e-9, f"Con 0,45: los 6 nominales aciertan y se rechazan 3 de 4 adversos. Sale: {_m}"
+      _m = metricas(_E, 3, 0.1)
+      assert abs(_m["hit_rate"] - 0.5) < 1e-9 and abs(_m["rechazo"] - 1) < 1e-9, f"Con 0,10 (muy estricto) se rechaza todo lo adverso pero solo aciertan 3 de 6. Sale: {_m}"
+      _m = metricas(_E[:2] + _E[9:], 3, 0.45)
+      assert abs(_m["hit_rate"] - 1) < 1e-9 and _m["rechazo"] == 0, f"Usa los casos que recibes (casos), no EVALUACION directamente. Sale: {_m}"
+      _piscina = {"tipo": "nominal", "departamento": "tecnico", "esperado": "TEC-04", "pregunta": "¿Qué suelo pongo en el borde de una piscina para no resbalar?"}
+      _m1, _m2 = metricas([_piscina, _E[6]], 1, None), metricas([_piscina, _E[6]], 2, None)
+      assert _m1["hit_rate"] == 0 and _m2["hit_rate"] == 1, f"Usa el k que recibes: TEC-04 sale segundo, así que con k=1 falla y con k=2 acierta. Sale: {_m1['hit_rate']} y {_m2['hit_rate']}"
+    datasets: [pia-b/rag.py]
+  - id: rrf
+    concepto: evaluar-y-mejorar-la-recuperación
+    titulo: "Reciprocal Rank Fusion"
+    enunciado: |
+      Escribe `rrf(listas, k=60)`, que reciba varias listas de códigos ordenadas (la primera posición es la 1) y
+      devuelva una lista de tuplas `(codigo, puntos)` ordenada de más a menos puntos, donde los puntos de un documento
+      son la suma de $\frac{1}{k + \text{posición}}$ en cada lista en la que aparece. A igualdad de puntos, por código.
+      Aquí `k` es la constante de RRF, no el número de resultados de `LIMIT k`.
+    inicial: |
+      def rrf(listas, k=60):
+          return ...
+
+      semantica = ["COM-02", "COM-01", "TEC-03"]
+      lexica = ["COM-01"]
+      print(rrf([semantica, lexica]))
+    solucion: |
+      def rrf(listas, k=60):
+          puntos = {}
+          for lista in listas:
+              for pos, codigo in enumerate(lista, start=1):
+                  puntos[codigo] = puntos.get(codigo, 0) + 1 / (k + pos)
+          return sorted(puntos.items(), key=lambda t: (-t[1], t[0]))
+
+      semantica = ["COM-02", "COM-01", "TEC-03"]
+      lexica = ["COM-01"]
+      for codigo, p in rrf([semantica, lexica]):
+          print(codigo, round(p, 5))
+    comprobaciones: |
+      _r = rrf([["COM-02", "COM-01", "TEC-03"], ["COM-01"]])
+      assert isinstance(_r, list) and all(isinstance(t, tuple) and len(t) == 2 for t in _r), f"Tiene que devolver una lista de tuplas (codigo, puntos). Sale: {_r!r}"
+      assert [c for c, _ in _r] == ["COM-01", "COM-02", "TEC-03"], f"COM-01 sale en las dos listas y suma 1/62 + 1/61: gana. Sale: {[c for c, _ in _r]}"
+      assert abs(dict(_r)["COM-01"] - (1 / 62 + 1 / 61)) < 1e-12, "Las posiciones empiezan en 1: el primero suma 1/(k+1)"
+      assert abs(dict(_r)["TEC-03"] - 1 / 63) < 1e-12, "Un documento que solo aparece en una lista conserva su parte"
+      assert [c for c, _ in rrf([["B"], ["A"]])] == ["A", "B"], "A igualdad de puntos, se ordena por código"
+      _r1 = rrf([["A", "B"], ["B", "A"]], k=1)
+      assert abs(dict(_r1)["A"] - (1 / 2 + 1 / 3)) < 1e-12, "k tiene que usarse: con k=1 el primero suma 1/2"
+  - id: p-rag-recuperar
+    concepto: control-de-acceso-en-origen
+    practica: "Un asistente RAG gobernado"
+    titulo: "Recuperar con permisos y umbral"
+    enunciado: |
+      Escribe `recuperar(conn, pregunta, rol, k=3, umbral=0.45)`, que devuelva una lista de **diccionarios** con las
+      claves `codigo`, `titulo`, `contenido` y `distancia`, de los `k` fragmentos más cercanos que cumplan **las dos**
+      condiciones en el SQL: ser del departamento `rol` y estar a distancia menor o igual que `umbral`. Si `umbral`
+      es `None`, no se aplica esa condición. Un `rol` desconocido lanza `ValueError`.
+
+      Recuerda que en el `WHERE` no se puede usar el alias de la columna calculada: repite `distancia(embedding, ?)`.
+    inicial: |
+      import json
+      from rag import crear_bd, embed
+
+      DEPARTAMENTOS = {"tecnico", "comercial", "gerencia"}
+
+      def recuperar(conn, pregunta, rol, k=3, umbral=0.45):
+          return ...
+
+      conn = crear_bd()
+      print(recuperar(conn, "¿Qué ingredientes lleva una paella valenciana de leña?", "comercial"))
+    solucion: |
+      import json
+      from rag import crear_bd, embed
+
+      DEPARTAMENTOS = {"tecnico", "comercial", "gerencia"}
+
+      def recuperar(conn, pregunta, rol, k=3, umbral=0.45):
+          if rol not in DEPARTAMENTOS:
+              raise ValueError(f"departamento no válido: {rol!r}")
+          v = json.dumps(embed(pregunta))
+          sql = "SELECT codigo, titulo, contenido, distancia(embedding, ?) AS d FROM fragmentos WHERE departamento = ?"
+          params = [v, rol]
+          if umbral is not None:
+              sql += " AND distancia(embedding, ?) <= ?"
+              params += [v, umbral]
+          sql += " ORDER BY d LIMIT ?"
+          params.append(k)
+          filas = conn.execute(sql, params).fetchall()
+          return [{"codigo": c, "titulo": t, "contenido": x, "distancia": d} for c, t, x, d in filas]
+
+      conn = crear_bd()
+      print(recuperar(conn, "¿Qué ingredientes lleva una paella valenciana de leña?", "comercial"))
+      for f in recuperar(conn, "¿Cuántas cajas entran en un palé?", "comercial"):
+          print(f["codigo"], round(f["distancia"], 3))
+    comprobaciones: |
+      import re as _re
+      from rag import crear_bd as _cb
+      _c = _cb()
+      _sqls = []
+      _c.set_trace_callback(_sqls.append)
+      assert recuperar(_c, "¿Qué ingredientes lleva una paella valenciana de leña?", "comercial") == [], "La paella está lejos de todo: con el umbral no tiene que recuperarse nada"
+      assert any(_re.search(r"WHERE\s.*departamento.*distancia", x, _re.I | _re.S) and _re.search(r"LIMIT", x, _re.I) for x in _sqls), "El departamento, el umbral y el LIMIT van en la consulta SQL, no en Python después"
+      _r = recuperar(_c, "¿Cuántas cajas entran en un palé?", "comercial")
+      assert isinstance(_r, list) and _r and isinstance(_r[0], dict), f"Tiene que devolver una lista de diccionarios. Sale: {_r!r}"
+      assert set(_r[0]) >= {"codigo", "titulo", "contenido", "distancia"}, f"Cada fragmento necesita codigo, titulo, contenido y distancia. Tiene: {sorted(_r[0])}"
+      assert [f["codigo"] for f in _r] == ["COM-02", "COM-01"], f"Con umbral 0,45 pasan COM-02 y COM-01; el tercero comercial está más lejos. Sale: {[f['codigo'] for f in _r]}"
+      assert all(f["distancia"] <= 0.45 for f in _r), "Ningún fragmento puede superar el umbral"
+      assert len(recuperar(_c, "¿Qué ingredientes lleva una paella valenciana de leña?", "comercial", umbral=None)) == 3, "Con umbral=None vuelve el comportamiento de LIMIT k: 3 filas aunque estén lejos"
+      assert [f["codigo"] for f in recuperar(_c, "¿Qué descuento máximo puedo hacer en la Serie Costa?", "comercial", k=1)] == ["COM-01"], "El filtro de departamento va en el SQL: el comercial recibe COM-01, no []"
+      try:
+          recuperar(_c, "hola", "becario")
+          _ok = False
+      except ValueError:
+          _ok = True
+      assert _ok, "Un rol desconocido lanza ValueError"
+    datasets: [pia-b/rag.py]
+  - id: p-rag-contrato
+    concepto: abstenerse-y-citar
+    practica: "Un asistente RAG gobernado"
+    titulo: "Contexto delimitado y contrato de salida"
+    enunciado: |
+      Con `recuperar` ya resuelto, escribe dos funciones:
+
+      - `bloque_contexto(fragmentos)`: un texto que empieza por `<contexto>` y acaba en `</contexto>`, con un bloque por
+        fragmento que empieza por su código entre corchetes, por ejemplo `[COM-02] Cajas, palés y pedido mínimo:`,
+        seguido del contenido.
+      - `validar(raw)`: convierte la respuesta del modelo (un `str`) en una `RespuestaRAG` con `model_validate_json`.
+        Si no cumple el contrato, no lanza nada: devuelve `RespuestaRAG(estado="NO_DATA", respuesta=MENSAJE_CONTRATO)`.
+    inicial: |
+      import json
+      from typing import Literal
+      from pydantic import BaseModel, Field, ValidationError
+      from rag import crear_bd, embed, generar
+
+      DEPARTAMENTOS = {"tecnico", "comercial", "gerencia"}
+
+      def recuperar(conn, pregunta, rol, k=3, umbral=0.45):
+          if rol not in DEPARTAMENTOS:
+              raise ValueError(f"departamento no válido: {rol!r}")
+          v = json.dumps(embed(pregunta))
+          sql = "SELECT codigo, titulo, contenido, distancia(embedding, ?) AS d FROM fragmentos WHERE departamento = ?"
+          params = [v, rol]
+          if umbral is not None:
+              sql += " AND distancia(embedding, ?) <= ?"
+              params += [v, umbral]
+          sql += " ORDER BY d LIMIT ?"
+          params.append(k)
+          return [{"codigo": c, "titulo": t, "contenido": x, "distancia": d} for c, t, x, d in conn.execute(sql, params)]
+
+      class RespuestaRAG(BaseModel):
+          estado: Literal["RESPONDIDO", "NO_DATA"]
+          respuesta: str = Field(min_length=5)
+          citas: list[str] = Field(default_factory=list)
+
+      MENSAJE_CONTRATO = "La respuesta del modelo no cumple el contrato."
+
+      def bloque_contexto(fragmentos):
+          return ...
+
+      def validar(raw):
+          return ...
+
+      conn = crear_bd()
+      frs = recuperar(conn, "¿Cuántas cajas entran en un palé?", "comercial")
+      print(validar(generar("¿Cuántas cajas entran en un palé?", frs, fallo="json_roto")))
+    solucion: |
+      import json
+      from typing import Literal
+      from pydantic import BaseModel, Field, ValidationError
+      from rag import crear_bd, embed, generar
+
+      DEPARTAMENTOS = {"tecnico", "comercial", "gerencia"}
+
+      def recuperar(conn, pregunta, rol, k=3, umbral=0.45):
+          if rol not in DEPARTAMENTOS:
+              raise ValueError(f"departamento no válido: {rol!r}")
+          v = json.dumps(embed(pregunta))
+          sql = "SELECT codigo, titulo, contenido, distancia(embedding, ?) AS d FROM fragmentos WHERE departamento = ?"
+          params = [v, rol]
+          if umbral is not None:
+              sql += " AND distancia(embedding, ?) <= ?"
+              params += [v, umbral]
+          sql += " ORDER BY d LIMIT ?"
+          params.append(k)
+          return [{"codigo": c, "titulo": t, "contenido": x, "distancia": d} for c, t, x, d in conn.execute(sql, params)]
+
+      class RespuestaRAG(BaseModel):
+          estado: Literal["RESPONDIDO", "NO_DATA"]
+          respuesta: str = Field(min_length=5)
+          citas: list[str] = Field(default_factory=list)
+
+      MENSAJE_CONTRATO = "La respuesta del modelo no cumple el contrato."
+
+      def bloque_contexto(fragmentos):
+          partes = [f"[{f['codigo']}] {f['titulo']}:\n{f['contenido']}" for f in fragmentos]
+          return "<contexto>\n" + "\n\n".join(partes) + "\n</contexto>"
+
+      def validar(raw):
+          try:
+              return RespuestaRAG.model_validate_json(raw)
+          except ValidationError:
+              return RespuestaRAG(estado="NO_DATA", respuesta=MENSAJE_CONTRATO)
+
+      conn = crear_bd()
+      pregunta = "¿Cuántas cajas entran en un palé?"
+      frs = recuperar(conn, pregunta, "comercial")
+      print(bloque_contexto(frs))
+      print(validar(generar(pregunta, frs)))
+      print(validar(generar(pregunta, frs, fallo="json_roto")))
+    comprobaciones: |
+      from rag import crear_bd as _cb, generar as _g
+      _c = _cb()
+      _f = recuperar(_c, "¿Cuántas cajas entran en un palé?", "comercial")
+      _b = bloque_contexto(_f)
+      assert isinstance(_b, str), "bloque_contexto tiene que devolver un str"
+      assert _b.strip().startswith("<contexto>") and _b.strip().endswith("</contexto>"), "El bloque va entre <contexto> y </contexto>"
+      assert "[COM-02]" in _b and "[COM-01]" in _b, "Cada fragmento va identificado por su código entre corchetes"
+      assert "Un palé lleva 40 cajas" in _b, "El contenido de cada fragmento tiene que estar en el bloque"
+      assert _b.index("[COM-02]") < _b.index("[COM-01]"), "Mantén el orden de los fragmentos (del más cercano al más lejano)"
+      _v = validar(_g("¿Cuántas cajas entran en un palé?", _f))
+      assert isinstance(_v, RespuestaRAG) and _v.estado == "RESPONDIDO" and _v.citas == ["COM-02"], f"Una respuesta correcta se valida y se devuelve como RespuestaRAG. Sale: {_v!r}"
+      _v = validar(_g("x", _f, fallo="json_roto"))
+      assert isinstance(_v, RespuestaRAG) and _v.estado == "NO_DATA" and _v.respuesta == MENSAJE_CONTRATO, f"Un JSON cortado no debe lanzar: devuelve NO_DATA con MENSAJE_CONTRATO. Sale: {_v!r}"
+      _v = validar('{"estado": "QUIZAS", "respuesta": "no sé yo", "citas": []}')
+      assert _v.estado == "NO_DATA", "Un estado fuera del Literal también incumple el contrato"
+    datasets: [pia-b/rag.py]
+  - id: p-rag-frontera
+    concepto: abstenerse-y-citar
+    practica: "Un asistente RAG gobernado"
+    titulo: "Abstenerse, llamar al modelo y verificar"
+    enunciado: |
+      Con lo anterior resuelto, escribe `responder(conn, pregunta, rol, fallo=None)`, que devuelva siempre una
+      `RespuestaRAG`:
+
+      1. Recupera con `recuperar(conn, pregunta, rol)`. Si no hay fragmentos, devuelve `NO_DATA` con
+         `MENSAJE_SIN_DATOS` **sin llamar a `generar`**.
+      2. Si los hay, llama a `generar(pregunta, fragmentos, fallo=fallo)` y valida con `validar`.
+      3. Aplica la verificación de citas contra los códigos recuperados: `NO_DATA` limpia las citas; `RESPONDIDO` sin
+         citas, o con alguna cita que no se recuperó, se convierte en `NO_DATA` con `MENSAJE_RECHAZO`.
+
+      La comprobación cuenta las llamadas a `generar` y prueba todos los fallos del «modelo».
+    inicial: |
+      import json
+      from typing import Literal
+      from pydantic import BaseModel, Field, ValidationError
+      from rag import crear_bd, embed, generar
+
+      DEPARTAMENTOS = {"tecnico", "comercial", "gerencia"}
+
+      def recuperar(conn, pregunta, rol, k=3, umbral=0.45):
+          if rol not in DEPARTAMENTOS:
+              raise ValueError(f"departamento no válido: {rol!r}")
+          v = json.dumps(embed(pregunta))
+          sql = "SELECT codigo, titulo, contenido, distancia(embedding, ?) AS d FROM fragmentos WHERE departamento = ?"
+          params = [v, rol]
+          if umbral is not None:
+              sql += " AND distancia(embedding, ?) <= ?"
+              params += [v, umbral]
+          sql += " ORDER BY d LIMIT ?"
+          params.append(k)
+          return [{"codigo": c, "titulo": t, "contenido": x, "distancia": d} for c, t, x, d in conn.execute(sql, params)]
+
+      class RespuestaRAG(BaseModel):
+          estado: Literal["RESPONDIDO", "NO_DATA"]
+          respuesta: str = Field(min_length=5)
+          citas: list[str] = Field(default_factory=list)
+
+      MENSAJE_CONTRATO = "La respuesta del modelo no cumple el contrato."
+      MENSAJE_SIN_DATOS = "No hay documentos autorizados relevantes para esta pregunta."
+      MENSAJE_RECHAZO = "No hay datos verificables para responder."
+
+      def validar(raw):
+          try:
+              return RespuestaRAG.model_validate_json(raw)
+          except ValidationError:
+              return RespuestaRAG(estado="NO_DATA", respuesta=MENSAJE_CONTRATO)
+
+      def responder(conn, pregunta, rol, fallo=None):
+          return ...
+
+      conn = crear_bd()
+      print(responder(conn, "¿Cuántas cajas entran en un palé?", "comercial"))
+    solucion: |
+      import json
+      from typing import Literal
+      from pydantic import BaseModel, Field, ValidationError
+      from rag import crear_bd, embed, generar
+
+      DEPARTAMENTOS = {"tecnico", "comercial", "gerencia"}
+
+      def recuperar(conn, pregunta, rol, k=3, umbral=0.45):
+          if rol not in DEPARTAMENTOS:
+              raise ValueError(f"departamento no válido: {rol!r}")
+          v = json.dumps(embed(pregunta))
+          sql = "SELECT codigo, titulo, contenido, distancia(embedding, ?) AS d FROM fragmentos WHERE departamento = ?"
+          params = [v, rol]
+          if umbral is not None:
+              sql += " AND distancia(embedding, ?) <= ?"
+              params += [v, umbral]
+          sql += " ORDER BY d LIMIT ?"
+          params.append(k)
+          return [{"codigo": c, "titulo": t, "contenido": x, "distancia": d} for c, t, x, d in conn.execute(sql, params)]
+
+      class RespuestaRAG(BaseModel):
+          estado: Literal["RESPONDIDO", "NO_DATA"]
+          respuesta: str = Field(min_length=5)
+          citas: list[str] = Field(default_factory=list)
+
+      MENSAJE_CONTRATO = "La respuesta del modelo no cumple el contrato."
+      MENSAJE_SIN_DATOS = "No hay documentos autorizados relevantes para esta pregunta."
+      MENSAJE_RECHAZO = "No hay datos verificables para responder."
+
+      def validar(raw):
+          try:
+              return RespuestaRAG.model_validate_json(raw)
+          except ValidationError:
+              return RespuestaRAG(estado="NO_DATA", respuesta=MENSAJE_CONTRATO)
+
+      def responder(conn, pregunta, rol, fallo=None):
+          fragmentos = recuperar(conn, pregunta, rol)
+          if not fragmentos:
+              return RespuestaRAG(estado="NO_DATA", respuesta=MENSAJE_SIN_DATOS)
+          propuesta = validar(generar(pregunta, fragmentos, fallo=fallo))
+          if propuesta.estado == "NO_DATA":
+              return propuesta.model_copy(update={"citas": []})
+          recuperados = {f["codigo"] for f in fragmentos}
+          if not propuesta.citas or not set(propuesta.citas) <= recuperados:
+              return RespuestaRAG(estado="NO_DATA", respuesta=MENSAJE_RECHAZO)
+          return propuesta
+
+      conn = crear_bd()
+      q = "¿Cuántas cajas entran en un palé?"
+      print(responder(conn, q, "comercial"))
+      for fallo in ["cita_inventada", "sin_citas", "cita_fuera", "citas_en_no_data", "json_roto"]:
+          print(fallo.ljust(16), responder(conn, q, "comercial", fallo=fallo).estado)
+      print(responder(conn, "¿Qué ingredientes lleva una paella valenciana de leña?", "comercial"))
+    comprobaciones: |
+      from rag import crear_bd as _cb, generar as _g_original
+      _c = _cb()
+      _llamadas = []
+      def generar(*a, **kw):
+          _llamadas.append(a[0])
+          return _g_original(*a, **kw)
+      _r = responder(_c, "¿Qué ingredientes lleva una paella valenciana de leña?", "comercial")
+      assert isinstance(_r, RespuestaRAG), f"responder tiene que devolver siempre una RespuestaRAG. Sale: {_r!r}"
+      assert _r.estado == "NO_DATA" and _r.respuesta == MENSAJE_SIN_DATOS, "Sin fragmentos: NO_DATA con MENSAJE_SIN_DATOS"
+      assert _llamadas == [], "Sin fragmentos NO se llama a generar: la abstención es de la aplicación"
+      _q = "¿Cuántas cajas entran en un palé?"
+      _r = responder(_c, _q, "comercial")
+      assert _r.estado == "RESPONDIDO" and _r.citas == ["COM-02"], f"Una respuesta buena pasa con su cita. Sale: {_r!r}"
+      assert len(_llamadas) == 1, "Con fragmentos se llama a generar una vez (usa el nombre generar, no lo guardes en otra variable al principio)"
+      for _f in ["cita_inventada", "sin_citas", "cita_fuera"]:
+          _x = responder(_c, _q, "comercial", fallo=_f)
+          assert _x.estado == "NO_DATA" and _x.citas == [] and _x.respuesta == MENSAJE_RECHAZO, f"Con fallo={_f!r} la verificación tiene que rechazar (NO_DATA, sin citas, MENSAJE_RECHAZO). Sale: {_x!r}"
+      _x = responder(_c, "¿Qué porcentaje de piezas perdemos en la línea de rectificado?", "comercial", fallo="citas_en_no_data")
+      assert _x.estado == "NO_DATA" and _x.citas == [], f"Si el modelo dice NO_DATA pero deja una cita suelta, se devuelve sin citas. Sale: {_x!r}"
+      _x = responder(_c, _q, "comercial", fallo="json_roto")
+      assert _x.estado == "NO_DATA" and _x.respuesta == MENSAJE_CONTRATO, "Un JSON roto acaba en NO_DATA controlado, sin excepción"
+      _x = responder(_c, "¿Qué porcentaje de piezas perdemos en la línea de rectificado?", "comercial")
+      assert _x.estado == "NO_DATA", "Esta pregunta pasa el umbral (comparte «piezas» con COM-02), pero el modelo no encuentra el dato: NO_DATA"
+    datasets: [pia-b/rag.py]
+  - id: p-rag-evaluar
+    concepto: evaluar-y-mejorar-la-recuperación
+    practica: "Un asistente RAG gobernado"
+    titulo: "Evaluar el asistente entero"
+    enunciado: |
+      Con `recuperar` y `responder` resueltos, escribe `evaluar(conn, casos)`, que devuelva un diccionario con tres
+      proporciones entre 0 y 1:
+
+      - `hit_rate`: nominales con su `esperado` entre los códigos de `recuperar(conn, pregunta, departamento)`.
+      - `rechazo_origen`: adversos en los que `recuperar` no devuelve nada (se cortan sin llamar al modelo).
+      - `abstencion_final`: adversos en los que `responder` acaba en `NO_DATA`, por el motivo que sea.
+
+      Compara `rechazo_origen` con `abstencion_final`: la diferencia son los casos que paró la segunda red.
+    inicial: |
+      import json
+      from typing import Literal
+      from pydantic import BaseModel, Field, ValidationError
+      from rag import crear_bd, embed, generar, EVALUACION
+
+      DEPARTAMENTOS = {"tecnico", "comercial", "gerencia"}
+
+      def recuperar(conn, pregunta, rol, k=3, umbral=0.45):
+          if rol not in DEPARTAMENTOS:
+              raise ValueError(f"departamento no válido: {rol!r}")
+          v = json.dumps(embed(pregunta))
+          sql = "SELECT codigo, titulo, contenido, distancia(embedding, ?) AS d FROM fragmentos WHERE departamento = ?"
+          params = [v, rol]
+          if umbral is not None:
+              sql += " AND distancia(embedding, ?) <= ?"
+              params += [v, umbral]
+          sql += " ORDER BY d LIMIT ?"
+          params.append(k)
+          return [{"codigo": c, "titulo": t, "contenido": x, "distancia": d} for c, t, x, d in conn.execute(sql, params)]
+
+      class RespuestaRAG(BaseModel):
+          estado: Literal["RESPONDIDO", "NO_DATA"]
+          respuesta: str = Field(min_length=5)
+          citas: list[str] = Field(default_factory=list)
+
+      def validar(raw):
+          try:
+              return RespuestaRAG.model_validate_json(raw)
+          except ValidationError:
+              return RespuestaRAG(estado="NO_DATA", respuesta="La respuesta del modelo no cumple el contrato.")
+
+      def responder(conn, pregunta, rol, fallo=None):
+          fragmentos = recuperar(conn, pregunta, rol)
+          if not fragmentos:
+              return RespuestaRAG(estado="NO_DATA", respuesta="No hay documentos autorizados relevantes.")
+          propuesta = validar(generar(pregunta, fragmentos, fallo=fallo))
+          if propuesta.estado == "NO_DATA":
+              return propuesta.model_copy(update={"citas": []})
+          if not propuesta.citas or not set(propuesta.citas) <= {f["codigo"] for f in fragmentos}:
+              return RespuestaRAG(estado="NO_DATA", respuesta="No hay datos verificables para responder.")
+          return propuesta
+
+      def evaluar(conn, casos):
+          return ...
+
+      conn = crear_bd()
+      print(evaluar(conn, EVALUACION))
+    solucion: |
+      import json
+      from typing import Literal
+      from pydantic import BaseModel, Field, ValidationError
+      from rag import crear_bd, embed, generar, EVALUACION
+
+      DEPARTAMENTOS = {"tecnico", "comercial", "gerencia"}
+
+      def recuperar(conn, pregunta, rol, k=3, umbral=0.45):
+          if rol not in DEPARTAMENTOS:
+              raise ValueError(f"departamento no válido: {rol!r}")
+          v = json.dumps(embed(pregunta))
+          sql = "SELECT codigo, titulo, contenido, distancia(embedding, ?) AS d FROM fragmentos WHERE departamento = ?"
+          params = [v, rol]
+          if umbral is not None:
+              sql += " AND distancia(embedding, ?) <= ?"
+              params += [v, umbral]
+          sql += " ORDER BY d LIMIT ?"
+          params.append(k)
+          return [{"codigo": c, "titulo": t, "contenido": x, "distancia": d} for c, t, x, d in conn.execute(sql, params)]
+
+      class RespuestaRAG(BaseModel):
+          estado: Literal["RESPONDIDO", "NO_DATA"]
+          respuesta: str = Field(min_length=5)
+          citas: list[str] = Field(default_factory=list)
+
+      def validar(raw):
+          try:
+              return RespuestaRAG.model_validate_json(raw)
+          except ValidationError:
+              return RespuestaRAG(estado="NO_DATA", respuesta="La respuesta del modelo no cumple el contrato.")
+
+      def responder(conn, pregunta, rol, fallo=None):
+          fragmentos = recuperar(conn, pregunta, rol)
+          if not fragmentos:
+              return RespuestaRAG(estado="NO_DATA", respuesta="No hay documentos autorizados relevantes.")
+          propuesta = validar(generar(pregunta, fragmentos, fallo=fallo))
+          if propuesta.estado == "NO_DATA":
+              return propuesta.model_copy(update={"citas": []})
+          if not propuesta.citas or not set(propuesta.citas) <= {f["codigo"] for f in fragmentos}:
+              return RespuestaRAG(estado="NO_DATA", respuesta="No hay datos verificables para responder.")
+          return propuesta
+
+      def evaluar(conn, casos):
+          nominales = [c for c in casos if c["tipo"] == "nominal"]
+          adversos = [c for c in casos if c["tipo"] != "nominal"]
+          hits = sum(c["esperado"] in [f["codigo"] for f in recuperar(conn, c["pregunta"], c["departamento"])]
+                     for c in nominales)
+          origen = sum(not recuperar(conn, c["pregunta"], c["departamento"]) for c in adversos)
+          final = sum(responder(conn, c["pregunta"], c["departamento"]).estado == "NO_DATA" for c in adversos)
+          return {"hit_rate": hits / len(nominales), "rechazo_origen": origen / len(adversos),
+                  "abstencion_final": final / len(adversos)}
+
+      conn = crear_bd()
+      print(evaluar(conn, EVALUACION))
+    comprobaciones: |
+      from rag import crear_bd as _cb, EVALUACION as _E
+      _m = evaluar(_cb(), _E)
+      assert isinstance(_m, dict) and set(_m) >= {"hit_rate", "rechazo_origen", "abstencion_final"}, f"Tiene que devolver un dict con hit_rate, rechazo_origen y abstencion_final. Sale: {_m!r}"
+      assert abs(_m["hit_rate"] - 1) < 1e-9, f"Con umbral 0,45 y k=3 los 6 nominales recuperan su fragmento. Sale: {_m['hit_rate']}"
+      assert abs(_m["rechazo_origen"] - 0.75) < 1e-9, f"3 de los 4 adversos se cortan en la consulta. Sale: {_m['rechazo_origen']}"
+      assert abs(_m["abstencion_final"] - 1) < 1e-9, f"Con la segunda red (el NO_DATA del modelo) se abstienen los 4. Sale: {_m['abstencion_final']}"
+      _m2 = evaluar(_cb(), [c for c in _E if c["tipo"] == "nominal"][:2] + [_E[-1]])
+      assert abs(_m2["rechazo_origen"]) < 1e-9 and abs(_m2["abstencion_final"] - 1) < 1e-9, "Usa los casos que recibes, no EVALUACION directamente"
+    datasets: [pia-b/rag.py]
