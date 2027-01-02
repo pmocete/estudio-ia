@@ -1,5 +1,7 @@
-// Simuladores del tema 5 de MIA: minimax y poda alfa-beta.
+// Simuladores del tema 5 de MIA: minimax, poda alfa-beta y búsqueda de Monte Carlo en árboles.
 import { registerTopic, addSims } from './registro.js';
+import { crearNodo, iterar, masVisitada, ucb } from '../lib/viz/mcts.ts';
+import { rng } from '../lib/viz/kmeans.ts';
 import { VACIO, ganador, terminal, turno, libres, mover, valor, valoresJugadas, mejorJugada, nodosMinimax, nodosAlfaBeta } from '../lib/viz/tresenraya.ts';
 
 const fmt = (n) => n.toLocaleString('es-ES');
@@ -246,5 +248,154 @@ addSims('juegos', [{
       }
     }
     recalcular();
+  },
+}]);
+
+
+// ---------- Búsqueda de Monte Carlo en árboles ----------
+
+export const POSICIONES_MCTS = {
+  vacio: { nombre: 'Tablero vacío (juega X)', t: '.........' },
+  tapar: { nombre: 'O tiene que tapar', t: 'XX..O....' },
+  ganar: { nombre: 'X puede ganar… o tapar', t: 'XX.OO....' },
+};
+
+addSims('juegos', [{
+  tab: 'Monte Carlo',
+  title: 'MCTS iteración a iteración',
+  init(el, SIM) {
+    const C = SIM.col();
+    const S = { pos: 'vacio', c: 1.41, raiz: null, r: null, iter: 0, traza: null };
+    const row = SIM.row(el);
+    SIM.select(row, 'Posición', Object.entries(POSICIONES_MCTS).map(([k, p]) => [k, p.nombre]), (v) => { S.pos = v; reiniciar(); });
+    SIM.slider(row, { label: 'Constante c de UCB1', min: 0, max: 3, step: 0.01, value: S.c, fmt: (v) => v.toFixed(2).replace('.', ',') }, (v) => { S.c = v; pintar(); });
+    const row2 = SIM.row(el);
+    SIM.button(row2, '1 iteración', () => correr(1), 'pri');
+    SIM.button(row2, '+10', () => correr(10));
+    SIM.button(row2, '+100', () => correr(100));
+    SIM.button(row2, '+1000', () => correr(1000));
+    SIM.button(row2, 'Reiniciar', () => reiniciar());
+    const ro = SIM.readout(el);
+    ro.setAttribute('aria-live', 'polite');
+    const cv = SIM.canvas(el, 0.62, (ctx, w, h) => dibujar(ctx, w, h));
+    cv.cv.setAttribute('role', 'img');
+    cv.cv.setAttribute('aria-label', 'Tablero con las estadísticas de MCTS de cada jugada posible y la última partida simulada');
+    const fases = document.createElement('ol');
+    fases.style.cssText = 'margin:8px 0 4px;padding-left:1.4em;line-height:1.5';
+    el.appendChild(fases);
+    SIM.note(el, 'Cada casilla libre del tablero de la izquierda es una jugada de la raíz: <b>N</b> es cuántas veces se ha visitado, el porcentaje es lo que ha ganado quien la juega y <b>UCB1</b> el valor con el que la fase de selección la compara con las demás (con la <i>c</i> actual). Cuanto más oscura, más visitada. Prueba <i>c</i> = 0: solo explota y se queda con lo primero que le fue bien; con <i>c</i> grande reparte las visitas casi por igual. La jugada que se elige al final es la <b>más visitada</b>, no la de mayor porcentaje.');
+
+    function reiniciar() { S.raiz = crearNodo(POSICIONES_MCTS[S.pos].t); S.r = rng(1); S.iter = 0; S.traza = null; pintar(); }
+    function correr(k) { for (let i = 0; i < k; i++) S.traza = iterar(S.raiz, S.c, S.r); S.iter += k; pintar(); }
+    const quien = (t0, i) => {                    // ficha que juega la i-ésima jugada desde t0
+      const x = [...t0].filter((ch) => ch === 'X').length, o = [...t0].filter((ch) => ch === 'O').length;
+      return ((x === o ? 0 : 1) + i) % 2 === 0 ? 'X' : 'O';
+    };
+    function pintar() {
+      const mejor = masVisitada(S.raiz);
+      ro.innerHTML =
+        `<span>Iteraciones <b data-iter>${S.iter.toLocaleString('es-ES')}</b></span>` +
+        `<span>Juega <b>${turno(S.raiz.t)}</b></span>` +
+        `<span>Jugada elegida (más visitada) <b data-mejor>${mejor === null ? '—' : 'casilla ' + mejor}</b></span>`;
+      const tr = S.traza;
+      if (!tr) {
+        fases.innerHTML = '<li>Pulsa <b>1 iteración</b> para ver las cuatro fases de una en una.</li>';
+      } else {
+        const t0 = S.raiz.t;
+        const sel = tr.camino.length ? tr.camino.map((j, i) => `${quien(t0, i)} en ${j}`).join(' → ') : 'nada que seleccionar: la raíz aún tiene jugadas sin probar';
+        const exp = tr.expandida === null ? 'no hay jugadas nuevas: el nodo es un final de partida' : `se añade ${quien(t0, tr.camino.length)} en ${tr.expandida}`;
+        const base = tr.camino.length + (tr.expandida === null ? 0 : 1);
+        const sim = tr.simulacion.length ? tr.simulacion.map((j, i) => `${quien(t0, base + i)} en ${j}`).join(', ') : 'la partida ya había terminado';
+        const res = tr.resultado ? `gana ${tr.resultado}` : 'empate';
+        fases.innerHTML =
+          `<li><b>Selección</b> (por UCB1): ${sel}.</li>` +
+          `<li><b>Expansión:</b> ${exp}.</li>` +
+          `<li><b>Simulación</b> al azar: ${sim}. Resultado: <b>${res}</b>.</li>` +
+          `<li><b>Retropropagación:</b> cada nodo del camino suma una visita y ${tr.resultado ? `1 punto si su jugada la hizo ${tr.resultado}, 0 si no` : 'medio punto'}.</li>` +
+          `<li style="list-style:none;margin-left:-1.4em;color:var(--muted)">En el tablero de la derecha, el número de cada ficha es el orden en que se jugó: <span style="color:${C.good}">verde</span>, selección; <span style="color:${C.mid}">naranja</span>, expansión; el resto, simulación.</li>`;
+      }
+      cv.redraw();
+    }
+    function tablero(ctx, x0, y0, lado, t, celda) {
+      const l = lado / 3;
+      for (let i = 0; i < 9; i++) {
+        const x = x0 + (i % 3) * l, y = y0 + Math.floor(i / 3) * l;
+        celda(i, x, y, l);
+      }
+      ctx.strokeStyle = C.line; ctx.lineWidth = 2;
+      for (let k = 1; k < 3; k++) {
+        ctx.beginPath(); ctx.moveTo(x0 + k * l, y0); ctx.lineTo(x0 + k * l, y0 + lado); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(x0, y0 + k * l); ctx.lineTo(x0 + lado, y0 + k * l); ctx.stroke();
+      }
+    }
+    function ficha(ctx, ch, x, y, l, alfa = 1) {
+      ctx.globalAlpha = alfa;
+      ctx.fillStyle = ch === 'X' ? C.c1 : C.c2;
+      ctx.font = `600 ${Math.round(l * 0.55)}px system-ui, sans-serif`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(ch, x + l / 2, y + l / 2);
+      ctx.globalAlpha = 1;
+    }
+    function dibujar(ctx, w, h) {
+      const raiz = S.raiz;
+      const lado = Math.min(h * 0.86, w * 0.56);
+      const x0 = w * 0.02, y0 = (h - lado) / 2 + h * 0.03;
+      const hijos = new Map(raiz.hijos.map((hj) => [hj.jugada, hj]));
+      const maxN = Math.max(1, ...raiz.hijos.map((hj) => hj.n));
+      const mejor = masVisitada(raiz);
+      ctx.fillStyle = C.ink; ctx.font = `600 ${Math.round(Math.max(11, w / 55))}px system-ui, sans-serif`;
+      ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+      ctx.fillText('Jugadas de la raíz', x0, y0 - 8);
+      tablero(ctx, x0, y0, lado, raiz.t, (i, x, y, l) => {
+        if (raiz.t[i] !== '.') { ficha(ctx, raiz.t[i], x, y, l); return; }
+        const hj = hijos.get(i);
+        if (!hj) {
+          ctx.fillStyle = C.mid; ctx.font = `${Math.round(l * 0.13)}px system-ui, sans-serif`;
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText(`${i} · sin probar`, x + l / 2, y + l / 2);
+          return;
+        }
+        ctx.globalAlpha = 0.12 + 0.6 * (hj.n / maxN);
+        ctx.fillStyle = C.c1; ctx.fillRect(x + 2, y + 2, l - 4, l - 4);
+        ctx.globalAlpha = 1;
+        if (i === mejor) { ctx.strokeStyle = C.good; ctx.lineWidth = 3; ctx.strokeRect(x + 3, y + 3, l - 6, l - 6); }
+        ctx.fillStyle = C.ink; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        const f = Math.round(l * 0.13);
+        ctx.font = `${f}px system-ui, sans-serif`;
+        ctx.fillText(`casilla ${i}`, x + l / 2, y + l * 0.2);
+        ctx.font = `600 ${Math.round(f * 1.25)}px system-ui, sans-serif`;
+        ctx.fillText(`N ${hj.n}`, x + l / 2, y + l * 0.42);
+        ctx.font = `${f}px system-ui, sans-serif`;
+        ctx.fillText(`${Math.round((100 * hj.v) / hj.n)} %`, x + l / 2, y + l * 0.62);
+        ctx.fillText(`UCB1 ${ucb(hj.v, hj.n, raiz.n, S.c).toFixed(2).replace('.', ',')}`, x + l / 2, y + l * 0.8);
+      });
+      // última partida simulada
+      const tr = S.traza;
+      const lado2 = Math.min(lado * 0.6, w - x0 - lado - w * 0.08);
+      const x1 = w - lado2 - w * 0.02, y1 = y0 + (lado - lado2) / 2;
+      ctx.fillStyle = C.ink; ctx.font = `600 ${Math.round(Math.max(11, w / 55))}px system-ui, sans-serif`;
+      ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+      ctx.fillText('Última partida simulada', x1, y1 - 8);
+      const t0 = raiz.t;
+      const fin = tr ? tr.final : t0;
+      const orden = tr ? [...tr.camino, ...(tr.expandida === null ? [] : [tr.expandida]), ...tr.simulacion] : [];
+      tablero(ctx, x1, y1, lado2, fin, (i, x, y, l) => {
+        if (fin[i] === '.') return;
+        const k = orden.indexOf(i);
+        ficha(ctx, fin[i], x, y, l, t0[i] !== '.' ? 1 : 0.75);
+        if (k >= 0) {
+          ctx.fillStyle = k < tr.camino.length ? C.good : k === tr.camino.length && tr.expandida !== null ? C.mid : C.ink;
+          ctx.font = `600 ${Math.round(l * 0.2)}px system-ui, sans-serif`;
+          ctx.textAlign = 'right'; ctx.textBaseline = 'top';
+          ctx.fillText(String(k + 1), x + l - 4, y + 3);
+        }
+      });
+      if (tr) {
+        ctx.fillStyle = C.ink; ctx.font = `${Math.round(Math.max(11, w / 60))}px system-ui, sans-serif`;
+        ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+        ctx.fillText(tr.resultado ? `Gana ${tr.resultado}` : 'Empate', x1, y1 + lado2 + 8);
+      }
+    }
+    reiniciar();
   },
 }]);

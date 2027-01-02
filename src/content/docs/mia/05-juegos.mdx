@@ -415,6 +415,10 @@ $$
 
 donde $V(n)$ es lo ganado desde el nodo, $N(n)$ cuántas veces se ha visitado y $c$ una constante (en teoría $\sqrt 2$). El primer término es la proporción de victorias; el segundo crece para los hijos poco visitados. Con un padre visitado 50 veces, un hijo que ha ganado 6 de 10 partidas da $0{,}6 + 0{,}885 = 1{,}485$, y uno que ha ganado 1 de 2 da $0{,}5 + 1{,}978 = 2{,}478$: aunque su proporción sea peor, se elige el segundo, porque con solo 2 partidas todavía no se sabe lo que vale. A esta versión de MCTS se la llama **UCT** (UCB aplicado a árboles).
 
+Míralo iteración a iteración. Con **1 iteración** verás las cuatro fases de una partida simulada; con **+100** o **+1000**, cómo las visitas se concentran en las jugadas buenas. En «O tiene que tapar», la casilla 2 acaba acaparando las visitas aunque nadie le haya dicho al programa que hay que tapar: las partidas al azar en las que no tapa se pierden mucho más.
+
+<Simuladores tema="juegos" solo={2} />
+
 <PythonCell client:visible codigo={`import math, random
 
 LINEAS = [(0, 1, 2), (3, 4, 5), (6, 7, 8), (0, 3, 6), (1, 4, 7), (2, 5, 8), (0, 4, 8), (2, 4, 6)]

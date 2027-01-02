@@ -13,7 +13,7 @@ const PAGINAS: Record<string, number> = {
   '/estudio-ia/saa/07-metricas/': 4,
   '/estudio-ia/mia/03-busqueda-en-espacios-de-estados/': 1,
   '/estudio-ia/mia/04-busqueda-local-y-restricciones/': 4,
-  '/estudio-ia/mia/05-juegos/': 2,
+  '/estudio-ia/mia/05-juegos/': 3,
   '/estudio-ia/mia/06-sistemas-basados-en-reglas/': 3,
   '/estudio-ia/mia/07-procesamiento-del-lenguaje-natural/': 8,
   '/estudio-ia/mia/08-vision-por-computador/': 11,
@@ -1143,4 +1143,18 @@ test('PIA·B 5: del mensaje al pedido, catálogo con permisos y batería de acep
   await p.getByRole('combobox', { name: 'Filtro por nivel' }).selectOption('0');
   await expect(p.locator('[data-aceptada]')).toHaveText('no');
   await expect(p.locator('[data-fugas]')).toHaveText('3');
+});
+
+test('MIA 5: Monte Carlo iteración a iteración', async ({ page }) => {
+  const p = await panel(page, '/estudio-ia/mia/05-juegos/', 'juegos', 2);
+  await expect(p.locator('[data-iter]')).toHaveText('0');
+  await expect(p.locator('[data-mejor]')).toHaveText('—');
+  await p.getByRole('button', { name: '1 iteración' }).click();
+  await expect(p.locator('[data-iter]')).toHaveText('1');
+  await expect(p).toContainText('Expansión');
+  await p.getByRole('combobox', { name: 'Posición' }).selectOption('tapar');
+  await expect(p.locator('[data-iter]')).toHaveText('0');
+  await p.getByRole('button', { name: '+1000' }).click();
+  await expect(p.locator('[data-iter]')).toHaveText('1000');
+  await expect(p.locator('[data-mejor]')).toHaveText('casilla 2');
 });
