@@ -102,6 +102,7 @@ addSims('introml', [
         ['M[[0, 3], :]', () => ({ f: [0, 3], c: rango(6, null, null) })],
         ['M[M > 20]', () => ({ mascara: (v) => v > 20 })],
         ['M[M % 2 == 0]', () => ({ mascara: (v) => v % 2 === 0 })],
+        ['M[M[:, 0] > 10]', () => ({ f: [0, 1, 2, 3, 4].filter((i) => M[i][0] > 10), c: rango(6, null, null) })],
       ];
       const S = { k: 3 };
       const row = SIM.row(el);
@@ -111,7 +112,7 @@ addSims('introml', [
       caja.className = 'ei-sim__dos';
       el.appendChild(caja);
       const ro = SIM.readout(el);
-      SIM.note(el, 'La matriz <code>M</code> tiene forma (5, 6): 5 filas y 6 columnas. En <code>M[filas, columnas]</code>, un número coge una sola fila o columna (y esa dimensión <b>desaparece</b> del resultado), y un slice <code>inicio:fin</code> coge un rango <b>sin incluir el fin</b> (y la dimensión se queda). Los índices negativos cuentan desde el final. Con una máscara booleana el resultado es siempre <b>unidimensional</b>: los elementos que cumplen la condición, en orden de lectura.');
+      SIM.note(el, 'La matriz <code>M</code> tiene forma (5, 6): 5 filas y 6 columnas. En <code>M[filas, columnas]</code>, un número coge una sola fila o columna (y esa dimensión <b>desaparece</b> del resultado), y un slice <code>inicio:fin</code> coge un rango <b>sin incluir el fin</b> (y la dimensión se queda). Los índices negativos cuentan desde el final. Con una máscara booleana <b>de la misma forma que la matriz</b> (como <code>M &gt; 20</code>) el resultado es <b>unidimensional</b>: los elementos que cumplen la condición, en orden de lectura. Una máscara de una dimensión aplicada a las filas (<code>M[M[:, 0] &gt; 10]</code>) coge filas completas y el resultado sigue siendo una tabla.');
       function pintar() {
         const [expr, f] = PRESETS[S.k];
         const r = f();

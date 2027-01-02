@@ -740,7 +740,7 @@ import { registerTopic, addSims } from './registro.js';
       }, 'pri');
       const ro = SIM.readout(el);
       const o = SIM.canvas(el, .75, draw);
-      SIM.note(el, 'Línea continua = hiperplano; discontinuas = márgenes (f = ±1); puntos con aro negro = vectores soporte. Solver: coordenadas duales sobre el coste hinge (equivalente a Pegasos). Prueba C = 0,01 vs 100 en "Solapado", y "Círculo en anillo" con kernel lineal vs RBF.');
+      SIM.note(el, 'Línea continua = hiperplano; discontinuas = márgenes (f = ±1); puntos con aro negro = vectores soporte. Solver: descenso por coordenadas en el problema dual (el mismo coste hinge que minimiza una SVM). Prueba C = 0,01 vs 100 en "Solapado", y "Círculo en anillo" con kernel lineal vs RBF.');
       function vis() {
         sg.parentNode.style.display = kern === 'rbf' ? '' : 'none';
       }

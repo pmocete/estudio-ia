@@ -318,7 +318,7 @@ addSims('robotica', [
       });
       cv.cv.setAttribute('role', 'img');
       cv.cv.setAttribute('aria-label', 'Recorrido del robot sobre una línea con una curva y gráfico del error');
-      SIM.note(el, 'El robot empieza 40 cm por encima de la línea, que tiene una curva en medio. <b>Todo o nada</b>: gira al máximo hacia la línea según de qué lado esté; nunca se asienta y va en zigzag. <b>P</b>: gira en proporción al error (Kp × error); con Kp bajo tarda en volver, con Kp alto se pasa de largo y oscila sin parar. <b>PD</b> añade Kd × (lo rápido que cambia el error): frena el giro cuando se acerca a la línea, como quien suelta el volante antes de llegar. Prueba Kd = 0 y súbelo poco a poco.');
+      SIM.note(el, 'El robot empieza 40 cm por encima de la línea, que tiene una curva en medio. <b>Todo o nada</b>: gira al máximo hacia la línea según de qué lado esté; nunca se asienta y va en zigzag. <b>P</b>: gira en proporción al error (Kp × error); el giro cambia el rumbo y el rumbo tarda en cambiar la posición, así que llega a la línea todavía inclinado y se pasa al otro lado: oscila con cualquier Kp (bajo, despacio; alto, deprisa) y nunca se asienta. <b>PD</b> añade Kd × (lo rápido que cambia el error): frena el giro cuando se acerca a la línea, como quien suelta el volante antes de llegar. Prueba Kd = 0 y súbelo poco a poco.');
       function simular() {
         let x = 0, y = 0.4, th = 0, eAnt = 0.4;
         const dt = 0.05, v = 0.5;

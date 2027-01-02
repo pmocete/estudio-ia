@@ -58,5 +58,33 @@ describe('posición de la respuesta correcta', () => {
       const max = Math.max(...cuenta.values());
       expect(max / unicas.length, `demasiadas respuestas correctas en la misma posición: ${JSON.stringify([...cuenta])}`).toBeLessThanOrEqual(0.5);
     });
+    it(`${t.tema}: la posición de la opción correcta no sigue un ciclo`, () => {
+      const unicas = t.quiz!.preguntas.filter((p: any) => p.opciones && !Array.isArray(p.correcta)) as any[];
+      if (unicas.length < 6) return;
+      let siguiente = 0;
+      for (let i = 1; i < unicas.length; i++) if (unicas[i].correcta === (unicas[i - 1].correcta + 1) % unicas[i].opciones.length) siguiente++;
+      expect(siguiente / (unicas.length - 1), `posiciones: ${unicas.map((p) => p.correcta).join(' ')}`).toBeLessThanOrEqual(0.5);
+    });
+  }
+});
+
+// Si la opción correcta suele ser la más larga (la única con matices), se acierta sin saber la materia.
+export function delataPorLongitud(p: { opciones: string[]; correcta: number }) {
+  const c = p.opciones[p.correcta].length;
+  const otras = Math.max(...p.opciones.filter((_, i) => i !== p.correcta).map((o) => o.length));
+  return c > 1.3 * otras && c - otras > 12;
+}
+
+describe('longitud de la respuesta correcta', () => {
+  for (const t of cargarTemas()) {
+    if (!t.quiz) continue;
+    it(`${t.tema}: la opción correcta no se delata por ser la más larga`, () => {
+      const unicas = t.quiz!.preguntas.filter((p: any) => p.opciones && !Array.isArray(p.correcta)) as any[];
+      const delatan = unicas.filter(delataPorLongitud).map((p) => p.id);
+      expect(delatan, 'la opción correcta es mucho más larga que todas las demás').toEqual([]);
+      if (unicas.length < 5) return;
+      const masLarga = unicas.filter((p) => p.opciones[p.correcta].length > Math.max(...p.opciones.filter((_: string, i: number) => i !== p.correcta).map((o: string) => o.length)));
+      expect(masLarga.length / unicas.length, `la correcta es la más larga en: ${masLarga.map((p) => p.id).join(', ')}`).toBeLessThanOrEqual(0.5);
+    });
   }
 });

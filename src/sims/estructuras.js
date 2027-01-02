@@ -152,7 +152,7 @@ addSims('estructuras', [
       const cv = SIM.canvas(el, 0.55, (ctx, w, h) => dibujar(ctx, w, h));
       cv.cv.setAttribute('role', 'img');
       cv.cv.setAttribute('aria-label', 'Árbol binario de búsqueda');
-      SIM.note(el, 'Cada valor nuevo baja desde la raíz: a la izquierda si es menor, a la derecha si es mayor, hasta encontrar un hueco. Con valores al azar el árbol queda bastante equilibrado y su altura crece como log₂ n. Inserta del 1 al 15 en orden: cada valor es mayor que todos los anteriores, así que el árbol degenera en una lista de altura 15, y buscar cuesta lo mismo que recorrerla.');
+      SIM.note(el, 'Cada valor nuevo baja desde la raíz: a la izquierda si es menor, a la derecha si es mayor, hasta encontrar un hueco. Con valores al azar el árbol queda razonablemente equilibrado: su altura crece de forma logarítmica (algo más que log₂ n, pero muy lejos de n). Inserta del 1 al 15 en orden: cada valor es mayor que todos los anteriores, así que el árbol degenera en una lista de altura 15, y buscar cuesta lo mismo que recorrerla.');
 
       function insertarAzar(k) {
         for (let j = 0; j < k && tamano(S.raiz) < 40; j++) {

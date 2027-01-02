@@ -229,7 +229,7 @@ addSims('nosql', [{
     const caja = document.createElement('div'); caja.className = 'ei-scroll'; caja.appendChild(tabla); el.appendChild(caja);
     const ro = SIM.readout(el);
     const nota = SIM.note(el, '');
-    SIM.note(el, 'Es una guía para razonar, no un algoritmo: en la realidad casi todas las empresas combinan varios sistemas, cada uno para un tipo de dato.');
+    SIM.note(el, 'Sirve para orientarse, no es una receta que dé la respuesta: en la realidad casi todas las empresas combinan varios sistemas, cada uno para un tipo de dato.');
     function pintar() {
       const r = recomendar(S);
       ro.innerHTML = `<span>Encaja mejor <b data-sitio style="color:${C.acc}">${r.sitio}</b></span>`;

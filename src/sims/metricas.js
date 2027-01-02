@@ -618,7 +618,7 @@ import { registerTopic, addSims } from './registro.js';
       SIM.button(rb, 'Ejemplo del notebook', () => load([150, 100, 0], [200 / 3, 75, 0]), 'pri');
       SIM.button(rb, 'Desbalanceo (A grande)', () => load([200, 30, 20], [90, 50, 40]));
       SIM.button(rb, 'Clases iguales', () => load([100, 100, 100], [90, 50, 40]));
-      SIM.note(el, 'Azul = precisión, naranja = recall por clase. <b>Micro</b> suma todos los aciertos y pesa por nº de muestras (domina la clase grande). <b>Macro</b> promedia las clases por igual: mejor con desbalanceo, porque no esconde el mal rendimiento de las minoritarias. Los errores de una clase se reparten a partes iguales entre las otras.');
+      SIM.note(el, 'Azul = precisión, naranja = recall por clase. <b>Micro</b> suma todos los aciertos y pesa por nº de muestras (domina la clase grande). <b>Macro</b> promedia las clases por igual: úsalo si te importan todas las clases, también las pequeñas, porque no esconde su mal rendimiento. Los errores de una clase se reparten a partes iguales entre las otras.');
       upd();
     }
   }, {
